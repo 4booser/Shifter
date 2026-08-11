@@ -13,7 +13,7 @@ public class UserCommand : IUserCommand
 
     public async Task<bool> AddAsync(User user, CancellationToken ct)
     {
-        _db.Users.Add(user);
+        await _db.Users.AddAsync(user);
         return await _db.SaveChangesAsync(ct) > 0;
     }
 }

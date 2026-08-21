@@ -258,6 +258,42 @@ namespace Shifter.Src.Infrastructure.Persistence.Migrations
                     b.ToTable("Events");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.Goal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateOnly?>("Anchor")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Period")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Period")
+                        .IsUnique()
+                        .HasFilter("\"Anchor\" IS NULL");
+
+                    b.HasIndex("UserId", "Period", "Anchor")
+                        .IsUnique()
+                        .HasFilter("\"Anchor\" IS NOT NULL");
+
+                    b.ToTable("Goals");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.Location", b =>
                 {
                     b.Property<int>("Id")
@@ -635,6 +671,17 @@ namespace Shifter.Src.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.Event", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.Goal", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.User", "User")
                         .WithMany()

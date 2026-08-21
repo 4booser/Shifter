@@ -407,6 +407,9 @@ namespace Shifter.Src.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Archived")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Colour")
+                        .HasColumnType("text");
+
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time without time zone");
 

@@ -49,6 +49,56 @@ namespace Shifter.Src.Infrastructure.Persistence.Migrations
                     b.ToTable("Break");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.CoverOffer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ClaimantUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("DayShiftId")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("OwnerUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ShiftName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DayShiftId", "ClaimantUserId")
+                        .IsUnique()
+                        .HasFilter("\"DayShiftId\" IS NOT NULL");
+
+                    b.HasIndex("TeamId", "Date");
+
+                    b.ToTable("CoverOffers");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.Day", b =>
                 {
                     b.Property<int>("Id")
@@ -508,6 +558,17 @@ namespace Shifter.Src.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ShiftId");
 
                     b.Navigation("Shift");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.CoverOffer", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Team");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.Day", b =>

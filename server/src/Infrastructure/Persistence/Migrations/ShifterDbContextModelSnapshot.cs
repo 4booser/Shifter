@@ -305,6 +305,15 @@ namespace Shifter.Src.Infrastructure.Persistence.Migrations
                     b.Property<int>("PayPeriod")
                         .HasColumnType("integer");
 
+                    b.Property<DateOnly>("SalesPayAnchor")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SalesPayDay")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SalesPayPeriod")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("TaxPercent")
                         .HasColumnType("numeric");
 
@@ -352,6 +361,10 @@ namespace Shifter.Src.Infrastructure.Persistence.Migrations
 
                     b.Property<DateOnly>("ReceivedOn")
                         .HasColumnType("date");
+
+                    b.Property<string>("Stream")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer");

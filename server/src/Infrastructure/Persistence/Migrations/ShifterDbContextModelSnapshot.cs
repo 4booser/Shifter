@@ -201,6 +201,9 @@ namespace Shifter.Src.Infrastructure.Persistence.Migrations
                     b.Property<TimeOnly>("StartTime")
                         .HasColumnType("time without time zone");
 
+                    b.Property<bool?>("TeamVisible")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("Worked")
                         .HasColumnType("boolean");
 
@@ -531,12 +534,22 @@ namespace Shifter.Src.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Colour")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<DateTime>("JoinedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("PrivateByDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ShareEarnings")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("TeamId")
                         .HasColumnType("integer");

@@ -691,6 +691,12 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("SignatureHeader")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SignatureSecret")
+                        .HasColumnType("text");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasColumnType("text");

@@ -438,6 +438,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("DigestSentOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("Endpoint")
                         .IsRequired()
                         .HasColumnType("text");
@@ -450,6 +453,12 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("NotifyDigest")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NotifyPayday")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("NotifyTomorrow")
                         .HasColumnType("boolean");
 
@@ -459,6 +468,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("P256dh")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateOnly?>("PaydaySentOn")
+                        .HasColumnType("date");
 
                     b.Property<string>("TimeZone")
                         .IsRequired()

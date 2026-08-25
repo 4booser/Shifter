@@ -177,6 +177,12 @@ namespace Shifter.Migrations.ShifterDb
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<TimeOnly?>("ActualEnd")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<TimeOnly?>("ActualStart")
+                        .HasColumnType("time without time zone");
+
                     b.Property<int>("BreakMinutes")
                         .HasColumnType("integer");
 

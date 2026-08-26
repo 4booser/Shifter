@@ -136,6 +136,52 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("Days");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.DayAudit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Earned")
+                        .HasColumnType("numeric");
+
+                    b.Property<double>("Hours")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("SalesUnits")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ShiftCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Tips")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WorkedCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Date");
+
+                    b.ToTable("DayAudits");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.DaySale", b =>
                 {
                     b.Property<int>("Id")

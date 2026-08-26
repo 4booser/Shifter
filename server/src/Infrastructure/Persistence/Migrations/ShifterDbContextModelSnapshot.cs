@@ -343,6 +343,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("Details")
                         .HasColumnType("text");
 
+                    b.Property<int>("Employment")
+                        .HasColumnType("integer");
+
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time without time zone");
 
@@ -357,6 +360,13 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.Property<string>("PayPeriod")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PhotosJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Schedule")
                         .HasColumnType("text");
 
                     b.Property<int>("Slots")

@@ -319,6 +319,113 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("Events");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.GigListing", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Category")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Details")
+                        .HasColumnType("text");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int?>("OwnerId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OwnerUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("PayAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("PayPeriod")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Slots")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Venue")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.HasIndex("Status", "Date");
+
+                    b.ToTable("GigListings");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.GigResponse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ListingId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Message")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Telegram")
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ListingId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("GigResponses");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.Goal", b =>
                 {
                     b.Property<int>("Id")
@@ -810,7 +917,19 @@ namespace Shifter.Migrations.ShifterDb
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AvatarData")
+                        .HasColumnType("text");
+
+                    b.Property<string>("AvatarKind")
+                        .HasColumnType("text");
+
                     b.Property<string>("BackupCodeHashes")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContactPhone")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ContactTelegram")
                         .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedAt")
@@ -1041,6 +1160,34 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.GigListing", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId");
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.GigResponse", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.GigListing", "Listing")
+                        .WithMany("Responses")
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Listing");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.Goal", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.User", "User")
@@ -1183,6 +1330,11 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("Sales");
 
                     b.Navigation("Shifts");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.GigListing", b =>
+                {
+                    b.Navigation("Responses");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.Shift", b =>

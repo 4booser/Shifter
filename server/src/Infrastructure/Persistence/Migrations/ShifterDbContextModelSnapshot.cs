@@ -294,6 +294,12 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("Note")
                         .HasColumnType("text");
 
+                    b.Property<DateOnly?>("RepeatUntil")
+                        .HasColumnType("date");
+
+                    b.Property<string>("RepeatWeekdays")
+                        .HasColumnType("text");
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
 

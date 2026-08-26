@@ -756,6 +756,9 @@ namespace Shifter.Migrations.ShifterDb
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("BackupCodeHashes")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -786,6 +789,12 @@ namespace Shifter.Migrations.ShifterDb
                         .HasColumnType("numeric");
 
                     b.Property<string>("PasswordHash")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("TotpEnabledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TotpSecret")
                         .HasColumnType("text");
 
                     b.HasKey("Id");

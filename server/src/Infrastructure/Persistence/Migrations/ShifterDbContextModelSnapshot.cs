@@ -333,6 +333,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<DateOnly?>("Anchor")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("CelebratedOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("Note")
                         .HasColumnType("text");
 

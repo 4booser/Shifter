@@ -380,6 +380,12 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<decimal>("HolidayPercent")
                         .HasColumnType("numeric");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision");
+
                     b.Property<decimal>("MealDeduction")
                         .HasColumnType("numeric");
 

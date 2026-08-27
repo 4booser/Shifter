@@ -22,6 +22,39 @@ namespace Shifter.Migrations.ShifterDb
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Shifter.Domain.Entities.Availability", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeamId", "Date");
+
+                    b.HasIndex("TeamId", "UserId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("Availabilities");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.Break", b =>
                 {
                     b.Property<int>("Id")
@@ -1379,6 +1412,17 @@ namespace Shifter.Migrations.ShifterDb
                     b.HasIndex("UserId");
 
                     b.ToTable("WebhookEndpoints");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.Availability", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Team");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.Break", b =>

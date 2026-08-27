@@ -182,6 +182,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<decimal>("EarnedAtWriting")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("Headline")
                         .IsRequired()
                         .HasColumnType("text");

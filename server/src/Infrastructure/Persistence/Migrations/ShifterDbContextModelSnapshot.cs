@@ -966,6 +966,78 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("Shifts");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.ShiftSwap", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("ProposerDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("ProposerDayShiftId")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly>("ProposerEnd")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("ProposerShiftName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<TimeOnly>("ProposerStart")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("ProposerUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("TargetDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("TargetDayShiftId")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly>("TargetEnd")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("TargetShiftName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<TimeOnly>("TargetStart")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("TargetUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProposerUserId");
+
+                    b.HasIndex("TargetUserId");
+
+                    b.HasIndex("TeamId", "Status");
+
+                    b.ToTable("ShiftSwaps");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.Team", b =>
                 {
                     b.Property<int>("Id")
@@ -1483,6 +1555,17 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("Location");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.ShiftSwap", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Team");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.TeamMember", b =>

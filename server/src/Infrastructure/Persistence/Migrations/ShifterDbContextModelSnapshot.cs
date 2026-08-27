@@ -1233,6 +1233,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("GoogleSubject")
                         .HasColumnType("text");
 
+                    b.Property<int?>("InvitedByUserId")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -1252,6 +1255,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text");
 
+                    b.Property<string>("ReferralCode")
+                        .HasColumnType("text");
+
                     b.Property<DateTime?>("TotpEnabledAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1267,6 +1273,9 @@ namespace Shifter.Migrations.ShifterDb
                         .HasFilter("\"GoogleSubject\" IS NOT NULL");
 
                     b.HasIndex("Login")
+                        .IsUnique();
+
+                    b.HasIndex("ReferralCode")
                         .IsUnique();
 
                     b.ToTable("Users");

@@ -1146,6 +1146,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<DateOnly?>("DigestSentOn")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("DocumentsSentOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("Endpoint")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1159,6 +1162,9 @@ namespace Shifter.Migrations.ShifterDb
                         .HasColumnType("text");
 
                     b.Property<bool>("NotifyDigest")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NotifyDocuments")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("NotifyOvertime")
@@ -1666,6 +1672,41 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("WebhookEndpoints");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.WorkDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("ExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ExpiresOn");
+
+                    b.ToTable("Documents");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.WorkExpense", b =>
                 {
                     b.Property<int>("Id")
@@ -2120,6 +2161,17 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired();
 
                     b.Navigation("DefaultShift");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.WorkDocument", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });

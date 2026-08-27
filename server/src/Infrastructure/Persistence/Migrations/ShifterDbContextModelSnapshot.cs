@@ -514,9 +514,6 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time without time zone");
 
-                    b.Property<int?>("OwnerId")
-                        .HasColumnType("integer");
-
                     b.Property<int>("OwnerUserId")
                         .HasColumnType("integer");
 
@@ -555,8 +552,6 @@ namespace Shifter.Migrations.ShifterDb
                         .HasColumnType("text");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("OwnerId");
 
                     b.HasIndex("OwnerUserId");
 
@@ -1683,7 +1678,9 @@ namespace Shifter.Migrations.ShifterDb
                 {
                     b.HasOne("Shifter.Domain.Entities.User", "Owner")
                         .WithMany()
-                        .HasForeignKey("OwnerId");
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Owner");
                 });

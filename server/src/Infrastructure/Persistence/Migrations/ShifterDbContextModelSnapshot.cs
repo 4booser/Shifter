@@ -436,6 +436,48 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("GigResponses");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.GigReview", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AuthorUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("ByEmployer")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Chips")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ListingId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TargetUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TargetUserId");
+
+                    b.HasIndex("ListingId", "AuthorUserId", "TargetUserId")
+                        .IsUnique();
+
+                    b.ToTable("GigReviews");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.GigSeeker", b =>
                 {
                     b.Property<int>("Id")
@@ -1252,6 +1294,17 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("Listing");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.GigReview", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.GigListing", "Listing")
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Listing");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.GigSeeker", b =>

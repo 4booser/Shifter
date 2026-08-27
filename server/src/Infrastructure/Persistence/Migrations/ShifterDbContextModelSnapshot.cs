@@ -358,6 +358,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<decimal>("PayAmount")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal?>("PayPercent")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("PayPeriod")
                         .IsRequired()
                         .HasColumnType("text");

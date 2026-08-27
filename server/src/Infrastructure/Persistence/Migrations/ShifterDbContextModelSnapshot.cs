@@ -195,6 +195,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("Note")
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("TipPool")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("Tips")
                         .HasColumnType("numeric");
 
@@ -317,6 +320,12 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<bool>("NeedsCover")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal?>("Revenue")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("RevenuePercent")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("SalaryAmount")
                         .HasColumnType("numeric");
 
@@ -331,6 +340,12 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.Property<bool?>("TeamVisible")
                         .HasColumnType("boolean");
+
+                    b.Property<decimal?>("TipPoolPercent")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("TipSource")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("Worked")
                         .HasColumnType("boolean");
@@ -1057,6 +1072,9 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("RevenuePercent")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("SalaryAmount")
                         .HasColumnType("numeric");
 
@@ -1068,6 +1086,12 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.Property<string>("Symbol")
                         .HasColumnType("text");
+
+                    b.Property<decimal?>("TipPoolPercent")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("TipSource")
+                        .HasColumnType("integer");
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer");

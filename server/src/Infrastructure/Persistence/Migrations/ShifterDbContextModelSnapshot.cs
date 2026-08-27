@@ -598,6 +598,10 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("HolidayCountry")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<decimal>("HolidayPercent")
                         .HasColumnType("numeric");
 
@@ -614,6 +618,15 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<TimeOnly>("NightFrom")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<decimal>("NightMultiplier")
+                        .HasColumnType("numeric");
+
+                    b.Property<TimeOnly>("NightTo")
+                        .HasColumnType("time without time zone");
+
                     b.Property<decimal>("OvertimeMultiplier")
                         .HasColumnType("numeric");
 
@@ -628,6 +641,9 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.Property<int>("PayPeriod")
                         .HasColumnType("integer");
+
+                    b.Property<decimal>("PublicHolidayMultiplier")
+                        .HasColumnType("numeric");
 
                     b.Property<DateOnly>("SalesPayAnchor")
                         .HasColumnType("date");

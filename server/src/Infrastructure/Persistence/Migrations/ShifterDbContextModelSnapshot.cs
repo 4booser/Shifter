@@ -839,6 +839,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<bool>("NotifyDigest")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("NotifyOvertime")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("NotifyPayday")
                         .HasColumnType("boolean");
 
@@ -847,6 +850,9 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.Property<bool>("NotifyUnclosed")
                         .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("OvertimeSentOn")
+                        .HasColumnType("date");
 
                     b.Property<string>("P256dh")
                         .IsRequired()

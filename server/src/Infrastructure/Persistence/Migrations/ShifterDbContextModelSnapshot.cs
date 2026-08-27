@@ -922,6 +922,10 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<decimal>("Amount")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<int?>("LocationId")
                         .HasColumnType("integer");
 

@@ -1647,6 +1647,42 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("WebhookEndpoints");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.WorkExpense", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("LocationId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LocationId");
+
+                    b.HasIndex("UserId", "Date");
+
+                    b.ToTable("Expenses");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.AssistantMessage", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.User", "User")
@@ -1998,6 +2034,24 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired();
 
                     b.Navigation("DefaultShift");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.WorkExpense", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Location");
 
                     b.Navigation("User");
                 });

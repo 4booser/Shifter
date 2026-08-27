@@ -224,6 +224,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<string>("DeductionReason")
+                        .HasColumnType("text");
+
                     b.Property<decimal?>("Deductions")
                         .HasColumnType("numeric");
 

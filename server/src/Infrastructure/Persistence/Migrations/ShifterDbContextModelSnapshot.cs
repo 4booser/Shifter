@@ -842,6 +842,12 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<decimal>("CommuteCost")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("CommuteMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasColumnType("text");

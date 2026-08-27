@@ -755,6 +755,12 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<bool>("Archived")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal>("AutoBreakAfterHours")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("AutoBreakMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Colour")
                         .IsRequired()
                         .HasColumnType("text");
@@ -777,6 +783,9 @@ namespace Shifter.Migrations.ShifterDb
                         .HasColumnType("double precision");
 
                     b.Property<decimal>("MealDeduction")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("MinimumHourly")
                         .HasColumnType("numeric");
 
                     b.Property<string>("Name")

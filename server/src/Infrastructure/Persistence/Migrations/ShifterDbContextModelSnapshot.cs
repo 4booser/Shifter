@@ -1944,12 +1944,21 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("LastName")
                         .HasColumnType("text");
 
+                    b.Property<string>("LetterKey")
+                        .HasColumnType("text");
+
                     b.Property<string>("Login")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<decimal?>("MonthlyGoal")
                         .HasColumnType("numeric");
+
+                    b.Property<bool>("MonthlyLetter")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("MonthlyLetterSent")
+                        .HasColumnType("text");
 
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text");

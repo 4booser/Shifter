@@ -1676,6 +1676,12 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<int>("TeamId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("Trainee")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("TrialEndsOn")
+                        .HasColumnType("date");
+
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 

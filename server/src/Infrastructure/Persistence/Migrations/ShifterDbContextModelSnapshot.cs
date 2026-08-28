@@ -1186,6 +1186,10 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<decimal>("Amount")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1201,6 +1205,12 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.Property<DateOnly>("PeriodTo")
                         .HasColumnType("date");
+
+                    b.Property<DateOnly?>("RateOn")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("RateToBase")
+                        .HasColumnType("numeric");
 
                     b.Property<DateOnly>("ReceivedOn")
                         .HasColumnType("date");

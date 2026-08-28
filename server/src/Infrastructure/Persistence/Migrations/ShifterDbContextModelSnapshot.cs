@@ -805,10 +805,12 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("UpdatedByUserId")
+                    b.Property<int?>("UpdatedByUserId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UpdatedByUserId");
 
                     b.HasIndex("TeamId", "Date")
                         .IsUnique();
@@ -1429,13 +1431,17 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<DateTime>("RaisedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("RaisedByUserId")
+                    b.Property<int?>("RaisedByUserId")
                         .HasColumnType("integer");
 
                     b.Property<int>("TeamId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClearedByUserId");
+
+                    b.HasIndex("RaisedByUserId");
 
                     b.HasIndex("TeamId", "ClearedAt");
 
@@ -2043,7 +2049,14 @@ namespace Shifter.Migrations.ShifterDb
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Shifter.Domain.Entities.User", "UpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Team");
+
+                    b.Navigation("UpdatedBy");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.LeaveRequest", b =>
@@ -2200,11 +2213,25 @@ namespace Shifter.Migrations.ShifterDb
 
             modelBuilder.Entity("Shifter.Domain.Entities.StopItem", b =>
                 {
+                    b.HasOne("Shifter.Domain.Entities.User", "ClearedBy")
+                        .WithMany()
+                        .HasForeignKey("ClearedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Shifter.Domain.Entities.User", "RaisedBy")
+                        .WithMany()
+                        .HasForeignKey("RaisedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Shifter.Domain.Entities.Team", "Team")
                         .WithMany()
                         .HasForeignKey("TeamId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ClearedBy");
+
+                    b.Navigation("RaisedBy");
 
                     b.Navigation("Team");
                 });

@@ -401,6 +401,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<bool>("Worked")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("Zone")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ShiftId");

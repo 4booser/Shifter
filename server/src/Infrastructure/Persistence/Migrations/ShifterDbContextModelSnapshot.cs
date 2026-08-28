@@ -658,6 +658,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("Message")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("OpenedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Phone")
                         .HasColumnType("text");
 
@@ -666,6 +669,12 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("VenuePhone")
+                        .HasColumnType("text");
+
+                    b.Property<string>("VenueTelegram")
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 

@@ -784,6 +784,38 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("Goals");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.Handover", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeamId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("Handovers");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.LeaveRequest", b =>
                 {
                     b.Property<int>("Id")
@@ -1370,6 +1402,44 @@ namespace Shifter.Migrations.ShifterDb
                     b.HasIndex("TeamId", "Status");
 
                     b.ToTable("ShiftSwaps");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.StopItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ClearedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ClearedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("RaisedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RaisedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeamId", "ClearedAt");
+
+                    b.ToTable("StopItems");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.Team", b =>
@@ -1965,6 +2035,17 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.Handover", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Team");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.LeaveRequest", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.User", "DecidedBy")
@@ -2107,6 +2188,17 @@ namespace Shifter.Migrations.ShifterDb
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.ShiftSwap", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.StopItem", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.Team", "Team")
                         .WithMany()

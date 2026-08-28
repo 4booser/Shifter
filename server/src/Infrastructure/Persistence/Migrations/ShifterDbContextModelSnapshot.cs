@@ -479,6 +479,9 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<decimal>("Cost")
+                        .HasColumnType("numeric");
+
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date");
 
@@ -510,14 +513,66 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("Symbol")
                         .HasColumnType("text");
 
+                    b.Property<int?>("TemplateId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TemplateId");
+
                     b.HasIndex("UserId", "StartDate", "EndDate");
 
                     b.ToTable("Events");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.EventTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Colour")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("Cost")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<TimeOnly?>("EndTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("Symbol")
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("EventTemplates");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.ExchangeRate", b =>
@@ -2049,6 +2104,24 @@ namespace Shifter.Migrations.ShifterDb
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.Event", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.EventTemplate", "Template")
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Template");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.EventTemplate", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.User", "User")
                         .WithMany()

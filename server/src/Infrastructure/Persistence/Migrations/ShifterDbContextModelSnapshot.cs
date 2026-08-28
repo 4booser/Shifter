@@ -1444,6 +1444,32 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("Sales");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.ScreenOpen", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Screen")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Day", "Screen")
+                        .IsUnique();
+
+                    b.ToTable("ScreenOpens");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.Shift", b =>
                 {
                     b.Property<int>("Id")

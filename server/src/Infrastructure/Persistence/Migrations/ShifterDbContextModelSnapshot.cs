@@ -195,6 +195,10 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Mood")
                         .HasColumnType("text");
 

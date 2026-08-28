@@ -414,6 +414,43 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("DayShifts");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.DayWeather", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("LocationId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Precipitation")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TempMax")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TempMin")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("WindMax")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LocationId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("DayWeather");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.DeviceToken", b =>
                 {
                     b.Property<int>("Id")
@@ -2212,6 +2249,17 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("Day");
 
                     b.Navigation("Shift");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.DayWeather", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Location");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.DeviceToken", b =>

@@ -1617,6 +1617,15 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("BackupCodeHashes")
                         .HasColumnType("text");
 
+                    b.Property<bool>("CardShowsMoney")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CardShowsPlaces")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("CardSlug")
+                        .HasColumnType("text");
+
                     b.Property<string>("ContactPhone")
                         .HasColumnType("text");
 

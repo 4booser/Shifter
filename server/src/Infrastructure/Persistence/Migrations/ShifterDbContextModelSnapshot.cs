@@ -604,6 +604,63 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("ExchangeRates");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.ExpenseRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DayOfMonth")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("LocationId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SkippedDays")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Weekday")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LocationId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ExpenseRules");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.GigListing", b =>
                 {
                     b.Property<int>("Id")
@@ -1946,12 +2003,17 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("Note")
                         .HasColumnType("text");
 
+                    b.Property<int?>("RuleId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
                     b.HasIndex("LocationId");
+
+                    b.HasIndex("RuleId");
 
                     b.HasIndex("UserId", "Date");
 
@@ -2131,6 +2193,23 @@ namespace Shifter.Migrations.ShifterDb
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.ExpenseRule", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId");
+
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Location");
 
                     b.Navigation("User");
                 });
@@ -2477,6 +2556,11 @@ namespace Shifter.Migrations.ShifterDb
                         .HasForeignKey("LocationId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Shifter.Domain.Entities.ExpenseRule", "Rule")
+                        .WithMany()
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Shifter.Domain.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -2484,6 +2568,8 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired();
 
                     b.Navigation("Location");
+
+                    b.Navigation("Rule");
 
                     b.Navigation("User");
                 });

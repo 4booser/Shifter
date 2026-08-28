@@ -1687,6 +1687,51 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("StopItems");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.TaxProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("AnnualLimit")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Basis")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("FixedMonthly")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("Percent")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("SocialMonthly")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Year")
+                        .IsUnique();
+
+                    b.ToTable("TaxProfiles");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.Team", b =>
                 {
                     b.Property<int>("Id")
@@ -2584,6 +2629,17 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("RaisedBy");
 
                     b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.TaxProfile", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.TeamMember", b =>

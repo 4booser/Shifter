@@ -365,6 +365,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time without time zone");
 
+                    b.Property<int?>("Guests")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("NeedsCover")
                         .HasColumnType("boolean");
 

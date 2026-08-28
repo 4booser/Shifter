@@ -422,13 +422,33 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<DateTime>("LastSeenAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("NotifyAt")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("NotifyPayday")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NotifyTomorrow")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("PaydaySentOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TimeZone")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateOnly?>("TomorrowSentOn")
+                        .HasColumnType("date");
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer");

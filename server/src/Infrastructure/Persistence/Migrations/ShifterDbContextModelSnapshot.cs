@@ -533,6 +533,9 @@ namespace Shifter.Migrations.ShifterDb
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AlertedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Category")
                         .HasColumnType("integer");
 
@@ -591,6 +594,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool>("Urgent")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Venue")
                         .IsRequired()

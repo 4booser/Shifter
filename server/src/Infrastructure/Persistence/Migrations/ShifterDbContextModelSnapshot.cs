@@ -1821,6 +1821,15 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<double>("RestHours")
                         .HasColumnType("double precision");
 
+                    b.Property<DateOnly?>("TipSaveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("TipSaveGoal")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TipSavePercent")
+                        .HasColumnType("numeric");
+
                     b.Property<DateTime?>("TotpEnabledAt")
                         .HasColumnType("timestamp with time zone");
 

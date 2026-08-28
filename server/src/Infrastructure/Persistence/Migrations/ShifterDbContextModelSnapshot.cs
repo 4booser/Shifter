@@ -804,6 +804,15 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<DateTime?>("AcceptedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("ContactSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ContactSeenCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ContactSeenLastAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 

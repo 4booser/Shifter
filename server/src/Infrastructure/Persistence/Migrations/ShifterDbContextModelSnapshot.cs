@@ -1761,6 +1761,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("ReferralCode")
                         .HasColumnType("text");
 
+                    b.Property<double>("RestHours")
+                        .HasColumnType("double precision");
+
                     b.Property<DateTime?>("TotpEnabledAt")
                         .HasColumnType("timestamp with time zone");
 

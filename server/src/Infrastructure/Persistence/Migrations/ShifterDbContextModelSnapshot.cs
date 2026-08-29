@@ -1153,6 +1153,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<int>("PayPeriod")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PrivateNote")
+                        .HasColumnType("text");
+
                     b.Property<decimal>("PublicHolidayMultiplier")
                         .HasColumnType("numeric");
 

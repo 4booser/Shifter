@@ -1095,6 +1095,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<int>("AutoBreakMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<string>("City")
+                        .HasColumnType("text");
+
                     b.Property<string>("Colour")
                         .IsRequired()
                         .HasColumnType("text");

@@ -255,6 +255,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("UserId", "Date")

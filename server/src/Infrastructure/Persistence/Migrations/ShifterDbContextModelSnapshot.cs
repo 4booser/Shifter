@@ -990,6 +990,36 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("Goals");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.GoalCheer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("CelebratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Period")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("PeriodFrom")
+                        .HasColumnType("date");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("GoalCheers");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.Handover", b =>
                 {
                     b.Property<int>("Id")
@@ -2444,6 +2474,17 @@ namespace Shifter.Migrations.ShifterDb
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.Goal", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.GoalCheer", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.User", "User")
                         .WithMany()

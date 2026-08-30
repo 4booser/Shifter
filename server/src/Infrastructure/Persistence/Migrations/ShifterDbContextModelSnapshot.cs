@@ -482,6 +482,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<bool>("NotifyTomorrow")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("NotifyUnclosed")
+                        .HasColumnType("boolean");
+
                     b.Property<DateOnly?>("PaydaySentOn")
                         .HasColumnType("date");
 
@@ -498,6 +501,9 @@ namespace Shifter.Migrations.ShifterDb
                         .HasColumnType("text");
 
                     b.Property<DateOnly?>("TomorrowSentOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("UnclosedSentOn")
                         .HasColumnType("date");
 
                     b.Property<int>("UserId")

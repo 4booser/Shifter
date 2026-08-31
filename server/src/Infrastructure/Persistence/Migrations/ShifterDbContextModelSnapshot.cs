@@ -1585,6 +1585,9 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("PaintsDay")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal?>("RevenuePercent")
                         .HasColumnType("numeric");
 
@@ -1953,6 +1956,10 @@ namespace Shifter.Migrations.ShifterDb
                         .HasColumnType("boolean");
 
                     b.Property<string>("CardSlug")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ColourPresets")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("ContactPhone")

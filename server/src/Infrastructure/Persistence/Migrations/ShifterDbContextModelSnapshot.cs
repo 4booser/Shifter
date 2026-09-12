@@ -2263,7 +2263,8 @@ namespace Shifter.Migrations.ShifterDb
                 {
                     b.HasOne("Shifter.Domain.Entities.Shift", "Shift")
                         .WithMany("Breaks")
-                        .HasForeignKey("ShiftId");
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Shift");
                 });
@@ -2421,7 +2422,8 @@ namespace Shifter.Migrations.ShifterDb
                 {
                     b.HasOne("Shifter.Domain.Entities.Location", "Location")
                         .WithMany()
-                        .HasForeignKey("LocationId");
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("Shifter.Domain.Entities.User", "User")
                         .WithMany()
@@ -2578,7 +2580,8 @@ namespace Shifter.Migrations.ShifterDb
                 {
                     b.HasOne("Shifter.Domain.Entities.Location", "Location")
                         .WithMany()
-                        .HasForeignKey("LocationId");
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Shifter.Domain.Entities.User", "User")
                         .WithMany()
@@ -2654,7 +2657,8 @@ namespace Shifter.Migrations.ShifterDb
                 {
                     b.HasOne("Shifter.Domain.Entities.Location", "Location")
                         .WithMany()
-                        .HasForeignKey("LocationId");
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Shifter.Domain.Entities.User", "User")
                         .WithMany()

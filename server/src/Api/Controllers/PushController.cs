@@ -147,6 +147,11 @@ public class PushController : ControllerBase
     {
         if (!_options.Enabled) return NotFound();
 
+        // The address is where the server will be sending to, so it has to be
+        // one a browser's push service gave out.
+        if (request is null || !PushEndpointRules.IsAllowed(request.Endpoint))
+            throw new ValidationException("That is not a browser push address.");
+
         var userId = CurrentUserId();
         var existing = await _db.PushSubscriptions
             .FirstOrDefaultAsync(s => s.Endpoint == request.Endpoint, ct);
@@ -187,6 +192,18 @@ public class PushController : ControllerBase
         existing.NotifyAt = request.NotifyAt;
 
         await _db.SaveChangesAsync(ct);
+
+        // The newest browsers are the ones kept. A browser that re-subscribes
+        // gets a new address and leaves its old row behind, so a hard refusal
+        // at the limit would one day turn away a person's only browser. After
+        // the save rather than before it, so two subscriptions arriving at
+        // once cannot both find room.
+        await _db.PushSubscriptions
+            .Where(s => s.UserId == userId && s.Id != existing.Id)
+            .OrderByDescending(s => s.CreatedAt)
+            .ThenByDescending(s => s.Id)
+            .Skip(PushEndpointRules.MaxPerUser - 1)
+            .ExecuteDeleteAsync(ct);
 
         return NoContent();
     }

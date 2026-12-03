@@ -27,6 +27,12 @@
       "@/lib/roster-rules": [
         "../shared/roster/roster-rules"
       ],
+      "@/lib/password-rules": [
+        "../shared/auth/password-rules"
+      ],
+      "@/lib/own-path": [
+        "../shared/navigation/own-path"
+      ],
       "@/*": [
         "./src/*"
       ],

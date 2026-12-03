@@ -17,6 +17,7 @@ import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/store/session';
 import { t } from '@/lib/i18n';
+import { PASSWORD_HINT } from '@/lib/password-words';
 
 // Closes the auth popup on web once Google sends the browser back; a no-op on the phones.
 WebBrowser.maybeCompleteAuthSession();
@@ -345,6 +346,8 @@ export default function LoginScreen() {
             onChangeText={setPassword}
             onSubmitEditing={() => void submit()}
           />
+          {/* Only where a password is being chosen: signing in takes whatever was once set. */}
+          {mode === 'up' && <Text style={styles.hint}>{t(PASSWORD_HINT)}</Text>}
 
           {error !== null && <Text style={styles.error}>{error}</Text>}
 
@@ -427,6 +430,7 @@ const makeStyles = (palette: Palette) =>
       color: palette.text,
       backgroundColor: palette.background,
     },
+    hint: { color: palette.textSecondary, fontSize: 13, lineHeight: 18 },
     error: { color: palette.danger, fontSize: 13.5 },
     button: {
       backgroundColor: palette.accent,

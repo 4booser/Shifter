@@ -1,0 +1,433 @@
+using System.Globalization;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+using Xunit;
+
+namespace Shifter.Api.Tests;
+
+/// <summary>What each pay period is expected to bring, asked of the running server and held against the calendar's own totals for the same days.</summary>
+[Collection("api")]
+public sealed class ReconciliationOverHttpTests(Api api)
+{
+    private static async Task<JsonElement> Read(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.True(
+            response.IsSuccessStatusCode,
+            $"{(int)response.StatusCode} {response.RequestMessage?.RequestUri}: {body}");
+
+        return JsonDocument.Parse(body).RootElement.Clone();
+    }
+
+    private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd");
+
+    private static async Task<int> PlaceAsync(
+        HttpClient client,
+        string name,
+        int payDay,
+        string payPeriod = "monthly",
+        DateOnly? payAnchor = null,
+        decimal tax = 0m,
+        decimal tipOut = 0m,
+        decimal meal = 0m)
+    {
+        var place = await Read(await client.PostAsJsonAsync("/shifter/v1/locations", new
+        {
+            name,
+            address = (string?)null,
+            colour = "#1F3A5F",
+            pay_period = payPeriod,
+            pay_day = payDay,
+            pay_anchor = payAnchor,
+            overtime_weekly_hours = 40d,
+            overtime_multiplier = 1.5m,
+            night_multiplier = 1m,
+            night_from = "22:00",
+            night_to = "06:00",
+            public_holiday_multiplier = 1m,
+            holiday_country = "",
+            tip_out_of_tips_percent = tipOut,
+            tip_out_of_sales_percent = 0m,
+            meal_deduction = meal,
+            tax_percent = tax,
+            tax_tips = false,
+            holiday_percent = 0m,
+            currency = (string?)null,
+        }));
+
+        return place.GetProperty("id").GetInt32();
+    }
+
+    private static async Task<int> ShiftAsync(
+        HttpClient client,
+        int place,
+        string period,
+        decimal amount,
+        string start = "10:00",
+        string end = "18:00")
+    {
+        var made = await Read(await client.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = period == "hour" ? "Смена" : "Оклад",
+            symbol = (string?)null,
+            location_id = place,
+            start_time = start,
+            end_time = end,
+            salary_period = period,
+            salary_amount = amount,
+            break_minutes = 0,
+            // The close job is not part of this; the days are written as worked.
+            auto_clock = false,
+        }));
+
+        return made.GetProperty("id").GetInt32();
+    }
+
+    private static Task WorkAsync(HttpClient client, int shift, DateOnly date, decimal? tips = null)
+        => WorkAsync(client, [shift], date, tips);
+
+    private static async Task WorkAsync(HttpClient client, int[] shifts, DateOnly date, decimal? tips = null)
+        => await Read(await client.PutAsJsonAsync($"/shifter/v1/days/{Iso(date)}", new
+        {
+            shifts = shifts
+                .Select(shift => new
+                {
+                    shift_id = shift,
+                    worked = true,
+                    needs_cover = false,
+                    actual_start = (string?)null,
+                    actual_end = (string?)null,
+                    break_minutes = (int?)null,
+                    revenue = (decimal?)null,
+                })
+                .ToArray(),
+            sales = Array.Empty<object>(),
+            tips,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        }));
+
+    private static async Task PaidAsync(HttpClient client, int place, string from, string to, decimal amount)
+        => await Read(await client.PostAsJsonAsync("/shifter/v1/payouts", new
+        {
+            location_id = place,
+            period_from = from,
+            period_to = to,
+            amount,
+            received_on = to,
+            note = (string?)null,
+        }));
+
+    private static IEnumerable<DateOnly> Weekdays(DateOnly from, DateOnly to)
+    {
+        for (var date = from; date <= to; date = date.AddDays(1))
+        {
+            if (date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)) yield return date;
+        }
+    }
+
+    private static async Task<JsonElement[]> ScheduleAsync(HttpClient client, string from, string to, int place)
+        => (await Read(await client.GetAsync($"/shifter/v1/payouts/schedule?from={from}&to={to}")))
+            .GetProperty("periods")
+            .EnumerateArray()
+            .Where(row => row.GetProperty("location_id").GetInt32() == place)
+            .OrderBy(row => row.GetProperty("period_from").GetString())
+            .ToArray();
+
+    private static async Task<JsonElement> RowAsync(
+        HttpClient client, string from, string to, int place, string periodFrom)
+        => (await ScheduleAsync(client, from, to, place))
+            .Single(row => row.GetProperty("period_from").GetString() == periodFrom);
+
+    /// <summary>The place's take-home on the calendar for exactly these days: the figure a period's row has to agree with.</summary>
+    private static async Task<decimal> CalendarNetAsync(HttpClient client, string from, string to, int place)
+        => (await Read(await client.GetAsync($"/shifter/v1/days?from={from}&to={to}")))
+            .GetProperty("by_location")
+            .EnumerateArray()
+            .Single(total => total.GetProperty("location_id").GetInt32() == place)
+            .GetProperty("net")
+            .GetDecimal();
+
+    private static async Task<decimal> PayslipNetAsync(HttpClient client, int place, string on)
+        => (await Read(await client.GetAsync($"/shifter/v1/payouts/check?location_id={place}&on={on}")))
+            .GetProperty("net")
+            .GetDecimal();
+
+    // ==== Periods that are calendar months: the figures the fix must leave where they are ====
+
+    [Fact]
+    public async Task A_salary_paid_by_the_calendar_month_is_expected_once_a_month()
+    {
+        var (client, _) = await api.SignInAsync("recmonth");
+        var place = await PlaceAsync(client, "Ресторан", payDay: 1, tax: 10m, meal: 50m);
+        var salary = await ShiftAsync(client, place, "month", 30_000m);
+
+        // Four days in March and two in April: one wage each month, however
+        // many days it was spread over.
+        foreach (var day in new[] { 3, 4, 5, 6 })
+            await WorkAsync(client, salary, new DateOnly(2025, 3, day));
+
+        foreach (var day in new[] { 8, 9 })
+            await WorkAsync(client, salary, new DateOnly(2025, 4, day));
+
+        var rows = await ScheduleAsync(client, "2025-03-01", "2025-04-30", place);
+
+        Assert.Equal(2, rows.Length);
+
+        // 30 000 less four meals, and a tenth of the wage withheld.
+        Assert.Equal("2025-03-01", rows[0].GetProperty("period_from").GetString());
+        Assert.Equal("2025-03-31", rows[0].GetProperty("period_to").GetString());
+        Assert.Equal(26_800m, rows[0].GetProperty("expected").GetDecimal());
+        Assert.Equal(32d, rows[0].GetProperty("hours").GetDouble());
+
+        Assert.Equal("2025-04-01", rows[1].GetProperty("period_from").GetString());
+        Assert.Equal(26_900m, rows[1].GetProperty("expected").GetDecimal());
+
+        Assert.Equal(26_800m, await CalendarNetAsync(client, "2025-03-01", "2025-03-31", place));
+        Assert.Equal(26_900m, await CalendarNetAsync(client, "2025-04-01", "2025-04-30", place));
+        Assert.Equal(26_800m, await PayslipNetAsync(client, place, "2025-03-15"));
+    }
+
+    [Fact]
+    public async Task An_hourly_month_with_overtime_inside_it_is_expected_to_the_kopeck()
+    {
+        var (client, _) = await api.SignInAsync("rechourly");
+        var place = await PlaceAsync(client, "Бар", payDay: 1, tax: 20m, tipOut: 10m, meal: 30m);
+        var shift = await ShiftAsync(client, place, "hour", 200m, "10:00", "20:00");
+
+        // Monday to Friday, ten hours a day, in a week that sits wholly inside
+        // March: fifty hours, ten of them past the threshold.
+        for (var day = 10; day <= 14; day += 1)
+            await WorkAsync(client, shift, new DateOnly(2025, 3, day), tips: day == 10 ? 500m : null);
+
+        var row = Assert.Single(await ScheduleAsync(client, "2025-03-01", "2025-03-31", place));
+
+        // 10 000 of hours and 1 000 of overtime premium; 500 of tips less the
+        // 50 handed on; five meals at 30. A fifth of the 11 000 wage withheld.
+        Assert.Equal(9_100m, row.GetProperty("expected").GetDecimal());
+        Assert.Equal(50d, row.GetProperty("hours").GetDouble());
+        Assert.Equal(9_100m, await CalendarNetAsync(client, "2025-03-01", "2025-03-31", place));
+        Assert.Equal(9_100m, await PayslipNetAsync(client, place, "2025-03-20"));
+    }
+
+    [Fact]
+    public async Task A_weekly_wage_on_a_weekly_cycle_is_expected_once_a_week()
+    {
+        var (client, _) = await api.SignInAsync("recweekly");
+
+        // Anchored on a Monday, so each pay period is one ISO week.
+        var place = await PlaceAsync(
+            client, "Кафе", payDay: 1, payPeriod: "weekly", payAnchor: new DateOnly(2025, 3, 3));
+        var wage = await ShiftAsync(client, place, "week", 7_000m);
+
+        foreach (var day in new[] { 3, 5, 7, 11, 12 })
+            await WorkAsync(client, wage, new DateOnly(2025, 3, day));
+
+        var rows = await ScheduleAsync(client, "2025-03-03", "2025-03-16", place);
+
+        Assert.Equal(2, rows.Length);
+        Assert.Equal("2025-03-03", rows[0].GetProperty("period_from").GetString());
+        Assert.Equal("2025-03-09", rows[0].GetProperty("period_to").GetString());
+        Assert.Equal(7_000m, Math.Round(rows[0].GetProperty("expected").GetDecimal(), 2));
+        Assert.Equal(7_000m, rows[1].GetProperty("expected").GetDecimal());
+
+        Assert.Equal(
+            rows[0].GetProperty("expected").GetDecimal(),
+            await CalendarNetAsync(client, "2025-03-03", "2025-03-09", place));
+    }
+
+    // ==== Periods that are not calendar months ====
+
+    [Fact]
+    public async Task A_monthly_salary_is_expected_once_a_month_whatever_day_the_place_pays_on()
+    {
+        var (client, _) = await api.SignInAsync("recsalary");
+        var place = await PlaceAsync(client, "Ресторан", payDay: 10);
+        var salary = await ShiftAsync(client, place, "month", 30_000m);
+
+        // Every weekday of October and November: two months, two wages.
+        foreach (var date in Weekdays(new DateOnly(2025, 10, 1), new DateOnly(2025, 11, 30)))
+            await WorkAsync(client, salary, date);
+
+        var rows = await ScheduleAsync(client, "2025-09-15", "2025-12-31", place);
+
+        Assert.Equal(
+            new[] { "2025-09-10", "2025-10-10", "2025-11-10" },
+            rows.Select(row => row.GetProperty("period_from").GetString()).ToArray());
+
+        Assert.Equal(60_000m, Math.Round(rows.Sum(row => row.GetProperty("expected").GetDecimal()), 2));
+
+        // Each period is worth what the calendar says the same days were worth.
+        foreach (var row in rows)
+        {
+            Assert.Equal(
+                await CalendarNetAsync(
+                    client,
+                    row.GetProperty("period_from").GetString()!,
+                    row.GetProperty("period_to").GetString()!,
+                    place),
+                row.GetProperty("expected").GetDecimal());
+        }
+
+        // The period from the tenth of October: sixteen of October's twenty
+        // three working days and five of November's twenty.
+        Assert.Equal(28_369.57m, Math.Round(rows[1].GetProperty("expected").GetDecimal(), 2));
+
+        // And the payslip check for a date inside that period reads the same.
+        Assert.Equal(28_369.57m, await PayslipNetAsync(client, place, "2025-10-20"));
+    }
+
+    [Fact]
+    public async Task Overtime_in_a_week_that_straddles_two_periods_is_expected_in_both()
+    {
+        var (client, _) = await api.SignInAsync("recovertime");
+        var place = await PlaceAsync(client, "Киев", payDay: 10);
+        var shift = await ShiftAsync(client, place, "hour", 100m, "08:00", "22:00");
+
+        // Monday the 7th to Thursday the 10th of April, fourteen hours a day.
+        // The week passes forty hours on the Wednesday; the Thursday opens the
+        // next pay period and every hour of it is overtime.
+        for (var day = 7; day <= 10; day += 1)
+            await WorkAsync(client, shift, new DateOnly(2025, 4, day));
+
+        var rows = await ScheduleAsync(client, "2025-03-10", "2025-05-09", place);
+
+        Assert.Equal(2, rows.Length);
+
+        // 42 hours and the two past the line; then 14 hours, all past it.
+        Assert.Equal(4_300m, rows[0].GetProperty("expected").GetDecimal());
+        Assert.Equal(2_100m, rows[1].GetProperty("expected").GetDecimal());
+
+        Assert.Equal(
+            await CalendarNetAsync(client, "2025-04-10", "2025-05-09", place),
+            rows[1].GetProperty("expected").GetDecimal());
+
+        Assert.Equal(2_100m, await PayslipNetAsync(client, place, "2025-04-15"));
+    }
+
+    [Fact]
+    public async Task A_period_reads_the_same_however_narrow_the_range_that_asked_for_it()
+    {
+        var (client, _) = await api.SignInAsync("recrange");
+
+        // Paid on the 28th: the period that ends on the 27th of November began
+        // in October, and October's wage is shared with days at its very start.
+        var late = await PlaceAsync(client, "Поздний", payDay: 28);
+        var lateSalary = await ShiftAsync(client, late, "month", 30_000m);
+
+        foreach (var date in new[] { "2025-10-01", "2025-10-02", "2025-10-03", "2025-10-29", "2025-10-30", "2025-11-03", "2025-11-27", "2025-11-28" })
+            await WorkAsync(client, lateSalary, DateOnly.Parse(date));
+
+        await PaidAsync(client, late, "2025-10-28", "2025-11-27", 32_000m);
+
+        // Asked for by its last day alone, and as part of a wide range.
+        var narrow = await RowAsync(client, "2025-11-27", "2025-11-27", late, "2025-10-28");
+        var wide = await RowAsync(client, "2025-09-01", "2025-12-31", late, "2025-10-28");
+
+        // Two of October's five days and two of November's three, and the
+        // payment that covered exactly that.
+        Assert.Equal(32_000m, wide.GetProperty("expected").GetDecimal());
+        Assert.Equal("paid", wide.GetProperty("status").GetString());
+        Assert.Equal(wide.GetRawText(), narrow.GetRawText());
+        Assert.Equal(32_000m, await CalendarNetAsync(client, "2025-10-28", "2025-11-27", late));
+
+        // Paid on the 2nd: the period that opens on the 2nd of November runs
+        // into December, whose wage is shared with days at its very end.
+        var early = await PlaceAsync(client, "Ранний", payDay: 2);
+        var earlySalary = await ShiftAsync(client, early, "month", 30_000m);
+
+        foreach (var date in new[] { "2025-11-03", "2025-11-04", "2025-12-01", "2025-12-20", "2025-12-22" })
+            await WorkAsync(client, earlySalary, DateOnly.Parse(date));
+
+        await PaidAsync(client, early, "2025-11-02", "2025-12-01", 40_000m);
+
+        // Asked for by its first day alone, and as part of a wide range.
+        var opening = await RowAsync(client, "2025-11-02", "2025-11-02", early, "2025-11-02");
+        var whole = await RowAsync(client, "2025-09-01", "2026-01-31", early, "2025-11-02");
+
+        // All of November's two days and one of December's three.
+        Assert.Equal(40_000m, whole.GetProperty("expected").GetDecimal());
+        Assert.Equal("paid", whole.GetProperty("status").GetString());
+        Assert.Equal(whole.GetRawText(), opening.GetRawText());
+        Assert.Equal(40_000m, await CalendarNetAsync(client, "2025-11-02", "2025-12-01", early));
+    }
+
+    // ==== The same reckoning behind the board's three months ====
+
+    private const string Pixel = "data:image/jpeg;base64,/9j/wAARCAFAAUADASIAAhEBAxEB/9k=";
+
+    private static (int Year, int Week) WeekOf(DateOnly date)
+    {
+        var moment = date.ToDateTime(TimeOnly.MinValue);
+
+        return (ISOWeek.GetYear(moment), ISOWeek.GetWeekOfYear(moment));
+    }
+
+    [Fact]
+    public async Task What_a_readers_hour_is_worth_does_not_depend_on_where_the_three_months_open()
+    {
+        var (reader, _) = await api.SignInAsync("worthreader");
+        var (venue, _) = await api.SignInAsync("worthvenue");
+
+        var place = await PlaceAsync(reader, "Ресторан", payDay: 1);
+        var monthly = await ShiftAsync(reader, place, "month", 30_000m, "08:00", "13:00");
+        var weekly = await ShiftAsync(reader, place, "week", 7_000m, "14:00", "19:00");
+
+        // The board weighs a listing against the reader's last three months,
+        // counted back from today as the server's clock has it. Ten days are
+        // worked either side of the day that window opens; the day itself is
+        // left alone, so a run that crosses midnight still means the same.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var opens = today.AddMonths(-3);
+
+        var before = Enumerable.Range(1, 10).Select(step => opens.AddDays(-step)).ToArray();
+        var inside = Enumerable.Range(1, 10).Select(step => opens.AddDays(step)).ToArray();
+        var all = before.Concat(inside).ToArray();
+
+        foreach (var date in all)
+            await WorkAsync(reader, [monthly, weekly], date);
+
+        var listing = (await Read(await venue.PostAsJsonAsync("/shifter/v1/gigs", new
+        {
+            venue = "Бар",
+            category = "bartender",
+            employment = "freelance",
+            photos = new[] { Pixel, Pixel, Pixel },
+            schedule = (string?)null,
+            title = "Бармен",
+            details = (string?)null,
+            date = Iso(today.AddDays(7)),
+            start = "18:00",
+            end = "23:00",
+            pay_amount = 200m,
+            pay_period = "hour",
+            pay_percent = (decimal?)null,
+            city = "Одеса",
+            slots = 1,
+            urgent = false,
+        }))).GetProperty("id").GetInt32();
+
+        var board = await Read(await reader.GetAsync(
+            $"/shifter/v1/gigs?from={Iso(today)}&to={Iso(today.AddDays(30))}"));
+
+        // The board is everybody's, and other suites post to it as well.
+        var worth = board.EnumerateArray()
+            .Single(row => row.GetProperty("id").GetInt32() == listing)
+            .GetProperty("worth");
+
+        // A day inside the window is worth its share of the month's wage and
+        // of the week's, shared with every day worked in that month and that
+        // week — the ones before the window opened as much as the ones after.
+        var earned = inside.Sum(date =>
+            (30_000m / all.Count(other => other.Year == date.Year && other.Month == date.Month))
+            + (7_000m / all.Count(other => WeekOf(other) == WeekOf(date))));
+
+        Assert.Equal(
+            Math.Round(earned / (10m * inside.Length), 2),
+            worth.GetProperty("your_per_hour").GetDecimal());
+    }
+}

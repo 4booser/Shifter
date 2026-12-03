@@ -144,9 +144,10 @@ function Schedule() {
   const you = rota?.members.find((member) => member.is_you) ?? null;
 
   // member:date → the gig-board outing chip; the rota is exactly where a
-  // colleague's busy Saturday matters.
+  // colleague's busy Saturday matters. The hours and nothing else: whether it
+  // is one night or a seat somewhere for good is theirs to tell.
   const outings = useMemo(() => {
-    const map = new Map<string, { employment: string; start: string; end: string }>();
+    const map = new Map<string, { start: string; end: string }>();
 
     for (const outing of rota?.gig_outings ?? []) map.set(`${outing.member_id}:${outing.date}`, outing);
 
@@ -263,6 +264,10 @@ function Schedule() {
       refresh();
     } catch (caught) {
       setError(apiErrorMessage(caught));
+      // A refusal mostly means the page is behind: the shift was handed to
+      // somebody else, worked, or taken off the calendar since the rota was
+      // read. Reading it again takes away the button that can only be refused.
+      refresh();
     } finally {
       setBusy(false);
     }
@@ -616,9 +621,9 @@ function Schedule() {
                       {outings.has(`${member.member_id}:${cell.key}`) && (
                         <span
                           className="text-[0.7rem]"
-                          title={`${outings.get(`${member.member_id}:${cell.key}`)!.employment === 'permanent' ? t('Starts a permanent job') : t('Out on a gig')} · ${outings.get(`${member.member_id}:${cell.key}`)!.start}–${outings.get(`${member.member_id}:${cell.key}`)!.end}`}
+                          title={`${t('Out on a gig')} · ${outings.get(`${member.member_id}:${cell.key}`)!.start}–${outings.get(`${member.member_id}:${cell.key}`)!.end}`}
                         >
-                          {outings.get(`${member.member_id}:${cell.key}`)!.employment === 'permanent' ? '🏢' : '✨'}
+                          ✨
                         </span>
                       )}
                       {cell.entries.map((entry) => (

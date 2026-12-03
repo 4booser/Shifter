@@ -186,6 +186,26 @@ public class CoverHandlerTests
     }
 
     [Fact]
+    public async Task AShiftWorkedSinceItWasOfferedAroundStaysWhereItIs()
+    {
+        await Offer();
+
+        // The owner turned up after all and the evening is written down.
+        _teams.Shifts.Clear();
+        _teams.Shifts.Add(new CoverShift(
+            ShiftId, Owner, DateOnly.Parse("2026-03-10"), "Evening",
+            new TimeOnly(17, 0), new TimeOnly(23, 0), NeedsCover: false, Worked: true));
+
+        ConflictException refused = await Assert.ThrowsAsync<ConflictException>(() => Accept(Owner));
+
+        Assert.Equal("cover.gone", refused.Code);
+        Assert.Empty(_teams.DeletedShifts);
+
+        // And the offer is not marked as taken: nothing changed hands.
+        Assert.False(Assert.Single(_teams.Offers).Accepted);
+    }
+
+    [Fact]
     public async Task AcceptingOneOfferDropsTheOthersOnThatShift()
     {
         _teams.Teams[0].Members!.Add(

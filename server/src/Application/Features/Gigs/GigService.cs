@@ -1001,22 +1001,36 @@ public sealed class GigService
     private async Task<LocationTotalDto[]> MyHoursAsync(int userId, CancellationToken ct)
     {
         DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        DateOnly from = today.AddMonths(-3);
 
-        Day[] days = await _db.Days
+        // Read wider than the three months that are counted. A monthly wage
+        // is shared between every day worked in its month and overtime is
+        // reckoned over whole weeks, so the days just outside the window
+        // decide what the first days inside it were worth: without them a
+        // window opening on the 20th handed that month's whole wage to its
+        // last ten days. The margin is the calendar's own.
+        DateOnly aroundFrom = from.AddDays(-35);
+        DateOnly aroundTo = today.AddDays(35);
+
+        Day[] around = await _db.Days
             .AsNoTracking()
             .Include(day => day.Shifts!).ThenInclude(entry => entry.Shift)
             .Include(day => day.Sales!).ThenInclude(sale => sale.Sales)
             .Where(day => day.UserId == userId
-                && day.Date >= today.AddMonths(-3)
-                && day.Date <= today)
+                && day.Date >= aroundFrom
+                && day.Date <= aroundTo)
             .ToArrayAsync(ct);
+
+        Day[] days = around
+            .Where(day => day.Date >= from && day.Date <= today)
+            .ToArray();
 
         Location[] places = await _db.Locations
             .AsNoTracking()
             .Where(place => place.UserId == userId)
             .ToArrayAsync(ct);
 
-        return DayHandler.ByLocation(days, places.ToDictionary(place => place.Id));
+        return DayHandler.ByLocation(days, places.ToDictionary(place => place.Id), around);
     }
 
     private static GigDto ToDto(

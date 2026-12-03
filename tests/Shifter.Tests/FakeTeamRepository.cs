@@ -54,20 +54,24 @@ public sealed class FakeTeamRepository : ITeamRepository
         return Task.CompletedTask;
     }
 
-    public Task AcceptOfferAsync(CoverOffer accepted, CancellationToken ct)
+    public Task<bool> AcceptOfferAsync(CoverOffer accepted, CancellationToken ct)
     {
-        int? dayShiftId = accepted.DayShiftId;
+        if (accepted.Accepted || accepted.DayShiftId is not int id) return Task.FromResult(false);
+
+        // The repository's own rule: only a shift that is still on the
+        // calendar and still unworked changes hands.
+        bool standing = !DeletedShifts.Contains(id)
+            && Shifts.Any(shift => shift.DayShiftId == id && !shift.Worked);
+
+        if (!standing) return Task.FromResult(false);
 
         accepted.AcceptedAt = DateTime.UtcNow;
         accepted.DayShiftId = null;
 
-        if (dayShiftId is int id)
-        {
-            Offers.RemoveAll(offer => offer.DayShiftId == id && offer.Id != accepted.Id);
-            DeletedShifts.Add(id);
-        }
+        Offers.RemoveAll(offer => offer.DayShiftId == id && offer.Id != accepted.Id);
+        DeletedShifts.Add(id);
 
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
     // ==== Not exercised by these tests ====
@@ -111,6 +115,9 @@ public sealed class FakeTeamRepository : ITeamRepository
     /// <summary>Who the last rota query was told hides by default.</summary>
     public int[] LastPrivateUserIds { get; private set; } = [];
 
+    /// <summary>What the rota query answers with, whoever asks.</summary>
+    public List<RotaRow> RotaRows { get; } = [];
+
     public Task<RotaRow[]> GetRotaAsync(
         int[] userIds,
         int callerUserId,
@@ -127,7 +134,10 @@ public sealed class FakeTeamRepository : ITeamRepository
         LastSharingUserIds = sharingUserIds;
         LastPrivateUserIds = privateByDefaultUserIds;
 
-        return Task.FromResult(Array.Empty<RotaRow>());
+        // Whatever a test put here comes back as it is, hidden rows and all:
+        // this is the query that got the filter wrong, which is what the
+        // handler's own look at each row is there for.
+        return Task.FromResult(RotaRows.ToArray());
     }
 
     public Task<DayShift?> GetOwnShiftAsync(int dayShiftId, int userId, CancellationToken ct)

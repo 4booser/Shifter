@@ -101,10 +101,10 @@ export interface RotaDay {
   earned: number | null;
 }
 
+/** A crew member busy elsewhere that day. The hours only: what kind of work it is stays with them. */
 export interface RotaGig {
   member_id: number;
   date: string;
-  employment: 'freelance' | 'permanent';
   start: string;
   end: string;
 }

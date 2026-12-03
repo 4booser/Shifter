@@ -184,6 +184,17 @@ public class RotaPrivacyTests
             Fields(typeof(RotaDayDto)));
     }
 
+    /// <summary>Somebody busy elsewhere: when, and nothing about what the work is.</summary>
+    [Fact]
+    public void AnOutingIsHoursAndNotWhatKindOfWorkItIs()
+    {
+        // Whether it is one night or a seat somewhere for good used to travel
+        // with it, and a rota saying "starts a permanent job" beside a name is
+        // the manager learning somebody is leaving before they have said so.
+        Assert.Equal(["date", "end", "member_id", "start"], Fields(typeof(RotaGigDto)));
+        Assert.Equal(["Date", "End", "Start", "UserId"], Fields(typeof(GigOuting)));
+    }
+
     /// <summary>The row the database hands back.</summary>
     [Fact]
     public void TheDatabaseRowCarriesNoRate()
@@ -220,5 +231,42 @@ public class RotaPrivacyTests
         // is why it is a third state rather than a yes or a no.
         Assert.True(RotaVisibility.Allows(null, ownerPrivateByDefault: false));
         Assert.False(RotaVisibility.Allows(null, ownerPrivateByDefault: true));
+    }
+
+    // ==== Work taken elsewhere ====
+
+    private static readonly DateTime Then = new(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void AnOutingThePersonAgreedToIsShownToACrewTheyShowTheirShiftsTo()
+    {
+        Assert.True(RotaVisibility.AllowsOuting(
+            ownerPrivateByDefault: false, acceptedAt: Then, openedAt: Then));
+    }
+
+    [Fact]
+    public void SomebodyWhoKeepsTheirShiftsFromTheCrewKeepsTheirOutingsToo()
+    {
+        // An outing has no switch of its own, so the member's default is the
+        // whole answer — and work somewhere else is what that default is for.
+        Assert.False(RotaVisibility.AllowsOuting(
+            ownerPrivateByDefault: true, acceptedAt: Then, openedAt: Then));
+    }
+
+    [Fact]
+    public void AVenuesYesAloneIsNotAnOuting()
+    {
+        // Accepted by the venue, never opened by the person: they only asked.
+        Assert.False(RotaVisibility.AllowsOuting(
+            ownerPrivateByDefault: false, acceptedAt: Then, openedAt: null));
+    }
+
+    [Fact]
+    public void AReplyNobodyHasPickedIsNotAnOuting()
+    {
+        Assert.False(RotaVisibility.AllowsOuting(
+            ownerPrivateByDefault: false, acceptedAt: null, openedAt: Then));
+        Assert.False(RotaVisibility.AllowsOuting(
+            ownerPrivateByDefault: false, acceptedAt: null, openedAt: null));
     }
 }

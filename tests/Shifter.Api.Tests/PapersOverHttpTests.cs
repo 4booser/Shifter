@@ -116,6 +116,111 @@ public sealed class PapersOverHttpTests(Api api)
             "Місяць;Днів;Годин;Нараховано;З них чайові;Надійшло", ua.TrimStart('﻿'));
     }
 
+    /// <summary>One monthly wage and the September days it was worked on.</summary>
+    private static async Task WagedSeptemberAsync(HttpClient client, decimal wage, params int[] worked)
+    {
+        var made = await client.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = "Оклад",
+            symbol = (string?)null,
+            location_id = (int?)null,
+            start_time = "09:00",
+            end_time = "17:00",
+            salary_period = "month",
+            salary_amount = wage,
+            break_minutes = 0,
+        });
+
+        made.EnsureSuccessStatusCode();
+
+        var shift = (await made.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("id").GetInt32();
+
+        foreach (var day in worked)
+        {
+            (await client.PutAsJsonAsync($"/shifter/v1/days/2026-09-{day:00}", new
+            {
+                shifts = new[]
+                {
+                    new
+                    {
+                        shift_id = shift,
+                        worked = true,
+                        needs_cover = false,
+                        actual_start = (string?)null,
+                        actual_end = (string?)null,
+                        break_minutes = (int?)null,
+                        revenue = (decimal?)null,
+                    },
+                },
+                sales = Array.Empty<object>(),
+                tips = (decimal?)null,
+                tips_cash = (decimal?)null,
+                deductions = 0m,
+                deduction_reason = (string?)null,
+                note = (string?)null,
+            })).EnsureSuccessStatusCode();
+        }
+    }
+
+    /// <summary>The accountant's rows for a range, without the header.</summary>
+    private static async Task<string[]> SheetAsync(HttpClient client, string from, string to)
+        => (await client.GetStringAsync($"/shifter/v1/papers/accountant.csv?from={from}&to={to}"))
+            .TrimStart('\uFEFF').Trim().Split("\r\n")[1..];
+
+    /// <summary>What the calendar says the wage came to over the same days.</summary>
+    private static async Task<decimal> CalendarWageAsync(HttpClient client, string from, string to)
+        => JsonDocument.Parse(await client.GetStringAsync($"/shifter/v1/days?from={from}&to={to}"))
+            .RootElement.GetProperty("period_earned").GetDecimal();
+
+    [Fact]
+    public async Task A_statement_over_a_whole_month_carries_the_whole_wage()
+    {
+        // The case that was always right, held where it is: a range that opens
+        // on the first and closes on the last day sees every day the wage is
+        // shared between.
+        var (client, _) = await api.SignInAsync("wagewhole");
+
+        await WagedSeptemberAsync(client, 30_000m, 1, 2, 3, 4, 14, 15, 21, 22);
+
+        Assert.Equal(["2026-09;8;64;30000;0;0"], await SheetAsync(client, "2026-09-01", "2026-09-30"));
+    }
+
+    [Fact]
+    public async Task A_statement_that_opens_or_closes_inside_a_month_takes_only_its_own_days_share_of_the_wage()
+    {
+        // Eight days worked in September on a monthly wage, so each is worth
+        // an eighth of it wherever the statement happens to begin. The days
+        // the wage is shared between were only read a week past either end of
+        // the range: a statement from the 11th could not see the first two
+        // days of the month, gave its four days two thirds of the wage, and
+        // two statements that split September between them came to 40 000.
+        var (client, _) = await api.SignInAsync("wagepart");
+
+        await WagedSeptemberAsync(client, 30_000m, 1, 2, 3, 4, 14, 15, 21, 22);
+
+        Assert.Equal(["2026-09;4;32;15000;0;0"], await SheetAsync(client, "2026-09-01", "2026-09-10"));
+        Assert.Equal(["2026-09;4;32;15000;0;0"], await SheetAsync(client, "2026-09-11", "2026-09-30"));
+
+        // The calendar has always said so, and the two have to agree: it is
+        // the same money for the same days.
+        Assert.Equal(15_000m, await CalendarWageAsync(client, "2026-09-01", "2026-09-10"));
+        Assert.Equal(15_000m, await CalendarWageAsync(client, "2026-09-11", "2026-09-30"));
+    }
+
+    [Fact]
+    public async Task A_statement_running_over_several_months_gives_the_first_one_its_share_and_no_more()
+    {
+        // «The last three months» opens wherever today minus ninety-one days
+        // lands, which is the middle of a month more often than not.
+        var (client, _) = await api.SignInAsync("wagespan");
+
+        await WagedSeptemberAsync(client, 30_000m, 1, 2, 3, 4, 14, 15, 21, 22);
+
+        Assert.Equal(["2026-09;2;16;7500;0;0"], await SheetAsync(client, "2026-09-20", "2026-11-30"));
+        Assert.Equal(7_500m, await CalendarWageAsync(client, "2026-09-20", "2026-11-30"));
+    }
+
     [Fact]
     public async Task The_takeout_holds_a_whole_account_and_only_that_account()
     {

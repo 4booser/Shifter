@@ -442,4 +442,204 @@ public class ReconciliationTests
         Assert.Equal(2, pattern.periods);
         Assert.Equal(200m, pattern.total_short);
     }
+
+    // ==== Periods that are not calendar months ====
+
+    private Location PaidOn(int payDay)
+    {
+        Location place = Monthly();
+
+        place.PayDay = payDay;
+
+        return place;
+    }
+
+    private static Shift Wage(
+        Location place, SalaryPeriod period = SalaryPeriod.Month, decimal amount = 30_000m)
+        => Build.Template(place.Id, location: place, name: "Wage", period: period, amount: amount);
+
+    private void Worked(Shift template, params string[] dates)
+    {
+        foreach (string date in dates)
+            _query.Days.Add(Build.WorkedDay(date, template));
+    }
+
+    /// <summary>The place's take-home on the calendar for exactly these days, which is what a period's row has to say too.</summary>
+    private async Task<decimal> OnTheCalendar(Location place, DateOnly from, DateOnly to)
+    {
+        var calendar = new DayHandler(new FakeShifterCommand(), _query);
+
+        DaysDto days = await calendar.ListAsync(Build.UserId, from, to, CancellationToken.None);
+
+        return days.by_location.Single(total => total.location_id == place.Id).net;
+    }
+
+    [Fact]
+    public async Task AMonthlyWageIsExpectedOnceAMonthWhateverDayThePlacePaysOn()
+    {
+        // Paid on the 10th, so every period holds the end of one calendar
+        // month and the start of the next. Each used to claim the whole wage
+        // of both, and two months of work were expected to bring four wages.
+        Location place = PaidOn(10);
+        Shift wage = Wage(place);
+
+        for (DateOnly date = new(2025, 10, 1); date <= new DateOnly(2025, 11, 30); date = date.AddDays(1))
+        {
+            if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) continue;
+
+            Worked(wage, date.ToString("yyyy-MM-dd"));
+        }
+
+        ReconciliationDto result = await Reconcile("2025-09-15", "2025-12-31");
+
+        Assert.Equal(3, result.periods.Length);
+        Assert.Equal(60_000m, Math.Round(result.periods.Sum(row => row.expected), 2));
+
+        foreach (PayPeriodDto row in result.periods)
+        {
+            Assert.Equal(
+                await OnTheCalendar(place, row.period_from, row.period_to),
+                row.expected);
+        }
+    }
+
+    [Fact]
+    public async Task AWeeklyWageSplitByTheEndOfAMonthIsExpectedOnce()
+    {
+        // 2026-03-30 is a Monday: the week belongs to March for two days and
+        // to April for the rest, and the wage for it is one wage.
+        Location place = Monthly();
+
+        Worked(Wage(place, SalaryPeriod.Week, 7_000m), "2026-03-31", "2026-04-01");
+
+        ReconciliationDto result = await Reconcile("2026-03-01", "2026-04-30");
+
+        Assert.Equal(2, result.periods.Length);
+        Assert.All(result.periods, row => Assert.Equal(3_500m, row.expected));
+    }
+
+    [Fact]
+    public async Task OvertimeInAWeekSplitBetweenTwoPeriodsIsExpectedAsTheCalendarCountsIt()
+    {
+        // 2025-04-07 is a Monday. Fourteen hours a day to the Thursday, and
+        // the Thursday opens the next pay period: the week passed forty hours
+        // the day before, so all of it is overtime, and a period that looked
+        // only at its own days saw fourteen plain hours.
+        Location place = PaidOn(10);
+
+        Worked(
+            Build.Template(place.Id, location: place, amount: 100m, start: "08:00", end: "22:00"),
+            "2025-04-07", "2025-04-08", "2025-04-09", "2025-04-10");
+
+        ReconciliationDto result = await Reconcile("2025-03-10", "2025-05-09");
+
+        PayPeriodDto before = result.periods.Single(row => row.period_from == new DateOnly(2025, 3, 10));
+        PayPeriodDto after = result.periods.Single(row => row.period_from == new DateOnly(2025, 4, 10));
+
+        Assert.Equal(4_300m, before.expected);
+        Assert.Equal(2_100m, after.expected);
+
+        Assert.Equal(await OnTheCalendar(place, before.period_from, before.period_to), before.expected);
+        Assert.Equal(await OnTheCalendar(place, after.period_from, after.period_to), after.expected);
+    }
+
+    [Fact]
+    public async Task APeriodThatOpenedLongBeforeTheRangeReadsTheSameThroughANarrowOne()
+    {
+        // Paid on the 28th and asked about on the 27th of November: the period
+        // began on the 28th of October, and October's wage is shared with days
+        // at the very start of that month, eight weeks before the range.
+        Location place = PaidOn(28);
+
+        Worked(
+            Wage(place),
+            "2025-10-01", "2025-10-02", "2025-10-03", "2025-10-29", "2025-10-30",
+            "2025-11-03", "2025-11-27", "2025-11-28");
+
+        PayPeriodDto narrow = (await Reconcile("2025-11-27", "2025-11-27")).periods
+            .Single(row => row.period_from == new DateOnly(2025, 10, 28));
+        PayPeriodDto wide = (await Reconcile("2025-09-01", "2025-12-31")).periods
+            .Single(row => row.period_from == new DateOnly(2025, 10, 28));
+
+        // Two of October's five days and two of November's three.
+        Assert.Equal(32_000m, wide.expected);
+        Assert.Equal(wide, narrow);
+    }
+
+    [Fact]
+    public async Task APeriodThatRunsLongPastTheRangeReadsTheSameThroughANarrowOne()
+    {
+        // Paid on the 2nd and asked about on the 2nd of November: the period
+        // runs to the 1st of December, and December's wage is shared with
+        // days at the very end of that month, eight weeks after the range.
+        Location place = PaidOn(2);
+
+        Worked(
+            Wage(place),
+            "2025-11-03", "2025-11-04", "2025-12-01", "2025-12-20", "2025-12-22");
+
+        PayPeriodDto narrow = (await Reconcile("2025-11-02", "2025-11-02")).periods
+            .Single(row => row.period_from == new DateOnly(2025, 11, 2));
+        PayPeriodDto wide = (await Reconcile("2025-09-01", "2026-01-31")).periods
+            .Single(row => row.period_from == new DateOnly(2025, 11, 2));
+
+        // All of November's two days and one of December's three.
+        Assert.Equal(40_000m, wide.expected);
+        Assert.Equal(wide, narrow);
+    }
+
+    [Fact]
+    public async Task ACommissionOnItsOwnCycleKeepsTheDaysLongBeforeTheRange()
+    {
+        // The wage is settled by the week and the commission by the month, on
+        // the 2nd. Asked about on Monday the 1st of December, the wage's week
+        // opens that day and needs nothing older than the week before it —
+        // but the commission period opened on the 2nd of November, and the
+        // days have to be read that far back for its sake.
+        Location place = Monthly();
+
+        place.PayPeriod = PayPeriod.Weekly;
+        place.PayAnchor = new DateOnly(2025, 1, 6);
+        place.SalesPayPeriod = PayPeriod.Monthly;
+        place.SalesPayDay = 2;
+
+        Shift hourly = Build.Template(place.Id, location: place, amount: 100m);
+
+        _query.Days.Add(Build.WorkedDay(
+            "2025-11-03", hourly, sales: [Build.Sale(1, quantity: 10, price: 100m, percentage: 10m)]));
+
+        PayPeriodDto commission = (await Reconcile("2025-12-01", "2025-12-01")).periods
+            .Single(row => row.stream == "commission");
+
+        Assert.Equal(new DateOnly(2025, 11, 2), commission.period_from);
+        Assert.Equal(100m, commission.expected);
+    }
+
+    [Fact]
+    public async Task ThePayslipCheckNamesTheSameSumAsTheScheduleRow()
+    {
+        Location place = PaidOn(10);
+        Shift wage = Wage(place);
+
+        // A wage split across the boundary, and hours whose overtime depends
+        // on the days before it: both figures the check used to get wrong.
+        Worked(wage, "2025-10-01", "2025-10-13", "2025-10-14", "2025-11-03", "2025-11-20");
+
+        Worked(
+            Build.Template(place.Id + 1, location: place, amount: 100m, start: "08:00", end: "22:00"),
+            "2025-10-06", "2025-10-07", "2025-10-08", "2025-10-10");
+
+        PayPeriodDto row = (await Reconcile("2025-10-10", "2025-11-09")).periods
+            .Single(row => row.period_from == new DateOnly(2025, 10, 10));
+
+        PayslipCheckDto check = await _handler.CheckAsync(
+            Build.UserId, place.Id, new DateOnly(2025, 10, 20), CancellationToken.None);
+
+        // Two of October's three wage days and one of November's two, and
+        // fourteen hours on the Friday, every one of them past forty.
+        Assert.Equal(20_000m + 15_000m + 1_400m + 700m, row.expected);
+        Assert.Equal(Math.Round(row.expected, 2), check.net);
+        Assert.Equal(new DateOnly(2025, 10, 10), check.period_from);
+        Assert.Equal(await OnTheCalendar(place, row.period_from, row.period_to), row.expected);
+    }
 }

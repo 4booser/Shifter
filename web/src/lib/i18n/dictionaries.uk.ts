@@ -348,7 +348,7 @@ const UK: Dictionary = {
   'Check the letter': 'Перевірте пошту',
   'If that address belongs to an account, a link is on its way. It lives an hour and works once.': 'Якщо така адреса є в акаунті, посилання вже летить. Воно живе годину й спрацьовує один раз.',
   'Back to sign in': 'Повернутися до входу',
-  'At least 8 characters. The link works once.': 'Мінімум 8 символів. Посилання одноразове.',
+  'The link works once.': 'Посилання одноразове.',
   'Save the password': 'Зберегти пароль',
   'Password changed': 'Пароль змінено',
   'Sign in with the new one.': 'Увійдіть із новим.',
@@ -1749,7 +1749,8 @@ const UK: Dictionary = {
   'Current password': 'Поточний пароль',
   'New password': 'Новий пароль',
   'Repeat it': 'Повтори',
-  'At least 8 characters.': 'Мінімум 8 символів.',
+  'At least 8 characters, and no longer than 72 Latin letters or 36 Cyrillic ones.':
+    'Від 8 символів і не довше 72 латинських літер або 36 кириличних.',
   'The two passwords do not match.': 'Паролі не збігаються.',
   'Password changed. Other devices have been signed out.':
     'Пароль змінено. На інших пристроях виконано вихід.',
@@ -2398,7 +2399,10 @@ const UK: Dictionary = {
   'Of that, late': 'З них прострочено',
   'On pace for': 'Темп на',
   'Only letters, digits and @ . _ -': 'Лише літери, цифри та @ . _ -',
-  'Password must be 8–20 characters.': 'Пароль — від 8 до 20 символів.',
+  'The password must be at least 8 characters.': 'Пароль — не коротше 8 символів.',
+  'The password is too long: at most 72 Latin letters or 36 Cyrillic ones.':
+    'Пароль задовгий: не більше 72 латинських літер або 36 кириличних.',
+  'The password is too long.': 'Пароль задовгий.',
   'Previous period': 'Минулий період',
   'Reached': 'Досягнуто',
   'Record': 'Записати',

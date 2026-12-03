@@ -6,6 +6,7 @@ import { FormEvent, Suspense, useState } from 'react';
 
 import { authApi } from '@/lib/api/auth';
 import { apiErrorMessage } from '@/lib/api/http';
+import { safeReturnUrl } from '@/lib/auth/return-url';
 import { useI18n } from '@/lib/i18n';
 import { AuthCard } from '@/components/auth/auth-card';
 import { GoogleButton } from '@/components/auth/google-button';
@@ -22,14 +23,8 @@ function LoginForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /** Only same-site paths, so a crafted returnUrl cannot bounce users off-site. */
-  const returnUrl = (() => {
-    const target = params.get('returnUrl');
-
-    if (!target || !target.startsWith('/') || target.startsWith('//')) return '/dashboard';
-
-    return target;
-  })();
+  /** The page the person came to sign in from, when it is one of this site's own. Read when it is followed: the origin is the browser's to say, and there is no browser while the page is built. */
+  const landing = () => safeReturnUrl(params.get('returnUrl'), window.location.origin);
 
   const [ticket, setTicket] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -71,7 +66,7 @@ function LoginForm() {
         return;
       }
 
-      router.replace(returnUrl);
+      router.replace(landing());
     } catch (caught) {
       setError(apiErrorMessage(caught));
       setPending(false);
@@ -88,7 +83,7 @@ function LoginForm() {
 
     try {
       await authApi.loginSecondFactor(ticket, code.trim());
-      router.replace(returnUrl);
+      router.replace(landing());
     } catch (caught) {
       setError(apiErrorMessage(caught));
       setPending(false);
@@ -98,7 +93,7 @@ function LoginForm() {
   const google = async (credential: string) => {
     try {
       await authApi.googleSignIn(credential);
-      router.replace(returnUrl);
+      router.replace(landing());
     } catch (caught) {
       setError(apiErrorMessage(caught));
     }

@@ -24,6 +24,8 @@ export default defineConfig({
       { find: /^@\/lib\/spend-viz$/, replacement: shared('mono', 'spend-viz') },
       { find: /^@\/lib\/ics$/, replacement: shared('calendar', 'ics') },
       { find: /^@\/lib\/roster-rules$/, replacement: shared('roster', 'roster-rules') },
+      { find: /^@\/lib\/password-rules$/, replacement: shared('auth', 'password-rules') },
+      { find: /^@\/lib\/own-path$/, replacement: shared('navigation', 'own-path') },
       // The language is read out of the keychain at module load; in node that
       // would pull React Native's Flow source into a parser that cannot read it.
       {

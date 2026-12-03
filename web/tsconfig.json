@@ -50,6 +50,12 @@
       "@/lib/roster/rules": [
         "../shared/roster/roster-rules"
       ],
+      "@/lib/auth/password-rules": [
+        "../shared/auth/password-rules"
+      ],
+      "@/lib/navigation/own-path": [
+        "../shared/navigation/own-path"
+      ],
       "@/*": [
         "./src/*"
       ]

@@ -329,7 +329,7 @@ const RU: Dictionary = {
   'Check the letter': 'Проверьте почту',
   'If that address belongs to an account, a link is on its way. It lives an hour and works once.': 'Если такой адрес есть в аккаунте, ссылка уже летит. Она живёт час и срабатывает один раз.',
   'Back to sign in': 'Вернуться ко входу',
-  'At least 8 characters. The link works once.': 'Минимум 8 символов. Ссылка одноразовая.',
+  'The link works once.': 'Ссылка одноразовая.',
   'Save the password': 'Сохранить пароль',
   'Password changed': 'Пароль изменён',
   'Sign in with the new one.': 'Войдите с новым.',
@@ -1771,7 +1771,8 @@ const RU: Dictionary = {
   'Current password': 'Текущий пароль',
   'New password': 'Новый пароль',
   'Repeat it': 'Повтори',
-  'At least 8 characters.': 'Минимум 8 символов.',
+  'At least 8 characters, and no longer than 72 Latin letters or 36 Cyrillic ones.':
+    'От 8 символов и не длиннее 72 латинских букв или 36 кириллических.',
   'The two passwords do not match.': 'Пароли не совпадают.',
   'Password changed. Other devices have been signed out.':
     'Пароль изменён. На других устройствах выполнен выход.',
@@ -2421,7 +2422,10 @@ const RU: Dictionary = {
   'Of that, late': 'Из них просрочено',
   'On pace for': 'Темп на',
   'Only letters, digits and @ . _ -': 'Только буквы, цифры и @ . _ -',
-  'Password must be 8–20 characters.': 'Пароль — от 8 до 20 символов.',
+  'The password must be at least 8 characters.': 'Пароль — не короче 8 символов.',
+  'The password is too long: at most 72 Latin letters or 36 Cyrillic ones.':
+    'Пароль слишком длинный: не больше 72 латинских букв или 36 кириллических.',
+  'The password is too long.': 'Пароль слишком длинный.',
   'Previous period': 'Прошлый период',
   'Reached': 'Достигнута',
   'Record': 'Записать',

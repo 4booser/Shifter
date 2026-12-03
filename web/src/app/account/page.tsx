@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 
 import { Profile, accountApi, authApi } from '@/lib/api/auth';
 import { HttpError, api, apiErrorMessage, readSession } from '@/lib/api/http';
+import { PASSWORD_HINT, PASSWORD_TOO_LONG } from '@/lib/auth/password';
+import { passwordProblem } from '@/lib/auth/password-rules';
 import { useI18n } from '@/lib/i18n';
 import { useReveal } from '@/lib/fx';
 import { Shell } from '@/components/layout/shell';
@@ -72,6 +74,8 @@ function Account() {
 
   const needsPassword = profile?.has_password === false;
   const passwordsMatch = newPassword.length > 0 && newPassword === repeatPassword;
+  // The rule the server will hold the new password to, asked before the send.
+  const passwordProblemNow = passwordProblem(newPassword);
   const canDelete = profile !== null && confirmLogin === profile.login;
 
   const memberSince =
@@ -169,13 +173,17 @@ function Account() {
                 />
               </label>
             </div>
-            <p className="field-hint mt-1">{t('At least 8 characters.')}</p>
+            <p className="field-hint mt-1">{t(PASSWORD_HINT)}</p>
+            {/* Too short reads off the hint; too long would otherwise be a button that will not press and does not say why. */}
+            {passwordProblemNow === 'long' && (
+              <p className="mt-1 text-[0.85rem] text-danger-read">{t(PASSWORD_TOO_LONG)}</p>
+            )}
 
             <div className="mt-3 flex justify-end">
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={busy || !passwordsMatch || newPassword.length < 8}
+                disabled={busy || !passwordsMatch || passwordProblemNow !== null}
                 onClick={() =>
                   void run(
                     accountApi.changePassword(profile.has_password ? currentPassword : null, newPassword),

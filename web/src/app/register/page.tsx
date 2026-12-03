@@ -8,11 +8,10 @@ import {
   ALLOWED_CHARS,
   LOGIN_MAX_LENGTH,
   LOGIN_MIN_LENGTH,
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
   authApi,
 } from '@/lib/api/auth';
 import { apiErrorMessage } from '@/lib/api/http';
+import { PASSWORD_HINT, passwordComplaint } from '@/lib/auth/password';
 import { useI18n } from '@/lib/i18n';
 import { AuthCard } from '@/components/auth/auth-card';
 import { GoogleButton } from '@/components/auth/google-button';
@@ -36,20 +35,16 @@ export default function RegisterPage() {
       return t('Only letters, digits and @ . _ -');
     }
 
-    if (
-      form.password.length > 0 &&
-      (form.password.length < PASSWORD_MIN_LENGTH || form.password.length > PASSWORD_MAX_LENGTH)
-    ) {
-      return t('Password must be 8–20 characters.');
-    }
+    // The same rule a reset and a change of password go by, in the same words.
+    const complaint = form.password.length > 0 ? passwordComplaint(form.password) : null;
 
-    return null;
+    return complaint === null ? null : t(complaint);
   })();
 
   const ready =
     problem === null &&
     form.login.length >= LOGIN_MIN_LENGTH &&
-    form.password.length >= PASSWORD_MIN_LENGTH &&
+    form.password.length > 0 &&
     form.first_name.trim() !== '' &&
     form.last_name.trim() !== '';
 
@@ -121,7 +116,7 @@ export default function RegisterPage() {
             autoComplete="new-password"
             {...bind('password')}
           />
-          <span className="field-hint mt-1 block">{t('At least 8 characters.')}</span>
+          <span className="field-hint mt-1 block">{t(PASSWORD_HINT)}</span>
         </label>
 
         <button type="submit" className="btn btn-primary mt-1 w-full" disabled={pending || !ready}>

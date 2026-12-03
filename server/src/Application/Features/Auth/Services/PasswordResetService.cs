@@ -14,8 +14,6 @@ namespace Shifter.Application.Features.Auth.Services;
 /// <summary>Losing a password stops meaning losing the account.</summary>
 public sealed class PasswordResetService
 {
-    public const int MinPasswordLength = 8;
-
     private readonly ShifterDbContext _db;
     private readonly MailSender _mail;
     private readonly ITokenCommand _tokens;
@@ -85,8 +83,9 @@ public sealed class PasswordResetService
     /// <summary>Spends the ticket and sets the new password.</summary>
     public async Task RedeemAsync(string? token, string? password, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(password) || password.Length < MinPasswordLength)
-            throw new ValidationException($"The password must be at least {MinPasswordLength} characters.");
+        // Before the ticket is looked at, let alone spent: a password this
+        // refuses leaves the link good for another try.
+        PasswordRules.Validate(password);
 
         if (string.IsNullOrWhiteSpace(token))
             throw new ValidationException("The link is incomplete.");

@@ -1,5 +1,6 @@
 'use client';
 
+import { PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/auth/password';
 import { translate } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/store';
 
@@ -137,6 +138,8 @@ const CODED: Record<string, string> = {
   'auth.ticket': 'The code window expired — sign in again.',
   'auth.current': 'The current password did not fit.',
   'auth.reset': 'This link no longer works — ask for a new one.',
+  'auth.password.short': PASSWORD_TOO_SHORT,
+  'auth.password.long': PASSWORD_TOO_LONG,
 };
 
 export function apiErrorMessage(error: unknown): string {

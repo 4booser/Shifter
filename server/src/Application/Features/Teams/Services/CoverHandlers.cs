@@ -187,10 +187,15 @@ public class AcceptCoverHandler : IRequestHandler<AcceptCoverDto, AcceptedCoverD
             throw new ValidationException("That person has left the team.");
         }
 
-        await _teams.AcceptOfferAsync(offer, ct);
+        // Nothing left to hand over: another answer took it at the same
+        // moment, or the owner has worked the shift or taken it off the
+        // calendar since it was offered around. Nothing was changed.
+        if (!await _teams.AcceptOfferAsync(offer, ct))
+            throw new ConflictException("That shift is no longer there to hand over.", "cover.gone");
 
         // The taker's half of the handshake: the shift is theirs to place,
-        // at their own rate, which is why it cannot be written for them.
+        // at their own rate, which is why it cannot be written for them. Sent
+        // only now the hand-over is committed.
         var handedWhen = $"{offer.Date:dd.MM} · {offer.StartTime:HH\\:mm}–{offer.EndTime:HH\\:mm}";
 
         await _push.NotifyAsync(

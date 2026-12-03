@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Domain.Entities;
@@ -13,11 +14,13 @@ public sealed class SwapService
 {
     private readonly ShifterDbContext _db;
     private readonly IPushNotifier _push;
+    private readonly AppClock _clock;
 
-    public SwapService(ShifterDbContext db, IPushNotifier push)
+    public SwapService(ShifterDbContext db, IPushNotifier push, AppClock clock)
     {
         _db = db;
         _push = push;
+        _clock = clock;
     }
 
     public async Task<SwapDto[]> MineAsync(int userId, int teamId, CancellationToken ct)
@@ -31,6 +34,8 @@ public sealed class SwapService
             .OrderByDescending(swap => swap.CreatedAt)
             .Take(50)
             .ToArrayAsync(ct);
+
+        await CallOffAsync(swaps, ct);
 
         var names = await NamesAsync(teamId, ct);
 
@@ -65,16 +70,37 @@ public sealed class SwapService
         if (!Visible(theirs, team, targetUserId))
             throw new NotFoundException("That shift does not exist.");
 
-        // A shift already promised elsewhere cannot be promised again.
-        var busy = await _db.ShiftSwaps.AnyAsync(
-            swap => swap.Status == SwapStatus.Pending
+        // Only what is still ahead can change hands. A swap ends with both
+        // placements deleted, and a shift already worked is hours, pay and
+        // tips that would go with it. The clients never offer one; this is
+        // for the request that does not come from their form.
+        if (mine.Worked || theirs.Worked)
+            throw new ValidationException(
+                "That shift has already been worked, so it cannot be swapped.", "swap.worked");
+
+        var today = await TodayOfAsync([userId, targetUserId], _clock.UtcNow, ct);
+
+        if (mineDay.Date < today(userId) || theirDay.Date < today(targetUserId))
+            throw new ValidationException(
+                "That day has already passed, so the shift cannot be swapped.", "swap.past");
+
+        // A shift already promised elsewhere cannot be promised again — for as
+        // long as that promise can still be kept. An offer that has run out is
+        // called off here rather than left holding this shift until one of the
+        // two people in it happens to open their list.
+        ShiftSwap[] promised = await _db.ShiftSwaps
+            .AsNoTracking()
+            .Where(swap => swap.Status == SwapStatus.Pending
                 && (swap.ProposerDayShiftId == mine.Id
                     || swap.TargetDayShiftId == mine.Id
                     || swap.ProposerDayShiftId == theirs.Id
-                    || swap.TargetDayShiftId == theirs.Id),
-            ct);
+                    || swap.TargetDayShiftId == theirs.Id))
+            .ToArrayAsync(ct);
 
-        if (busy) throw new ConflictException("One of those shifts is already in a pending swap.");
+        await CallOffAsync(promised, ct);
+
+        if (promised.Any(swap => swap.Status == SwapStatus.Pending))
+            throw new ConflictException("One of those shifts is already in a pending swap.", "swap.busy");
 
         var swap = new ShiftSwap
         {
@@ -123,33 +149,98 @@ public sealed class SwapService
         if (swap.TargetUserId != userId)
             throw new ForbiddenException("Only the person asked can accept a swap.");
 
-        swap.Status = SwapStatus.Accepted;
-        swap.RespondedAt = DateTime.UtcNow;
+        DateTime now = _clock.UtcNow;
+        var today = await TodayOfAsync([swap.ProposerUserId, swap.TargetUserId], now, ct);
 
-        // Both placements leave their calendars in one write; each person is
-        // then asked to place what they took, at their own rate.
-        var ids = new[] { swap.ProposerDayShiftId, swap.TargetDayShiftId }
-            .Where(id => id is not null)
-            .Select(id => id!.Value)
-            .ToArray();
-
-        swap.ProposerDayShiftId = null;
-        swap.TargetDayShiftId = null;
-
-        await _db.SaveChangesAsync(ct);
-
-        if (ids.Length > 0)
+        // The yes, both days moving and both placements leaving are one
+        // write: all of it lands or none of it does. Done as separate
+        // statements, a failure between them left a swap marked accepted with
+        // the shifts still standing, and nothing would ever put that right.
+        Refusal? refused = await _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
+            // A retry starts over, and must not find the last attempt's rows waiting.
+            _db.ChangeTracker.Clear();
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+            // The answer is claimed first, by a write that only lands while
+            // the offer is still waiting. Two answers arriving together queue
+            // on this row, and the second finds it answered and stops here
+            // having touched nothing.
+            int claimed = await _db.ShiftSwaps
+                .Where(row => row.Id == swapId && row.TeamId == teamId && row.Status == SwapStatus.Pending)
+                .ExecuteUpdateAsync(
+                    set => set
+                        .SetProperty(row => row.Status, SwapStatus.Accepted)
+                        .SetProperty(row => row.RespondedAt, now)
+                        .SetProperty(row => row.ProposerDayShiftId, (int?)null)
+                        .SetProperty(row => row.TargetDayShiftId, (int?)null),
+                    ct);
+
+            if (claimed == 0) return Refusal.Answered;
+
+            // Both placements as they stand now, which is not always how they
+            // stood when the offer was made: days go by, the close job writes
+            // a shift down as worked, an owner takes one off the calendar.
+            int[] ids = new[] { swap.ProposerDayShiftId, swap.TargetDayShiftId }
+                .Where(id => id is not null)
+                .Select(id => id!.Value)
+                .ToArray();
+
+            Standing[] standing = await StandingAsync(ids, ct);
+
+            Refusal? unfit = Unfit(swap, standing, today);
+
+            if (unfit is not null) return unfit;
+
+            int[] dayIds = standing.Select(entry => entry.DayId).Distinct().ToArray();
+
             // Moved first, and by hand: a delete run here leaves no entity for
             // anything to count, and a screen holding either day would put the
             // shift back with its next save.
             await _db.Days
-                .Where(day => _db.DayShifts.Any(entry => entry.DayId == day.Id && ids.Contains(entry.Id)))
+                .Where(day => dayIds.Contains(day.Id))
                 .ExecuteUpdateAsync(set => set.SetProperty(day => day.Version, day => day.Version + 1), ct);
 
-            await _db.DayShifts.Where(entry => ids.Contains(entry.Id)).ExecuteDeleteAsync(ct);
+            // Only what is still unworked, and both or neither: the close job
+            // can get to a shift between the look above and this line, and a
+            // shift it closed stays where it is.
+            int removed = await _db.DayShifts
+                .Where(entry => ids.Contains(entry.Id) && !entry.Worked)
+                .ExecuteDeleteAsync(ct);
+
+            if (removed != ids.Length) return Refusal.Worked;
+
+            await transaction.CommitAsync(ct);
+
+            return null;
+        });
+
+        if (refused is not null)
+        {
+            // Leaving without a commit undid the claim, so the offer is
+            // waiting again. One that can never be agreed to is called off
+            // instead, or it would sit in both lists with a button that only
+            // ever refuses.
+            if (refused != Refusal.Answered)
+            {
+                await _db.ShiftSwaps
+                    .Where(row => row.Id == swapId && row.Status == SwapStatus.Pending)
+                    .ExecuteUpdateAsync(
+                        set => set
+                            .SetProperty(row => row.Status, SwapStatus.Cancelled)
+                            .SetProperty(row => row.RespondedAt, now),
+                        ct);
+            }
+
+            throw new ConflictException(refused.Message, refused.Code);
         }
 
+        swap.Status = SwapStatus.Accepted;
+        swap.RespondedAt = now;
+
+        // Only once it is committed: a notice about a swap that then rolled
+        // back would send two people to place shifts nobody gave up.
         await _push.NotifyAsync(
             swap.ProposerUserId,
             language => language switch
@@ -185,10 +276,24 @@ public sealed class SwapService
         if (swap.TargetUserId != userId && swap.ProposerUserId != userId)
             throw new ForbiddenException("That swap is not yours.");
 
-        swap.Status = swap.TargetUserId == userId ? SwapStatus.Declined : SwapStatus.Cancelled;
-        swap.RespondedAt = DateTime.UtcNow;
+        SwapStatus answer = swap.TargetUserId == userId ? SwapStatus.Declined : SwapStatus.Cancelled;
+        DateTime now = _clock.UtcNow;
 
-        await _db.SaveChangesAsync(ct);
+        // Only while it is still waiting. A yes landing at the same moment
+        // has already emptied both calendars, and writing the no over it left
+        // a swap that reads as refused with the shifts gone all the same.
+        int answered = await _db.ShiftSwaps
+            .Where(row => row.Id == swapId && row.Status == SwapStatus.Pending)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(row => row.Status, answer)
+                    .SetProperty(row => row.RespondedAt, now),
+                ct);
+
+        if (answered == 0) throw new ConflictException(Refusal.Answered.Message, Refusal.Answered.Code);
+
+        swap.Status = answer;
+        swap.RespondedAt = now;
 
         if (swap.Status == SwapStatus.Declined)
         {
@@ -207,6 +312,111 @@ public sealed class SwapService
         return ToDto(swap, userId, await NamesAsync(teamId, ct));
     }
 
+    /// <summary>Why a swap cannot go through, in the words the reply carries and the name the clients translate.</summary>
+    private sealed record Refusal(string Message, string Code)
+    {
+        public static readonly Refusal Answered = new(
+            "That swap has already been answered.", "swap.answered");
+
+        public static readonly Refusal Worked = new(
+            "That shift has already been worked, so it cannot be swapped.", "swap.worked");
+
+        public static readonly Refusal Past = new(
+            "That day has already passed, so the shift cannot be swapped.", "swap.past");
+
+        public static readonly Refusal Gone = new(
+            "That shift is no longer on the calendar, so the swap is off.", "swap.gone");
+    }
+
+    /// <summary>A placement as it stands at the moment it is asked about.</summary>
+    private sealed record Standing(int Id, int DayId, int UserId, DateOnly Date, bool Worked);
+
+    /// <summary>What stops these two placements changing hands, if anything does.</summary>
+    private static Refusal? Unfit(ShiftSwap swap, Standing[] standing, Func<int, DateOnly> today)
+    {
+        Standing? mine = standing.FirstOrDefault(entry => entry.Id == swap.ProposerDayShiftId);
+        Standing? theirs = standing.FirstOrDefault(entry => entry.Id == swap.TargetDayShiftId);
+
+        // Taken off the calendar since, or no longer on the calendar of the
+        // person who put it up.
+        if (mine is null || theirs is null) return Refusal.Gone;
+        if (mine.UserId != swap.ProposerUserId || theirs.UserId != swap.TargetUserId) return Refusal.Gone;
+
+        if (mine.Worked || theirs.Worked) return Refusal.Worked;
+
+        // Each day by its owner's own calendar: an evening that is over in
+        // Kyiv is over for the person who was to work it there.
+        if (mine.Date < today(mine.UserId) || theirs.Date < today(theirs.UserId)) return Refusal.Past;
+
+        return null;
+    }
+
+    /// <summary>Calls off the offers that can no longer be agreed to: a day in them went by, or a shift was worked or taken off the calendar.</summary>
+    private async Task CallOffAsync(ShiftSwap[] swaps, CancellationToken ct)
+    {
+        ShiftSwap[] waiting = swaps.Where(swap => swap.Status == SwapStatus.Pending).ToArray();
+
+        if (waiting.Length == 0) return;
+
+        DateTime now = _clock.UtcNow;
+
+        var today = await TodayOfAsync(
+            waiting.SelectMany(swap => new[] { swap.ProposerUserId, swap.TargetUserId }).Distinct().ToArray(),
+            now,
+            ct);
+
+        Standing[] standing = await StandingAsync(
+            waiting
+                .SelectMany(swap => new[] { swap.ProposerDayShiftId, swap.TargetDayShiftId })
+                .Where(id => id is not null)
+                .Select(id => id!.Value)
+                .Distinct()
+                .ToArray(),
+            ct);
+
+        // The question a yes is asked, asked ahead of it: a list that still
+        // held such an offer would be showing a button that can only refuse.
+        ShiftSwap[] over = waiting.Where(swap => Unfit(swap, standing, today) is not null).ToArray();
+
+        if (over.Length == 0) return;
+
+        int[] ids = over.Select(swap => swap.Id).ToArray();
+
+        // Still conditional: an answer given at this very moment stands.
+        await _db.ShiftSwaps
+            .Where(swap => ids.Contains(swap.Id) && swap.Status == SwapStatus.Pending)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(swap => swap.Status, SwapStatus.Cancelled)
+                    .SetProperty(swap => swap.RespondedAt, now),
+                ct);
+
+        foreach (ShiftSwap swap in over)
+        {
+            swap.Status = SwapStatus.Cancelled;
+            swap.RespondedAt = now;
+        }
+    }
+
+    /// <summary>These placements as they stand right now; one that has left the calendar is simply not among them.</summary>
+    private Task<Standing[]> StandingAsync(int[] ids, CancellationToken ct)
+        => _db.DayShifts
+            .AsNoTracking()
+            .Where(entry => ids.Contains(entry.Id))
+            .Select(entry => new Standing(
+                entry.Id, entry.DayId, entry.Day!.UserId, entry.Day.Date, entry.Worked))
+            .ToArrayAsync(ct);
+
+    /// <summary>What day it is for each of these people, where they said they are.</summary>
+    private async Task<Func<int, DateOnly>> TodayOfAsync(int[] users, DateTime utcNow, CancellationToken ct)
+    {
+        Dictionary<int, string> zones = await UserZones.OfAsync(_db, users, ct);
+        DateTime now = DateTime.SpecifyKind(utcNow, DateTimeKind.Utc);
+
+        return user => DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTimeFromUtc(now, _clock.ZoneOr(zones.GetValueOrDefault(user))));
+    }
+
     private async Task<Team> MemberAsync(int teamId, int userId, CancellationToken ct)
     {
         var team = await _db.Teams
@@ -222,11 +432,13 @@ public sealed class SwapService
 
     private async Task<ShiftSwap> Pending(int teamId, int swapId, CancellationToken ct)
     {
-        var swap = await _db.ShiftSwaps.FirstOrDefaultAsync(row => row.Id == swapId && row.TeamId == teamId, ct)
+        var swap = await _db.ShiftSwaps
+            .AsNoTracking()
+            .FirstOrDefaultAsync(row => row.Id == swapId && row.TeamId == teamId, ct)
             ?? throw new NotFoundException("Swap does not exist.");
 
         if (swap.Status != SwapStatus.Pending)
-            throw new ConflictException("That swap has already been answered.");
+            throw new ConflictException(Refusal.Answered.Message, Refusal.Answered.Code);
 
         return swap;
     }

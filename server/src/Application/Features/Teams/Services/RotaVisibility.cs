@@ -1,6 +1,6 @@
 namespace Shifter.Application.Features.Teams.Services;
 
-/// <summary>What of one member's own calendar and outside work the rest of the crew may see. Every answer a team gets about somebody else passes through here.</summary>
+/// <summary>What of one member's own calendar and outside work the rest of the crew may see. Every answer a team gets about somebody else's shifts is put to this rule before it goes out.</summary>
 public static class RotaVisibility
 {
     /// <summary>Whether the crew may see one placement.</summary>

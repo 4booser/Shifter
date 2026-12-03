@@ -2,7 +2,9 @@
 
 import { useMemo, useRef, useState } from 'react';
 
+import { calendarApi } from '@/lib/api/calendar';
 import { readSession } from '@/lib/api/http';
+import { CalendarDayData } from '@/lib/calendar/models';
 import { hoursOn } from '@/lib/calendar/shift-hours';
 import { useCalendar, placeShifts } from '@/lib/store/calendar';
 import { useI18n } from '@/lib/i18n';
@@ -22,7 +24,44 @@ interface ParsedRow {
 interface Draft extends ParsedRow {
   /** Chosen template, matched by times first; null means "skip this one". */
   templateId: number | null;
+  /** The day has a shift on it already, by the server's account, and is left alone. */
   conflict: boolean;
+  /** No shift, but tips, sales or a note: the new shift goes on beside them. */
+  kept: boolean;
+}
+
+/**
+ * What stands on the days the photo named, by the server's account, or null
+ * where it could not be asked. The page holds only the grid on screen, and a
+ * rota read off a wall is seldom all inside it: asked of the page, a day in
+ * the week after next is free whatever is on it.
+ */
+async function standingOn(rows: ParsedRow[]): Promise<Map<string, CalendarDayData> | null> {
+  const dates = rows.map((row) => row.date).sort();
+
+  if (dates.length === 0) return new Map();
+
+  try {
+    const { days } = await calendarApi.days(dates[0], dates[dates.length - 1], { fresh: true });
+
+    return new Map(days.map((day) => [day.date, day]));
+  } catch {
+    return null;
+  }
+}
+
+function marked(row: Draft, standing: Map<string, CalendarDayData>): Draft {
+  const day = standing.get(row.date);
+  const taken = (day?.shifts.length ?? 0) > 0;
+
+  return {
+    ...row,
+    conflict: taken,
+    kept:
+      day !== undefined &&
+      !taken &&
+      ((day.tips ?? 0) !== 0 || (day.tips_cash ?? 0) !== 0 || day.sales.length > 0 || (day.note ?? '') !== ''),
+  };
 }
 
 /** The rota photographed on the wall becomes a month on the calendar: photo in, model reads it, a person checks… */
@@ -31,7 +70,6 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
   const settings = useSettings((state) => state.settings);
   const update = useSettings((state) => state.update);
   const templates = useCalendar((state) => state.templates);
-  const days = useCalendar((state) => state.days);
   const month = useCalendar((state) => state.month);
 
   const [file, setFile] = useState<File | null>(null);
@@ -39,6 +77,8 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
+  /** Whether the server has said what stands on the days read off the photo. Nothing is offered for placing until it has. */
+  const [checked, setChecked] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const active = useMemo(() => templates.filter((item) => !item.archived), [templates]);
@@ -46,6 +86,7 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
   const pick = (chosen: File) => {
     setFile(chosen);
     setDrafts(null);
+    setChecked(false);
     setError(null);
     setPreview(URL.createObjectURL(chosen));
   };
@@ -94,13 +135,15 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
       }
 
       const data = (await response.json()) as { days: ParsedRow[] };
+      const standing = await standingOn(data.days);
 
+      // The rows are kept either way: reading the photo is the part that
+      // costs, and a check that failed can be asked again.
+      setChecked(standing !== null);
       setDrafts(
-        data.days.map((row) => ({
-          ...row,
-          templateId: matchTemplate(row),
-          conflict: (days.get(row.date)?.shifts.length ?? 0) > 0,
-        })),
+        data.days.map((row) =>
+          marked({ ...row, templateId: matchTemplate(row), conflict: false, kept: false }, standing ?? new Map()),
+        ),
       );
     } catch {
       setError(t('Could not read the photo.'));
@@ -109,14 +152,52 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
     }
   };
 
+  const recheck = async () => {
+    if (drafts === null) return;
+
+    setBusy(true);
+
+    const standing = await standingOn(drafts);
+
+    setBusy(false);
+
+    if (standing === null) return;
+
+    setChecked(true);
+    // Over the rows as they are now: a shift picked while waiting stays picked.
+    setDrafts((current) => (current ?? []).map((row) => marked(row, standing)));
+  };
+
   const chosen = (drafts ?? []).filter((row) => row.templateId !== null && !row.conflict);
 
   const apply = async () => {
-    await placeShifts(chosen.map((row) => ({ date: row.date, templateId: row.templateId as number })));
-    fireConfetti({ y: 0.4 });
-    pushToast({ icon: '📸', title: t('Schedule imported'), text: n(chosen.length, 'days') });
+    setBusy(true);
+    setError(null);
+
+    const placed = await placeShifts(chosen.map((row) => ({ date: row.date, templateId: row.templateId as number })));
+
+    setBusy(false);
+
+    // The rows marked «day is taken» were left out before the run, and are part of what happened to the photo.
+    const taken = (drafts ?? []).filter((row) => row.conflict).length;
+    const said = `${t('added')}: ${placed.added}, ${t('already there')}: ${placed.already + taken}`;
+
+    // Short of the whole: the rows stay as read, and the same press tries
+    // again. What did land is found there and left alone.
+    if (placed.failed > 0) {
+      const reason = useCalendar.getState().error;
+
+      setError(`${said}, ${t('failed')}: ${placed.failed}${reason === null ? '' : ` — ${reason}`}`);
+
+      return;
+    }
+
+    if (placed.added > 0) fireConfetti({ y: 0.4 });
+
+    pushToast({ icon: '📸', title: t('Schedule imported'), text: said });
     onClose();
     setDrafts(null);
+    setChecked(false);
     setFile(null);
     setPreview(null);
   };
@@ -200,6 +281,11 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
                   </span>
                   <span className="min-w-0 flex-1 truncate text-muted">
                     {row.name} · {row.start}–{row.end}
+                    {row.kept && (
+                      <span className="block truncate text-[0.72rem] text-warn-read">
+                        {t('Has tips, sales or a note — they stay.')}
+                      </span>
+                    )}
                   </span>
                   {row.conflict ? (
                     <span className="text-[0.72rem] font-semibold text-warn-read">{t('day is taken')}</span>
@@ -229,9 +315,25 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
                 </li>
               ))}
             </ul>
-            <button type="button" className="btn btn-primary" disabled={chosen.length === 0} onClick={() => void apply()}>
-              {t('Apply')} · {n(chosen.length, 'days')}
-            </button>
+            {checked ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy || chosen.length === 0}
+                onClick={() => void apply()}
+              >
+                {t('Apply')} · {n(chosen.length, 'days')}
+              </button>
+            ) : (
+              <>
+                <p className="text-[0.85rem] text-danger-read">
+                  {t('Could not check which of these days already have shifts. Nothing is placed until that is known.')}
+                </p>
+                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void recheck()}>
+                  {t('Check again')}
+                </button>
+              </>
+            )}
           </>
         )}
       </div>

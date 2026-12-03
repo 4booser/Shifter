@@ -6,7 +6,7 @@ import { formatDayLabel, rotationKeys, todayKey } from '@/lib/calendar/calendar-
 import { hoursLabel } from '@/lib/calendar/shift-hours';
 import { useI18n } from '@/lib/i18n';
 import { pluralWord } from '@/lib/i18n/plural';
-import { applyToDates, useCalendar } from '@/lib/store/calendar';
+import { placeShifts, useCalendar } from '@/lib/store/calendar';
 import { Modal } from '@/components/ui/modal';
 
 /** The shapes people actually name when asked what they work. */
@@ -34,7 +34,9 @@ export function RotationModal({ open, onClose }: { open: boolean; onClose: () =>
   const apply = () => {
     if (chosen === null || dates.length === 0) return;
 
-    void applyToDates(dates, chosen);
+    // Added, as the line under the form says, and never taken off: the brush's
+    // toggle read a shift already standing on the first date as «clear them all».
+    void placeShifts(dates.map((date) => ({ date, templateId: chosen.id })), 'Painted shifts');
     onClose();
   };
 

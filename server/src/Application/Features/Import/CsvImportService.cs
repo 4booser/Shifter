@@ -16,7 +16,11 @@ public sealed class CsvImportService
     /// <summary>Rows shown before anybody commits to anything.</summary>
     public const int PreviewRows = 20;
 
-    public sealed record Cell(string Date, string Hours, string Earned, string Tips, string Place, string Note);
+    public sealed record Cell(string Date, string Hours, string Earned, string Tips, string Place, string Note)
+    {
+        /// <summary>The row falls on a day this person already has, which the import leaves as it is.</summary>
+        public bool Taken { get; init; }
+    }
 
     public sealed record Preview(
         string[] Header,
@@ -24,17 +28,87 @@ public sealed class CsvImportService
         Cell[] Rows,
         int TotalRows,
         /// <summary>Rows that would be skipped, and why. Said before, not after.</summary>
-        string[] Problems);
+        string[] Problems)
+    {
+        /// <summary>The dates of the file this person already has a day on, in the order the file names them.</summary>
+        public DateOnly[] Taken { get; init; } = [];
+    }
 
-    public Preview Read(string text)
+    /// <summary>
+    /// What the file says, set against the days this person already has. The
+    /// import leaves those exactly as they are, so which rows of the file they
+    /// swallow is said here, before anybody commits, and not as a count after.
+    /// Counted the way <see cref="ApplyAsync"/> skips: a row on a day that is
+    /// there, and a row naming a date the file has named already.
+    /// </summary>
+    /// <param name="chosenDate">
+    /// The column a person said holds the date, where the guess was not it.
+    /// The days a file names are the days of that column and of no other.
+    /// </param>
+    public async Task<Preview> ReadAsync(int userId, string text, int? chosenDate, CancellationToken ct)
     {
         var rows = Csv.Parse(text);
+        var preview = Read(rows, chosenDate);
+        var dateAt = preview.Mapping["date"];
 
+        if (dateAt < 0) return preview;
+
+        var dates = rows.Skip(1).Select(row => CsvGuess.Date(At(row, dateAt))).ToArray();
+        var named = dates.OfType<DateOnly>().Distinct().ToArray();
+
+        var existing = (await _db.Days
+                .AsNoTracking()
+                .Where(day => day.UserId == userId && named.Contains(day.Date))
+                .Select(day => day.Date)
+                .ToListAsync(ct))
+            .ToHashSet();
+
+        HashSet<DateOnly> seen = [];
+        List<DateOnly> taken = [];
+        var onTaken = 0;
+        var repeated = 0;
+
+        foreach (var date in dates.OfType<DateOnly>())
+        {
+            var first = seen.Add(date);
+
+            if (existing.Contains(date))
+            {
+                onTaken += 1;
+
+                if (first) taken.Add(date);
+            }
+            else if (!first)
+            {
+                repeated += 1;
+            }
+        }
+
+        List<string> problems = [.. preview.Problems];
+
+        if (onTaken > 0) problems.Add($"taken:{onTaken}");
+        if (repeated > 0) problems.Add($"repeated:{repeated}");
+
+        return preview with
+        {
+            Rows = preview.Rows
+                .Select((row, index) => row with { Taken = dates[index] is { } date && existing.Contains(date) })
+                .ToArray(),
+            Problems = [.. problems],
+            Taken = [.. taken],
+        };
+    }
+
+    private static Preview Read(List<string[]> rows, int? chosenDate)
+    {
         if (rows.Count < 2)
             throw new ValidationException("The file needs a header row and at least one row of data.");
 
         var header = rows[0];
         var mapping = CsvGuess.Map(header);
+
+        if (chosenDate is { } chosen && chosen >= 0 && chosen < header.Length)
+            mapping["date"] = chosen;
         var body = rows.Skip(1).ToArray();
 
         List<string> problems = [];
@@ -149,6 +223,10 @@ public sealed class CsvImportService
             {
                 UserId = userId,
                 Date = date,
+                // One, as every new day starts. No row reads as version zero,
+                // so a screen that still holds this date as empty would save
+                // over a day left at zero and be told nothing.
+                Version = 1,
                 Tips = tips,
                 Note = note.Length > 0 ? note : null,
                 Shifts =

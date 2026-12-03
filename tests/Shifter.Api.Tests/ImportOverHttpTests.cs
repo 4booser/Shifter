@@ -156,6 +156,213 @@ public sealed class ImportOverHttpTests(Api api)
     }
 
     [Fact]
+    public async Task The_preview_names_the_days_that_are_already_there()
+    {
+        // Leaving a filled day alone is only half of it: the person has to see
+        // which rows of the file that swallows before pressing the button, not
+        // work it out from a count afterwards.
+        var (client, _) = await api.SignInAsync("previewtaken");
+
+        (await client.PutAsJsonAsync("/shifter/v1/days/2019-03-02", new
+        {
+            shifts = Array.Empty<object>(),
+            sales = Array.Empty<object>(),
+            tips = 300m,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = "уже есть",
+        })).EnsureSuccessStatusCode();
+
+        // The second of March twice, on a day that is there; the third twice,
+        // on a day that is not.
+        const string file =
+            "Дата;Чаевые\r\n"
+            + "01.03.2019;100\r\n"
+            + "02.03.2019;200\r\n"
+            + "02.03.2019;250\r\n"
+            + "03.03.2019;300\r\n"
+            + "03.03.2019;350\r\n";
+
+        var preview = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv/preview", File(file)));
+
+        Assert.Equal(
+            ["2019-03-02"],
+            preview.GetProperty("taken").EnumerateArray().Select(one => one.GetString()));
+
+        Assert.Equal(
+            [false, true, true, false, false],
+            preview.GetProperty("rows").EnumerateArray().Select(row => row.GetProperty("taken").GetBoolean()));
+
+        var problems = preview.GetProperty("problems").EnumerateArray().Select(one => one.GetString()).ToArray();
+
+        Assert.Contains("taken:2", problems);
+        Assert.Contains("repeated:1", problems);
+
+        // And the import skips exactly the rows the preview said it would.
+        var written = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            File(file, ("mapping", """{"date":0,"tips":1}"""), ("start", "12:00"))));
+
+        Assert.Equal(2, written.GetProperty("days").GetInt32());
+        Assert.Equal(3, written.GetProperty("skipped").GetInt32());
+
+        var kept = (await Read(await client.GetAsync(
+            "/shifter/v1/days?from=2019-03-02&to=2019-03-02")))
+            .GetProperty("days").EnumerateArray().Single();
+
+        Assert.Equal(300m, kept.GetProperty("tips").GetDecimal());
+        Assert.Equal("уже есть", kept.GetProperty("note").GetString());
+    }
+
+    [Fact]
+    public async Task A_preview_names_no_day_of_somebody_else()
+    {
+        // The first and the second of March are somebody's, and not this
+        // person's: whose days they are is part of the question.
+        var (other, _) = await api.SignInAsync("previewother");
+
+        await Read(await other.PostAsync(
+            "/shifter/v1/import/csv",
+            File(Foreign, ("mapping", Mapping), ("start", "12:00"))));
+
+        var (client, _) = await api.SignInAsync("previewempty");
+
+        var preview = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv/preview", File(Foreign)));
+
+        Assert.Empty(preview.GetProperty("taken").EnumerateArray());
+        Assert.All(
+            preview.GetProperty("rows").EnumerateArray(),
+            row => Assert.False(row.GetProperty("taken").GetBoolean()));
+        Assert.DoesNotContain(
+            preview.GetProperty("problems").EnumerateArray().Select(one => one.GetString()),
+            problem => problem!.StartsWith("taken:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_preview_follows_the_date_column_a_person_chose()
+    {
+        // «День» is the weekday here and the date stands in the next column.
+        // The guess takes the first, every row reads as undated, and which
+        // days are taken can only be said once somebody has pointed at the
+        // right one.
+        var (client, _) = await api.SignInAsync("previewchosen");
+
+        (await client.PutAsJsonAsync("/shifter/v1/days/2019-03-02", new
+        {
+            shifts = Array.Empty<object>(),
+            sales = Array.Empty<object>(),
+            tips = 300m,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        })).EnsureSuccessStatusCode();
+
+        const string file =
+            "День;Когда;Чаевые\r\n"
+            + "Пт;01.03.2019;100\r\n"
+            + "Сб;02.03.2019;200\r\n";
+
+        var guessed = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv/preview", File(file)));
+
+        Assert.Equal(0, guessed.GetProperty("mapping").GetProperty("date").GetInt32());
+        Assert.Empty(guessed.GetProperty("taken").EnumerateArray());
+
+        var chosen = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv/preview", File(file, ("date", "1"))));
+
+        Assert.Equal(1, chosen.GetProperty("mapping").GetProperty("date").GetInt32());
+        Assert.Equal(
+            ["2019-03-02"],
+            chosen.GetProperty("taken").EnumerateArray().Select(one => one.GetString()));
+        Assert.Equal(
+            new[] { ("01.03.2019", false), ("02.03.2019", true) },
+            chosen.GetProperty("rows").EnumerateArray().Select(row =>
+                (row.GetProperty("date").GetString()!, row.GetProperty("taken").GetBoolean())));
+        Assert.DoesNotContain(
+            chosen.GetProperty("problems").EnumerateArray().Select(one => one.GetString()),
+            problem => problem!.StartsWith("undated:", StringComparison.Ordinal));
+
+        // A column the file does not have is nobody's choice, and the guess stands.
+        var beyond = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv/preview", File(file, ("date", "9"))));
+
+        Assert.Equal(0, beyond.GetProperty("mapping").GetProperty("date").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_same_file_again_writes_nothing()
+    {
+        // A year is carried in, a month later the export is taken again and
+        // carried in again. The second time has nothing to add.
+        var (client, _) = await api.SignInAsync("importtwice");
+
+        var first = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            File(Foreign, ("mapping", Mapping), ("start", "18:00"))));
+
+        Assert.Equal(2, first.GetProperty("days").GetInt32());
+        Assert.Equal(1, first.GetProperty("places").GetInt32());
+
+        async Task<string> Standing() =>
+            (await Read(await client.GetAsync("/shifter/v1/days?from=2019-03-01&to=2019-03-31")))
+                .GetProperty("days").GetRawText()
+            + (await Read(await client.GetAsync("/shifter/v1/shifts"))).GetRawText();
+
+        var before = await Standing();
+
+        var second = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            File(Foreign, ("mapping", Mapping), ("start", "18:00"))));
+
+        Assert.Equal(0, second.GetProperty("days").GetInt32());
+        Assert.Equal(3, second.GetProperty("skipped").GetInt32());
+        Assert.Equal(0, second.GetProperty("places").GetInt32());
+
+        // Not a day moved, versions included, and no second «Bar, The».
+        Assert.Equal(before, await Standing());
+    }
+
+    [Fact]
+    public async Task A_screen_still_holding_an_imported_date_as_empty_does_not_save_over_it()
+    {
+        var (client, _) = await api.SignInAsync("importstale");
+
+        await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            File(Foreign, ("mapping", Mapping), ("start", "18:00"))));
+
+        // What a tab opened before the import sends for the first of March:
+        // the day as it knew it, with nothing on it, at the version nothing has.
+        var stale = await client.PutAsJsonAsync("/shifter/v1/days/2019-03-01", new
+        {
+            shifts = Array.Empty<object>(),
+            sales = Array.Empty<object>(),
+            tips = (decimal?)null,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = "поверх",
+            version = 0,
+        });
+
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, stale.StatusCode);
+
+        var day = (await Read(await client.GetAsync(
+            "/shifter/v1/days?from=2019-03-01&to=2019-03-01")))
+            .GetProperty("days").EnumerateArray().Single();
+
+        Assert.Equal(1, day.GetProperty("version").GetInt32());
+        Assert.Equal(200m, day.GetProperty("tips").GetDecimal());
+        Assert.Equal("обычный день", day.GetProperty("note").GetString());
+        Assert.Single(day.GetProperty("shifts").EnumerateArray());
+    }
+
+    [Fact]
     public async Task A_file_with_no_date_column_named_is_refused()
     {
         var (client, _) = await api.SignInAsync("nodate");

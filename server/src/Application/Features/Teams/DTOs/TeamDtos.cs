@@ -83,8 +83,8 @@ public record RotaDayDto(
     /// <summary>The day's takings across everyone who shares them.</summary>
     decimal? earned);
 
-/// <summary>A crew member going out on the gig board that day. No money, no venue — just the fact.</summary>
-public record RotaGigDto(int member_id, string date, string employment, string start, string end);
+/// <summary>A crew member busy elsewhere that day. No money, no venue, and not what kind of work it is — just the hours.</summary>
+public record RotaGigDto(int member_id, string date, string start, string end);
 
 /// <summary>The rota for a range: who is on, when, and for how long.</summary>
 public record RotaDto(

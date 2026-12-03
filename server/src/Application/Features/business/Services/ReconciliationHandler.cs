@@ -48,11 +48,15 @@ public class ReconciliationHandler : IReconciliationHandler
         Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
         Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
 
-        // Periods overhang the range at both ends, so the days are fetched
-        // wider: a March period that starts on the 25th of February still owes
-        // money for February days.
-        Day[] days = await _shifterQuery.GetDaysInRangeAsync(
-            userId, from.AddDays(-45), to.AddDays(45), ct);
+        // Periods overhang the range at both ends, and each one is reckoned
+        // against the whole months and weeks it touches, so the days are
+        // fetched as wide as the outermost of those. A fixed margin does not
+        // do it: a place paying on the 28th opens its first period a month
+        // before the range, in a calendar month that began a month before
+        // that, and what a row said then depended on the range that asked.
+        var (reachFrom, reachTo) = Reach(places, from, to);
+
+        Day[] days = await _shifterQuery.GetDaysInRangeAsync(userId, reachFrom, reachTo, ct);
 
         Payout[] payouts = await _shifterQuery.GetPayoutsAsync(
             userId, from.AddDays(-45), to.AddDays(45), ct);
@@ -148,11 +152,49 @@ public class ReconciliationHandler : IReconciliationHandler
             .Where(day => day.Date >= from && day.Date <= to)
             .ToArray();
 
+        // Only the period's own days are counted, but what they are worth is
+        // settled outside it. A monthly wage is shared between every day
+        // worked in the calendar month, so a period running from the 10th to
+        // the 9th holds part of two months' wages and not the whole of both;
+        // and a week that straddles the boundary reaches its overtime
+        // threshold on the hours of both sides. The calendar reckons the same
+        // days the same way, which is what keeps the two screens level.
+        var (contextFrom, contextTo) = DayHandler.ContextOf(from, to);
+
+        Day[] around = days
+            .Where(day => day.Date >= contextFrom && day.Date <= contextTo)
+            .ToArray();
+
         LocationTotalDto? total = DayHandler
-            .ByLocation(inPeriod, byId)
+            .ByLocation(inPeriod, byId, around)
             .FirstOrDefault(entry => entry.location_id == place.Id);
 
         return total is null || total.hours == 0 ? null : total;
+    }
+
+    /// <summary>The span of days needed to reckon every period the range touches, at every place and on both cycles.</summary>
+    private static (DateOnly From, DateOnly To) Reach(Location[] places, DateOnly from, DateOnly to)
+    {
+        DateOnly first = from;
+        DateOnly last = to;
+
+        foreach (Location place in places)
+        {
+            IEnumerable<(DateOnly From, DateOnly To)> periods = PeriodsIn(place, from, to);
+
+            if (PayPeriodCalculator.SplitsSales(place))
+                periods = periods.Concat(SalesPeriodsIn(place, from, to));
+
+            foreach (var (periodFrom, periodTo) in periods)
+            {
+                var (contextFrom, contextTo) = DayHandler.ContextOf(periodFrom, periodTo);
+
+                if (contextFrom < first) first = contextFrom;
+                if (contextTo > last) last = contextTo;
+            }
+        }
+
+        return (first, last);
     }
 
     /// <summary>The commission after this place's own withholding.</summary>
@@ -351,10 +393,19 @@ public class ReconciliationHandler : IReconciliationHandler
 
         var (from, to) = PayPeriodCalculator.PeriodFor(place, on);
 
-        Day[] days = await _shifterQuery.GetDaysInRangeAsync(userId, from, to, ct);
+        // Reckoned exactly as the schedule reckons the same period, or the
+        // payslip check and the row it was opened from would name two
+        // different sums for one payment.
+        var (contextFrom, contextTo) = DayHandler.ContextOf(from, to);
+
+        Day[] around = await _shifterQuery.GetDaysInRangeAsync(userId, contextFrom, contextTo, ct);
+
+        Day[] days = around
+            .Where(day => day.Date >= from && day.Date <= to)
+            .ToArray();
 
         LocationTotalDto total = DayHandler
-            .ByLocation(days, byId)
+            .ByLocation(days, byId, around)
             .FirstOrDefault(entry => entry.location_id == place.Id)
             ?? new LocationTotalDto(
                 place.Id, place.Name, place.Colour, 0, 0m, 0,

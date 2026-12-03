@@ -424,6 +424,13 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
 
         RotaEntryDto[] entries = rows
             .Where(row => byUser.ContainsKey(row.UserId))
+            // The query has already left out what the crew may not see, so
+            // that a hidden shift never leaves the database. The rule is
+            // RotaVisibility's all the same, and every row is put to it once
+            // more on the way out: the query's own wording of it can then only
+            // ever be the stricter of the two, never the one that decides.
+            .Where(row => row.UserId == request.UserId
+                || RotaVisibility.Allows(row.TeamVisible, byUser[row.UserId].PrivateByDefault))
             .Select(row =>
             {
                 double hours = PaidHours(row);
@@ -494,33 +501,20 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
             .ToArray();
 
         // A colleague who took a gig that week is a colleague who cannot
-        // cover your Saturday: the rota is exactly where that matters.
-        var userIds = members.Select(member => member.UserId).ToArray();
+        // cover your Saturday: the rota is exactly where that matters. Only
+        // the hours travel, and only for somebody who lets the crew see them.
         var memberByUser = members.ToDictionary(member => member.UserId, member => member.Id);
-        var outings = _db is null ? [] : await _db.GigResponses
-            .AsNoTracking()
-            .Where(reply => reply.AcceptedAt != null
-                && userIds.Contains(reply.UserId)
-                && reply.Listing!.Date >= request.From
-                && reply.Listing.Date <= request.To
-                && reply.Listing.Status != Domain.Entities.GigStatus.Closed)
-            .Select(reply => new
-            {
-                reply.UserId,
-                reply.Listing!.Date,
-                reply.Listing.Employment,
-                reply.Listing.StartTime,
-                reply.Listing.EndTime,
-            })
-            .ToArrayAsync(ct);
+
+        GigOuting[] outings = _db is null
+            ? []
+            : await GigOutings.ForCrewAsync(_db, members, request.From, request.To, ct);
 
         RotaGigDto[] gigOutings = outings
             .Select(outing => new RotaGigDto(
                 memberByUser[outing.UserId],
                 outing.Date.ToString("yyyy-MM-dd"),
-                outing.Employment == Domain.Entities.GigEmployment.Permanent ? "permanent" : "freelance",
-                outing.StartTime.ToString("HH:mm"),
-                outing.EndTime.ToString("HH:mm")))
+                outing.Start.ToString("HH:mm"),
+                outing.End.ToString("HH:mm")))
             .ToArray();
 
         return new RotaDto(

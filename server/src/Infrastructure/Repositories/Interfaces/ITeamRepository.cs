@@ -44,8 +44,8 @@ public interface ITeamRepository
     Task AddOfferAsync(CoverOffer offer, CancellationToken ct);
     Task RemoveOfferAsync(CoverOffer offer, CancellationToken ct);
 
-    /// <summary>Hands the shift over: the owner stops working it, and every offer on it is settled in the same save so a…</summary>
-    Task AcceptOfferAsync(CoverOffer accepted, CancellationToken ct);
+    /// <summary>Hands the shift over as one write: the offer is accepted, the owner stops working the shift and every other offer on it is dropped, or nothing changes at all. False when there was nothing left to hand over — the offer was taken by another answer at the same moment, or the shift has been worked or removed since.</summary>
+    Task<bool> AcceptOfferAsync(CoverOffer accepted, CancellationToken ct);
 }
 
 /// <summary>What accepting an offer is allowed to know about the placement.</summary>

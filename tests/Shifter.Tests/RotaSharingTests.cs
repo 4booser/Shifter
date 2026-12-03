@@ -1,6 +1,7 @@
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Application.Features.Teams.Services;
 using Shifter.Domain.Entities;
+using Shifter.Infrastructure.Repositories.Interfaces;
 
 using Xunit;
 
@@ -86,5 +87,40 @@ public class RotaSharingTests
         await Load();
 
         Assert.Equal([Caller], _teams.LastPrivateUserIds);
+    }
+
+    private static RotaRow Row(int id, int userId, bool? teamVisible) => new(
+        id, userId, new DateOnly(2026, 9, 10), "Вечер", null, null,
+        new TimeOnly(18, 0), new TimeOnly(23, 0), 0, false, false, teamVisible, null);
+
+    /// <summary>
+    /// The query leaves out what the crew may not see, so that a hidden shift
+    /// never leaves the database. The rule is RotaVisibility's all the same,
+    /// and the handler puts every row to it once more: a query that came to
+    /// disagree with the rule would otherwise be the one that decided.
+    /// </summary>
+    [Fact]
+    public async Task ARowTheQueryLetThroughIsStillPutToTheRule()
+    {
+        _teams.Teams[0].Members!.First(m => m.UserId == Quiet).PrivateByDefault = true;
+
+        _teams.RotaRows.AddRange(
+        [
+            Row(1, Sharer, teamVisible: null),
+            // Hidden on purpose by somebody who shows the rest.
+            Row(2, Sharer, teamVisible: false),
+            // Said nothing about, by somebody who hides by default.
+            Row(3, Quiet, teamVisible: null),
+            // Shown on purpose by the same person.
+            Row(4, Quiet, teamVisible: true),
+            // The reader's own, hidden from the crew and still theirs to see.
+            Row(5, Caller, teamVisible: false),
+        ]);
+
+        RotaDto rota = await new GetRotaHandler(_teams).Handle(
+            new GetRotaDto(Caller, TeamId, new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)),
+            CancellationToken.None);
+
+        Assert.Equal([1, 4, 5], [.. rota.entries.Select(entry => entry.day_shift_id)]);
     }
 }

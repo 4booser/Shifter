@@ -92,7 +92,10 @@ public class TeamRepository : ITeamRepository
                 && entry.Day.Date >= from
                 && entry.Day.Date <= to
                 // Your own shifts always come back, hidden ones included: the
-                // point of hiding one is knowing you have.
+                // point of hiding one is knowing you have. The rest is
+                // RotaVisibility.Allows said in SQL, so that what the crew may
+                // not see is never read; the handler asks the rule itself
+                // about every row that comes back.
                 && (entry.Day.UserId == callerUserId
                     || entry.TeamVisible == true
                     || (entry.TeamVisible == null
@@ -228,33 +231,70 @@ public class TeamRepository : ITeamRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task AcceptOfferAsync(CoverOffer accepted, CancellationToken ct)
-    {
-        int? dayShiftId = accepted.DayShiftId;
-
-        accepted.AcceptedAt = DateTime.UtcNow;
-        accepted.DayShiftId = null;
-
-        if (dayShiftId is int id)
+    public Task<bool> AcceptOfferAsync(CoverOffer accepted, CancellationToken ct)
+        // The offer accepted, the day moved, the shift gone and the other
+        // offers dropped are one write. As separate statements a failure at
+        // the end left the shift deleted with nobody having been given it.
+        => _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
-            // The other offers on the same shift are dropped rather than left
-            // pending: the shift is gone, and an offer to take something that
-            // no longer exists is only confusing.
-            List<CoverOffer> others = await _db.CoverOffers
-                .Where(offer => offer.DayShiftId == id && offer.Id != accepted.Id)
-                .ToListAsync(ct);
+            // A retry starts over, and must not find the last attempt's rows waiting.
+            _db.ChangeTracker.Clear();
 
-            _db.CoverOffers.RemoveRange(others);
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
 
-            // Moved by hand, for the delete below leaves no entity to count: a
-            // screen holding the day would put the shift back with its next save.
+            if (accepted.DayShiftId is not int id) return false;
+
+            DateTime now = DateTime.UtcNow;
+
+            // The day is moved by hand, for the delete below leaves no entity
+            // to count: a screen holding the day would put the shift back with
+            // its next save. And it is moved before anything else, because the
+            // day is the one row every answer about this shift has in common.
+            // Each used to claim its own offer first, and two different offers
+            // on one shift answered together then held a row apiece and waited
+            // for the other's, until the database gave up on one of them a
+            // second later. Queued here, the second has taken nothing yet.
             await _db.Days
                 .Where(day => _db.DayShifts.Any(entry => entry.DayId == day.Id && entry.Id == id))
                 .ExecuteUpdateAsync(set => set.SetProperty(day => day.Version, day => day.Version + 1), ct);
 
-            await _db.DayShifts.Where(entry => entry.Id == id).ExecuteDeleteAsync(ct);
-        }
+            // Claimed by a write that only lands on an offer still open: the
+            // answer that waited its turn finds the offer taken or dropped,
+            // and leaves without a commit, which puts the day back as well.
+            int claimed = await _db.CoverOffers
+                .Where(offer => offer.Id == accepted.Id
+                    && offer.AcceptedAt == null
+                    && offer.DayShiftId == id)
+                .ExecuteUpdateAsync(
+                    set => set
+                        .SetProperty(offer => offer.AcceptedAt, (DateTime?)now)
+                        .SetProperty(offer => offer.DayShiftId, (int?)null),
+                    ct);
 
-        await _db.SaveChangesAsync(ct);
-    }
+            if (claimed == 0) return false;
+
+            // Only a shift nobody has worked. One that was worked since it was
+            // offered around is hours and pay on its owner's calendar, and
+            // handing it over would delete them; one already taken off the
+            // calendar leaves nothing to hand over either.
+            int removed = await _db.DayShifts
+                .Where(entry => entry.Id == id && !entry.Worked)
+                .ExecuteDeleteAsync(ct);
+
+            if (removed == 0) return false;
+
+            // The other offers on the same shift are dropped rather than left
+            // pending: the shift is gone, and an offer to take something that
+            // no longer exists is only confusing.
+            await _db.CoverOffers
+                .Where(offer => offer.DayShiftId == id && offer.Id != accepted.Id)
+                .ExecuteDeleteAsync(ct);
+
+            await transaction.CommitAsync(ct);
+
+            accepted.AcceptedAt = now;
+            accepted.DayShiftId = null;
+
+            return true;
+        });
 }

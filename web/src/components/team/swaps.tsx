@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { apiErrorMessage } from '@/lib/api/http';
 import { todayKey } from '@/lib/calendar/calendar-date';
+import { answerable } from '@/lib/calendar/swaps';
 import { Rota, RotaEntry, Swap, swapApi } from '@/lib/api/team';
 import { useI18n } from '@/lib/i18n';
 import { pushToast } from '@/lib/toast';
@@ -24,7 +25,7 @@ export function SwapsPanel({ teamId, rota, onChanged }: { teamId: number; rota: 
 
   useEffect(refresh, [refresh]);
 
-  const pending = swaps.filter((swap) => swap.status === 'pending');
+  const pending = answerable(swaps, todayKey());
   const day = (key: string) =>
     new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short' }).format(
       new Date(`${key}T00:00:00`),
@@ -43,7 +44,13 @@ export function SwapsPanel({ teamId, rota, onChanged }: { teamId: number; rota: 
           text: accept ? t('Place the shift you took on your calendar.') : undefined,
         });
       })
-      .catch((caught) => setError(apiErrorMessage(caught)));
+      .catch((caught) => {
+        setError(apiErrorMessage(caught));
+        // A refusal usually means the offer is over — a shift was worked, or
+        // somebody answered first — so the list is read again and the row
+        // that can no longer be answered leaves it.
+        refresh();
+      });
   };
 
   return (

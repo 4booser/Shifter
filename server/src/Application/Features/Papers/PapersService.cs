@@ -33,11 +33,20 @@ public sealed class PapersService
             .FirstOrDefaultAsync(user => user.Id == userId, ct)
             ?? throw new NotFoundException("No such account.");
 
+        // A monthly wage is shared between every day worked in its calendar
+        // month, so the first and the last month of the statement are read
+        // whole even when the statement opens or closes inside them. A week
+        // either side of the range was all that was read, which left a
+        // statement from the 20th dividing September's wage between the days
+        // it could see, and two statements that split a month between them
+        // adding up to more than the wage.
+        var (contextFrom, contextTo) = DayHandler.ContextOf(from, to);
+
         var days = await _db.Days
             .AsNoTracking()
             .Include(day => day.Shifts)!
             .ThenInclude(entry => entry.Shift)
-            .Where(day => day.UserId == userId && day.Date >= from.AddDays(-8) && day.Date <= to.AddDays(8))
+            .Where(day => day.UserId == userId && day.Date >= contextFrom && day.Date <= contextTo)
             .ToArrayAsync(ct);
 
         var months = days

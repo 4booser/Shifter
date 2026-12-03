@@ -210,11 +210,14 @@ public sealed class PlannerService
         int userId,
         CancellationToken ct)
     {
-        int[] members = (team.Members ?? []).Select(member => member.UserId).ToArray();
+        Dictionary<int, bool> keepsPrivate = (team.Members ?? []).ToDictionary(
+            member => member.UserId, member => member.PrivateByDefault);
+
+        int[] members = [.. keepsPrivate.Keys];
 
         // Only the share and who it belongs to. No rate, no earnings, nothing
         // the rota would not already show — the pool is not somebody's wage.
-        var onShift = await _db.DayShifts
+        var placed = await _db.DayShifts
             .AsNoTracking()
             .Where(entry =>
                 entry.Day != null
@@ -222,8 +225,22 @@ public sealed class PlannerService
                 && entry.Day.Date == date
                 && entry.TipSource == TipSource.Pool
                 && entry.TipPoolPercent > 0m)
-            .Select(entry => new { entry.Day!.UserId, Percent = entry.TipPoolPercent ?? 0m })
+            .Select(entry => new
+            {
+                entry.Day!.UserId,
+                Percent = entry.TipPoolPercent ?? 0m,
+                entry.TeamVisible,
+            })
             .ToArrayAsync(ct);
+
+        // And that includes who was on at all. A share names a person on a
+        // date, so a shift its owner keeps off the rota is left out of the
+        // split for everybody but them: it used to be read straight off their
+        // calendar, and said where they stood that night to the whole crew.
+        var onShift = placed
+            .Where(row => row.UserId == userId
+                || RotaVisibility.Allows(row.TeamVisible, keepsPrivate[row.UserId]))
+            .ToArray();
 
         decimal amount = pool?.Amount ?? 0m;
 
@@ -1065,22 +1082,11 @@ public sealed class PlannerService
             .ToArrayAsync(ct);
 
         // A member who took a gig that day has their hands full even though
-        // no assignment and no availability row says so — the rota grid has
-        // shown these outings for a while; the asking panel now sees them too.
-        var userIds = members.Select(member => member.UserId).ToArray();
-        var outings = await _db.GigResponses
-            .AsNoTracking()
-            .Where(reply => reply.AcceptedAt != null
-                && userIds.Contains(reply.UserId)
-                && reply.Listing!.Date == date
-                && reply.Listing.Status != Domain.Entities.GigStatus.Closed)
-            .Select(reply => new
-            {
-                reply.UserId,
-                reply.Listing!.StartTime,
-                reply.Listing.EndTime,
-            })
-            .ToArrayAsync(ct);
+        // no assignment and no availability row says so. The same outings the
+        // rota grid shows, read in the same place: one this panel may not see
+        // leaves its person among the free, where a name missing from every
+        // pile would have told the planner as much as the outing itself.
+        GigOuting[] outings = await GigOutings.ForCrewAsync(_db, members, date, date, ct);
 
         var busyIds = standing.Select(row => row.UserId).ToHashSet();
         var awayIds = away.Select(row => row.UserId).ToHashSet();
@@ -1113,7 +1119,7 @@ public sealed class PlannerService
                     member,
                     string.Join(", ", outings
                         .Where(row => row.UserId == member.UserId)
-                        .Select(row => $"{row.StartTime:HH\\:mm}–{row.EndTime:HH\\:mm}"))))]);
+                        .Select(row => $"{row.Start:HH\\:mm}–{row.End:HH\\:mm}"))))]);
     }
 }
 

@@ -76,11 +76,10 @@ interface RotaEntry {
   is_mine: boolean;
 }
 
-/** A crew member going out on the board that day — the fact, not the money. */
+/** A crew member busy elsewhere that day — the hours, not the money and not what kind of work it is. */
 interface RotaGig {
   member_id: number;
   date: string;
-  employment: 'freelance' | 'permanent';
   start: string;
   end: string;
 }
@@ -519,9 +518,7 @@ export default function ScheduleScreen() {
                           <Text style={styles.personName} numberOfLines={1}>
                             {names.get(outing.member_id)?.display_name ?? t('кто-то')}
                           </Text>
-                          <Text style={styles.outing}>
-                            {outing.employment === 'freelance' ? t('фриланс') : t('постоянка')}
-                          </Text>
+                          <Text style={styles.outing}>{t('подработка')}</Text>
                           <Text style={styles.personWhen}>
                             {outing.start}–{outing.end}
                           </Text>

@@ -88,6 +88,18 @@ jobs:
       - run: npm test
         working-directory: web
 
+      # And once more on a day six weeks from now. A spec that writes a date
+      # down and leaves the rest on the real clock goes on passing until the
+      # month turns, and then fails on a morning nobody touched it: that is
+      # how the first of December stopped every deploy. tests/setup/clock.ts
+      # moves «now» before anything is imported, so the next one of those is
+      # red on the pull request that writes it.
+      - name: The same tests, six weeks from now
+        run: npm test
+        working-directory: web
+        env:
+          SHIFTER_TEST_DAYS_AHEAD: '45'
+
       # The bundle is what people actually load, and it fails for reasons the
       # tests never see — a missing export, a type only used at build time.
       - run: npm run build
@@ -123,6 +135,14 @@ jobs:
       # quietly enough to matter and no reader can be right about reliably.
       - run: npm test
         working-directory: mobile
+
+      # And on a day six weeks from now, for the reason given beside the same
+      # step in the job above.
+      - name: The same tests, six weeks from now
+        run: npm test
+        working-directory: mobile
+        env:
+          SHIFTER_TEST_DAYS_AHEAD: '45'
 
   migrations:
     name: Migrations on a database with rows in it

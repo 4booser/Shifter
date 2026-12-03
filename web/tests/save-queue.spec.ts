@@ -72,7 +72,11 @@ beforeEach(() => {
   queue.put.mockResolvedValue(true);
   queue.remove.mockResolvedValue();
 
+  // The store takes its month from the clock when the module loads, and the
+  // grid it reloads is that month's. Left there, every date below fell out of
+  // the window on the first of December and the queue was dropped with it.
   useCalendar.setState({
+    month: { year: 2026, month: 11 },
     days: new Map(),
     dayStatus: new Map(),
     saving: false,
@@ -600,11 +604,9 @@ describe('painting', () => {
 });
 
 describe('loadGrid', () => {
-  const inGrid = () => {
-    const today = new Date();
-
-    return `${today.getFullYear()}-${`${today.getMonth() + 1}`.padStart(2, '0')}-${`${today.getDate()}`.padStart(2, '0')}`;
-  };
+  // A date in the month beforeEach puts on the screen. It used to be today,
+  // which is in the grid only while the store is left on the real month.
+  const inGrid = () => '2026-11-16';
 
   const on = (version: number, tips: number | null) =>
     ({ ...answer(version, tips), date: inGrid() }) as CalendarDayData;
@@ -864,8 +866,9 @@ describe('flushOffline', () => {
   });
 
   it('shows the other side as the other side while the person weighs it, through a reload too', async () => {
-    const today = new Date();
-    const key = `${today.getFullYear()}-${`${today.getMonth() + 1}`.padStart(2, '0')}-${`${today.getDate()}`.padStart(2, '0')}`;
+    // In the month on the screen, so the reload reads it as part of the grid
+    // on any day this runs, and not only while today happens to be in it.
+    const key = '2026-11-16';
 
     holding(edit({ tips: 100 }, key));
     api.saveDay.mockRejectedValueOnce(stale);

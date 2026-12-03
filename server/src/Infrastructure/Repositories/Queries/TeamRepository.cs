@@ -92,7 +92,10 @@ public class TeamRepository : ITeamRepository
                 && entry.Day.Date >= from
                 && entry.Day.Date <= to
                 // Your own shifts always come back, hidden ones included: the
-                // point of hiding one is knowing you have.
+                // point of hiding one is knowing you have. The rest is
+                // RotaVisibility.Allows said in SQL, so that what the crew may
+                // not see is never read; the handler asks the rule itself
+                // about every row that comes back.
                 && (entry.Day.UserId == callerUserId
                     || entry.TeamVisible == true
                     || (entry.TeamVisible == null

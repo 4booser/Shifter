@@ -424,6 +424,13 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
 
         RotaEntryDto[] entries = rows
             .Where(row => byUser.ContainsKey(row.UserId))
+            // The query has already left out what the crew may not see, so
+            // that a hidden shift never leaves the database. The rule is
+            // RotaVisibility's all the same, and every row is put to it once
+            // more on the way out: the query's own wording of it can then only
+            // ever be the stricter of the two, never the one that decides.
+            .Where(row => row.UserId == request.UserId
+                || RotaVisibility.Allows(row.TeamVisible, byUser[row.UserId].PrivateByDefault))
             .Select(row =>
             {
                 double hours = PaidHours(row);

@@ -115,6 +115,9 @@ public sealed class FakeTeamRepository : ITeamRepository
     /// <summary>Who the last rota query was told hides by default.</summary>
     public int[] LastPrivateUserIds { get; private set; } = [];
 
+    /// <summary>What the rota query answers with, whoever asks.</summary>
+    public List<RotaRow> RotaRows { get; } = [];
+
     public Task<RotaRow[]> GetRotaAsync(
         int[] userIds,
         int callerUserId,
@@ -131,7 +134,10 @@ public sealed class FakeTeamRepository : ITeamRepository
         LastSharingUserIds = sharingUserIds;
         LastPrivateUserIds = privateByDefaultUserIds;
 
-        return Task.FromResult(Array.Empty<RotaRow>());
+        // Whatever a test put here comes back as it is, hidden rows and all:
+        // this is the query that got the filter wrong, which is what the
+        // handler's own look at each row is there for.
+        return Task.FromResult(RotaRows.ToArray());
     }
 
     public Task<DayShift?> GetOwnShiftAsync(int dayShiftId, int userId, CancellationToken ct)

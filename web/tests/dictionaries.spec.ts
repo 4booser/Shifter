@@ -241,6 +241,12 @@ describe('the dictionaries', () => {
     'That offer is not yours to withdraw.',
     'That shift is not yours to hand over.',
     'That person has left the team.',
+    // What a password may be: the hint and the two refusals are held in
+    // constants every form shares, and the last is sign-in's own bound.
+    'At least 8 characters, and no longer than 72 Latin letters or 36 Cyrillic ones.',
+    'The password must be at least 8 characters.',
+    'The password is too long: at most 72 Latin letters or 36 Cyrillic ones.',
+    'The password is too long.',
   ])('translates «%s» either way', (phrase) => {
     expect(RU).toHaveProperty([phrase]);
     expect(UK).toHaveProperty([phrase]);

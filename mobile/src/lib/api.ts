@@ -1,4 +1,5 @@
 import { t } from '@/lib/i18n';
+import { PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/password-words';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -72,6 +73,8 @@ const CODED: Record<string, string> = {
   'swap.past': 'Этот день уже прошёл — обменять смену нельзя.',
   'swap.gone': 'Этой смены уже нет в календаре — обмен не состоится.',
   'swap.answered': 'На этот обмен уже ответили.',
+  'auth.password.short': PASSWORD_TOO_SHORT,
+  'auth.password.long': PASSWORD_TOO_LONG,
 };
 
 const wordError = (status: number, body: { message?: string; code?: string | null }, retryAfter: number | null): ApiError => {

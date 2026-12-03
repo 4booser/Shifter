@@ -5,6 +5,8 @@ import { Press } from '@/components/motion';
 import { Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { passwordProblem } from '@/lib/password-rules';
+import { PASSWORD_HINT, PASSWORD_TOO_LONG } from '@/lib/password-words';
 
 /** The account's keys — password and the second factor — on the phone. */
 export function AccountKeys({
@@ -37,8 +39,11 @@ function PasswordCard({ palette, hasPassword }: { palette: Palette; hasPassword:
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // The rule the server will hold the new password to, asked before the send.
+  const problem = passwordProblem(fresh);
+
   const ready =
-    fresh.length >= 8 && fresh === again && (hasPassword ? current.length > 0 : true);
+    problem === null && fresh === again && (hasPassword ? current.length > 0 : true);
 
   const submit = async () => {
     setBusy(true);
@@ -101,6 +106,11 @@ function PasswordCard({ palette, hasPassword }: { palette: Palette; hasPassword:
         value={again}
         onChangeText={setAgain}
       />
+      <Text style={styles.hint}>{t(PASSWORD_HINT)}</Text>
+      {/* Too short reads off the hint; too long would otherwise be a button that will not press and does not say why. */}
+      {problem === 'long' && (
+        <Text style={[styles.note, { color: palette.danger }]}>{t(PASSWORD_TOO_LONG)}</Text>
+      )}
 
       {said !== null && (
         <Text style={[styles.note, { color: said.ok ? palette.good : palette.danger }]}>

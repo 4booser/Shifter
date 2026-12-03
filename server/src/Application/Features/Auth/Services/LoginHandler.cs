@@ -28,7 +28,7 @@ public class LoginHandler : IRequestHandler<LoginDto, AuthResponseDto>
 
     public async Task<AuthResponseDto> Handle(LoginDto request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.login) || string.IsNullOrWhiteSpace(request.password))
+        if (string.IsNullOrWhiteSpace(request.login) || string.IsNullOrEmpty(request.password))
             throw new ValidationException("Login or password is empty.");
         
         const string AlowedChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@._-";
@@ -39,11 +39,12 @@ public class LoginHandler : IRequestHandler<LoginDto, AuthResponseDto>
         if (request.login.Any(c => !AlowedChars.Contains(c)))
             throw new ValidationException("Login must contain only letters, numbers and special characters.");
         
-        if (request.password.Length < 8 || request.password.Length > 20)
-            throw new ValidationException("Password length must be between 8 and 20 characters.");
-        
-        if (request.password.Any(c => !AlowedChars.Contains(c)))
-            throw new ValidationException("Password must contain only letters, numbers and special characters.");
+        // Whether it can be compared, and nothing about what it is made of.
+        // What a password may be is asked where one is set; asking again here
+        // locked out everybody whose password a reset or a change had accepted
+        // and this door then would not look at.
+        if (!PasswordRules.CanSignInWith(request.password))
+            throw new ValidationException("The password is too long.");
 
         // Before the password is even looked at: a shut door answers 429 to
         // the right password too, or it is not a door.

@@ -34,7 +34,7 @@ public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
     
     public async Task<AuthResponseDto> Handle(RegisterDto request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.login) || string.IsNullOrWhiteSpace(request.password))
+        if (string.IsNullOrWhiteSpace(request.login) || string.IsNullOrEmpty(request.password))
             throw new ValidationException("Login or password is empty.");
         
         if (string.IsNullOrWhiteSpace(request.first_name) || string.IsNullOrWhiteSpace(request.last_name))
@@ -48,11 +48,7 @@ public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
         if (request.login.Any(c => !AlowedChars.Contains(c)))
             throw new ValidationException("Login must contain only letters, numbers and special characters.");
         
-        if (request.password.Length < 8 || request.password.Length > 20)
-            throw new ValidationException("Password length must be between 8 and 20 characters.");
-        
-        if (request.password.Any(c => !AlowedChars.Contains(c)))
-            throw new ValidationException("Password must contain only letters, numbers and special characters.");
+        PasswordRules.Validate(request.password);
         
         
         DateTime now = DateTime.UtcNow;

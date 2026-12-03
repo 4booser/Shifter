@@ -53,9 +53,9 @@ export interface Profile {
 /** Constraints enforced by RegisterHandler, mirrored so the form can reject bad input before a round trip; the… */
 export const LOGIN_MIN_LENGTH = 4;
 export const LOGIN_MAX_LENGTH = 20;
-export const PASSWORD_MIN_LENGTH = 8;
-export const PASSWORD_MAX_LENGTH = 20;
 export const ALLOWED_CHARS = /^[a-zA-Z0-9@._-]+$/;
+// What a password may be is not here: that rule is shared with the phone and
+// lives in @/lib/auth/password-rules.
 
 export const authApi = {
   async register(request: {

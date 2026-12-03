@@ -12,7 +12,6 @@ namespace Shifter.Application.Features.Account.Services;
 public static class AccountRules
 {
     public const int NameMaxLength = 60;
-    public const int PasswordMinLength = 8;
 
     public static ProfileDto ToDto(User user) => new ProfileDto(
         user.Id,
@@ -131,12 +130,7 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordDto, ProfileD
         User user = await _users.GetForUpdateAsync(request.UserId, ct)
             ?? throw new UnauthorizedException("This account no longer exists.");
 
-        if (string.IsNullOrWhiteSpace(request.new_password)
-            || request.new_password.Length < AccountRules.PasswordMinLength)
-        {
-            throw new ValidationException(
-                $"New password must be at least {AccountRules.PasswordMinLength} characters.");
-        }
+        PasswordRules.Validate(request.new_password);
 
         // An account that already has a password must prove it knows the old
         // one: a stolen access token should not be enough to take the account.

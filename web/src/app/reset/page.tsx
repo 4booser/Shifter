@@ -6,6 +6,8 @@ import { Suspense, useState } from 'react';
 
 import { apiErrorMessage } from '@/lib/api/http';
 import { passwordApi } from '@/lib/api/auth';
+import { PASSWORD_HINT, PASSWORD_TOO_LONG } from '@/lib/auth/password';
+import { passwordProblem } from '@/lib/auth/password-rules';
 import { useI18n } from '@/lib/i18n';
 
 export default function ResetPage() {
@@ -43,6 +45,9 @@ function Reset() {
     }
   };
 
+  // The rule the server will hold the new password to, asked before the send.
+  const problem = passwordProblem(password);
+
   const finish = async () => {
     setBusy(true);
     setError(null);
@@ -78,16 +83,20 @@ function Reset() {
         ) : token !== null ? (
           <>
             <h1 className="mb-1 text-[1.1rem] font-bold">{t('New password')}</h1>
-            <p className="field-hint mb-3">{t('At least 8 characters. The link works once.')}</p>
+            <p className="field-hint mb-3">
+              {t(PASSWORD_HINT)} {t('The link works once.')}
+            </p>
             <input
               type="password"
               className="field-input mb-3 w-full"
               placeholder={t('New password')}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              onKeyDown={(event) => event.key === 'Enter' && password.length >= 8 && void finish()}
+              onKeyDown={(event) => event.key === 'Enter' && problem === null && void finish()}
             />
-            <button type="button" className="btn btn-primary w-full" disabled={busy || password.length < 8} onClick={() => void finish()}>
+            {/* Too short reads off the hint; too long would otherwise be a button that will not press and does not say why. */}
+            {problem === 'long' && <p className="mb-3 text-[0.88rem] text-danger-read">{t(PASSWORD_TOO_LONG)}</p>}
+            <button type="button" className="btn btn-primary w-full" disabled={busy || problem !== null} onClick={() => void finish()}>
               {t('Save the password')}
             </button>
           </>

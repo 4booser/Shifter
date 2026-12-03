@@ -38,6 +38,9 @@ npm run budget
 # TZ=UTC, deliberately: CI runs in UTC and three deploys died on a date test
 # that was green in Europe/Kyiv. The gate must fail where CI will fail.
 TZ=UTC npm test --silent
+# And on a day six weeks from now, as CI does: a spec with a date written into
+# it passes until the month turns. See web/tests/setup/clock.ts.
+SHIFTER_TEST_DAYS_AHEAD=45 TZ=UTC npm test --silent
 
 # The screens are not shot here. Their baselines are Linux-only, rendered on a
 # runner, and a laptop draws fonts differently enough to fail every one of
@@ -50,6 +53,7 @@ echo "── mobile"
 cd ../mobile
 npx tsc --noEmit
 TZ=UTC npm test --silent
+SHIFTER_TEST_DAYS_AHEAD=45 TZ=UTC npm test --silent
 
 # The front end being built on Vite. --quiet on the linter reports errors
 # only; the fast-refresh warnings shadcn's own files raise are not worth

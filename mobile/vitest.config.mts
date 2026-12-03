@@ -37,5 +37,12 @@ export default defineConfig({
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
     ],
   },
-  test: { include: ['tests/**/*.spec.ts'], environment: 'node', globals: true },
+  test: {
+    include: ['tests/**/*.spec.ts'],
+    environment: 'node',
+    globals: true,
+    // Moves the clock ahead when SHIFTER_TEST_DAYS_AHEAD says so, and is
+    // otherwise empty. See the file.
+    setupFiles: ['tests/setup/clock.ts'],
+  },
 });

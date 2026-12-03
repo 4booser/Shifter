@@ -54,20 +54,24 @@ public sealed class FakeTeamRepository : ITeamRepository
         return Task.CompletedTask;
     }
 
-    public Task AcceptOfferAsync(CoverOffer accepted, CancellationToken ct)
+    public Task<bool> AcceptOfferAsync(CoverOffer accepted, CancellationToken ct)
     {
-        int? dayShiftId = accepted.DayShiftId;
+        if (accepted.Accepted || accepted.DayShiftId is not int id) return Task.FromResult(false);
+
+        // The repository's own rule: only a shift that is still on the
+        // calendar and still unworked changes hands.
+        bool standing = !DeletedShifts.Contains(id)
+            && Shifts.Any(shift => shift.DayShiftId == id && !shift.Worked);
+
+        if (!standing) return Task.FromResult(false);
 
         accepted.AcceptedAt = DateTime.UtcNow;
         accepted.DayShiftId = null;
 
-        if (dayShiftId is int id)
-        {
-            Offers.RemoveAll(offer => offer.DayShiftId == id && offer.Id != accepted.Id);
-            DeletedShifts.Add(id);
-        }
+        Offers.RemoveAll(offer => offer.DayShiftId == id && offer.Id != accepted.Id);
+        DeletedShifts.Add(id);
 
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
     // ==== Not exercised by these tests ====

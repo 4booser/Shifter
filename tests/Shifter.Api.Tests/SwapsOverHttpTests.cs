@@ -1,0 +1,687 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+using Shifter.Application.Common.Time;
+using Shifter.Application.Features.business.Services;
+using Shifter.Domain.Entities;
+using Shifter.Infrastructure.Persistence.DbContexts;
+
+using Xunit;
+
+namespace Shifter.Api.Tests;
+
+/// <summary>Trading a shift and handing one over: only what is still ahead changes hands, and it changes hands whole or not at all.</summary>
+[Collection("api")]
+public sealed class SwapsOverHttpTests(Api api)
+{
+    // A stretch of the calendar of its own, and every test a fortnight from
+    // the next: the close job sweeps every account for the days around the
+    // moment it is given, and the other suite that runs it works in the
+    // winter before.
+    private static readonly DateOnly Monday = new(2031, 6, 2);
+
+    private static readonly TimeZoneInfo KyivZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Kyiv");
+
+    private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd");
+
+    /// <summary>A moment on the Kyiv wall clock, where nobody here has said they are anywhere else.</summary>
+    private static DateTime Kyiv(DateOnly date, int hour, int minute = 0)
+        => AppClock.ToUtc(date.ToDateTime(new TimeOnly(hour, minute)), KyivZone);
+
+    /// <summary>A clock the test moves, so a day can go by between two requests.</summary>
+    private sealed class Hands(DateTime now) : TimeProvider
+    {
+        public DateTime Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => new(DateTime.SpecifyKind(Now, DateTimeKind.Utc));
+    }
+
+    private (WebApplicationFactory<Program> Host, Hands Clock) HostAt(DateTime utc)
+    {
+        var clock = new Hands(utc);
+
+        return (
+            api.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+                services => services.AddSingleton(new AppClock(time: clock)))),
+            clock);
+    }
+
+    private static async Task<JsonElement> Read(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.True(
+            response.IsSuccessStatusCode,
+            $"{(int)response.StatusCode} {response.RequestMessage?.RequestUri}: {body}");
+
+        return JsonDocument.Parse(body).RootElement.Clone();
+    }
+
+    /// <summary>The refusal as the clients read it: the status, and the name they translate.</summary>
+    private static async Task<(HttpStatusCode Status, string? Code)> RefusalAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.False(response.IsSuccessStatusCode, $"Went through: {body}");
+
+        var code = JsonDocument.Parse(body).RootElement.TryGetProperty("code", out var named)
+            && named.ValueKind == JsonValueKind.String
+                ? named.GetString()
+                : null;
+
+        return (response.StatusCode, code);
+    }
+
+    private static async Task<int> TemplateAsync(HttpClient client, bool autoClock = true)
+    {
+        var made = await Read(await client.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = "Вечер",
+            symbol = (string?)null,
+            location_id = (int?)null,
+            start_time = "11:00",
+            end_time = "22:00",
+            salary_period = "hour",
+            salary_amount = 100m,
+            break_minutes = 0,
+            auto_clock = autoClock,
+        }));
+
+        return made.GetProperty("id").GetInt32();
+    }
+
+    private static async Task PlaceAsync(
+        HttpClient client, DateOnly date, int shiftId, bool worked = false, bool needsCover = false)
+        => await Read(await client.PutAsJsonAsync($"/shifter/v1/days/{Iso(date)}", new
+        {
+            shifts = new[]
+            {
+                new
+                {
+                    shift_id = shiftId,
+                    worked,
+                    needs_cover = needsCover,
+                    actual_start = (string?)null,
+                    actual_end = (string?)null,
+                    break_minutes = (int?)null,
+                    revenue = (decimal?)null,
+                },
+            },
+            sales = Array.Empty<object>(),
+            tips = (decimal?)null,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        }));
+
+    /// <summary>Takes every shift off a day, the way its owner does by saving it empty.</summary>
+    private static async Task ClearAsync(HttpClient client, DateOnly date)
+        => await Read(await client.PutAsJsonAsync($"/shifter/v1/days/{Iso(date)}", new
+        {
+            shifts = Array.Empty<object>(),
+            sales = Array.Empty<object>(),
+            tips = (decimal?)null,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        }));
+
+    /// <summary>The shifts standing on a day, which is none when the day has been emptied.</summary>
+    private static async Task<JsonElement[]> ShiftsOnAsync(HttpClient client, DateOnly date)
+    {
+        var range = await Read(await client.GetAsync($"/shifter/v1/days?from={Iso(date)}&to={Iso(date)}"));
+
+        return range.GetProperty("days")
+            .EnumerateArray()
+            .SelectMany(day => day.GetProperty("shifts").EnumerateArray())
+            .ToArray();
+    }
+
+    private async Task<T> WithDbAsync<T>(Func<ShifterDbContext, Task<T>> work)
+    {
+        using var scope = api.Services.CreateScope();
+
+        return await work(scope.ServiceProvider.GetRequiredService<ShifterDbContext>());
+    }
+
+    private Task<int> PlacementAsync(int shiftId)
+        => WithDbAsync(db => db.DayShifts
+            .Where(entry => entry.ShiftId == shiftId)
+            .Select(entry => entry.Id)
+            .SingleAsync(TestContext.Current.CancellationToken));
+
+    /// <summary>How many placements of this template stand, and the version of the day they stand on.</summary>
+    private Task<(int Placements, int Version)> StandingAsync(int shiftId, DateOnly date)
+        => WithDbAsync(async db =>
+        {
+            var userId = await db.Shifts
+                .Where(shift => shift.Id == shiftId)
+                .Select(shift => shift.UserId)
+                .SingleAsync(TestContext.Current.CancellationToken);
+
+            return (
+                await db.DayShifts.CountAsync(
+                    entry => entry.ShiftId == shiftId, TestContext.Current.CancellationToken),
+                await db.Days
+                    .Where(day => day.UserId == userId && day.Date == date)
+                    .Select(day => day.Version)
+                    .SingleAsync(TestContext.Current.CancellationToken));
+        });
+
+    private async Task<int> PassAsync(DateTime utcNow)
+    {
+        var closer = ActivatorUtilities.CreateInstance<ShiftCloser>(api.Services);
+
+        using var scope = api.Services.CreateScope();
+
+        return await closer.PassAsync(
+            scope.ServiceProvider.GetRequiredService<ShifterDbContext>(),
+            utcNow,
+            TestContext.Current.CancellationToken);
+    }
+
+    private sealed record Crew(int Team, HttpClient Owner, HttpClient Other, int OwnerShift, int OtherShift);
+
+    /// <summary>Two people in one crew, each with a template and a planned shift.</summary>
+    private async Task<Crew> CrewAsync(
+        string name,
+        DateOnly ownerDate,
+        DateOnly? otherDate = null,
+        WebApplicationFactory<Program>? host = null,
+        bool autoClock = true,
+        bool needsCover = false)
+    {
+        var (owner, _) = await api.SignInAsync($"{name}1", host);
+        var (other, _) = await api.SignInAsync($"{name}2", host);
+
+        var team = await Read(await owner.PostAsJsonAsync("/shifter/v1/teams", new { name = "Смена" }));
+
+        await JoinAsync(other, team, "Олег");
+
+        var ownerShift = await TemplateAsync(owner, autoClock);
+        var otherShift = await TemplateAsync(other, autoClock);
+
+        await PlaceAsync(owner, ownerDate, ownerShift, needsCover: needsCover);
+        await PlaceAsync(other, otherDate ?? ownerDate, otherShift);
+
+        return new Crew(team.GetProperty("id").GetInt32(), owner, other, ownerShift, otherShift);
+    }
+
+    private static async Task JoinAsync(HttpClient client, JsonElement team, string name)
+        => await Read(await client.PostAsJsonAsync("/shifter/v1/teams/join", new
+        {
+            invite_code = team.GetProperty("invite_code").GetString(),
+            display_name = name,
+        }));
+
+    private async Task<HttpResponseMessage> ProposeAsync(HttpClient client, int team, int mine, int theirs)
+        => await client.PostAsJsonAsync($"/shifter/v1/teams/{team}/swaps", new
+        {
+            my_day_shift_id = await PlacementAsync(mine),
+            their_day_shift_id = await PlacementAsync(theirs),
+            note = (string?)null,
+        });
+
+    private async Task<int> SwapAsync(Crew crew)
+        => (await Read(await ProposeAsync(crew.Owner, crew.Team, crew.OwnerShift, crew.OtherShift)))
+            .GetProperty("id").GetInt32();
+
+    private static Task<HttpResponseMessage> AcceptAsync(HttpClient client, int team, int swap)
+        => client.PostAsJsonAsync($"/shifter/v1/teams/{team}/swaps/{swap}/accept", new { });
+
+    private static async Task<string?> StatusAsync(HttpClient client, int team, int swap)
+        => (await Read(await client.GetAsync($"/shifter/v1/teams/{team}/swaps")))
+            .EnumerateArray()
+            .Single(row => row.GetProperty("id").GetInt32() == swap)
+            .GetProperty("status")
+            .GetString();
+
+    // ==== What may be offered ====
+
+    [Fact]
+    public async Task A_shift_already_worked_cannot_be_offered_in_a_swap()
+    {
+        var date = Monday;
+        var crew = await CrewAsync("swapworked", date);
+
+        // The colleague's evening is done and written down.
+        await PlaceAsync(crew.Other, date, crew.OtherShift, worked: true);
+
+        Assert.Equal(
+            (HttpStatusCode.BadRequest, "swap.worked"),
+            await RefusalAsync(await ProposeAsync(crew.Owner, crew.Team, crew.OwnerShift, crew.OtherShift)));
+
+        // And from their side, giving the worked one away is refused as well.
+        Assert.Equal(
+            (HttpStatusCode.BadRequest, "swap.worked"),
+            await RefusalAsync(await ProposeAsync(crew.Other, crew.Team, crew.OtherShift, crew.OwnerShift)));
+    }
+
+    [Fact]
+    public async Task A_shift_whose_day_has_passed_cannot_be_offered_in_a_swap()
+    {
+        var date = Monday.AddDays(14);
+        var (host, clock) = HostAt(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        // One shift on the day, the other three days later; neither is closed
+        // by anything, so only the calendar stands between them and a swap.
+        var crew = await CrewAsync("swappast", date, date.AddDays(3), host, autoClock: false);
+
+        clock.Now = Kyiv(date.AddDays(1), 9);
+
+        Assert.Equal(
+            (HttpStatusCode.BadRequest, "swap.past"),
+            await RefusalAsync(await ProposeAsync(crew.Owner, crew.Team, crew.OwnerShift, crew.OtherShift)));
+
+        Assert.Equal(
+            (HttpStatusCode.BadRequest, "swap.past"),
+            await RefusalAsync(await ProposeAsync(crew.Other, crew.Team, crew.OtherShift, crew.OwnerShift)));
+    }
+
+    // ==== What a yes may take ====
+
+    [Fact]
+    public async Task Agreeing_after_both_shifts_were_closed_takes_nothing_from_either_calendar()
+    {
+        var date = Monday.AddDays(28);
+        var (host, clock) = HostAt(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        var crew = await CrewAsync("swapclosed", date, host: host);
+        var swap = await SwapAsync(crew);
+
+        // Nobody answered, the evening came and went, and the close job wrote
+        // both shifts down as worked: eleven hours each, at a hundred.
+        await PassAsync(Kyiv(date, 23));
+
+        clock.Now = Kyiv(date, 23, 30);
+
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "swap.worked"),
+            await RefusalAsync(await AcceptAsync(crew.Other, crew.Team, swap)));
+
+        foreach (var client in new[] { crew.Owner, crew.Other })
+        {
+            var shift = Assert.Single(await ShiftsOnAsync(client, date));
+
+            Assert.True(shift.GetProperty("worked").GetBoolean());
+            Assert.Equal(1100m, shift.GetProperty("earned").GetDecimal());
+        }
+
+        // The offer is over rather than left to be agreed to again.
+        Assert.Equal("cancelled", await StatusAsync(crew.Other, crew.Team, swap));
+    }
+
+    [Fact]
+    public async Task Agreeing_to_a_swap_whose_day_has_passed_is_refused()
+    {
+        var date = Monday.AddDays(42);
+        var (host, clock) = HostAt(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        var crew = await CrewAsync("swaplate", date, host: host, autoClock: false);
+        var swap = await SwapAsync(crew);
+
+        clock.Now = Kyiv(date.AddDays(1), 8);
+
+        // Straight to the answer, without the list having had a chance to
+        // call the offer off first.
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "swap.past"),
+            await RefusalAsync(await AcceptAsync(crew.Other, crew.Team, swap)));
+
+        Assert.Single(await ShiftsOnAsync(crew.Owner, date));
+        Assert.Single(await ShiftsOnAsync(crew.Other, date));
+        Assert.Equal("cancelled", await StatusAsync(crew.Owner, crew.Team, swap));
+    }
+
+    [Fact]
+    public async Task An_offer_nobody_answered_is_called_off_once_its_day_has_passed()
+    {
+        var date = Monday.AddDays(56);
+        var (host, clock) = HostAt(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        var crew = await CrewAsync("swapstale", date, date.AddDays(2), host, autoClock: false);
+        var swap = await SwapAsync(crew);
+
+        // On the day itself it is still there to be answered.
+        clock.Now = Kyiv(date, 10);
+
+        Assert.Equal("pending", await StatusAsync(crew.Other, crew.Team, swap));
+
+        // The next morning the earlier of the two days is behind them, and
+        // neither list offers the swap any more.
+        clock.Now = Kyiv(date.AddDays(1), 0, 30);
+
+        Assert.Equal("cancelled", await StatusAsync(crew.Other, crew.Team, swap));
+        Assert.Equal("cancelled", await StatusAsync(crew.Owner, crew.Team, swap));
+
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "swap.answered"),
+            await RefusalAsync(await AcceptAsync(crew.Other, crew.Team, swap)));
+
+        Assert.Single(await ShiftsOnAsync(crew.Owner, date));
+        Assert.Single(await ShiftsOnAsync(crew.Other, date.AddDays(2)));
+    }
+
+    [Fact]
+    public async Task A_shift_held_by_an_offer_that_ran_out_can_be_offered_again()
+    {
+        var date = Monday.AddDays(154);
+        var (host, clock) = HostAt(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        // The owner's shift is on the day, the colleague's a week later.
+        var crew = await CrewAsync("swagain", date, date.AddDays(7), host, autoClock: false);
+        var stale = await SwapAsync(crew);
+
+        var later = date.AddDays(8);
+
+        await PlaceAsync(crew.Owner, later, crew.OwnerShift);
+
+        var laterPlacement = await WithDbAsync(db => db.DayShifts
+            .Where(entry => entry.ShiftId == crew.OwnerShift && entry.Day!.Date == later)
+            .Select(entry => entry.Id)
+            .SingleAsync(TestContext.Current.CancellationToken));
+
+        var theirs = await PlacementAsync(crew.OtherShift);
+
+        Task<HttpResponseMessage> AskAgainAsync() => crew.Owner.PostAsJsonAsync(
+            $"/shifter/v1/teams/{crew.Team}/swaps",
+            new { my_day_shift_id = laterPlacement, their_day_shift_id = theirs, note = (string?)null });
+
+        // While the first offer can still be answered it holds the colleague's shift.
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "swap.busy"),
+            await RefusalAsync(await AskAgainAsync()));
+
+        // Its own day goes by with no answer, and nobody opens a list. The
+        // colleague's shift is still ahead and free to be asked for again.
+        clock.Now = Kyiv(date.AddDays(1), 9);
+
+        var fresh = (await Read(await AskAgainAsync())).GetProperty("id").GetInt32();
+
+        Assert.Equal("cancelled", await StatusAsync(crew.Other, crew.Team, stale));
+        Assert.Equal("pending", await StatusAsync(crew.Other, crew.Team, fresh));
+    }
+
+    [Fact]
+    public async Task Agreeing_to_a_swap_whose_shift_has_left_the_calendar_is_refused()
+    {
+        var date = Monday.AddDays(168);
+        var crew = await CrewAsync("swapgone", date);
+        var swap = await SwapAsync(crew);
+
+        // The one who offered thinks better of the evening and takes it off
+        // their calendar; the offer still names a shift that is not there.
+        await ClearAsync(crew.Owner, date);
+
+        var before = await StandingAsync(crew.OtherShift, date);
+
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "swap.gone"),
+            await RefusalAsync(await AcceptAsync(crew.Other, crew.Team, swap)));
+
+        // Half a swap is not a swap: the shift that was to go the other way
+        // stays, on a day nothing has moved.
+        Assert.Single(await ShiftsOnAsync(crew.Other, date));
+        Assert.Equal(before, await StandingAsync(crew.OtherShift, date));
+        Assert.Equal(1, before.Placements);
+        Assert.Equal("cancelled", await StatusAsync(crew.Owner, crew.Team, swap));
+    }
+
+    [Fact]
+    public async Task An_offer_that_could_only_be_refused_is_gone_from_the_list_before_anybody_tries()
+    {
+        var date = Monday.AddDays(182);
+        var (host, clock) = HostAt(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        var crew = await CrewAsync("swapdone", date, host: host);
+        var swap = await SwapAsync(crew);
+
+        clock.Now = Kyiv(date, 10);
+
+        Assert.Equal("pending", await StatusAsync(crew.Other, crew.Team, swap));
+
+        // The evening ends and the close job writes both shifts down. The day
+        // itself is not over yet, so the calendar alone would still let the
+        // offer stand — with a button that could only say no.
+        await PassAsync(Kyiv(date, 23));
+
+        clock.Now = Kyiv(date, 23, 30);
+
+        Assert.Equal("cancelled", await StatusAsync(crew.Other, crew.Team, swap));
+        Assert.Equal("cancelled", await StatusAsync(crew.Owner, crew.Team, swap));
+
+        foreach (var client in new[] { crew.Owner, crew.Other })
+            Assert.True(Assert.Single(await ShiftsOnAsync(client, date)).GetProperty("worked").GetBoolean());
+    }
+
+    // ==== Two answers at once ====
+
+    [Fact]
+    public async Task Several_yeses_at_once_trade_the_shifts_once()
+    {
+        var date = Monday.AddDays(70);
+        var crew = await CrewAsync("swaptwice", date);
+        var swap = await SwapAsync(crew);
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 8)
+            .Select(_ => AcceptAsync(crew.Other, crew.Team, swap)));
+
+        Assert.Single(answers, answer => answer.StatusCode == HttpStatusCode.OK);
+        Assert.Equal(7, answers.Count(answer => answer.StatusCode == HttpStatusCode.Conflict));
+
+        Assert.Empty(await ShiftsOnAsync(crew.Owner, date));
+        Assert.Empty(await ShiftsOnAsync(crew.Other, date));
+        Assert.Equal("accepted", await StatusAsync(crew.Owner, crew.Team, swap));
+    }
+
+    [Fact]
+    public async Task A_yes_and_a_withdrawal_at_once_leave_the_swap_one_thing_or_the_other()
+    {
+        var first = Monday.AddDays(84);
+
+        for (var round = 0; round < 6; round += 1)
+        {
+            var date = first.AddDays(round);
+            var crew = await CrewAsync($"swaprace{round}", date);
+            var swap = await SwapAsync(crew);
+
+            var answers = await Task.WhenAll(
+                AcceptAsync(crew.Other, crew.Team, swap),
+                crew.Owner.PostAsJsonAsync($"/shifter/v1/teams/{crew.Team}/swaps/{swap}/withdraw", new { }));
+
+            // One of them got there first and the other was told so.
+            Assert.Single(answers, answer => answer.StatusCode == HttpStatusCode.OK);
+            Assert.Single(answers, answer => answer.StatusCode == HttpStatusCode.Conflict);
+
+            var status = await StatusAsync(crew.Owner, crew.Team, swap);
+            var left = (await ShiftsOnAsync(crew.Owner, date)).Length + (await ShiftsOnAsync(crew.Other, date)).Length;
+
+            // Traded with both shifts gone, or taken back with both in place:
+            // never a withdrawn swap that emptied two calendars.
+            Assert.Equal(status == "accepted" ? 0 : 2, left);
+            Assert.Contains(status, new[] { "accepted", "cancelled" });
+        }
+    }
+
+    // ==== Handing a shift over ====
+
+    private static async Task<int> OfferAsync(HttpClient client, int team, int placement)
+        => (await Read(await client.PostAsJsonAsync($"/shifter/v1/teams/{team}/cover/{placement}", new { })))
+            .GetProperty("offer_id").GetInt32();
+
+    private static Task<HttpResponseMessage> HandOverAsync(HttpClient client, int team, int offer)
+        => client.PostAsJsonAsync($"/shifter/v1/teams/{team}/cover/offers/{offer}/accept", new { });
+
+    [Fact]
+    public async Task A_shift_worked_since_it_was_offered_around_is_not_handed_over()
+    {
+        var date = Monday.AddDays(98);
+        var crew = await CrewAsync("coverworked", date, needsCover: true);
+        var offer = await OfferAsync(crew.Other, crew.Team, await PlacementAsync(crew.OwnerShift));
+
+        // Nobody was needed after all: the owner worked it and wrote it down.
+        await PlaceAsync(crew.Owner, date, crew.OwnerShift, worked: true);
+
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "cover.gone"),
+            await RefusalAsync(await HandOverAsync(crew.Owner, crew.Team, offer)));
+
+        var shift = Assert.Single(await ShiftsOnAsync(crew.Owner, date));
+
+        Assert.True(shift.GetProperty("worked").GetBoolean());
+        Assert.Equal(1100m, shift.GetProperty("earned").GetDecimal());
+    }
+
+    /// <summary>The owner with a shift up for cover, and two colleagues who both offered to take it.</summary>
+    private async Task<(Crew Crew, int First, int Second)> TwoOffersAsync(
+        string name, DateOnly date, WebApplicationFactory<Program>? host = null)
+    {
+        var crew = await CrewAsync(name, date, host: host, needsCover: true);
+        var (third, _) = await api.SignInAsync($"{name}3", host);
+
+        var team = (await Read(await crew.Owner.GetAsync("/shifter/v1/teams")))
+            .EnumerateArray()
+            .Single(row => row.GetProperty("id").GetInt32() == crew.Team);
+
+        await JoinAsync(third, team, "Ира");
+
+        var placement = await PlacementAsync(crew.OwnerShift);
+
+        return (
+            crew,
+            await OfferAsync(crew.Other, crew.Team, placement),
+            await OfferAsync(third, crew.Team, placement));
+    }
+
+    private Task<CoverOffer[]> OffersAsync(int team)
+        => WithDbAsync(db => db.CoverOffers
+            .AsNoTracking()
+            .Where(offer => offer.TeamId == team)
+            .OrderBy(offer => offer.Id)
+            .ToArrayAsync(TestContext.Current.CancellationToken));
+
+    [Fact]
+    public async Task Two_offers_accepted_at_once_hand_the_shift_to_one_person()
+    {
+        var date = Monday.AddDays(112);
+        var (crew, first, second) = await TwoOffersAsync("covertwice", date);
+
+        var answers = await Task.WhenAll(
+            HandOverAsync(crew.Owner, crew.Team, first),
+            HandOverAsync(crew.Owner, crew.Team, second),
+            HandOverAsync(crew.Owner, crew.Team, first),
+            HandOverAsync(crew.Owner, crew.Team, second));
+
+        Assert.Single(answers, answer => answer.StatusCode == HttpStatusCode.OK);
+
+        // The rest were told it was gone, whichever way they found out.
+        Assert.All(
+            answers.Where(answer => answer.StatusCode != HttpStatusCode.OK),
+            answer => Assert.Contains(answer.StatusCode, new[] { HttpStatusCode.Conflict, HttpStatusCode.NotFound }));
+
+        Assert.Empty(await ShiftsOnAsync(crew.Owner, date));
+
+        var kept = Assert.Single(await OffersAsync(crew.Team));
+
+        Assert.NotNull(kept.AcceptedAt);
+        Assert.Null(kept.DayShiftId);
+    }
+
+    // ==== A write that stops half way ====
+
+    [Fact]
+    public async Task A_swap_that_fails_half_way_leaves_both_calendars_and_the_offer_as_they_were()
+    {
+        var date = Monday.AddDays(126);
+        var breaker = new Breaker();
+
+        await using var host = breaker.On(api);
+
+        var crew = await CrewAsync("swapbroken", date, host: host);
+        var swap = await SwapAsync(crew);
+
+        var ownerBefore = await StandingAsync(crew.OwnerShift, date);
+        var otherBefore = await StandingAsync(crew.OtherShift, date);
+
+        breaker.Arm("DELETE FROM \"DayShifts\"");
+
+        var failed = await AcceptAsync(crew.Other, crew.Team, swap);
+
+        breaker.Disarm();
+
+        Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        Assert.Equal(1, breaker.Tripped);
+
+        // Still waiting, still naming both placements; both shifts standing,
+        // and neither day moved for a screen to trip over.
+        var row = await WithDbAsync(db => db.ShiftSwaps
+            .AsNoTracking()
+            .SingleAsync(entry => entry.Id == swap, TestContext.Current.CancellationToken));
+
+        Assert.Equal(SwapStatus.Pending, row.Status);
+        Assert.NotNull(row.ProposerDayShiftId);
+        Assert.NotNull(row.TargetDayShiftId);
+        Assert.Equal(ownerBefore, await StandingAsync(crew.OwnerShift, date));
+        Assert.Equal(otherBefore, await StandingAsync(crew.OtherShift, date));
+
+        // And the same yes, asked again, goes through.
+        await Read(await AcceptAsync(crew.Other, crew.Team, swap));
+
+        Assert.Empty(await ShiftsOnAsync(crew.Owner, date));
+        Assert.Empty(await ShiftsOnAsync(crew.Other, date));
+    }
+
+    [Fact]
+    public async Task A_hand_over_that_fails_half_way_leaves_the_shift_and_every_offer_as_they_were()
+    {
+        var date = Monday.AddDays(140);
+        var breaker = new Breaker();
+
+        await using var host = breaker.On(api);
+
+        var (crew, first, _) = await TwoOffersAsync("coverbroken", date, host);
+        var before = await StandingAsync(crew.OwnerShift, date);
+
+        // The last thing a hand-over does is drop the offers that lost.
+        breaker.Arm("DELETE FROM \"CoverOffers\"");
+
+        var failed = await HandOverAsync(crew.Owner, crew.Team, first);
+
+        breaker.Disarm();
+
+        Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        Assert.Equal(1, breaker.Tripped);
+
+        var offers = await OffersAsync(crew.Team);
+
+        Assert.Equal(2, offers.Length);
+        Assert.All(offers, offer => Assert.Null(offer.AcceptedAt));
+        Assert.All(offers, offer => Assert.NotNull(offer.DayShiftId));
+        Assert.Equal(before, await StandingAsync(crew.OwnerShift, date));
+
+        await Read(await HandOverAsync(crew.Owner, crew.Team, first));
+
+        Assert.Empty(await ShiftsOnAsync(crew.Owner, date));
+        Assert.Single(await OffersAsync(crew.Team));
+    }
+}

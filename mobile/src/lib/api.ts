@@ -57,13 +57,21 @@ export class ApiError extends Error {
   }
 }
 
-/** The auth sentences in the reader's language, keyed by the server's codes. */
+/**
+ * The sentences in the reader's language, keyed by the server's codes: the
+ * auth ones, and the reasons an answer to a swap is refused. Without a code a
+ * refusal reaches the screen as the server wrote it, in English.
+ */
 const CODED: Record<string, string> = {
   'auth.invalid': 'Неверный логин или пароль.',
   'auth.code': 'Код не подошёл. Коды меняются каждые 30 секунд.',
   'auth.ticket': 'Окно кода истекло — войдите заново.',
   'auth.current': 'Текущий пароль не подошёл.',
   'auth.reset': 'Ссылка больше не действует — запросите новую.',
+  'swap.worked': 'Эта смена уже отработана — обменять её нельзя.',
+  'swap.past': 'Этот день уже прошёл — обменять смену нельзя.',
+  'swap.gone': 'Этой смены уже нет в календаре — обмен не состоится.',
+  'swap.answered': 'На этот обмен уже ответили.',
 };
 
 const wordError = (status: number, body: { message?: string; code?: string | null }, retryAfter: number | null): ApiError => {

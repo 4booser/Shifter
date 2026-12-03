@@ -18,6 +18,7 @@ import { Loading, Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { dayLabel, pad, todayKey } from '@/lib/calendar';
+import { answerable } from '@/lib/swaps';
 import { hoursOn, plural, rateLine, ShiftTemplate } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
@@ -236,7 +237,14 @@ export default function ScheduleScreen() {
       );
       await load();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : t('Не получилось.'));
+      const said = caught instanceof ApiError ? caught.message : t('Не получилось.');
+
+      // A refusal usually means the offer is over — a shift was worked, or
+      // somebody answered first — so the list is read again and the row that
+      // can no longer be answered leaves it. The reason goes up after the
+      // read, because a read that goes through clears the line.
+      await load();
+      setError(said);
     }
   };
 
@@ -276,6 +284,7 @@ export default function ScheduleScreen() {
   };
 
   const offered = mine.filter((row) => row.status === 'published');
+  const openSwaps = answerable(swaps, todayKey());
   const blockedDays = new Set((board?.blocked ?? []).filter((row) => row.mine).map((row) => row.date));
 
   const names = new Map((rota?.members ?? []).map((member) => [member.member_id, member]));
@@ -425,43 +434,41 @@ export default function ScheduleScreen() {
           </View>
         )}
 
-        {swaps.filter((swap) => swap.status === 'pending').length > 0 && (
+        {openSwaps.length > 0 && (
           <View style={styles.swapBox}>
             <Text style={styles.offerTitle}>{t('Обмены сменами')}</Text>
-            {swaps
-              .filter((swap) => swap.status === 'pending')
-              .map((swap) => (
-                <View key={swap.id} style={styles.swapRow}>
-                  <Text style={styles.swapWho}>
-                    {swap.mine
-                      ? `${t('Вы предложили')} ${swap.target_name}`
-                      : `${swap.proposer_name} ${t('предлагает обмен')}`}
-                  </Text>
-                  <Text style={styles.swapWhat}>
-                    {dayLabel(swap.proposer_date)} · {swap.proposer_shift} {swap.proposer_start}–
-                    {swap.proposer_end}
-                  </Text>
-                  <Text style={styles.swapArrow}>⇅</Text>
-                  <Text style={styles.swapWhat}>
-                    {dayLabel(swap.target_date)} · {swap.target_shift} {swap.target_start}–
-                    {swap.target_end}
-                  </Text>
-                  {swap.note !== null && swap.note !== '' && (
-                    <Text style={styles.swapNote}>«{swap.note}»</Text>
-                  )}
+            {openSwaps.map((swap) => (
+              <View key={swap.id} style={styles.swapRow}>
+                <Text style={styles.swapWho}>
+                  {swap.mine
+                    ? `${t('Вы предложили')} ${swap.target_name}`
+                    : `${swap.proposer_name} ${t('предлагает обмен')}`}
+                </Text>
+                <Text style={styles.swapWhat}>
+                  {dayLabel(swap.proposer_date)} · {swap.proposer_shift} {swap.proposer_start}–
+                  {swap.proposer_end}
+                </Text>
+                <Text style={styles.swapArrow}>⇅</Text>
+                <Text style={styles.swapWhat}>
+                  {dayLabel(swap.target_date)} · {swap.target_shift} {swap.target_start}–
+                  {swap.target_end}
+                </Text>
+                {swap.note !== null && swap.note !== '' && (
+                  <Text style={styles.swapNote}>«{swap.note}»</Text>
+                )}
 
-                  {/* Only the other side can agree; the proposer can only take
-                      it back, which is why these are not the same button. */}
-                  <Press
-                    style={[swap.mine ? styles.no : styles.yes, styles.swapButton]}
-                    onPress={() => void decideSwap(swap, !swap.mine)}
-                  >
-                    <Text style={swap.mine ? styles.noText : styles.yesText}>
-                      {swap.mine ? t('Отозвать') : t('Согласиться')}
-                    </Text>
-                  </Press>
-                </View>
-              ))}
+                {/* Only the other side can agree; the proposer can only take
+                    it back, which is why these are not the same button. */}
+                <Press
+                  style={[swap.mine ? styles.no : styles.yes, styles.swapButton]}
+                  onPress={() => void decideSwap(swap, !swap.mine)}
+                >
+                  <Text style={swap.mine ? styles.noText : styles.yesText}>
+                    {swap.mine ? t('Отозвать') : t('Согласиться')}
+                  </Text>
+                </Press>
+              </View>
+            ))}
           </View>
         )}
 

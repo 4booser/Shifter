@@ -621,6 +621,19 @@ const RU: Dictionary = {
   'The file has no times in it, so this hour is yours, not the file’s. Only the length of the day comes from the import.':
     'В файле нет времени, поэтому этот час — ваш, а не файла. Из переноса берётся только продолжительность дня.',
   'Written': 'Записано',
+  'A CSV with one row per day. It adds the days you do not have yet and leaves the ones you have exactly as they are. An Excel sheet goes in once saved as CSV: File → Save as → CSV UTF-8.':
+    'CSV, одна строка — один день. Добавляет дни, которых ещё нет, а те, что уже есть, оставляет ровно как были. Таблицу Excel сначала сохраните как CSV: Файл → Сохранить как → CSV UTF-8.',
+  'This is an Excel file. Save it as CSV first (File → Save as → CSV UTF-8) and choose that.':
+    'Это файл Excel. Сначала сохраните его как CSV (Файл → Сохранить как → CSV UTF-8) и выберите уже его.',
+  'Already on your calendar, so these stay as they are': 'Уже есть в календаре — эти дни останутся как были',
+  'on days you already have': 'на днях, которые уже есть',
+  'repeating a date': 'повторяют дату',
+  // The server's own words when it turns a file away, read by the import above.
+  'The file must be under 4 MB.': 'Файл должен быть меньше 4 МБ.',
+  'The file needs a header row and at least one row of data.': 'В файле нужна строка заголовков и хотя бы одна строка с данными.',
+  'Say which column holds the date.': 'Укажите, в какой колонке дата.',
+  'Nothing to import.': 'В файле нечего переносить.',
+  'Too many attempts. Wait a moment and try again.': 'Слишком много запросов подряд. Подождите немного и попробуйте снова.',
   'new places': 'новых мест',
   'not in the file': 'нет в файле',
   'without a readable date': 'без читаемой даты',
@@ -1088,7 +1101,6 @@ const RU: Dictionary = {
   'An event (not work)': 'Событие (не работа)',
   'Place onto the calendar': 'Разложить по календарю',
   'Placing…': 'Раскладываем…',
-  'Placed': 'Разложено',
 
   'Who can, that day': 'Кто может в этот день',
   'standing': 'стоят',
@@ -1232,6 +1244,12 @@ const RU: Dictionary = {
   'skip': 'пропустить',
   'Schedule imported': 'График импортирован',
   'Imported shifts': 'Импорт графика',
+  'added': 'добавлено',
+  'already there': 'уже были',
+  'Has tips, sales or a note — they stay.': 'Есть чаевые, продажи или заметка — они останутся.',
+  'Could not check which of these days already have shifts. Nothing is placed until that is known.':
+    'Не удалось проверить, на каких из этих дней уже стоят смены. Пока это неизвестно, ничего не ставим.',
+  'Check again': 'Проверить ещё раз',
   'Yearly report': 'Отчёт за год',
   'Compare periods': 'Сравнение периодов',
   'Compare': 'Сравнить',
@@ -1762,11 +1780,8 @@ const RU: Dictionary = {
   'days are still open — tips and sales are missing.':
     'дней ещё не закрыты — не хватает чаевых и продаж.',
   'Import a spreadsheet': 'Импорт из таблицы',
-  'CSV or XLSX. One row per day; a column named date is the only one required.':
-    'CSV или XLSX. Одна строка — один день; обязательна только колонка с датой.',
   'File': 'Файл',
   'days imported': 'дней импортировано',
-  'ready': 'готово',
   'skipped': 'пропущено',
   'Import': 'Импортировать',
   Date: 'Дата',
@@ -2533,7 +2548,6 @@ const RU: Dictionary = {
   'Being worked or written off': 'В работе или закрыто',
   'late': 'просрочки',
   'of rest': 'отдыха',
-  'imported': 'импортировано',
   'this year': 'в этом году',
   'in all': 'всего',
   'after the city went quiet': 'после того, как город затих',
@@ -2672,7 +2686,6 @@ const RU: Dictionary = {
   'Notice': 'Срок предупреждения',
   'Holiday': 'Отпуск',
   'at the rate': 'по ставке',
-  'Also read, under any of their usual names:': 'Читаются также, под любым из привычных названий:',
   'The photo leaves your device: an outside service reads it and sends back the rows. Shifter keeps no copy — only the days you tick below. A rota usually carries other people’s names.':
     'Фото уходит с устройства: его читает сторонний сервис и присылает обратно строки. Shifter снимок не хранит — только те дни, которые вы отметите ниже. На графике обычно есть чужие имена.',
   'Drop the .ics here, or tap to choose': 'Бросьте .ics сюда или нажмите, чтобы выбрать',

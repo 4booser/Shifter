@@ -37,11 +37,13 @@ public class ImportController : ControllerBase
     }
 
     /// <summary>Reads a file and writes nothing.</summary>
+    /// <param name="date">The date column a person chose over the guess, where they did.</param>
     [HttpPost("csv/preview")]
     [RequestSizeLimit(CsvMaxBytes + 1024)]
-    public async Task<ActionResult> CsvPreview([FromForm] IFormFile file, CancellationToken ct)
+    public async Task<ActionResult> CsvPreview(
+        [FromForm] IFormFile file, [FromForm] int? date, CancellationToken ct)
     {
-        var preview = _csv.Read(await ReadCsvAsync(file, ct));
+        var preview = await _csv.ReadAsync(CurrentUserId(), await ReadCsvAsync(file, ct), date, ct);
 
         return Ok(new
         {
@@ -49,6 +51,9 @@ public class ImportController : ControllerBase
             mapping = preview.Mapping,
             total = preview.TotalRows,
             problems = preview.Problems,
+            // The days of the file that are here already, which the import
+            // will not touch: named before anything is written.
+            taken = preview.Taken.Select(date => date.ToString("yyyy-MM-dd")),
             rows = preview.Rows.Select(row => new
             {
                 date = row.Date,
@@ -57,6 +62,7 @@ public class ImportController : ControllerBase
                 tips = row.Tips,
                 place = row.Place,
                 note = row.Note,
+                taken = row.Taken,
             }),
         });
     }

@@ -3,9 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 
 import { IcsOccurrence, readIcs } from '@/lib/import/ics';
-import { calendarApi } from '@/lib/api/calendar';
-import { apiErrorMessage } from '@/lib/api/http';
-import { applyToDates, reload, useCalendar } from '@/lib/store/calendar';
+import { EventPlacement, Placed, placeOnCalendar, useCalendar } from '@/lib/store/calendar';
 import { useI18n } from '@/lib/i18n';
 import { Alert } from '@/components/ui/bits';
 import { Modal } from '@/components/ui/modal';
@@ -20,8 +18,8 @@ export function IcsImportModal({ open, onClose }: { open: boolean; onClose: () =
   const [parsed, setParsed] = useState<ReturnType<typeof readIcs> | null>(null);
   const [fates, setFates] = useState<Record<string, Fate>>({});
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  /** How the last run ended, and where it fell short, why: the server's words for it. */
+  const [done, setDone] = useState<{ shifts: Placed; events: Placed; reason: string | null } | null>(null);
 
   const groups = useMemo(() => {
     const map = new Map<string, IcsOccurrence[]>();
@@ -36,7 +34,9 @@ export function IcsImportModal({ open, onClose }: { open: boolean; onClose: () =
   const input = useRef<HTMLInputElement>(null);
 
   const pick = (file: File) => {
-    setError(null);
+    // The run in hand puts its file away when it ends, and would take this one with it.
+    if (busy) return;
+
     setDone(null);
 
     void file.text().then((text) => {
@@ -62,65 +62,60 @@ export function IcsImportModal({ open, onClose }: { open: boolean; onClose: () =
     });
   };
 
+  const fateOf = (summary: string): Fate => fates[summary] ?? { kind: 'skip' };
+  const nothingChosen = groups.every(([summary]) => fateOf(summary).kind === 'skip');
+
   const apply = async () => {
-    if (parsed === null) return;
+    if (parsed === null || busy) return;
+
+    const entries: { date: string; templateId: number }[] = [];
+    const items: EventPlacement[] = [];
+
+    for (const [summary, occurrences] of groups) {
+      const fate = fateOf(summary);
+
+      for (const item of occurrences) {
+        if (fate.kind === 'shift') entries.push({ date: item.date, templateId: fate.templateId });
+        else if (fate.kind === 'event') items.push({ name: summary, date: item.date, start: item.start, end: item.end });
+      }
+    }
 
     setBusy(true);
-    setError(null);
 
-    try {
-      let shifts = 0;
-      let events = 0;
+    const placed = await placeOnCalendar(entries, items);
 
-      for (const [summary, items] of groups) {
-        const fate = fates[summary] ?? { kind: 'skip' };
+    setBusy(false);
+    setDone({ ...placed, reason: useCalendar.getState().error });
 
-        if (fate.kind === 'skip') continue;
+    // Where something fell short the file stays, and the same press finishes
+    // the job: what did land is found there and left alone.
+    if (placed.shifts.failed + placed.events.failed > 0) return;
 
-        if (fate.kind === 'shift') {
-          const template = templates.find((entry) => entry.id === fate.templateId);
+    // Put away, so the button cannot be pressed for it again. The input is
+    // emptied too, or choosing the same file once more would not be a change.
+    setParsed(null);
+    setFates({});
 
-          if (template === undefined) continue;
-
-          await applyToDates(items.map((item) => item.date).sort(), template);
-          shifts += items.length;
-
-          continue;
-        }
-
-        for (const item of items) {
-          await calendarApi.createEvent({
-            name: summary,
-            symbol: null,
-            colour: '#64748b',
-            start_date: item.date,
-            end_date: item.date,
-            start_time: item.start,
-            end_time: item.end,
-            note: null,
-            kind: 'ordinary',
-            cost: 0,
-          });
-          events += 1;
-        }
-      }
-
-      reload();
-      setDone(`${t('Placed')}: ${n(shifts, 'shifts')} · ${n(events, 'events-n')}`);
-    } catch (caught) {
-      setError(apiErrorMessage(caught));
-    } finally {
-      setBusy(false);
-    }
+    if (input.current !== null) input.current.value = '';
   };
 
   const close = () => {
     setParsed(null);
     setFates({});
     setDone(null);
-    setError(null);
+
+    if (input.current !== null) input.current.value = '';
+
     onClose();
   };
+
+  /** «Смены — добавлено: 2, уже были: 5»: every entry of the file is in one of the counts. */
+  const tally = (label: string, placed: Placed) =>
+    `${label} — ${t('added')}: ${placed.added}, ${t('already there')}: ${placed.already}${
+      placed.failed > 0 ? `, ${t('failed')}: ${placed.failed}` : ''
+    }`;
+
+  const short = done !== null && done.shifts.failed + done.events.failed > 0;
 
   return (
     <Modal open={open} title={t('Import from a calendar (.ics)')} onClose={close}>
@@ -159,8 +154,12 @@ export function IcsImportModal({ open, onClose }: { open: boolean; onClose: () =
           {t('Drop the .ics here, or tap to choose')}
         </button>
 
-        {error && <Alert kind="error">{error}</Alert>}
-        {done !== null && <Alert kind="good">{done}</Alert>}
+        {done !== null && (
+          <Alert kind={short ? 'error' : 'good'}>
+            {tally(t('Shifts'), done.shifts)} · {tally(t('Events'), done.events)}
+            {short && done.reason !== null && <> — {done.reason}</>}
+          </Alert>
+        )}
 
         {parsed !== null && parsed.unparsed.length > 0 && (
           <Alert kind="info">
@@ -172,7 +171,7 @@ export function IcsImportModal({ open, onClose }: { open: boolean; onClose: () =
         {groups.length > 0 && (
           <div className="flex flex-col gap-2">
             {groups.map(([summary, items]) => {
-              const fate = fates[summary] ?? { kind: 'skip' };
+              const fate = fateOf(summary);
               const usual = items.find((item) => item.start !== null);
 
               return (
@@ -216,7 +215,7 @@ export function IcsImportModal({ open, onClose }: { open: boolean; onClose: () =
             <button
               type="button"
               className="btn btn-primary"
-              disabled={busy}
+              disabled={busy || nothingChosen}
               onClick={() => void apply()}
             >
               {busy ? t('Placing…') : t('Place onto the calendar')}

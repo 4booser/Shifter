@@ -23,7 +23,6 @@ import {
 import { Delta, Money } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
 import { Teach } from '@/components/ui/teach';
-import { ImportModal } from './modals/import-modal';
 import { PhotoImportModal } from './modals/photo-import-modal';
 import { IcsImportModal } from './modals/ics-import-modal';
 import { ForeignImportModal } from './modals/foreign-import-modal';
@@ -615,7 +614,7 @@ export function Sidebar() {
       <RotationModal open={modal === 'rotation'} onClose={() => setModal(null)} />
       <SchemeModal open={modal === 'scheme'} onClose={() => setModal(null)} />
       <PayoutModal open={modal === 'payout'} onClose={() => setModal(null)} />
-      <ImportModal open={modal === 'import'} onClose={() => setModal(null)} />
+      <ForeignImportModal sheet open={modal === 'import'} onClose={() => setModal(null)} />
       <PhotoImportModal open={modal === 'photo'} onClose={() => setModal(null)} />
       <IcsImportModal open={modal === 'ics'} onClose={() => setModal(null)} />
       <ForeignImportModal open={modal === 'foreign'} onClose={() => setModal(null)} />

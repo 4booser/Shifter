@@ -18,7 +18,28 @@ public class UserCommand : IUserCommand
         return await _db.SaveChangesAsync(ct) > 0;
     }
 
-    public async Task DeleteAsync(User user, CancellationToken ct)
+    public Task DeleteAsync(User user, CancellationToken ct)
+        // Leaving is one write: every step of it lands, or none does. Several
+        // of the steps are statements that run at once rather than with the
+        // final save, so without a transaction around the lot a failure at the
+        // end left an account that still existed with its memberships, its
+        // Telegram chat, its reviews and its swaps already gone, and the teams
+        // it owned with nobody able to run them.
+        => _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            // A retry starts over, and must not find the last attempt's rows
+            // waiting. It also lets go of whatever the caller had loaded: the
+            // account row is handed back to the context below, on its own.
+            _db.ChangeTracker.Clear();
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+            await RemoveAsync(user, ct);
+
+            await transaction.CommitAsync(ct);
+        });
+
+    private async Task RemoveAsync(User user, CancellationToken ct)
     {
         // A team outlives its owner. Deleting the crew's whole rota because one
         // person closed their account would be the wrong answer, and leaving
@@ -53,6 +74,15 @@ public class UserCommand : IUserCommand
     /// <summary>Passes on every team this person owns, or removes the ones nobody is left to run.</summary>
     private async Task HandOverTeamsAsync(int userId, CancellationToken ct)
     {
+        // The member rows of the person leaving go first, before any team is
+        // loaded. They used to go last, by a statement the change tracker
+        // never saw: the same rows had come in with their teams, removing the
+        // account cascaded onto them, and the final save then tried to delete
+        // rows that were already gone. Every owner's deletion failed on it.
+        await _db.TeamMembers
+            .Where(member => member.UserId == userId)
+            .ExecuteDeleteAsync(ct);
+
         Team[] owned = await _db.Teams
             .Include(team => team.Members)
             .Where(team => team.OwnerUserId == userId)
@@ -78,11 +108,6 @@ public class UserCommand : IUserCommand
             team.OwnerUserId = heir.UserId;
             heir.IsManager = true;
         }
-
-        // The member row of the person leaving goes with them either way.
-        await _db.TeamMembers
-            .Where(member => member.UserId == userId)
-            .ExecuteDeleteAsync(ct);
     }
 
     public async Task SaveAsync(CancellationToken ct)

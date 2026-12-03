@@ -246,9 +246,21 @@ public class TeamRepository : ITeamRepository
 
             DateTime now = DateTime.UtcNow;
 
-            // Claimed first, by a write that only lands on an offer still
-            // open. Two acceptances arriving together queue on the row, and
-            // the second finds it taken and stops having touched nothing.
+            // The day is moved by hand, for the delete below leaves no entity
+            // to count: a screen holding the day would put the shift back with
+            // its next save. And it is moved before anything else, because the
+            // day is the one row every answer about this shift has in common.
+            // Each used to claim its own offer first, and two different offers
+            // on one shift answered together then held a row apiece and waited
+            // for the other's, until the database gave up on one of them a
+            // second later. Queued here, the second has taken nothing yet.
+            await _db.Days
+                .Where(day => _db.DayShifts.Any(entry => entry.DayId == day.Id && entry.Id == id))
+                .ExecuteUpdateAsync(set => set.SetProperty(day => day.Version, day => day.Version + 1), ct);
+
+            // Claimed by a write that only lands on an offer still open: the
+            // answer that waited its turn finds the offer taken or dropped,
+            // and leaves without a commit, which puts the day back as well.
             int claimed = await _db.CoverOffers
                 .Where(offer => offer.Id == accepted.Id
                     && offer.AcceptedAt == null
@@ -260,12 +272,6 @@ public class TeamRepository : ITeamRepository
                     ct);
 
             if (claimed == 0) return false;
-
-            // Moved by hand, for the delete below leaves no entity to count: a
-            // screen holding the day would put the shift back with its next save.
-            await _db.Days
-                .Where(day => _db.DayShifts.Any(entry => entry.DayId == day.Id && entry.Id == id))
-                .ExecuteUpdateAsync(set => set.SetProperty(day => day.Version, day => day.Version + 1), ct);
 
             // Only a shift nobody has worked. One that was worked since it was
             // offered around is hours and pay on its owner's calendar, and

@@ -443,4 +443,41 @@ public sealed class LeavingOverHttpTests(Api api)
         Assert.Equal(memberId, crew.Owner);
         Assert.Equal(new[] { memberId }, crew.Managers);
     }
+
+    [Fact]
+    public async Task A_deletion_cut_off_once_at_the_last_step_goes_through_on_the_retry()
+    {
+        var breaker = new Breaker();
+
+        await using var host = breaker.On(api);
+
+        var (leaving, login) = await api.SignInAsync("crewretry", host);
+        var (member, memberLogin) = await api.SignInAsync("crewkeeps", host);
+
+        var own = await TeamAsync(leaving);
+        var ownId = own.GetProperty("id").GetInt32();
+
+        await JoinAsync(member, own, "Олег");
+
+        var leavingId = await UserIdAsync(login);
+        var memberId = await UserIdAsync(memberLogin);
+
+        // The connection goes with everything but the account row written,
+        // the crew already handed on among it.
+        breaker.Stumble("DELETE FROM \"Users\"");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAccountAsync(leaving, login)).StatusCode);
+        Assert.Equal(1, breaker.Tripped);
+
+        // The first attempt was undone and the second did all of it again:
+        // the account is gone, and the crew has one owner, who is its one
+        // member and was made a manager once.
+        Assert.Equal((0, 0, 0, 0, false), await TracesAsync(leavingId));
+
+        var crew = await CrewAsync(ownId);
+
+        Assert.Equal(memberId, crew.Owner);
+        Assert.Equal(new[] { memberId }, crew.Managers);
+        Assert.Equal(new[] { memberId }, crew.Members);
+    }
 }

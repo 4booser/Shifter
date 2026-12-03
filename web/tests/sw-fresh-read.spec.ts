@@ -167,7 +167,17 @@ beforeEach(() => {
   );
 
   useLive.setState({ live: clock() });
-  useCalendar.setState({ days: new Map(), templates: [template], dayStatus: new Map(), conflict: null, pendingOffline: 0 });
+  // The month is said out loud: the store read it off the real clock when it
+  // was imported, before the timers above were faked, and the grid it loads is
+  // that month's and not the one DATE is in.
+  useCalendar.setState({
+    month: { year: 2026, month: 11 },
+    days: new Map(),
+    templates: [template],
+    dayStatus: new Map(),
+    conflict: null,
+    pendingOffline: 0,
+  });
 });
 
 /** Types something here with the network gone, and has the phone save something else meanwhile. */

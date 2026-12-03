@@ -29,7 +29,9 @@ public sealed class PaydayAgreementOverHttpTests
     public async Task The_facts_and_the_payouts_page_name_the_same_day_and_figure()
     {
         var signed = await _api.SignInAsync("payday");
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        // The date where the server reads it, and not where this machine is:
+        // a runner in UTC and a server in Kyiv disagree for two hours a night.
+        var today = new Shifter.Application.Common.Time.AppClock().Today;
 
         // Monthly period, paid on the 10th of the next month: the due date
         // deliberately falls later than the period's own close — exactly the

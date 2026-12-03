@@ -406,7 +406,6 @@ const UK: Dictionary = {
   'Show my card to venues': 'Показувати анкету закладам',
   'Contacts on the card are public to signed-in venues. Untick above to hide the whole card.': 'Контакти в анкеті видні залогіненим закладам. Зніміть галочку — анкета сховається повністю.',
   'Publish the card': 'Опублікувати анкету',
-  'Starts a permanent job': 'Виходить на постійну',
   'Out on a gig': 'Вийде на підробіток',
   'Administrator': 'Адміністратор',
   'Hookah master': 'Кальянник',

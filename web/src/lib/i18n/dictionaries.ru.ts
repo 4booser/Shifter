@@ -387,7 +387,6 @@ const RU: Dictionary = {
   'Show my card to venues': 'Показывать анкету заведениям',
   'Contacts on the card are public to signed-in venues. Untick above to hide the whole card.': 'Контакты в анкете видны залогиненным заведениям. Снимите галку — анкета скроется целиком.',
   'Publish the card': 'Опубликовать анкету',
-  'Starts a permanent job': 'Выходит на постоянку',
   'Out on a gig': 'Выйдет на подработку',
   'Administrator': 'Администратор',
   'Hookah master': 'Кальянщик',

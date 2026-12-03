@@ -209,6 +209,12 @@ describe('the dictionaries', () => {
     'venue_hours is required.',
     'That month is over.',
     'Schedule for a team',
+    // What the import is told when the server turns a file away.
+    'The file must be under 4 MB.',
+    'The file needs a header row and at least one row of data.',
+    'Say which column holds the date.',
+    'Nothing to import.',
+    'Too many attempts. Wait a moment and try again.',
   ])('translates «%s» either way', (phrase) => {
     expect(RU).toHaveProperty([phrase]);
     expect(UK).toHaveProperty([phrase]);

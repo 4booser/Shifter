@@ -56,9 +56,18 @@ export type PaintScope = 'day' | 'week' | 'month';
 
 export type DayStatus = 'saving' | 'queued' | 'failed';
 
+/** One template put on, or taken off, a run of dates by the server's own hand. */
+interface Stroke {
+  templateId: number;
+  dates: string[];
+  mode: 'add' | 'remove';
+}
+
 export interface UndoStep {
   label: string;
   entries: { date: string; payload: DaySave }[];
+  /** For shifts placed on days the store never read: the strokes that take them back. A snapshot of such a day is a blank one, and putting it back would empty the day. */
+  strokes?: Stroke[];
 }
 
 interface CalendarState {
@@ -479,6 +488,15 @@ function remember(label: string, keys: string[]): void {
   }));
 }
 
+/** Keeps the strokes that take a placement back off, for days nothing was read of. */
+function rememberStrokes(label: string, strokes: Stroke[]): void {
+  set((state) => ({
+    undoStack: [...state.undoStack.slice(-(UNDO_DEPTH - 1)), { label, entries: [], strokes }],
+    redoStack: [],
+    undoVisible: true,
+  }));
+}
+
 /** What the same days look like right now, for the opposite stack. */
 function snapshot(step: UndoStep): UndoStep {
   const days = get().days;
@@ -486,6 +504,8 @@ function snapshot(step: UndoStep): UndoStep {
   return {
     label: step.label,
     entries: step.entries.map(({ date }) => ({ date, payload: toSavePayload(days.get(date)) })),
+    // The opposite of a stroke is the other stroke over the same dates.
+    strokes: step.strokes?.map((stroke) => ({ ...stroke, mode: stroke.mode === 'add' ? 'remove' : 'add' })),
   };
 }
 
@@ -503,7 +523,31 @@ async function applyStep(step: UndoStep): Promise<void> {
     }
   }
 
+  for (const stroke of step.strokes ?? []) {
+    try {
+      const painted = await calendarApi.bulk(stroke.dates, stroke.templateId, stroke.mode);
+      const days = get().days;
+
+      // Only the days the page holds: of the rest it has nothing to build on.
+      showStruck(
+        painted.flatMap(({ date, version }) => {
+          const held = days.get(date);
+          const after = held === undefined ? null : afterStroke(held, version, stroke.templateId, stroke.mode);
+
+          return after === null ? [] : [after];
+        }),
+      );
+    } catch (error) {
+      set({ error: apiErrorMessage(error) });
+      break;
+    }
+  }
+
   set({ saving: false });
+
+  // A stroke's answer does not name what else is on its days, so they are read again.
+  if (step.strokes !== undefined) void loadGrid();
+
   void loadSummary();
 }
 
@@ -1301,41 +1345,232 @@ export async function moveShift(
   void loadSummary();
 }
 
-/** Places specific templates on specific days — the import's write path. */
-export async function placeShifts(entries: { date: string; templateId: number }[]): Promise<void> {
-  const days = get().days;
-  const fresh = entries.filter(
-    (entry) => !days.get(entry.date)?.shifts.some((item) => item.shift_id === entry.templateId),
-  );
+/** What became of a run of placements, each of them counted once. */
+export interface Placed {
+  /** Was not there, and is now. */
+  added: number;
+  /** Left as it stood: it was there already. */
+  already: number;
+  /** Not written: the calendar could not be read, or the server said no. */
+  failed: number;
+}
 
-  if (fresh.length === 0) return;
+/** An entry in somebody's calendar file that is not work: one day, a name, and hours or none. */
+export interface EventPlacement {
+  name: string;
+  date: string;
+  /** "HH:mm", or null where it takes the whole day. */
+  start: string | null;
+  end: string | null;
+}
 
-  remember('Imported shifts', fresh.map((entry) => entry.date));
+/** As many dates as the server takes in one stroke. */
+const STROKE_DATES = 400;
+
+/**
+ * The day a stroke left behind, built on the day as it stood before: with the
+ * shift on it or off it, and on the version the stroke moved it to. The answer
+ * to a stroke does not name what else is on its days, so the rest is carried
+ * over from that copy.
+ *
+ * Null where the stroke is not all that moved the day, which is anything but
+ * one version on from the copy: somebody else has written there too, and what
+ * they wrote is not known here. Null as well for a template the page does not
+ * know and cannot show.
+ */
+function afterStroke(
+  before: CalendarDayData,
+  version: number | undefined,
+  templateId: number,
+  mode: 'add' | 'remove',
+): CalendarDayData | null {
+  if (version !== (before.version ?? 0) + 1) return null;
+
+  const rest = before.shifts.filter((entry) => entry.shift_id !== templateId);
+
+  if (mode === 'remove') return { ...before, version, shifts: rest };
+
+  const template = get().templates.find((item) => item.id === templateId);
+
+  return template === undefined ? null : { ...before, version, shifts: [...rest, placeholderFor(template, before.date)] };
+}
+
+/**
+ * Lets days a stroke left behind into the page, ahead of the read that follows.
+ * The shift and the new version go in together or not at all: a day saved
+ * whole in that moment goes out as the page holds it, and on the new version
+ * without the shift it would be let through and take the shift straight off.
+ */
+function showStruck(days: CalendarDayData[]): void {
+  const { from, to } = gridRange();
+
+  set((state) => {
+    const next = new Map(state.days);
+
+    for (const day of days) {
+      const held = next.get(day.date);
+
+      // Outside the grid the page keeps no days, and starts none here.
+      if (held === undefined && (day.date < from || day.date > to)) continue;
+      // A save on its way, or an edit still waiting for the network, is the day's to settle.
+      if (lanes.has(day.date) || held?.queued_at !== undefined) continue;
+
+      next.set(day.date, day);
+    }
+
+    return { days: next };
+  });
+}
+
+/**
+ * Puts shifts and events on the calendar where they are not yet, and does
+ * nothing else: the write path of the imports and the generators.
+ *
+ * What is there already is asked of the server, never of the store. The store
+ * holds the grid on screen and the clock's two days, so a date outside it reads
+ * as empty whatever is on it: a choice made from that turns on which month is
+ * open, and a day built from that and saved whole takes its shifts, its takings
+ * and its note with it. The shift goes on by the server's own stroke for the
+ * same reason. It adds to the day as it stands and has no way to take anything
+ * off, so the same run again changes nothing.
+ */
+export async function placeOnCalendar(
+  entries: { date: string; templateId: number }[],
+  items: EventPlacement[],
+  label = 'Imported shifts',
+): Promise<{ shifts: Placed; events: Placed }> {
+  const shifts: Placed = { added: 0, already: 0, failed: 0 };
+  const events: Placed = { added: 0, already: 0, failed: 0 };
+  const dates = [...entries, ...items].map((item) => item.date).sort();
+
+  if (dates.length === 0) return { shifts, events };
+
   set({ saving: true, error: null });
 
-  for (const entry of fresh) {
-    const payload = toSavePayload(get().days.get(entry.date));
-    const template = get().templates.find((item) => item.id === entry.templateId);
+  let standing: DaysResponse;
 
-    payload.shifts.push({
-      shift_id: entry.templateId,
-      worked: template === undefined ? entry.date <= todayKey() : workedByDefault(template, entry.date, Date.now()),
-      needs_cover: false,
-    });
+  try {
+    // A save still on its way would be answered on a version the stroke below has moved.
+    await Promise.all([...new Set(entries.map((entry) => entry.date))].map(daySettled));
 
-    try {
-      const saved = await calendarApi.saveDay(entry.date, payload);
+    standing = await calendarApi.days(dates[0], dates[dates.length - 1], { fresh: true });
+  } catch (error) {
+    // Nothing goes out on a guess at what is there: the guess is what used to cost a day.
+    set({ saving: false, error: apiErrorMessage(error) });
 
-      set((state) => ({ days: new Map(state.days).set(entry.date, saved) }));
-    } catch (error) {
-      set({ error: apiErrorMessage(error), saving: false });
+    return { shifts: { ...shifts, failed: entries.length }, events: { ...events, failed: items.length } };
+  }
 
-      return;
+  const read = new Map(standing.days.map((day) => [day.date, day]));
+  /** Per template, the dates that lack it, with how many times each was named. */
+  const missing = new Map<number, Map<string, number>>();
+
+  for (const { date, templateId } of entries) {
+    if (read.get(date)?.shifts.some((entry) => entry.shift_id === templateId) === true) {
+      shifts.already += 1;
+
+      continue;
+    }
+
+    const wanted = missing.get(templateId) ?? new Map<string, number>();
+
+    wanted.set(date, (wanted.get(date) ?? 0) + 1);
+    missing.set(templateId, wanted);
+  }
+
+  const strokes: Stroke[] = [];
+
+  for (const [templateId, wanted] of missing) {
+    const lacking = [...wanted.keys()].sort();
+
+    for (let at = 0; at < lacking.length; at += STROKE_DATES) {
+      const run = lacking.slice(at, at + STROKE_DATES);
+      const named = run.reduce((sum, date) => sum + (wanted.get(date) ?? 0), 0);
+
+      try {
+        const painted = await calendarApi.bulk(run, templateId, 'add');
+        const left: CalendarDayData[] = [];
+
+        for (const { date, version } of painted) {
+          // No row in a read that covered the date is a day with nothing on it yet.
+          const after = afterStroke(read.get(date) ?? blankDay(date), version, templateId, 'add');
+
+          if (after === null) continue;
+
+          // For the page, and for another template's stroke over the same day to build on.
+          read.set(date, after);
+          left.push(after);
+        }
+
+        showStruck(left);
+
+        strokes.push({ templateId, dates: run, mode: 'remove' });
+        shifts.added += run.length;
+        // A day takes a template once, however many times the file names it.
+        shifts.already += named - run.length;
+      } catch (error) {
+        shifts.failed += named;
+        set({ error: apiErrorMessage(error) });
+      }
     }
   }
 
+  // An event is known by its day, its name and its hours. One that runs over
+  // several days under the same name is somebody's leave, not this evening.
+  const mark = (name: string, date: string, start: string | null, end: string | null) =>
+    JSON.stringify([date, name.trim(), start ?? null, end ?? null]);
+  const known = new Set(
+    standing.events
+      .filter((event) => event.start_date === event.end_date)
+      .map((event) => mark(event.name, event.start_date, event.start_time, event.end_time)),
+  );
+
+  for (const item of items) {
+    const key = mark(item.name, item.date, item.start, item.end);
+
+    if (known.has(key)) {
+      events.already += 1;
+
+      continue;
+    }
+
+    try {
+      await calendarApi.createEvent({
+        name: item.name,
+        symbol: null,
+        colour: '#64748b',
+        start_date: item.date,
+        end_date: item.date,
+        start_time: item.start,
+        end_time: item.end,
+        note: null,
+        kind: 'ordinary',
+        cost: 0,
+      });
+      known.add(key);
+      events.added += 1;
+    } catch (error) {
+      events.failed += 1;
+      set({ error: apiErrorMessage(error) });
+    }
+  }
+
+  if (strokes.length > 0) rememberStrokes(label, strokes);
+
   set({ saving: false });
-  void loadSummary();
+
+  // Read again wherever something was sent, refused or not. A write can land
+  // and lose its answer on the way back: counted here as failed, it is found
+  // standing by the next run, which then adds nothing and would leave the grid
+  // showing the day without it.
+  if (shifts.added + shifts.failed + events.added + events.failed > 0) reload();
+
+  return { shifts, events };
+}
+
+/** Puts templates on the days that lack them: a generated rota, a draft turned into a plan, a rota read off a photo. */
+export async function placeShifts(entries: { date: string; templateId: number }[], label?: string): Promise<Placed> {
+  return (await placeOnCalendar(entries, [], label)).shifts;
 }
 
 /** Removes every shift from the given days; tips, sales and notes stay. */
@@ -1737,55 +1972,4 @@ function placeholderFor(template: ShiftTemplate, key: string): DayShiftEntry {
     break_minutes: template.break_minutes,
     auto_closed: false,
   };
-}
-
-/** Writes imported rows one day at a time, sequentially. Returns the count. */
-export async function importDays(
-  rows: {
-    date: string;
-    shift: string | null;
-    tips: number | null;
-    tipsCash: number | null;
-    deductions: number | null;
-    note: string | null;
-  }[],
-): Promise<number> {
-  const byName = new Map(get().templates.map((template) => [template.name.toLowerCase(), template]));
-
-  let written = 0;
-
-  for (const row of rows) {
-    const template = row.shift === null ? null : byName.get(row.shift.toLowerCase());
-    const existing = get().days.get(row.date);
-
-    const payload: DaySave = {
-      ...toSavePayload(existing),
-      shifts:
-        template === undefined || template === null
-          ? (existing?.shifts ?? []).map((entry) => ({
-              shift_id: entry.shift_id,
-              worked: entry.worked,
-              needs_cover: entry.needs_cover,
-            }))
-          : [{ shift_id: template.id, worked: true, needs_cover: false }],
-      tips: row.tips ?? existing?.tips ?? null,
-      tips_cash: row.tipsCash ?? existing?.tips_cash ?? null,
-      deductions: row.deductions ?? fineOf(existing),
-      note: row.note ?? existing?.note ?? null,
-    };
-
-    try {
-      const day = await calendarApi.saveDay(row.date, payload);
-
-      set((state) => ({ days: new Map(state.days).set(row.date, day) }));
-      written += 1;
-    } catch (error) {
-      set({ error: apiErrorMessage(error) });
-      break;
-    }
-  }
-
-  if (written > 0) void loadSummary();
-
-  return written;
 }

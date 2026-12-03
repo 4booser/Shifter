@@ -17,8 +17,9 @@ import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { IcsOccurrence, readIcs } from '@/lib/ics';
+import { IcsEvent, IcsShift, Placed, placeIcs } from '@/lib/ics-placing';
 import { t } from '@/lib/i18n';
-import { CalendarDayData, ShiftTemplate, toSavePayload } from '@/lib/types';
+import { ShiftTemplate } from '@/lib/types';
 
 /** Google Calendar → the rota, on the phone: the same small reader the web uses (mirrored, tested), the same… */
 type Fate = { kind: 'skip' } | { kind: 'shift'; templateId: number } | { kind: 'event' };
@@ -85,75 +86,48 @@ export default function ImportIcsScreen() {
   };
 
   const apply = async () => {
-    if (parsed === null) return;
+    // A second press while the first is still writing would write it all again.
+    if (parsed === null || busy) return;
+
+    const shifts: IcsShift[] = [];
+    const events: IcsEvent[] = [];
+
+    for (const [summary, items] of groups) {
+      const fate = fates[summary] ?? { kind: 'skip' };
+
+      for (const item of items) {
+        if (fate.kind === 'shift') shifts.push({ date: item.date, templateId: fate.templateId });
+        else if (fate.kind === 'event') events.push({ name: summary, date: item.date, start: item.start, end: item.end });
+      }
+    }
 
     setBusy(true);
     setError(null);
+    setDone(null);
 
-    try {
-      let shifts = 0;
-      let events = 0;
+    const placed = await placeIcs(api, shifts, events);
 
-      for (const [summary, items] of groups) {
-        const fate = fates[summary] ?? { kind: 'skip' };
+    setBusy(false);
 
-        if (fate.kind === 'skip') continue;
+    // «Смены — добавлено: 2, уже были: 5»: every entry of the file is in one of the counts.
+    const tally = (label: string, part: Placed) =>
+      `${label} — ${t('добавлено')}: ${part.added}, ${t('уже были')}: ${part.already}${
+        part.failed > 0 ? `, ${t('не удалось')}: ${part.failed}` : ''
+      }`;
+    const said = `${tally(t('Смены'), placed.shifts)} · ${tally(t('События'), placed.events)}`;
 
-        if (fate.kind === 'shift') {
-          for (const item of items) {
-            // The day is always sent whole: fetch what stands, append the
-            // placement, save — the same rule every client obeys.
-            const range = await api<{ days: CalendarDayData[] }>(
-              `/shifter/v1/days?from=${item.date}&to=${item.date}`,
-            );
-            const day = range.days.find((row) => row.date === item.date);
-            const payload = toSavePayload(day);
+    // Short of the whole: the file stays, and the same press finishes the job,
+    // since what did land is found there and left alone.
+    if (placed.shifts.failed + placed.events.failed > 0) {
+      setError(`${t('Не всё разложилось — проверьте календарь.')} ${said}`);
 
-            if (payload.shifts.some((entry) => entry.shift_id === fate.templateId)) continue;
-
-            payload.shifts.push({
-              shift_id: fate.templateId,
-              worked: false,
-              needs_cover: false,
-              actual_start: null,
-              actual_end: null,
-              break_minutes: null,
-              revenue: null,
-            });
-
-            await api(`/shifter/v1/days/${item.date}`, { method: 'PUT', body: payload });
-            shifts += 1;
-          }
-
-          continue;
-        }
-
-        for (const item of items) {
-          await api('/shifter/v1/events', {
-            method: 'POST',
-            body: {
-              name: summary,
-              symbol: null,
-              colour: '#64748b',
-              start_date: item.date,
-              end_date: item.date,
-              start_time: item.start,
-              end_time: item.end,
-              note: null,
-              kind: 'ordinary',
-              cost: 0,
-            },
-          });
-          events += 1;
-        }
-      }
-
-      setDone(`${t('Разложено')}: ${shifts} ${t('см.')} · ${events} ${t('соб.')}`);
-    } catch {
-      setError(t('Не всё разложилось — проверьте календарь.'));
-    } finally {
-      setBusy(false);
+      return;
     }
+
+    setDone(said);
+    // Put away once it is in, so there is nothing left to press for it twice.
+    setParsed(null);
+    setFates({});
   };
 
   return (
@@ -241,7 +215,7 @@ export default function ImportIcsScreen() {
       })}
 
       {groups.length > 0 && (
-        <Press style={styles.applyButton} onPress={() => void apply()}>
+        <Press style={styles.applyButton} disabled={busy} onPress={() => void apply()}>
           {busy ? (
             <ActivityIndicator color="#fff" />
           ) : (

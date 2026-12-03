@@ -1128,6 +1128,21 @@ public partial class DayHandler : IDayHandler
     public static decimal PeriodSalary(Day[] days, bool workedOnly, Day[]? around = null)
         => PeriodSalaryByPlace(days, workedOnly, around).Values.Sum();
 
+    /// <summary>The days a range's wages and overtime depend on: every calendar month and every ISO week it touches.</summary>
+    // Public for the same reason PeriodSalary is. Whoever asks what a range
+    // of days came to has to hand over the days around it as well, and the
+    // callers that measured that margin for themselves each measured it
+    // differently: a week either side is enough for a range that opens on the
+    // first of a month and closes on the last, and for no other.
+    public static (DateOnly From, DateOnly To) ContextOf(DateOnly from, DateOnly to)
+    {
+        DateOnly monthStart = new(from.Year, from.Month, 1);
+        DateOnly monthEnd = new DateOnly(to.Year, to.Month, 1).AddMonths(1).AddDays(-1);
+
+        // A week reaches at most six days past either end of a month.
+        return (monthStart.AddDays(-7), monthEnd.AddDays(7));
+    }
+
     /// <summary>Weekly and monthly wages, counted once per period they cover and attributed to the place that owes them.</summary>
     // Public for the same reason PeriodSalary is: the chronicle needs each
     // place's share of the period wages, and reimplementing the split there

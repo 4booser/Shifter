@@ -159,7 +159,7 @@ public class ReconciliationHandler : IReconciliationHandler
         // and a week that straddles the boundary reaches its overtime
         // threshold on the hours of both sides. The calendar reckons the same
         // days the same way, which is what keeps the two screens level.
-        var (contextFrom, contextTo) = ContextOf(from, to);
+        var (contextFrom, contextTo) = DayHandler.ContextOf(from, to);
 
         Day[] around = days
             .Where(day => day.Date >= contextFrom && day.Date <= contextTo)
@@ -170,16 +170,6 @@ public class ReconciliationHandler : IReconciliationHandler
             .FirstOrDefault(entry => entry.location_id == place.Id);
 
         return total is null || total.hours == 0 ? null : total;
-    }
-
-    /// <summary>The days a period's figures depend on: every calendar month and every ISO week it touches.</summary>
-    private static (DateOnly From, DateOnly To) ContextOf(DateOnly periodFrom, DateOnly periodTo)
-    {
-        DateOnly monthStart = new(periodFrom.Year, periodFrom.Month, 1);
-        DateOnly monthEnd = new DateOnly(periodTo.Year, periodTo.Month, 1).AddMonths(1).AddDays(-1);
-
-        // A week reaches at most six days past either end of a month.
-        return (monthStart.AddDays(-7), monthEnd.AddDays(7));
     }
 
     /// <summary>The span of days needed to reckon every period the range touches, at every place and on both cycles.</summary>
@@ -197,7 +187,7 @@ public class ReconciliationHandler : IReconciliationHandler
 
             foreach (var (periodFrom, periodTo) in periods)
             {
-                var (contextFrom, contextTo) = ContextOf(periodFrom, periodTo);
+                var (contextFrom, contextTo) = DayHandler.ContextOf(periodFrom, periodTo);
 
                 if (contextFrom < first) first = contextFrom;
                 if (contextTo > last) last = contextTo;
@@ -406,7 +396,7 @@ public class ReconciliationHandler : IReconciliationHandler
         // Reckoned exactly as the schedule reckons the same period, or the
         // payslip check and the row it was opened from would name two
         // different sums for one payment.
-        var (contextFrom, contextTo) = ContextOf(from, to);
+        var (contextFrom, contextTo) = DayHandler.ContextOf(from, to);
 
         Day[] around = await _shifterQuery.GetDaysInRangeAsync(userId, contextFrom, contextTo, ct);
 

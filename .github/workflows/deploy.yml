@@ -175,7 +175,16 @@ jobs:
     # is touched. A tag that cannot be written stops this too, so the two
     # never point at different commits.
     needs: [checks, build, latest]
-    if: needs.latest.outputs.ship == 'true'
+    # DEPLOY_PAUSED is a repository variable for the time there is no server
+    # to ship to: the box is being replaced, or is down and nobody can log
+    # in. Without it every merge ended in a red run on an SSH timeout, and a
+    # red run that is expected hides the one that is not. Paused, a push
+    # still runs the checks, builds the images and marks them checked, so
+    # the new box has something proven to pull; only this job stands aside,
+    # and the one below says so in the run. :latest moves ahead of
+    # production while it lasts, which scripts/deploy-by-hand.sh does not
+    # mind — it asks for checked-<sha>, not for :latest.
+    if: needs.latest.outputs.ship == 'true' && vars.DEPLOY_PAUSED != 'true'
     runs-on: ubuntu-24.04
     # The server pulls with this run's token, so it needs to be able to read
     # packages — stated here rather than left to whatever the default is.
@@ -281,3 +290,16 @@ jobs:
             # drill in the crontab, pull, up, the Caddy inode check, and the
             # wait for "(healthy)".
             bash docker/release.sh "$RELEASE"
+
+  # A skipped job is a grey line nobody reads. This one is yellow: a run that
+  # shipped nothing says so where the eye lands, with the way back.
+  paused:
+    name: Deploy is paused
+    needs: [checks, build, latest]
+    if: needs.latest.outputs.ship == 'true' && vars.DEPLOY_PAUSED == 'true'
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Say so
+        run: |
+          echo "::warning::DEPLOY_PAUSED is set: the images are built and checked, production was not touched. Delete the variable and run Deploy by hand to ship."

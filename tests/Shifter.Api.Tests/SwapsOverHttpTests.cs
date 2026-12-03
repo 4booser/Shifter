@@ -684,4 +684,164 @@ public sealed class SwapsOverHttpTests(Api api)
         Assert.Empty(await ShiftsOnAsync(crew.Owner, date));
         Assert.Single(await OffersAsync(crew.Team));
     }
+
+    // ==== Something else gets there in between ====
+
+    [Fact]
+    public async Task A_shift_taken_off_the_calendar_while_the_yes_is_on_its_way_is_refused_as_gone()
+    {
+        var date = Monday.AddDays(196);
+        var breaker = new Breaker();
+
+        await using var host = breaker.On(api);
+
+        var crew = await CrewAsync("swapgonemid", date, host: host);
+        var swap = await SwapAsync(crew);
+        var theirs = await StandingAsync(crew.OtherShift, date);
+
+        // The yes has looked at both shifts and found them standing. Before it
+        // takes them, the one being given is taken off its owner's calendar.
+        breaker.Before("UPDATE \"Days\"", () => ClearAsync(crew.Owner, date));
+
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "swap.gone"),
+            await RefusalAsync(await AcceptAsync(crew.Other, crew.Team, swap)));
+
+        // Nobody worked that shift, and nobody is told that somebody did. The
+        // one that was to go the other way is where it was, on a day that has
+        // not moved, and the offer is over.
+        Assert.Equal(theirs, await StandingAsync(crew.OtherShift, date));
+        Assert.Equal("cancelled", await StatusAsync(crew.Owner, crew.Team, swap));
+    }
+
+    [Fact]
+    public async Task A_shift_written_down_as_worked_while_the_yes_is_on_its_way_stays_on_the_calendar()
+    {
+        var date = Monday.AddDays(210);
+        var breaker = new Breaker();
+
+        await using var host = breaker.On(api);
+
+        var crew = await CrewAsync("swapworkedmid", date, host: host);
+        var swap = await SwapAsync(crew);
+        var theirs = await StandingAsync(crew.OtherShift, date);
+
+        // The yes has looked at both shifts and found neither worked. Before
+        // it takes them, one is written down as worked, which is what the
+        // close job does by itself at the end of a day.
+        breaker.Before("UPDATE \"Days\"", () => PlaceAsync(crew.Owner, date, crew.OwnerShift, worked: true));
+
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "swap.worked"),
+            await RefusalAsync(await AcceptAsync(crew.Other, crew.Team, swap)));
+
+        var worked = Assert.Single(await ShiftsOnAsync(crew.Owner, date));
+
+        Assert.True(worked.GetProperty("worked").GetBoolean());
+        Assert.Equal(1100m, worked.GetProperty("earned").GetDecimal());
+
+        // And the shift it had already taken on the way is back where it was.
+        Assert.Equal(theirs, await StandingAsync(crew.OtherShift, date));
+        Assert.Equal("cancelled", await StatusAsync(crew.Owner, crew.Team, swap));
+    }
+
+    [Fact]
+    public async Task Two_offers_on_one_shift_answered_together_wait_their_turn_rather_than_for_each_other()
+    {
+        var date = Monday.AddDays(224);
+        var breaker = new Breaker();
+
+        await using var host = breaker.On(api);
+
+        var (crew, first, second) = await TwoOffersAsync("coverqueue", date, host);
+        var before = await StandingAsync(crew.OwnerShift, date);
+
+        Task<HttpResponseMessage>? other = null;
+
+        // The first yes is held at its last statement, where it drops the
+        // offers that lost, until the second has gone as far as it can.
+        breaker.Before("DELETE FROM \"CoverOffers\"", async () =>
+        {
+            Task queued = breaker.Sent("UPDATE \"Days\"");
+
+            other = HandOverAsync(crew.Owner, crew.Team, second);
+
+            await Task.WhenAny(queued, other);
+        });
+
+        var one = await HandOverAsync(crew.Owner, crew.Team, first);
+        var two = await other!;
+
+        await Read(one);
+
+        Assert.Equal((HttpStatusCode.Conflict, "cover.gone"), await RefusalAsync(two));
+
+        // Each used to take its own offer first and then wait for what the
+        // other was holding, and the database had to give up on one of them
+        // a second later to let the other through.
+        Assert.Equal(0, breaker.Deadlocks);
+
+        // The yes that lost left nothing of its own behind: the day moved once.
+        Assert.Equal((0, before.Version + 1), await StandingAsync(crew.OwnerShift, date));
+
+        var kept = Assert.Single(await OffersAsync(crew.Team));
+
+        Assert.Equal(first, kept.Id);
+        Assert.NotNull(kept.AcceptedAt);
+    }
+
+    // ==== A write that is cut off and tried again ====
+
+    [Fact]
+    public async Task A_swap_cut_off_once_at_its_last_step_goes_through_on_the_retry_and_only_once()
+    {
+        var date = Monday.AddDays(238);
+        var breaker = new Breaker();
+
+        await using var host = breaker.On(api);
+
+        var crew = await CrewAsync("swapretry", date, host: host);
+        var swap = await SwapAsync(crew);
+
+        var ownerBefore = await StandingAsync(crew.OwnerShift, date);
+        var otherBefore = await StandingAsync(crew.OtherShift, date);
+
+        // The connection goes with the answer claimed and both days moved.
+        breaker.Stumble("DELETE FROM \"DayShifts\"");
+
+        await Read(await AcceptAsync(crew.Other, crew.Team, swap));
+
+        Assert.Equal(1, breaker.Tripped);
+
+        // What the first attempt wrote went with it, so the second found the
+        // offer still waiting and each day moved once, not twice.
+        Assert.Equal((0, ownerBefore.Version + 1), await StandingAsync(crew.OwnerShift, date));
+        Assert.Equal((0, otherBefore.Version + 1), await StandingAsync(crew.OtherShift, date));
+        Assert.Equal("accepted", await StatusAsync(crew.Owner, crew.Team, swap));
+    }
+
+    [Fact]
+    public async Task A_hand_over_cut_off_once_at_its_last_step_goes_through_on_the_retry_and_only_once()
+    {
+        var date = Monday.AddDays(252);
+        var breaker = new Breaker();
+
+        await using var host = breaker.On(api);
+
+        var (crew, first, _) = await TwoOffersAsync("coverretry", date, host);
+        var before = await StandingAsync(crew.OwnerShift, date);
+
+        // The connection goes with the offer claimed and the shift deleted.
+        breaker.Stumble("DELETE FROM \"CoverOffers\"");
+
+        await Read(await HandOverAsync(crew.Owner, crew.Team, first));
+
+        Assert.Equal(1, breaker.Tripped);
+        Assert.Equal((0, before.Version + 1), await StandingAsync(crew.OwnerShift, date));
+
+        var kept = Assert.Single(await OffersAsync(crew.Team));
+
+        Assert.Equal(first, kept.Id);
+        Assert.NotNull(kept.AcceptedAt);
+    }
 }

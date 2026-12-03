@@ -264,6 +264,10 @@ function Schedule() {
       refresh();
     } catch (caught) {
       setError(apiErrorMessage(caught));
+      // A refusal mostly means the page is behind: the shift was handed to
+      // somebody else, worked, or taken off the calendar since the rota was
+      // read. Reading it again takes away the button that can only be refused.
+      refresh();
     } finally {
       setBusy(false);
     }

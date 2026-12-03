@@ -209,7 +209,18 @@ public sealed class SwapService
                 .Where(entry => ids.Contains(entry.Id) && !entry.Worked)
                 .ExecuteDeleteAsync(ct);
 
-            if (removed != ids.Length) return Refusal.Worked;
+            if (removed != ids.Length)
+            {
+                // Something got to a shift between the look and the delete,
+                // and which it was decides what the person is told. A shift
+                // the close job wrote down is still standing: the delete
+                // passed it over. One its owner took off the calendar is not
+                // there at all, and "already worked" is the wrong thing to
+                // say about a shift nobody worked.
+                int passedOver = await _db.DayShifts.CountAsync(entry => ids.Contains(entry.Id), ct);
+
+                return removed + passedOver == ids.Length ? Refusal.Worked : Refusal.Gone;
+            }
 
             await transaction.CommitAsync(ct);
 

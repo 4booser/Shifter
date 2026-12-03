@@ -85,7 +85,12 @@ public static class DependencyInjection
         services.AddHttpClient();
         services.AddHttpContextAccessor();
         services.AddSingleton<Shifter.Application.Features.Import.PhotoImportService>();
-        services.AddSingleton<PushSender>();
+
+        // Built by hand, so the sender always connects over its own transport
+        // whatever message handlers the container comes to hold.
+        services.AddSingleton(provider => new PushSender(
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<PushOptions>>(),
+            provider.GetRequiredService<ILogger<PushSender>>()));
         services.AddScoped<ExpoPushSender>();
         services.AddScoped<IPushNotifier, PushNotifier>();
         services.AddScoped<Shifter.Application.Features.Auth.Services.TwoFactorService>();

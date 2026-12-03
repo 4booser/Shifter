@@ -7,6 +7,7 @@ import { api } from './api';
 import { todayKey } from './calendar';
 import { t } from './i18n';
 import { writeStartedShift } from './live-finish';
+import { notificationRoute } from './notification-route';
 import { CalendarDayData, DaysResponse, ShiftTemplate } from './types';
 import { useAutoStart } from '../store/autostart';
 import { liveFrom, useLive } from '../store/live';
@@ -150,10 +151,10 @@ export function wireNotificationTaps(): () => void {
   });
 
   const open = (path: unknown) => {
-    if (typeof path !== 'string') return;
+    const route = notificationRoute(path);
 
-    // The server speaks in web paths; the tabs answer to the same names.
-    const route = path.startsWith('/dashboard') ? '/' : path;
+    // Not a screen of the app: the tap has opened the app, and that is all.
+    if (route === null) return;
 
     try {
       router.push(route as never);

@@ -50,6 +50,9 @@
       "@/lib/roster/rules": [
         "../shared/roster/roster-rules"
       ],
+      "@/lib/navigation/own-path": [
+        "../shared/navigation/own-path"
+      ],
       "@/*": [
         "./src/*"
       ]

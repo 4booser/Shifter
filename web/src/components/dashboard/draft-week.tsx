@@ -7,7 +7,7 @@ import { api } from '@/lib/api/http';
 import { shiftDays, todayKey } from '@/lib/calendar/calendar-date';
 import { hoursOn } from '@/lib/calendar/shift-hours';
 import { useI18n } from '@/lib/i18n';
-import { applyToDates, useCalendar } from '@/lib/store/calendar';
+import { placeShifts, useCalendar } from '@/lib/store/calendar';
 import { CountUp } from '@/components/ui/motion';
 import { Money } from '@/components/ui/bits';
 
@@ -171,8 +171,11 @@ export function DraftWeek() {
 
                       setBusy(true);
 
-                      void applyToDates([...picked].sort(), chosen)
-                        .then(() => {
+                      void placeShifts([...picked].map((date) => ({ date, templateId: chosen.id })), 'Painted shifts')
+                        .then((made) => {
+                          // Said only where it is true; the reason for the rest is on the page already.
+                          if (made.failed > 0) return;
+
                           setPlaced(true);
                           setPicked(new Set());
                           setPriced(null);

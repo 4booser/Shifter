@@ -730,7 +730,6 @@ const UK: Dictionary = {
   'An event (not work)': 'Подія (не робота)',
   'Place onto the calendar': 'Розкласти по календарю',
   'Placing…': 'Розкладаємо…',
-  'Placed': 'Розкладено',
 
   'Who can, that day': 'Хто може в цей день',
   'standing': 'стоять',
@@ -873,6 +872,12 @@ const UK: Dictionary = {
   'skip': 'пропустити',
   'Schedule imported': 'Графік імпортовано',
   'Imported shifts': 'Імпорт графіка',
+  'added': 'додано',
+  'already there': 'вже були',
+  'Has tips, sales or a note — they stay.': 'Є чайові, продажі або нотатка — вони залишаться.',
+  'Could not check which of these days already have shifts. Nothing is placed until that is known.':
+    'Не вдалося перевірити, на яких із цих днів уже стоять зміни. Доки це невідомо, нічого не ставимо.',
+  'Check again': 'Перевірити ще раз',
   'Yearly report': 'Звіт за рік',
   'Compare periods': 'Порівняння періодів',
   'Compare': 'Порівняти',
@@ -1142,6 +1147,19 @@ const UK: Dictionary = {
   'The file has no times in it, so this hour is yours, not the file’s. Only the length of the day comes from the import.':
     'У файлі немає часу, тож ця година — ваша, а не файлу. З перенесення береться лише тривалість дня.',
   'Written': 'Записано',
+  'A CSV with one row per day. It adds the days you do not have yet and leaves the ones you have exactly as they are. An Excel sheet goes in once saved as CSV: File → Save as → CSV UTF-8.':
+    'CSV, один рядок — один день. Додає дні, яких ще немає, а ті, що вже є, залишає точно як були. Таблицю Excel спершу збережіть як CSV: Файл → Зберегти як → CSV UTF-8.',
+  'This is an Excel file. Save it as CSV first (File → Save as → CSV UTF-8) and choose that.':
+    'Це файл Excel. Спершу збережіть його як CSV (Файл → Зберегти як → CSV UTF-8) і виберіть уже його.',
+  'Already on your calendar, so these stay as they are': 'Уже є в календарі — ці дні залишаться як були',
+  'on days you already have': 'на днях, які вже є',
+  'repeating a date': 'повторюють дату',
+  // The server's own words when it turns a file away, read by the import above.
+  'The file must be under 4 MB.': 'Файл має бути меншим за 4 МБ.',
+  'The file needs a header row and at least one row of data.': 'У файлі потрібен рядок заголовків і хоча б один рядок із даними.',
+  'Say which column holds the date.': 'Вкажіть, у якій колонці дата.',
+  'Nothing to import.': 'У файлі нічого переносити.',
+  'Too many attempts. Wait a moment and try again.': 'Забагато запитів поспіль. Зачекайте трохи й спробуйте знову.',
   'new places': 'нових місць',
   'not in the file': 'немає у файлі',
   'without a readable date': 'без читабельної дати',
@@ -1740,11 +1758,8 @@ const UK: Dictionary = {
   'days are still open — tips and sales are missing.':
     'днів ще не закриті — бракує чайових і продажів.',
   'Import a spreadsheet': 'Імпорт із таблиці',
-  'CSV or XLSX. One row per day; a column named date is the only one required.':
-    'CSV або XLSX. Один рядок — один день; обов’язкова лише колонка з датою.',
   'File': 'Файл',
   'days imported': 'днів імпортовано',
-  'ready': 'готово',
   'skipped': 'пропущено',
   'Import': 'Імпортувати',
   Date: 'Дата',
@@ -2510,7 +2525,6 @@ const UK: Dictionary = {
   'Being worked or written off': 'У роботі або закрито',
   'late': 'прострочення',
   'of rest': 'відпочинку',
-  'imported': 'імпортовано',
   'this year': 'цього року',
   'in all': 'усього',
   'after the city went quiet': 'після того, як місто затихло',
@@ -2653,7 +2667,6 @@ const UK: Dictionary = {
   'Notice': 'Строк попередження',
   'Holiday': 'Відпустка',
   'at the rate': 'за ставкою',
-  'Also read, under any of their usual names:': 'Читаються також, під будь-якою зі звичних назв:',
   'The photo leaves your device: an outside service reads it and sends back the rows. Shifter keeps no copy — only the days you tick below. A rota usually carries other people’s names.':
     'Фото залишає пристрій: його читає сторонній сервіс і надсилає назад рядки. Shifter знімок не зберігає — лише ті дні, які ви позначите нижче. У графіку зазвичай є чужі імена.',
   'Drop the .ics here, or tap to choose': 'Киньте .ics сюди або натисніть, щоб обрати',

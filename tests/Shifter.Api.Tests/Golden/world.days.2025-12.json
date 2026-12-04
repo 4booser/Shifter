@@ -1172,16 +1172,16 @@
   "hours": 231.93,
   "planned_hours": 0,
   "shifts_earned": 21887.82,
-  "sales_earned": 450.0,
+  "sales_earned": 450,
   "tips_earned": 27826.55,
   "period_earned": 65000,
-  "total_earned": 116834.02,
+  "total_earned": 116834.01,
   "planned_earned": 0,
   "days_worked": 27,
   "days_planned": 0,
   "paid": 0,
   "difference": 0,
-  "tip_out": 2884.15,
+  "tip_out": 2884.16,
   "deductions": 360,
   "deductions_by_reason": [],
   "raises": [],
@@ -1189,7 +1189,7 @@
   "expenses": 0,
   "travel_share_of_tips": null,
   "tax": 6890.17,
-  "net_earned": 109943.85,
+  "net_earned": 109943.84,
   "holiday_accrued": 2012.25,
   "currencies": [
     "EUR",
@@ -1204,7 +1204,7 @@
       "earned": 50072.32,
       "days_worked": 8,
       "tips": 27708,
-      "sales": 450.0,
+      "sales": 450,
       "tip_out": 2878.8,
       "deductions": 360,
       "per_hour": 668.22,
@@ -1255,15 +1255,15 @@
       "name": "Варшава",
       "colour": "#1F3A5F",
       "hours": 45,
-      "earned": 1750.06,
+      "earned": 1750.05,
       "days_worked": 6,
       "tips": 106.91,
       "sales": 0,
-      "tip_out": 5.35,
+      "tip_out": 5.36,
       "deductions": 0,
       "per_hour": 38.89,
       "tax": 210.01,
-      "net": 1540.05,
+      "net": 1540.04,
       "holiday": 0.00,
       "currency": "EUR",
       "commute": null
@@ -1296,8 +1296,8 @@
   "events": [],
   "conversion": {
     "base_currency": "UAH",
-    "total_earned": 195024.78,
-    "net_earned": 178751.59,
+    "total_earned": 195024.32,
+    "net_earned": 178751.13,
     "by_location": [
       {
         "location_id": "Бар",
@@ -1324,8 +1324,8 @@
         "location_id": "Варшава",
         "name": "Варшава",
         "currency": "EUR",
-        "earned": 1750.06,
-        "converted": 79940.82
+        "earned": 1750.05,
+        "converted": 79940.36
       }
     ],
     "rates": [

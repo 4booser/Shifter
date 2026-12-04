@@ -115,9 +115,9 @@
       "period_from": "2025-12-01",
       "period_to": "2025-12-15",
       "due_on": "2025-12-20",
-      "expected": 446.58,
+      "expected": 446.57,
       "paid": 0,
-      "difference": -446.58,
+      "difference": -446.57,
       "hours": 15,
       "status": "overdue",
       "days_late": 31,
@@ -588,11 +588,11 @@
       "location_id": "Варшава",
       "location_name": "Варшава",
       "periods": 4,
-      "total_short": 2397.15,
+      "total_short": 2397.14,
       "since": "2025-11-01",
       "stream": "all"
     }
   ],
-  "awaited": 323315.52,
-  "overdue": 323315.52
+  "awaited": 323315.51,
+  "overdue": 323315.51
 }

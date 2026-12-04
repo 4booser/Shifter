@@ -251,6 +251,43 @@ public class PayslipCheckTests
     }
 
     [Fact]
+    public async Task A_band_of_shifts_on_half_a_kopeck_is_the_shifts_rounded_and_added_up()
+    {
+        var place = Place();
+        var half = Template(1, place, amount: 100.35m, start: "09:00", end: "09:30");
+
+        // Half an hour at 100.35 is 50.175, a shift of 50.18 on each day and
+        // 100.36 at the place. The band's own sum, 100.35, rounded would leave
+        // gross a kopeck short of net.
+        Worked("2025-03-03", [half]);
+        Worked("2025-03-04", [half]);
+
+        var check = await Check(place, "2025-03-15");
+
+        Assert.Equal((100.36m, "1 ч × 100.35"), (Line(check, "base").amount, Line(check, "base").formula));
+        Assert.DoesNotContain(check.lines, entry => entry.kind == "extras");
+        Assert.Equal(100.36m, check.gross);
+        Assert.Equal(100.36m, check.net);
+    }
+
+    [Fact]
+    public async Task Days_priced_with_a_tail_are_the_days_rounded_and_added_up()
+    {
+        var place = Place();
+        var daily = Template(1, place, SalaryPeriod.Day, 100.005m);
+
+        // A rate stored with a tail is 100.01 on each day the place counts.
+        Worked("2025-03-03", [daily]);
+        Worked("2025-03-04", [daily]);
+
+        var check = await Check(place, "2025-03-15");
+
+        Assert.Equal(200.02m, Line(check, "base").amount);
+        Assert.Equal(200.02m, check.gross);
+        Assert.Equal(200.02m, check.net);
+    }
+
+    [Fact]
     public async Task The_tax_line_names_its_rate()
     {
         var place = Place(tax: 5m);

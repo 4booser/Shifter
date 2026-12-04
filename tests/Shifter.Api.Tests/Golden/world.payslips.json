@@ -100,7 +100,7 @@
     },
     {
       "kind": "revenue",
-      "amount": 450.0,
+      "amount": 450,
       "formula": "процент с продаж",
       "hours": 0,
       "deducted": false

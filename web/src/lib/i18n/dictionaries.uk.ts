@@ -1806,6 +1806,8 @@ const UK: Dictionary = {
   'Tips are taxed here too': 'Чайові тут теж оподатковуються',
   'Currency, three letters': 'Валюта, три літери',
   'Leave empty to use the app currency.': 'Порожньо — береться валюта застосунку.',
+  'Totals are converted at the National Bank of Ukraine rate; a currency it does not publish is shown as it is, not converted.':
+    'Підсумки перераховуються за курсом НБУ; валюта, курсу якої НБУ не публікує, показується як є і не перераховується.',
   'Holiday pay is shown apart from earnings: it is owed later, not now.':
     'Відпускні показуються окремо від заробітку: вони належать пізніше, а не зараз.',
   'Tax': 'Податок',

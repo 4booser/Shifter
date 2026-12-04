@@ -465,8 +465,10 @@ public partial class DayHandler : IDayHandler
 
         foreach (var payout in payouts)
         {
+            // The payment's own currency, as it was recorded: one the bank does
+            // not quote is not a hryvnia, and is only added through a rate.
             var code = payout.Currency.Length == 3
-                ? Money.NbuRateClient.Normalise(payout.Currency)
+                ? Money.NbuRateClient.Code(payout.Currency)
                 : wanted;
 
             if (code == wanted)

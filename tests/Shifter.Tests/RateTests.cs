@@ -91,6 +91,35 @@ public class RateTests
         Assert.Equal("UAH", NbuRateClient.Normalise(given));
     }
 
+    [Theory]
+    [InlineData("KZT")]
+    [InlineData("MNT")]
+    [InlineData("XYZ")]
+    public void ACurrencyWithoutARateIsNotConvertedOneToOne(string code)
+    {
+        // A place's currency is not a requested base. One with no rate is not
+        // a hryvnia: it stays unconverted, in both directions.
+        Assert.Null(RateService.Convert(16_000m, code, "UAH", Rates(("PLN", 10m))));
+        Assert.Null(RateService.Convert(16_000m, code, "PLN", Rates(("PLN", 10m))));
+        Assert.Null(RateService.Convert(16_000m, "UAH", code, Rates(("PLN", 10m))));
+    }
+
+    [Fact]
+    public void ACurrencyTheBankQuotesIsConvertedAtItsRate()
+        => Assert.Equal(1_056m, RateService.Convert(16_000m, "kzt", "UAH", Rates(("KZT", 0.066m))));
+
+    [Fact]
+    public void TheCurrenciesOfTheRegionAreQuoted()
+    {
+        foreach (var code in new[] { "KZT", "MDL", "GEL", "AZN", "AMD" })
+        {
+            Assert.True(NbuRateClient.IsQuoted(code), code);
+            Assert.Equal(code, NbuRateClient.Normalise(code));
+        }
+
+        Assert.False(NbuRateClient.IsQuoted("MNT"));
+    }
+
     [Fact]
     public void TheCurrenciesOfferedAreTheOnesAccepted()
     {

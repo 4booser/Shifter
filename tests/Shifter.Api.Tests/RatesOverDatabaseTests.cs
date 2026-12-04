@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -206,5 +208,163 @@ public sealed class RatesOverDatabaseTests(Api api)
 
         // Through the hryvnia, at both remembered rates.
         Assert.Equal(137.19m, RateService.Convert(100m, "CHF", "CAD", found));
+    }
+
+    private static async Task<JsonElement> Read(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode}: {body}");
+
+        return JsonDocument.Parse(body).RootElement.Clone();
+    }
+
+    /// <summary>A place paying a hundred an hour in its own currency, one eight-hour shift worked there on a day.</summary>
+    private static async Task<int> PaidInAsync(HttpClient client, string currency, string date)
+    {
+        var place = (await Read(await client.PostAsJsonAsync("/shifter/v1/locations", new
+        {
+            name = $"В {currency}",
+            colour = "#1F3A5F",
+            pay_period = "monthly",
+            pay_day = 1,
+            overtime_weekly_hours = 40d,
+            overtime_multiplier = 1.5m,
+            night_multiplier = 1m,
+            night_from = "22:00",
+            night_to = "06:00",
+            public_holiday_multiplier = 1m,
+            holiday_country = "",
+            currency,
+        }))).GetProperty("id").GetInt32();
+
+        var shift = (await Read(await client.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = currency,
+            location_id = place,
+            start_time = "10:00",
+            end_time = "18:00",
+            salary_period = "hour",
+            salary_amount = 100m,
+            break_minutes = 0,
+            auto_clock = false,
+        }))).GetProperty("id").GetInt32();
+
+        await Read(await client.PutAsJsonAsync($"/shifter/v1/days/{date}", new
+        {
+            shifts = new[] { new { shift_id = shift, worked = true, needs_cover = false } },
+            sales = Array.Empty<object>(),
+            deductions = 0m,
+        }));
+
+        return place;
+    }
+
+    [Fact]
+    public async Task A_place_in_a_currency_the_bank_does_not_quote_is_left_unconverted_rather_than_read_as_hryvnia()
+    {
+        var bank = new Bank();
+        using var host = Host(bank);
+
+        await ForgetAsync(host, "KZT");
+        await ForgetAsync(host, "MNT");
+
+        bank.Published[new DateOnly(2019, 8, 31)] = new() { ["KZT"] = 0.066m, ["USD"] = 25.1m };
+
+        var (client, _) = await api.SignInAsync("tenge", host);
+
+        // Tenge the bank quotes; tugriks it does not.
+        await PaidInAsync(client, "KZT", "2019-08-05");
+        var tugrik = await PaidInAsync(client, "MNT", "2019-08-06");
+
+        (await client.PostAsJsonAsync("/shifter/v1/payouts", new
+        {
+            period_from = "2019-08-01",
+            period_to = "2019-08-31",
+            amount = 800m,
+            received_on = "2019-08-31",
+            location_id = tugrik,
+        })).EnsureSuccessStatusCode();
+
+        var conversion = (await Read(await client.GetAsync(
+                "/shifter/v1/days?from=2019-08-01&to=2019-08-31&base=UAH")))
+            .GetProperty("conversion");
+
+        var places = conversion.GetProperty("by_location").EnumerateArray()
+            .ToDictionary(place => place.GetProperty("currency").GetString()!);
+
+        // 800 tenge at 0.066.
+        Assert.Equal(52.8m, places["KZT"].GetProperty("converted").GetDecimal());
+
+        // 800 tugriks have no rate: no figure, named as unconverted, and kept
+        // out of the total rather than counted as 800 hryvnia.
+        Assert.Equal(JsonValueKind.Null, places["MNT"].GetProperty("converted").ValueKind);
+        Assert.Equal(["MNT"], conversion.GetProperty("unconverted").EnumerateArray().Select(code => code.GetString()));
+        Assert.Equal(52.8m, conversion.GetProperty("total_earned").GetDecimal());
+
+        // A payment in tugriks is not added up as hryvnia either.
+        Assert.Equal(JsonValueKind.Null, conversion.GetProperty("paid").ValueKind);
+
+        // The bank was never asked about a code it does not publish.
+        Assert.All(bank.Asked, day => Assert.Equal(new DateOnly(2019, 8, 31), day));
+    }
+
+    [Fact]
+    public async Task A_code_the_bank_leaves_out_of_its_list_is_not_walked_back_for()
+    {
+        var bank = new Bank();
+        using var host = Host(bank);
+
+        await ForgetAsync(host, "AMD");
+
+        // The bank publishes a list for the day without the dram in it.
+        bank.Published[new DateOnly(2019, 9, 10)] = new() { ["USD"] = 25.1m };
+
+        var found = await OnAsync(host, ["AMD"], new DateOnly(2019, 9, 10));
+
+        Assert.Empty(found);
+        Assert.Equal([new DateOnly(2019, 9, 10)], bank.Asked.ToArray());
+    }
+
+    [Fact]
+    public async Task A_place_takes_only_a_real_currency_code()
+    {
+        var (client, _) = await api.SignInAsync("isocode");
+
+        var refused = await client.PostAsJsonAsync("/shifter/v1/locations", new
+        {
+            name = "Нигде",
+            colour = "#1F3A5F",
+            pay_period = "monthly",
+            pay_day = 1,
+            overtime_weekly_hours = 40d,
+            overtime_multiplier = 1.5m,
+            night_multiplier = 1m,
+            night_from = "22:00",
+            night_to = "06:00",
+            public_holiday_multiplier = 1m,
+            holiday_country = "",
+            currency = "XYZ",
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        var taken = await client.PostAsJsonAsync("/shifter/v1/locations", new
+        {
+            name = "Алматы",
+            colour = "#1F3A5F",
+            pay_period = "monthly",
+            pay_day = 1,
+            overtime_weekly_hours = 40d,
+            overtime_multiplier = 1.5m,
+            night_multiplier = 1m,
+            night_from = "22:00",
+            night_to = "06:00",
+            public_holiday_multiplier = 1m,
+            holiday_country = "",
+            currency = "kzt",
+        });
+
+        Assert.Equal("KZT", (await Read(taken)).GetProperty("currency").GetString());
     }
 }

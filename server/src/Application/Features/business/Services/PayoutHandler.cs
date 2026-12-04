@@ -98,7 +98,7 @@ public class PayoutHandler : IPayoutHandler
         {
             var found = await _rates.OnAsync([currency], receivedOn, ct);
 
-            if (found.TryGetValue(Money.NbuRateClient.Normalise(currency), out var pair))
+            if (found.TryGetValue(Money.NbuRateClient.Code(currency), out var pair))
             {
                 rate = pair.Rate;
                 rateOn = pair.On;
@@ -164,7 +164,7 @@ public class PayoutHandler : IPayoutHandler
         {
             var found = await _rates.OnAsync([currency], receivedOn, ct);
 
-            if (found.TryGetValue(Money.NbuRateClient.Normalise(currency), out var pair))
+            if (found.TryGetValue(Money.NbuRateClient.Code(currency), out var pair))
             {
                 rate = pair.Rate;
                 rateOn = pair.On;

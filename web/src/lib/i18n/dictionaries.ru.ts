@@ -1828,6 +1828,8 @@ const RU: Dictionary = {
   'Tips are taxed here too': 'Чаевые тут тоже облагаются',
   'Currency, three letters': 'Валюта, три буквы',
   'Leave empty to use the app currency.': 'Пусто — берётся валюта приложения.',
+  'Totals are converted at the National Bank of Ukraine rate; a currency it does not publish is shown as it is, not converted.':
+    'Итоги пересчитываются по курсу НБУ; валюта, курса которой НБУ не публикует, показывается как есть и не пересчитывается.',
   'Holiday pay is shown apart from earnings: it is owed later, not now.':
     'Отпускные показываются отдельно от заработка: они причитаются позже, а не сейчас.',
   'Tax': 'Налог',

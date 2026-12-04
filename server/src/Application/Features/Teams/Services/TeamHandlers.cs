@@ -26,6 +26,19 @@ public static class TeamRules
 
     public const string LeftCode = "team.left";
 
+    /// <summary>How long a code lets people in. Long enough to reach everybody it was meant for through a chat; short enough that a code left lying in one stops working on its own.</summary>
+    public static readonly TimeSpan CodeLifetime = TimeSpan.FromDays(7);
+
+    /// <summary>How many may wait at the door at once: as many as the team could take.</summary>
+    public const int MaxWaiting = MaxMembers;
+
+    public static DateTime CodeExpiresAt(Team team) => team.InviteCodeIssuedAt + CodeLifetime;
+
+    /// <summary>The owner and the managers: the people who let somebody in where a team asks for that.</summary>
+    public static bool LetsIn(Team team, int userId)
+        => team.OwnerUserId == userId
+           || (team.Members ?? []).Any(member => member.UserId == userId && member.IsManager);
+
     /// <summary>The colours a crew is drawn in, in the order they are handed out.</summary>
     public static readonly string[] MemberColours =
     [
@@ -81,7 +94,8 @@ public static class TeamRules
         return value.Trim();
     }
 
-    public static TeamDto ToDto(Team team, int userId)
+    /// <param name="waiting">How many are waiting to be let in, where the caller is somebody who lets them.</param>
+    public static TeamDto ToDto(Team team, int userId, int? waiting = null)
     {
         bool owner = team.OwnerUserId == userId;
 
@@ -92,21 +106,49 @@ public static class TeamRules
             team.Members?.Count ?? 0,
             // Handing the code to every member would make removing someone
             // pointless: they could walk straight back in.
-            owner ? team.InviteCode : null);
+            owner ? team.InviteCode : null,
+            owner ? CodeExpiresAt(team) : null,
+            owner ? team.JoinApproval : null,
+            // Null where the count was not looked up, rather than a nought
+            // that reads as nobody waiting.
+            LetsIn(team, userId) ? waiting : null);
     }
 }
 
 public class ListTeamsHandler : IRequestHandler<ListTeamsDto, TeamDto[]>
 {
     private readonly ITeamRepository _teams;
+    private readonly ShifterDbContext? _db;
 
-    public ListTeamsHandler(ITeamRepository teams) => _teams = teams;
+    // Optional the way the rota's is: a unit test on a fake repository simply
+    // sees nobody waiting.
+    public ListTeamsHandler(ITeamRepository teams, ShifterDbContext? db = null)
+    {
+        _teams = teams;
+        _db = db;
+    }
 
     public async Task<TeamDto[]> Handle(ListTeamsDto request, CancellationToken ct)
     {
         Team[] teams = await _teams.GetForUserAsync(request.UserId, ct);
 
-        return teams.Select(team => TeamRules.ToDto(team, request.UserId)).ToArray();
+        int[] letting = teams
+            .Where(team => TeamRules.LetsIn(team, request.UserId))
+            .Select(team => team.Id)
+            .ToArray();
+
+        Dictionary<int, int> waiting = _db is null || letting.Length == 0
+            ? []
+            : await _db.TeamJoinRequests
+                .AsNoTracking()
+                .Where(row => letting.Contains(row.TeamId))
+                .GroupBy(row => row.TeamId)
+                .Select(group => new { group.Key, Count = group.Count() })
+                .ToDictionaryAsync(group => group.Key, group => group.Count, ct);
+
+        return teams
+            .Select(team => TeamRules.ToDto(team, request.UserId, waiting.GetValueOrDefault(team.Id)))
+            .ToArray();
     }
 }
 
@@ -114,11 +156,13 @@ public class CreateTeamHandler : IRequestHandler<CreateTeamDto, TeamDto>
 {
     private readonly ITeamRepository _teams;
     private readonly IUserQuery _users;
+    private readonly AppClock _clock;
 
-    public CreateTeamHandler(ITeamRepository teams, IUserQuery users)
+    public CreateTeamHandler(ITeamRepository teams, IUserQuery users, AppClock clock)
     {
         _teams = teams;
         _users = users;
+        _clock = clock;
     }
 
     public async Task<TeamDto> Handle(CreateTeamDto request, CancellationToken ct)
@@ -133,6 +177,7 @@ public class CreateTeamHandler : IRequestHandler<CreateTeamDto, TeamDto>
             Name = TeamRules.RequireName(request.name, "Team name"),
             OwnerUserId = request.UserId,
             InviteCode = code,
+            InviteCodeIssuedAt = _clock.UtcNow,
         };
 
         await _teams.AddAsync(team, ct);
@@ -175,11 +220,18 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
 {
     private readonly ITeamRepository _teams;
     private readonly IUserQuery _users;
+    private readonly AppClock _clock;
+    private readonly ShifterDbContext _db;
+    private readonly IPushNotifier _push;
 
-    public JoinTeamHandler(ITeamRepository teams, IUserQuery users)
+    public JoinTeamHandler(
+        ITeamRepository teams, IUserQuery users, AppClock clock, ShifterDbContext db, IPushNotifier push)
     {
         _teams = teams;
         _users = users;
+        _clock = clock;
+        _db = db;
+        _push = push;
     }
 
     public async Task<TeamDto> Handle(JoinTeamDto request, CancellationToken ct)
@@ -190,6 +242,13 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
 
         Team team = await _teams.GetByCodeAsync(code, ct)
             ?? throw new NotFoundException("No team with that code.");
+
+        // A code past its week is answered exactly as one that never existed:
+        // the door is the same closed door whichever it is. It is not counted
+        // as a wrong guess, though: a crew trying last week's code from the
+        // chat on one network must not lock out the colleague who arrives
+        // with this week's.
+        if (_clock.UtcNow >= TeamRules.CodeExpiresAt(team)) throw new InviteCodeExpiredException();
 
         if (team.Members?.Any(member => member.UserId == request.UserId) == true)
             return TeamRules.ToDto(team, request.UserId);
@@ -204,6 +263,15 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
             ? user.FirstName
             : TeamRules.RequireName(request.display_name, "Display name");
 
+        if (team.JoinApproval) return await AskAsync(team, request.UserId, name, ct);
+
+        // Somebody who was waiting while the team let people in by hand, and
+        // came back once it no longer did, is in now: they are not also still
+        // at the door, for themselves or for whoever answers it.
+        await _db.TeamJoinRequests
+            .Where(row => row.TeamId == team.Id && row.UserId == request.UserId)
+            .ExecuteDeleteAsync(ct);
+
         await _teams.AddMemberAsync(
             new TeamMember
             {
@@ -217,6 +285,70 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
         Team joined = await _teams.GetForMemberAsync(team.Id, request.UserId, ct) ?? team;
 
         return TeamRules.ToDto(joined, request.UserId);
+    }
+
+    /// <summary>Waiting at the door of a team that lets people in by hand. Asking again while already waiting changes nothing.</summary>
+    private async Task<TeamDto> AskAsync(Team team, int userId, string name, CancellationToken ct)
+    {
+        // Nothing of the team but its name until somebody lets them in, its
+        // size included.
+        TeamDto waiting = new(team.Id, team.Name, false, 0, null, pending: true);
+
+        if (await _db.TeamJoinRequests.AnyAsync(row => row.TeamId == team.Id && row.UserId == userId, ct))
+            return waiting;
+
+        if (await _db.TeamJoinRequests.CountAsync(row => row.TeamId == team.Id, ct) >= TeamRules.MaxWaiting)
+            throw new ConflictException("Too many people are already waiting to join this team.");
+
+        _db.TeamJoinRequests.Add(new TeamJoinRequest
+        {
+            TeamId = team.Id,
+            UserId = userId,
+            DisplayName = name,
+            RequestedAt = _clock.UtcNow,
+        });
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // The same person asking twice at the same moment: the other
+            // request is the one that landed, and it says the same thing.
+            // Anything else is not that, and is not swallowed.
+            if (!await _db.TeamJoinRequests
+                    .AsNoTracking()
+                    .AnyAsync(row => row.TeamId == team.Id && row.UserId == userId, ct))
+            {
+                throw;
+            }
+
+            return waiting;
+        }
+
+        // Everybody who can open the door hears that somebody is at it, and
+        // under which name: the one they asked to be known by.
+        int[] letting = (team.Members ?? [])
+            .Where(member => TeamRules.LetsIn(team, member.UserId))
+            .Select(member => member.UserId)
+            .ToArray();
+
+        foreach (int who in letting)
+        {
+            await _push.NotifyAsync(
+                who,
+                language => language switch
+                {
+                    "ru" => ("Просятся в команду", $"{name} хочет в «{team.Name}». Впустить или нет — решаете вы."),
+                    "uk" => ("Проситься в команду", $"{name} хоче до «{team.Name}». Впустити чи ні — вирішуєте ви."),
+                    _ => ("Somebody wants in", $"{name} asked to join {team.Name}. It is yours to say yes or no."),
+                },
+                "/team",
+                ct);
+        }
+
+        return waiting;
     }
 }
 
@@ -237,8 +369,18 @@ public class LeaveTeamHandler : IRequestHandler<LeaveTeamDto, Unit>
 
     public async Task<Unit> Handle(LeaveTeamDto request, CancellationToken ct)
     {
-        Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+        Team? team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct);
+
+        if (team is null)
+        {
+            // Somebody still waiting to be let in takes the request back the
+            // same way a member leaves: there is nothing else of theirs here.
+            int withdrawn = await _db.TeamJoinRequests
+                .Where(row => row.TeamId == request.TeamId && row.UserId == request.UserId)
+                .ExecuteDeleteAsync(ct);
+
+            return withdrawn > 0 ? Unit.Value : throw new NotFoundException("Team does not exist.");
+        }
 
         // The owner leaving takes the team with it: an ownerless rota nobody
         // can administer is worse than none.
@@ -296,8 +438,13 @@ public class LeaveTeamHandler : IRequestHandler<LeaveTeamDto, Unit>
 public class RotateCodeHandler : IRequestHandler<RotateCodeDto, TeamDto>
 {
     private readonly ITeamRepository _teams;
+    private readonly AppClock _clock;
 
-    public RotateCodeHandler(ITeamRepository teams) => _teams = teams;
+    public RotateCodeHandler(ITeamRepository teams, AppClock clock)
+    {
+        _teams = teams;
+        _clock = clock;
+    }
 
     public async Task<TeamDto> Handle(RotateCodeDto request, CancellationToken ct)
     {
@@ -308,6 +455,9 @@ public class RotateCodeHandler : IRequestHandler<RotateCodeDto, TeamDto>
             throw new ForbiddenException("Only the owner can change the code.");
 
         team.InviteCode = await CreateTeamHandler.UniqueCodeAsync(_teams, ct);
+
+        // A new code is a new week, which is how one that ran out is renewed.
+        team.InviteCodeIssuedAt = _clock.UtcNow;
 
         await _teams.SaveAsync(ct);
 
@@ -344,6 +494,9 @@ public class UpdateMembershipHandler : IRequestHandler<UpdateMembershipDto, Memb
         if (request.private_by_default is not null)
             member.PrivateByDefault = request.private_by_default.Value;
 
+        if (request.share_gigs is not null)
+            member.ShareGigs = request.share_gigs.Value;
+
         if (request.trainee is not null)
         {
             member.Trainee = request.trainee.Value;
@@ -373,7 +526,8 @@ public class UpdateMembershipHandler : IRequestHandler<UpdateMembershipDto, Memb
             member.ShareEarnings,
             member.PrivateByDefault,
             member.Trainee,
-            member.TrialEndsOn);
+            member.TrialEndsOn,
+            member.ShareGigs);
     }
 }
 
@@ -553,25 +707,29 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
                         ? theirs.Count(entry => Hidden(entry.visibility, member.PrivateByDefault))
                         : null,
                     you ? member.PrivateByDefault : null,
-                    you ? member.TrialEndsOn : null);
+                    you ? member.TrialEndsOn : null,
+                    you ? member.ShareGigs : null);
             })
             .ToArray();
 
         // A colleague who took a gig that week is a colleague who cannot
         // cover your Saturday: the rota is exactly where that matters. Only
         // the hours travel, and only for somebody who lets the crew see them.
+        // Your own are always there, marked where the crew is not shown them,
+        // so that what you see is never mistaken for what they see.
         var memberByUser = members.ToDictionary(member => member.UserId, member => member.Id);
 
         GigOuting[] outings = _db is null
             ? []
-            : await GigOutings.ForCrewAsync(_db, members, request.From, request.To, ct);
+            : await GigOutings.ForCrewAsync(_db, members, request.From, request.To, ct, request.UserId);
 
         RotaGigDto[] gigOutings = outings
             .Select(outing => new RotaGigDto(
                 memberByUser[outing.UserId],
                 outing.Date.ToString("yyyy-MM-dd"),
                 outing.Start.ToString("HH:mm"),
-                outing.End.ToString("HH:mm")))
+                outing.End.ToString("HH:mm"),
+                outing.OnlyViewer))
             .ToArray();
 
         return new RotaDto(

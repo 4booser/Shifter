@@ -287,9 +287,18 @@ public sealed class PrivacyOverHttpTests(Api api)
         return new Outfit(owner, manager, mate, worker, venue, id);
     }
 
-    private static async Task KeepPrivateAsync(HttpClient client, int team)
+    private static async Task KeepPrivateAsync(HttpClient client, int team, bool keep = true)
         => await Read(await client.PatchAsJsonAsync(
-            $"/shifter/v1/teams/{team}/me", new { private_by_default = true }));
+            $"/shifter/v1/teams/{team}/me", new { private_by_default = keep }));
+
+    /// <summary>«Показывать мои подработки команде»: the person's own say over their work elsewhere.</summary>
+    private static async Task ShareGigsAsync(HttpClient client, int team, bool share = true)
+    {
+        var saved = await Read(await client.PatchAsJsonAsync(
+            $"/shifter/v1/teams/{team}/me", new { share_gigs = share }));
+
+        Assert.Equal(share, saved.GetProperty("share_gigs").GetBoolean());
+    }
 
     private static async Task<int> ListingAsync(
         HttpClient venue, string employment, string date, string start, string end)
@@ -365,6 +374,16 @@ public sealed class PrivacyOverHttpTests(Api api)
             .ToArray();
     }
 
+    /// <summary>The worker's outings on their own copy of the rota, each with whether only they see it.</summary>
+    private static async Task<string[]> OwnOutingsAsync(HttpClient worker, int team)
+        => (await RotaAsync(worker, team)).GetProperty("gig_outings").EnumerateArray()
+            .Select(outing =>
+                $"{outing.GetProperty("date").GetString()} "
+                + $"{outing.GetProperty("start").GetString()}–{outing.GetProperty("end").GetString()}"
+                + (outing.GetProperty("only_you").GetBoolean() ? " только вам" : ""))
+            .Order()
+            .ToArray();
+
     /// <summary>The piles of the asking panel a name can land in.</summary>
     private static async Task<(string[] Free, string[] Out)> WhoAsync(HttpClient planner, int team, string date)
     {
@@ -381,6 +400,8 @@ public sealed class PrivacyOverHttpTests(Api api)
     public async Task Work_somebody_agreed_to_elsewhere_reaches_the_crew_as_hours_and_nothing_more()
     {
         var crew = await OutfitAsync("gigshown");
+
+        await ShareGigsAsync(crew.Worker, crew.Team);
 
         // One night behind a bar across town, and a seat somewhere for good.
         var night = await ListingAsync(crew.Venue, "freelance", Day(19), "18:00", "02:00");
@@ -417,13 +438,13 @@ public sealed class PrivacyOverHttpTests(Api api)
         }
     }
 
-    /// <summary>Somebody who asked to keep their shifts from the crew, and then took a night and a seat elsewhere, both agreed.</summary>
-    private async Task<Outfit> KeptAsync(string name)
+    /// <summary>Somebody who took a night and a seat elsewhere, both agreed, with their shifts kept from the crew or not, and their gigs shown to it or not.</summary>
+    private async Task<Outfit> TookGigsAsync(string name, bool keepsShifts, bool sharesGigs)
     {
         var crew = await OutfitAsync(name);
 
-        // «Скрывать мои смены, пока я их не покажу», asked for before any of it.
-        await KeepPrivateAsync(crew.Worker, crew.Team);
+        await KeepPrivateAsync(crew.Worker, crew.Team, keepsShifts);
+        await ShareGigsAsync(crew.Worker, crew.Team, sharesGigs);
 
         var night = await ListingAsync(crew.Venue, "freelance", Day(19), "18:00", "02:00");
         var seat = await ListingAsync(crew.Venue, "permanent", Day(15), "12:00", "20:00");
@@ -437,20 +458,21 @@ public sealed class PrivacyOverHttpTests(Api api)
         return crew;
     }
 
-    [Fact]
-    public async Task Somebody_who_keeps_their_shifts_from_the_crew_has_no_other_work_on_its_rota()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Gigs_reach_the_crew_by_their_own_switch_whatever_is_done_with_the_shifts(
+        bool keepsShifts, bool sharesGigs)
     {
-        var crew = await KeptAsync("gigkept");
+        var crew = await TookGigsAsync($"gig{(keepsShifts ? 'k' : 's')}{(sharesGigs ? 'y' : 'n')}", keepsShifts, sharesGigs);
 
-        // The owner, a manager and an ordinary member alike: none of them is told.
+        string[] both = [$"{Day(15)} 12:00–20:00", $"{Day(19)} 18:00–02:00"];
+
+        // The owner, a manager and an ordinary member alike.
         foreach (var reader in new[] { crew.Owner, crew.Manager, crew.Mate })
-            Assert.Empty((await RotaAsync(reader, crew.Team)).GetProperty("gig_outings").EnumerateArray());
-    }
-
-    [Fact]
-    public async Task Somebody_who_keeps_their_shifts_from_the_crew_reads_as_free_to_whoever_plans()
-    {
-        var crew = await KeptAsync("gigfree");
+            Assert.Equal(sharesGigs ? both : [], await OutingsAsync(reader, crew.Team, Worker));
 
         foreach (var planner in new[] { crew.Owner, crew.Manager })
         {
@@ -458,19 +480,84 @@ public sealed class PrivacyOverHttpTests(Api api)
             {
                 var who = await WhoAsync(planner, crew.Team, date);
 
-                // Not out, and not missing either: a name left off every pile
-                // would say as much as the pile it was kept out of.
-                Assert.DoesNotContain(Worker, who.Out);
-                Assert.Contains(Worker, who.Free);
+                // Kept back, they are not out and not missing either: a name
+                // left off every pile would say as much as the pile it was
+                // kept out of.
+                Assert.Equal(sharesGigs, who.Out.Contains(Worker));
+                Assert.Equal(!sharesGigs, who.Free.Contains(Worker));
             }
+        }
+
+        // Their own copy of the rota always has them, and says which of it
+        // nobody else is shown.
+        Assert.Equal(
+            sharesGigs ? both : [.. both.Select(outing => $"{outing} только вам")],
+            await OwnOutingsAsync(crew.Worker, crew.Team));
+    }
+
+    [Fact]
+    public async Task A_planner_working_elsewhere_is_not_free_on_their_own_board()
+    {
+        var crew = await OutfitAsync("gigplanner");
+
+        // The manager took a night elsewhere and keeps it from the crew.
+        await ShareGigsAsync(crew.Manager, crew.Team, share: false);
+
+        var night = await ListingAsync(crew.Venue, "freelance", Day(19), "18:00", "02:00");
+
+        await ReplyAsync(crew.Manager, night, quiet: false);
+        await PickAsync(crew.Venue, night);
+
+        // Their own board knows they are busy that evening.
+        var own = await WhoAsync(crew.Manager, crew.Team, Day(19));
+
+        Assert.Contains("Марта", own.Out);
+        Assert.DoesNotContain("Марта", own.Free);
+
+        // The owner is not told: to them the manager is simply free.
+        var owner = await WhoAsync(crew.Owner, crew.Team, Day(19));
+
+        Assert.Contains("Марта", owner.Free);
+        Assert.DoesNotContain("Марта", owner.Out);
+    }
+
+    [Fact]
+    public async Task Gigs_shown_to_the_crew_go_again_when_the_switch_is_turned_off()
+    {
+        var crew = await TookGigsAsync("gigoff", keepsShifts: false, sharesGigs: true);
+
+        Assert.Equal(2, (await OutingsAsync(crew.Mate, crew.Team, Worker)).Length);
+
+        await ShareGigsAsync(crew.Worker, crew.Team, share: false);
+
+        Assert.Empty(await OutingsAsync(crew.Mate, crew.Team, Worker));
+    }
+
+    [Fact]
+    public async Task Nobody_is_shown_their_crews_gigs_kept_back_as_their_own()
+    {
+        var crew = await TookGigsAsync("gigmark", keepsShifts: false, sharesGigs: false);
+
+        // The mark is the reader's own and nobody else's: a colleague's gig is
+        // either shown, as anybody's would be, or not sent at all.
+        foreach (var reader in new[] { crew.Owner, crew.Manager, crew.Mate })
+        {
+            var rota = await RotaAsync(reader, crew.Team);
+
+            Assert.DoesNotContain(
+                rota.GetProperty("gig_outings").EnumerateArray(),
+                outing => outing.GetProperty("only_you").GetBoolean());
         }
     }
 
-    /// <summary>Somebody who only asked about a seat — a maybe, not a yes — and a venue that pressed accept. By their own settings this person shows the crew everything.</summary>
+    /// <summary>Somebody who only asked about a seat — a maybe, not a yes — and a venue that pressed accept. By their own settings this person shows the crew everything, gigs included.</summary>
     private async Task<(Outfit Crew, int Seat)> AskedAsync(string name)
     {
         var crew = await OutfitAsync(name);
         var seat = await ListingAsync(crew.Venue, "permanent", Day(15), "12:00", "20:00");
+
+        // Gigs shown to the crew, so that only the quiet reply is in question.
+        await ShareGigsAsync(crew.Worker, crew.Team);
 
         await ReplyAsync(crew.Worker, seat, quiet: true);
         await PickAsync(crew.Venue, seat);

@@ -14,6 +14,12 @@ export function notificationRoute(path: unknown): string | null {
 
   if (own === null) return null;
 
-  // The server speaks in web paths; the tabs answer to the same names.
-  return own.startsWith('/dashboard') ? '/' : own;
+  // The server speaks in web paths; the tabs answer to the same names, with
+  // two exceptions. The calendar is the first tab, and the app has no team
+  // page of its own: who is waiting to be let in is answered on the rota tab.
+  if (own.startsWith('/dashboard')) return '/';
+
+  if (own === '/team' || own.startsWith('/team?')) return '/schedule';
+
+  return own;
 }

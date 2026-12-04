@@ -55,7 +55,10 @@ const CASES: Cases = JSON.parse(
 );
 
 /** Every path the server puts into a notification today. */
-const SENT = ['/', '/dashboard', '/payouts', '/stats', '/account', '/gigs', '/my-listings', '/schedule', '/day/2026-12-03'];
+const SENT = ['/', '/dashboard', '/payouts', '/stats', '/account', '/gigs', '/my-listings', '/schedule', '/team', '/day/2026-12-03'];
+
+/** The web pages the app answers on another screen. */
+const ELSEWHERE: Record<string, string> = { '/dashboard': '/', '/team': '/schedule' };
 
 /** What the router opens outside the app instead of inside it: an address with a scheme, or one that starts with two slashes. */
 const leavesTheApp = (href: string): boolean =>
@@ -82,8 +85,9 @@ describe('a path of the app’s own', () => {
 
 describe('the screen a notification opens', () => {
   it.each(SENT)('is the one the server named: %s', (sent) => {
-    // The server speaks in web paths, and the calendar is the first tab here.
-    expect(notificationRoute(sent)).toBe(sent === '/dashboard' ? '/' : sent);
+    // The server speaks in web paths, the calendar is the first tab here, and
+    // somebody waiting to be let into a team is answered on the rota tab.
+    expect(notificationRoute(sent)).toBe(ELSEWHERE[sent] ?? sent);
   });
 
   it.each(CASES.own)('is a screen of the app for %j', (address) => {
@@ -125,7 +129,7 @@ describe('a tap on a notification', () => {
   it.each(SENT)('opens the screen the server named: %s', (sent) => {
     tap({ path: sent });
 
-    expect(native.push).toHaveBeenCalledExactlyOnceWith(sent === '/dashboard' ? '/' : sent);
+    expect(native.push).toHaveBeenCalledExactlyOnceWith(ELSEWHERE[sent] ?? sent);
   });
 
   it.each(CASES.not_own)('opens nothing more for %j', (address) => {

@@ -18,6 +18,7 @@ public class ShifterDbContext : DbContext
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+    public DbSet<TeamJoinRequest> TeamJoinRequests => Set<TeamJoinRequest>();
     public DbSet<Event> Events => Set<Event>();
     public DbSet<EventTemplate> EventTemplates => Set<EventTemplate>();
     public DbSet<ExpenseRule> ExpenseRules => Set<ExpenseRule>();
@@ -583,6 +584,31 @@ public class ShifterDbContext : DbContext
         modelBuilder.Entity<TeamMember>()
             .HasIndex(member => new { member.TeamId, member.UserId })
             .IsUnique();
+
+        // A team made by a release that does not know about the code's age
+        // still gets one, and every code that was out before the age was kept
+        // starts its week on the day it began to be counted.
+        modelBuilder.Entity<Team>()
+            .Property(team => team.InviteCodeIssuedAt)
+            .HasDefaultValueSql("now()");
+
+        // One request per person per team: asking twice is still asking once.
+        modelBuilder.Entity<TeamJoinRequest>()
+            .HasIndex(request => new { request.TeamId, request.UserId })
+            .IsUnique();
+
+        // A request goes with the team it was for and with the account that made it.
+        modelBuilder.Entity<TeamJoinRequest>()
+            .HasOne(request => request.Team)
+            .WithMany()
+            .HasForeignKey(request => request.TeamId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TeamJoinRequest>()
+            .HasOne(request => request.User)
+            .WithMany()
+            .HasForeignKey(request => request.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         // Deleting an account takes its memberships with it, but never the
         // teams other people are still using.

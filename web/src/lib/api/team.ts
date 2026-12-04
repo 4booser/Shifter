@@ -10,6 +10,28 @@ export interface Team {
   member_count: number;
   /** Only the owner is given the code. */
   invite_code: string | null;
+  /** When the code stops letting people in. Beside the code only. Absent from a server older than the week a code lives. */
+  invite_code_expires_at?: string | null;
+  /** Whether newcomers wait to be let in. The owner's alone to see and set. */
+  join_approval?: boolean | null;
+  /** How many wait at the door, for the owner and the managers; null for everybody else. */
+  join_requests?: number | null;
+  /** True on joining a team that lets people in by hand: the request is made, nothing of the team is open yet. */
+  pending?: boolean;
+}
+
+/** Somebody waiting to be let in, as the owner and the managers see them. */
+export interface JoinRequest {
+  id: number;
+  display_name: string;
+  requested_at: string;
+}
+
+/** A team you asked to join and are waiting on. */
+export interface Waiting {
+  team_id: number;
+  team_name: string;
+  requested_at: string;
 }
 
 /** Somebody offering to take a shift. Names and dates, never money. */
@@ -64,6 +86,8 @@ export interface RotaMember {
   earned: number | null;
   hidden: number | null;
   private_by_default: boolean | null;
+  /** Whether the crew sees the hours of your gigs. Only on your own row. */
+  share_gigs?: boolean | null;
   /** Still learning the room. Everybody on a shift already knows who is new. */
   trainee: boolean;
   /** Only on your own row: the flag is the crew's business, the date is yours. */
@@ -79,6 +103,7 @@ export interface Membership {
   trainee: boolean;
   /** When the trial ends, where one was agreed. */
   trial_ends_on: string | null;
+  share_gigs?: boolean;
 }
 
 /** The colours a crew is drawn in, in the order the server hands them out. */
@@ -107,6 +132,8 @@ export interface RotaGig {
   date: string;
   start: string;
   end: string;
+  /** Your own outing, which the crew is not shown because you have not said they may be. */
+  only_you?: boolean;
 }
 
 export interface Rota {
@@ -128,8 +155,17 @@ export const teamApi = {
   create: (name: string) => api<Team>(TEAMS, { body: { name } }),
   join: (invite_code: string, display_name: string | null) =>
     api<Team>(`${TEAMS}/join`, { body: { invite_code, display_name } }),
+  /** Leaving a team, or taking back a request to join one. */
   leave: (id: number) => api<void>(`${TEAMS}/${id}/me`, { method: 'DELETE' }),
   rotateCode: (id: number) => api<Team>(`${TEAMS}/${id}/code`, { method: 'POST', body: {} }),
+  waiting: () => api<Waiting[]>(`${TEAMS}/waiting`),
+  setApproval: (id: number, required: boolean) =>
+    api<Team>(`${TEAMS}/${id}/approval`, { method: 'PUT', body: { required } }),
+  requests: (id: number) => api<JoinRequest[]>(`${TEAMS}/${id}/requests`),
+  approve: (id: number, requestId: number) =>
+    api<JoinRequest[]>(`${TEAMS}/${id}/requests/${requestId}/approve`, { method: 'POST', body: {} }),
+  decline: (id: number, requestId: number) =>
+    api<JoinRequest[]>(`${TEAMS}/${id}/requests/${requestId}`, { method: 'DELETE' }),
   rota: (id: number, from: string, to: string) =>
     api<Rota>(`${TEAMS}/${id}/rota?from=${from}&to=${to}`),
   updateMembership: (
@@ -139,6 +175,7 @@ export const teamApi = {
       colour: string;
       share_earnings: boolean;
       private_by_default: boolean;
+      share_gigs: boolean;
       trainee: boolean;
       trial_ends_on: string | null;
     }>,

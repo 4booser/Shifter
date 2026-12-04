@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { accountApi } from '@/lib/api/auth';
 import { apiErrorMessage } from '@/lib/api/http';
-import { Team, teamApi } from '@/lib/api/team';
+import { JoinRequest, Team, teamApi, Waiting } from '@/lib/api/team';
 import { useI18n } from '@/lib/i18n';
 import { useReveal } from '@/lib/fx';
 import { Shell } from '@/components/layout/shell';
@@ -22,10 +22,14 @@ export default function TeamPage() {
   );
 }
 
+/** When a code stops working, in the reader's own way of writing a date. */
+const until = (iso: string, lang: string) =>
+  new Date(iso).toLocaleString(lang, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
 /** Team membership: create, join, invite, leave. */
 function TeamAdmin() {
   const revealHost = useReveal<HTMLDivElement>();
-  const { t, n } = useI18n();
+  const { t, n, lang } = useI18n();
 
   useTitle('Team');
 
@@ -41,11 +45,32 @@ function TeamAdmin() {
   const [joinCode, setJoinCode] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [copied, setCopied] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // The teams you are waiting to be let into, and, for teams you can let
+  // people into, who is waiting at the door.
+  const [waiting, setWaiting] = useState<Waiting[]>([]);
+  const [requests, setRequests] = useState<Record<number, JoinRequest[]>>({});
 
   const load = () =>
     void teamApi
       .list()
-      .then(setTeams)
+      .then(async (list) => {
+        setTeams(list);
+
+        const asked = list.filter((team) => (team.join_requests ?? 0) > 0);
+        // One that fails — a manager made an ordinary member a moment ago —
+        // is one empty list, not a page without its teams.
+        const lists = await Promise.all(
+          asked.map((team) => teamApi.requests(team.id).catch((): JoinRequest[] => [])),
+        );
+
+        setRequests(Object.fromEntries(asked.map((team, at) => [team.id, lists[at]])));
+
+        // A server from before the door existed has no such list; that is
+        // nobody waiting, not an error worth showing.
+        setWaiting(await teamApi.waiting().catch(() => []));
+      })
       .catch((caught) => setError(apiErrorMessage(caught)))
       .finally(() => setLoading(false));
 
@@ -102,6 +127,28 @@ function TeamAdmin() {
       <h1 className="text-[1.3rem] font-bold tracking-tight">{t('Team')}</h1>
 
       {error && <Alert onDismiss={() => setError(null)}>{error}</Alert>}
+      {notice && (
+        <Alert kind="info" onDismiss={() => setNotice(null)}>
+          {notice}
+        </Alert>
+      )}
+
+      {/* ==== Waiting to be let in ==== */}
+      {waiting.map((row) => (
+        <section key={`waiting-${row.team_id}`} className="card reveal flex flex-wrap items-center gap-2 p-4">
+          <span className="text-[0.92rem]">
+            {t('Waiting to be let into')} <b>{row.team_name}</b>
+          </span>
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm ml-auto"
+            disabled={busy}
+            onClick={() => void run(teamApi.leave(row.team_id))}
+          >
+            {t('Take the request back')}
+          </button>
+        </section>
+      ))}
 
       {/* ==== Your teams ==== */}
       {loading ? (
@@ -158,6 +205,54 @@ function TeamAdmin() {
                   <Icon name="repeat" size={13} />
                   {t('New code')}
                 </button>
+                {team.invite_code_expires_at && (
+                  <span className="field-hint basis-full">
+                    {new Date(team.invite_code_expires_at) > new Date()
+                      ? `${t('Works until')} ${until(team.invite_code_expires_at, lang)}. ${t('A code lasts a week; a new one starts a new week.')}`
+                      : t('This code has run out. Issue a new one to let people in.')}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {typeof team.join_approval === 'boolean' && (
+              <label className="mt-3 flex items-center gap-2 text-[0.88rem]">
+                <input
+                  type="checkbox"
+                  checked={team.join_approval}
+                  disabled={busy}
+                  onChange={(event) => void run(teamApi.setApproval(team.id, event.target.checked))}
+                />
+                {t('Let people in only once I or a manager says yes')}
+              </label>
+            )}
+
+            {(requests[team.id] ?? []).length > 0 && (
+              <div className="mt-3 flex flex-col gap-1.5">
+                <span className="field-label">{t('Waiting to be let in')}</span>
+                {requests[team.id].map((request) => (
+                  <div key={request.id} className="flex flex-wrap items-center gap-2 text-[0.88rem]">
+                    <span>{request.display_name}</span>
+                    <span className="ml-auto flex gap-1.5">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={busy}
+                        onClick={() => void run(teamApi.approve(team.id, request.id))}
+                      >
+                        {t('Let in')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-quiet btn-sm"
+                        disabled={busy}
+                        onClick={() => void run(teamApi.decline(team.id, request.id))}
+                      >
+                        {t('Turn away')}
+                      </button>
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
           </section>
@@ -187,10 +282,16 @@ function TeamAdmin() {
             className="btn btn-primary"
             disabled={busy || joinCode.trim() === ''}
             onClick={() =>
-              void run(teamApi.join(joinCode.trim(), displayName.trim() || null), () => {
-                setJoinCode('');
-                setDisplayName('');
-              })
+              void run(
+                teamApi.join(joinCode.trim(), displayName.trim() || null).then((joined) => {
+                  if (joined.pending)
+                    setNotice(t('Request sent. You will see the rota once the owner or a manager lets you in.'));
+                }),
+                () => {
+                  setJoinCode('');
+                  setDisplayName('');
+                },
+              )
             }
           >
             {t('Join')}

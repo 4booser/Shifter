@@ -9,7 +9,21 @@ public record TeamDto(
     bool is_owner,
     int member_count,
     /// <summary>Only the owner is shown the code; members do not need it.</summary>
-    string? invite_code);
+    string? invite_code,
+    /// <summary>When the code stops letting people in. Only beside the code itself.</summary>
+    DateTime? invite_code_expires_at = null,
+    /// <summary>Whether a newcomer waits to be let in. Only the owner, who sets it, is told.</summary>
+    bool? join_approval = null,
+    /// <summary>How many are waiting to be let in, for whoever can let them: the owner and the managers.</summary>
+    int? join_requests = null,
+    /// <summary>True on the answer to joining a team that lets people in by hand: the request is made and nothing of the team is open yet.</summary>
+    bool pending = false);
+
+/// <summary>Somebody waiting to be let into a team, as the owner and the managers see them.</summary>
+public record JoinRequestDto(int id, string display_name, DateTime requested_at);
+
+/// <summary>A team the caller has asked to join and is waiting on.</summary>
+public record WaitingDto(int team_id, string team_name, DateTime requested_at);
 
 /// <summary>Somebody offering to take a shift. Names and nothing else.</summary>
 public record RotaOfferDto(
@@ -69,7 +83,9 @@ public record RotaMemberDto(
     bool? private_by_default,
     /// <summary>When your trial ends. Only ever set for you: the flag is the
     /// crew's business, the date is yours.</summary>
-    DateOnly? trial_ends_on = null);
+    DateOnly? trial_ends_on = null,
+    /// <summary>Whether the crew sees the hours of your gigs. Only ever set for you.</summary>
+    bool? share_gigs = null);
 
 /// <summary>One day of the rota, seen across the whole team.</summary>
 public record RotaDayDto(
@@ -84,7 +100,13 @@ public record RotaDayDto(
     decimal? earned);
 
 /// <summary>A crew member busy elsewhere that day. No money, no venue, and not what kind of work it is — just the hours.</summary>
-public record RotaGigDto(int member_id, string date, string start, string end);
+public record RotaGigDto(
+    int member_id,
+    string date,
+    string start,
+    string end,
+    /// <summary>Your own outing, which the crew is not shown because you have not said they may be. Nobody else is ever sent one like it.</summary>
+    bool only_you = false);
 
 /// <summary>The rota for a range: who is on, when, and for how long.</summary>
 public record RotaDto(
@@ -127,6 +149,16 @@ public record LeaveTeamDto(int UserId, int TeamId) : IRequest<Unit>;
 
 public record RotateCodeDto(int UserId, int TeamId) : IRequest<TeamDto>;
 
+/// <summary>Whether newcomers wait to be let in. The owner's to set.</summary>
+public record SetJoinApprovalDto(int UserId, int TeamId, bool required) : IRequest<TeamDto>;
+
+public record ListJoinRequestsDto(int UserId, int TeamId) : IRequest<JoinRequestDto[]>;
+
+/// <summary>Letting somebody in, or turning them away. Answers with whoever is still waiting.</summary>
+public record DecideJoinRequestDto(int UserId, int TeamId, int RequestId, bool Approve) : IRequest<JoinRequestDto[]>;
+
+public record ListWaitingDto(int UserId) : IRequest<WaitingDto[]>;
+
 public record GetRotaDto(int UserId, int TeamId, DateOnly From, DateOnly To)
     : IRequest<RotaDto>;
 
@@ -139,7 +171,8 @@ public record UpdateMembershipDto(
     bool? share_earnings,
     bool? private_by_default,
     bool? trainee = null,
-    DateOnly? trial_ends_on = null) : IRequest<MembershipDto>;
+    DateOnly? trial_ends_on = null,
+    bool? share_gigs = null) : IRequest<MembershipDto>;
 
 /// <summary>Your own membership, which is the only one you may read in full.</summary>
 public record MembershipDto(
@@ -151,7 +184,9 @@ public record MembershipDto(
     /// <summary>Still learning the room. Set by the person, never by an owner.</summary>
     bool trainee = false,
     /// <summary>When the trial ends, where one was agreed.</summary>
-    DateOnly? trial_ends_on = null);
+    DateOnly? trial_ends_on = null,
+    /// <summary>Whether the crew sees the hours of your gigs.</summary>
+    bool share_gigs = false);
 
 /// <summary>Marking one shift shown or hidden on the rota.</summary>
 public record SetShiftVisibilityDto(int UserId, int DayShiftId, bool? visible)
@@ -169,7 +204,10 @@ public record MembershipBody(
     bool? private_by_default,
     bool? trainee = null,
     /// <summary>Absent leaves it; a trial that is over is cleared by sending null with trainee false.</summary>
-    DateOnly? trial_ends_on = null);
+    DateOnly? trial_ends_on = null,
+    bool? share_gigs = null);
+
+public record JoinApprovalBody(bool required);
 
 public record VisibilityBody(bool? visible);
 

@@ -56,6 +56,11 @@ public sealed class TeamRolesOverHttpTests(Api api)
         ("POST teams/{id}/cover/offers/{id}/accept, for a colleague's shift", 404, 403, 403, 403),
         ("POST teams/{id}/cover/offers/{id}/accept, for their own shift", 404, 200, 200, 200),
 
+        // The door: setting it is the owner's, answering it the owner's and the managers'.
+        ("PUT teams/{id}/approval", 404, 403, 403, 200),
+        ("POST teams/{id}/requests/{id}/approve", 404, 403, 200, 200),
+        ("DELETE teams/{id}/requests/{id}", 404, 403, 200, 200),
+
         // The board: planning is the owner's and the managers'.
         ("POST planner/assignments", 403, 403, 200, 200),
         ("PUT planner/assignments/{id}", 403, 403, 200, 200),
@@ -344,6 +349,31 @@ public sealed class TeamRolesOverHttpTests(Api api)
             note = (string?)null,
         }))).GetProperty("id").GetInt32();
 
+    /// <summary>Somebody new at the door of the team, which lets people in by hand for as long as the table runs, and which request is theirs.</summary>
+    private async Task<int> KnockAsync(Scene scene)
+    {
+        var team = $"/shifter/v1/teams/{scene.Team}";
+
+        await Read(await scene.Owner.Client.PutAsJsonAsync($"{team}/approval", new { required = true }));
+
+        // Read afresh: another row may have issued a new code since the scene was built.
+        var code = (await Read(await scene.Owner.Client.GetAsync("/shifter/v1/teams")))
+            .EnumerateArray()
+            .Single(row => row.GetProperty("id").GetInt32() == scene.Team)
+            .GetProperty("invite_code").GetString();
+
+        var (newcomer, _) = await api.SignInAsync("roleknock");
+        var name = $"Гість {Guid.NewGuid():N}"[..20];
+
+        Assert.Equal(HttpStatusCode.Accepted, (await newcomer.PostAsJsonAsync(
+            "/shifter/v1/teams/join", new { invite_code = code, display_name = name })).StatusCode);
+
+        return (await Read(await scene.Owner.Client.GetAsync($"{team}/requests")))
+            .EnumerateArray()
+            .Single(row => row.GetProperty("display_name").GetString() == name)
+            .GetProperty("id").GetInt32();
+    }
+
     /// <summary>A second team of the same people, for the one route that ends a membership.</summary>
     private static async Task<int> SpareTeamAsync(Scene scene)
     {
@@ -381,6 +411,15 @@ public sealed class TeamRolesOverHttpTests(Api api)
 
             case "POST teams/{id}/code":
                 return await http.PostAsync($"{team}/code", null);
+
+            case "PUT teams/{id}/approval":
+                return await http.PutAsJsonAsync($"{team}/approval", new { required = true });
+
+            case "POST teams/{id}/requests/{id}/approve":
+                return await http.PostAsync($"{team}/requests/{await KnockAsync(scene)}/approve", null);
+
+            case "DELETE teams/{id}/requests/{id}":
+                return await http.DeleteAsync($"{team}/requests/{await KnockAsync(scene)}");
 
             case "PATCH teams/{id}/me":
                 return await http.PatchAsJsonAsync($"{team}/me", new { colour = "#1F3A5F" });
@@ -649,7 +688,13 @@ public sealed class TeamRolesOverHttpTests(Api api)
             rows.Add("planner/handover?date=2034-01-05", role, 403);
             rows.Add("planner/leave", role, 403);
             rows.Add("planner/mine", role, 403);
+            rows.Add("requests", role, 404);
         }
+
+        // Who is at the door is for whoever can open it.
+        rows.Add("requests", Role.Member, 403);
+        rows.Add("requests", Role.Manager, 200);
+        rows.Add("requests", Role.Owner, 200);
 
         return rows;
     }

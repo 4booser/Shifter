@@ -14,13 +14,17 @@ public static class RotaVisibility
     /// <summary>
     /// Whether the crew may be told that somebody is out on a gig.
     ///
-    /// Two things have to be true. The person has said yes themselves: a venue
-    /// picking a reply that only asked about the place is the venue's wish,
-    /// and the person has agreed to nothing yet. And they have not asked for
-    /// their shifts to be kept from the crew — work taken somewhere else is
-    /// the first thing that request is about, and an outing has no switch of
-    /// its own to show it by.
+    /// Two things have to be true. The person has said yes to the gig
+    /// themselves: a venue picking a reply that only asked about the place is
+    /// the venue's wish, and the person has agreed to nothing yet. And they
+    /// have said the crew may see their gigs, with a switch of its own: work
+    /// taken somewhere else is shown to nobody until its owner says so,
+    /// whatever they do with their shifts here.
     /// </summary>
-    public static bool AllowsOuting(bool ownerPrivateByDefault, DateTime? acceptedAt, DateTime? openedAt)
-        => !ownerPrivateByDefault && acceptedAt is not null && openedAt is not null;
+    public static bool AllowsOuting(bool ownerSharesGigs, DateTime? acceptedAt, DateTime? openedAt)
+        => ownerSharesGigs && IsOuting(acceptedAt, openedAt);
+
+    /// <summary>Whether a reply is a gig its person is going out to at all: picked by the venue, and agreed to by the person.</summary>
+    public static bool IsOuting(DateTime? acceptedAt, DateTime? openedAt)
+        => acceptedAt is not null && openedAt is not null;
 }

@@ -1017,30 +1017,124 @@ public sealed class RequestLimitsOverHttpTests(Api api)
     }
 
     [Fact]
-    public async Task Invite_codes_tried_from_one_address_are_counted_whatever_account_tries_them()
+    public async Task Wrong_invite_codes_from_one_address_are_counted_whatever_account_tries_them()
     {
         await using var host = api.WithShippedLimits();
 
         string address = Api.SomeAddress();
 
         Task<HttpResponseMessage> TryAsync(HttpClient who, int attempt) => who.PostAsJsonAsync(
-            "/shifter/v1/teams/join", new { invite_code = $"YYYY{attempt:D2}", display_name = (string?)null });
+            "/shifter/v1/teams/join", new { invite_code = $"XXXX{attempt:D2}", display_name = (string?)null });
 
-        for (var account = 1; account <= 3; account++)
+        // Two accounts behind one address, five wrong codes each: ten in all,
+        // and neither account anywhere near its own limit.
+        for (var account = 1; account <= 2; account++)
         {
-            var (client, _) = await api.SignInAsync($"lja{account}", host, address);
+            var client = await FromAsync(host, $"ljf{account}", address);
 
-            for (var attempt = 1; attempt <= 10; attempt++)
+            for (var attempt = 1; attempt <= 5; attempt++)
                 Assert.Equal(HttpStatusCode.NotFound, (await TryAsync(client, attempt)).StatusCode);
         }
 
-        var (fourth, _) = await api.SignInAsync("lja4", host, address);
+        var third = await FromAsync(host, "ljf3", address);
 
-        await AssertRefusedAsync(await TryAsync(fourth, 1), Hour, "the thirty-first code from one address");
+        await AssertRefusedAsync(await TryAsync(third, 1), Hour, "the eleventh wrong code from one address");
 
-        var (elsewhere, _) = await api.SignInAsync("lja5", host, Api.SomeAddress());
+        // Somewhere else is somewhere else.
+        var elsewhere = await FromAsync(host, "ljf4", Api.SomeAddress());
 
         Assert.Equal(HttpStatusCode.NotFound, (await TryAsync(elsewhere, 1)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_crew_joining_together_from_one_address_does_not_run_up_the_count_of_wrong_codes()
+    {
+        await using var host = api.WithShippedLimits();
+
+        string address = Api.SomeAddress();
+
+        var owner = await FromAsync(host, "ljcrewo", Api.SomeAddress());
+
+        var team = JsonDocument.Parse(await (await owner.PostAsJsonAsync(
+            "/shifter/v1/teams", new { name = "Бар на углу" })).Content.ReadAsStringAsync()).RootElement;
+
+        string code = team.GetProperty("invite_code").GetString()!;
+
+        // Twelve people on the bar's wifi, each with the right code.
+        for (var person = 1; person <= 12; person++)
+        {
+            var client = await FromAsync(host, $"ljcrew{person}", address);
+
+            var joined = await client.PostAsJsonAsync(
+                "/shifter/v1/teams/join", new { invite_code = code, display_name = $"Бармен {person}" });
+
+            Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+        }
+
+        // And a typo after all of them is a typo, not a refusal.
+        var last = await FromAsync(host, "ljcrew13", address);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await last.PostAsJsonAsync(
+            "/shifter/v1/teams/join", new { invite_code = "QQQQQQ", display_name = (string?)null })).StatusCode);
+    }
+
+    private sealed class Hands(DateTime now) : TimeProvider
+    {
+        public DateTime Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => new(DateTime.SpecifyKind(Now, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task Last_weeks_code_tried_by_a_crew_on_one_network_does_not_lock_out_this_weeks()
+    {
+        var clock = new Hands(new DateTime(2033, 7, 1, 9, 0, 0, DateTimeKind.Utc));
+
+        await using var host = api.WithShippedLimits(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton(new Shifter.Application.Common.Time.AppClock(time: clock))));
+
+        string address = Api.SomeAddress();
+
+        var owner = await FromAsync(host, "ljoldo", Api.SomeAddress());
+
+        var team = JsonDocument.Parse(await (await owner.PostAsJsonAsync(
+            "/shifter/v1/teams", new { name = "Бар на углу" })).Content.ReadAsStringAsync()).RootElement;
+
+        string stale = team.GetProperty("invite_code").GetString()!;
+
+        clock.Now = clock.Now.AddDays(8);
+
+        // Twelve tries of the code pinned in the chat a week ago, from the bar's wifi.
+        for (var account = 1; account <= 2; account++)
+        {
+            var client = await FromAsync(host, $"ljold{account}", address);
+
+            for (var attempt = 1; attempt <= 6; attempt++)
+            {
+                Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(
+                    "/shifter/v1/teams/join", new { invite_code = stale, display_name = (string?)null })).StatusCode);
+            }
+        }
+
+        var renewed = JsonDocument.Parse(await (await owner.PostAsync(
+            $"/shifter/v1/teams/{team.GetProperty("id").GetInt32()}/code", null)).Content.ReadAsStringAsync()).RootElement;
+
+        var colleague = await FromAsync(host, "ljold3", address);
+
+        Assert.Equal(HttpStatusCode.OK, (await colleague.PostAsJsonAsync(
+            "/shifter/v1/teams/join",
+            new { invite_code = renewed.GetProperty("invite_code").GetString(), display_name = (string?)null })).StatusCode);
+    }
+
+    /// <summary>An account signed in from an address of its own, then calling from the one given: on the shipped limits, registering and signing in from one address is itself limited.</summary>
+    private async Task<HttpClient> FromAsync(WebApplicationFactory<Program> host, string who, string address)
+    {
+        var (client, _) = await api.SignInAsync(who, host, Api.SomeAddress());
+
+        client.DefaultRequestHeaders.Remove("X-Forwarded-For");
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", address);
+
+        return client;
     }
 
     // ==== The model, played by this file ====

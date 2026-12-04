@@ -29,14 +29,50 @@ public class TeamsController : Controller
         CancellationToken ct)
         => Ok(await _mediator.Send(new CreateTeamDto(UserId(), request.name), ct));
 
+    /// <summary>Joining by code: 200 and the team, or 202 where the team lets people in by hand and the caller is now waiting.</summary>
     [HttpPost]
     [Route("join")]
     [EnableRateLimiting(HardeningExtensions.JoinPolicy)]
     public async Task<ActionResult<TeamDto>> Join(
         [FromBody] JoinTeamBody request,
         CancellationToken ct)
-        => Ok(await _mediator.Send(
-            new JoinTeamDto(UserId(), request.invite_code, request.display_name), ct));
+    {
+        TeamDto team = await _mediator.Send(
+            new JoinTeamDto(UserId(), request.invite_code, request.display_name), ct);
+
+        return team.pending ? Accepted(team) : Ok(team);
+    }
+
+    /// <summary>The teams you have asked to join and are waiting on. Taken back the way a team is left.</summary>
+    [HttpGet]
+    [Route("waiting")]
+    public async Task<ActionResult<WaitingDto[]>> Waiting(CancellationToken ct)
+        => Ok(await _mediator.Send(new ListWaitingDto(UserId()), ct));
+
+    /// <summary>Whether people with the code wait to be let in.</summary>
+    [HttpPut]
+    [Route("{id:int}/approval")]
+    public async Task<ActionResult<TeamDto>> SetJoinApproval(
+        int id,
+        [FromBody] JoinApprovalBody request,
+        CancellationToken ct)
+        => Ok(await _mediator.Send(new SetJoinApprovalDto(UserId(), id, request.required), ct));
+
+    /// <summary>Who is waiting to be let in, for the owner and the managers.</summary>
+    [HttpGet]
+    [Route("{id:int}/requests")]
+    public async Task<ActionResult<JoinRequestDto[]>> JoinRequests(int id, CancellationToken ct)
+        => Ok(await _mediator.Send(new ListJoinRequestsDto(UserId(), id), ct));
+
+    [HttpPost]
+    [Route("{id:int}/requests/{requestId:int}/approve")]
+    public async Task<ActionResult<JoinRequestDto[]>> ApproveJoin(int id, int requestId, CancellationToken ct)
+        => Ok(await _mediator.Send(new DecideJoinRequestDto(UserId(), id, requestId, true), ct));
+
+    [HttpDelete]
+    [Route("{id:int}/requests/{requestId:int}")]
+    public async Task<ActionResult<JoinRequestDto[]>> DeclineJoin(int id, int requestId, CancellationToken ct)
+        => Ok(await _mediator.Send(new DecideJoinRequestDto(UserId(), id, requestId, false), ct));
 
     /// <summary>Leaves the team, or deletes it when the owner is the one leaving.</summary>
     [HttpDelete]
@@ -79,7 +115,8 @@ public class TeamsController : Controller
                 request.share_earnings,
                 request.private_by_default,
                 request.trainee,
-                request.trial_ends_on),
+                request.trial_ends_on,
+                request.share_gigs),
             ct));
 
     /// <summary>Whether one shift of yours shows on the rota.</summary>

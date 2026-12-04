@@ -111,6 +111,10 @@ describe('saveDay', () => {
 
     expect(useCalendar.getState().days.get(DATE)).toMatchObject({ version: 5, salary: 0 });
     expect(useCalendar.getState().days.get(NEXT)).toMatchObject({ version: 2, salary: 30_000 });
+
+    // Read from the server and not the offline copy: the shares move without
+    // the version moving, so a cached range would slip past that check.
+    expect(api.days.mock.calls.some((call) => (call[2] as { fresh?: boolean } | undefined)?.fresh === true)).toBe(true);
   });
 
   it('keeps the shares a day had until a read says otherwise', async () => {

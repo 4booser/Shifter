@@ -1128,7 +1128,9 @@ async function refreshParts(): Promise<void> {
   const { from, to } = gridRange();
 
   try {
-    const { days } = await calendarApi.days(from, to);
+    // From the server, never the offline copy: the shares move without the
+    // version moving, so a cached range would pass the check below unnoticed.
+    const { days } = await calendarApi.days(from, to, { fresh: true });
     const read = new Map(days.map((day) => [day.date, day]));
 
     set((state) => {

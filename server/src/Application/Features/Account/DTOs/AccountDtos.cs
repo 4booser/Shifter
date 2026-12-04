@@ -26,7 +26,11 @@ public record ProfileDto(
     /// <summary>The colours saved to reuse, as "#RRGGBB". Empty until any are.</summary>
     string[]? colour_presets = null,
     /// <summary>Whether this account is a demonstration: invented work, and gone in two days.</summary>
-    bool is_demo = false);
+    bool is_demo = false,
+    /// <summary>Whether the brief and the assistant may be worded by the outside model. Off unless asked for.</summary>
+    bool model_wording = false,
+    /// <summary>Whether a photographed rota or receipt may be sent to the outside reader. Off until agreed to.</summary>
+    bool photo_reading = false);
 
 public record GetProfileDto(int UserId) : IRequest<ProfileDto>;
 

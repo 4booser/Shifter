@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { useEye } from '@/lib/eye';
+import { eyeShut, useEye } from '@/lib/eye';
+import { briefWordsShown, maskIf } from '@/lib/mask-money';
 import { money, moneyIn, moneyShort } from '@/lib/types';
 
 /**
@@ -32,5 +33,20 @@ describe('the shut eye', () => {
     expect(money(12400)).toBe('₴12\u00a0400');
     expect(moneyIn('PLN', 5230)).toBe('5\u00a0230 PLN');
     expect(moneyShort(1240)).toBe('1,2к');
+  });
+
+  it('shutters the sums the daily brief carries in its sentences', () => {
+    const line = { text: 'До цели 32 000 ₴ осталось 28 774 ₴', value: '1 575 ₴' };
+
+    useEye.getState().set(true);
+
+    expect(maskIf(eyeShut(), line.text)).toBe('До цели ₴••• осталось ₴•••');
+    expect(maskIf(eyeShut(), line.value)).toBe('₴•••');
+    // The model's paragraph may spell a sum any way at all, so it goes whole.
+    expect(briefWordsShown(eyeShut(), 'model')).toBe(false);
+
+    useEye.getState().set(false);
+
+    expect(maskIf(eyeShut(), line.value)).toBe('1 575 ₴');
   });
 });

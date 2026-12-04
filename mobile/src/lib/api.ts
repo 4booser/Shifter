@@ -74,6 +74,7 @@ const CODED: Record<string, string> = {
   'swap.gone': 'Этой смены уже нет в календаре — обмен не состоится.',
   'swap.answered': 'На этот обмен уже ответили.',
   'team.left': 'Этот человек уже вышел из команды.',
+  'consent.photo': 'Чтобы прочитать фото, его нужно отправить внешнему сервису, а этот аккаунт на это ещё не согласился. Включается в настройках, в разделе «Приватность».',
   'auth.password.short': PASSWORD_TOO_SHORT,
   'auth.password.long': PASSWORD_TOO_LONG,
 };

@@ -32,12 +32,13 @@ public sealed class PhotoImportService
     public async Task<ParsedShiftDto[]> ReadAsync(
         int userId,
         byte[] image,
-        string mediaType,
         string employee,
         int year,
         int month,
         CancellationToken ct)
     {
+        var photo = Picture(image);
+
         Reserve(userId);
 
         var payload = new
@@ -54,7 +55,7 @@ public sealed class PhotoImportService
                         new
                         {
                             type = "image",
-                            source = new { type = "base64", media_type = mediaType, data = Convert.ToBase64String(image) },
+                            source = new { type = "base64", media_type = photo.MediaType, data = Convert.ToBase64String(photo.Bytes) },
                         },
                         new { type = "text", text = ScheduleParse.Prompt(employee, year, month) },
                     },
@@ -69,10 +70,11 @@ public sealed class PhotoImportService
     public async Task<ReceiptParse.Read> ReadReceiptAsync(
         int userId,
         byte[] image,
-        string mediaType,
         DateOnly today,
         CancellationToken ct)
     {
+        var photo = Picture(image);
+
         Reserve(userId);
 
         var payload = new
@@ -89,7 +91,7 @@ public sealed class PhotoImportService
                         new
                         {
                             type = "image",
-                            source = new { type = "base64", media_type = mediaType, data = Convert.ToBase64String(image) },
+                            source = new { type = "base64", media_type = photo.MediaType, data = Convert.ToBase64String(photo.Bytes) },
                         },
                         new { type = "text", text = ReceiptParse.Prompt },
                     },
@@ -99,6 +101,16 @@ public sealed class PhotoImportService
 
         return ReceiptParse.FromModelText(await AskAsync(payload, ct), today);
     }
+
+    /// <summary>
+    /// The picture as it leaves: without where it was taken, on what and when.
+    /// Every photo goes through here, whichever client sent it, so one that
+    /// did not clean up after its camera is cleaned up after all the same. A
+    /// file that is not a picture is refused before it costs a reading.
+    /// </summary>
+    private static ImageMetadata.Clean Picture(byte[] image)
+        => ImageMetadata.Strip(image)
+            ?? throw new ValidationException("The file did not read as a JPEG, PNG, WebP or GIF picture.");
 
     /// <summary>Takes today's slot, or refuses.</summary>
     private void Reserve(int userId)

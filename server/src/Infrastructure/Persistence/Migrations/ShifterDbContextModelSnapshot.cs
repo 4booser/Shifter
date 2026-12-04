@@ -2185,6 +2185,9 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("ModelWording")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal?>("MonthlyGoal")
                         .HasColumnType("numeric");
 
@@ -2196,6 +2199,9 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text");
+
+                    b.Property<bool>("PhotoReading")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("ReferralCode")
                         .HasColumnType("text");

@@ -15,6 +15,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Loading, Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError, upload } from '@/lib/api';
+import { askPhotoConsent, needsPhotoConsent } from '@/lib/consents';
 import { todayKey } from '@/lib/calendar';
 import {
   DOCUMENT_KINDS,
@@ -67,15 +68,18 @@ export default function CostsScreen() {
 
     if (shot.canceled) return;
 
+    await readReceipt(shot.assets[0].uri);
+  };
+
+  const readReceipt = async (uri: string) => {
     setScanning(true);
     setError(null);
 
     try {
-      const asset = shot.assets[0];
       const form = new FormData();
 
       form.append('photo', {
-        uri: asset.uri,
+        uri,
         name: 'receipt.jpg',
         type: 'image/jpeg',
       } as unknown as Blob);
@@ -95,6 +99,16 @@ export default function CostsScreen() {
         setError(t('Чек не прочитался — впишите вручную.'));
       }
     } catch (caught) {
+      if (needsPhotoConsent(caught)) {
+        // Asked rather than refused, and the same shot is read once agreed:
+        // nobody should have to photograph the receipt twice.
+        setScanning(false);
+
+        if (await askPhotoConsent()) await readReceipt(uri);
+
+        return;
+      }
+
       if (caught instanceof ApiError && caught.status === 404) {
         // No model behind the endpoint. Not an error — the button simply
         // stops pretending.

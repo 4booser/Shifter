@@ -46,7 +46,9 @@ export function downloadCsv(name: string, contents: string): void {
 /** A note is text, and a spreadsheet must not read it as anything else. */
 function escape(value: string | number): string {
   const text = `${value}`;
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  // An apostrophe already in front of such a character is the person's own:
+  // it gets a second one, or the way back in takes it off as the file's mark.
+  const safe = /^'?[=+\-@\t\r]/.test(text) ? `'${text}` : text;
 
   return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }

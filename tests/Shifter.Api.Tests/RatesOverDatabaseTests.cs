@@ -136,12 +136,17 @@ public sealed class RatesOverDatabaseTests(Api api)
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
+        // Published on the eve too, so a run that crosses midnight between
+        // this line and the service's own clock still has its answer.
         bank.Published[today] = new() { ["SEK"] = 3.9m };
+        bank.Published[today.AddDays(1)] = new() { ["SEK"] = 3.9m };
 
         var found = await OnAsync(host, ["SEK"], today.AddDays(30));
+        var asked = Assert.Single(bank.Asked);
 
-        Assert.Equal((3.9m, today), found["SEK"]);
-        Assert.Equal([today], bank.Asked.ToArray());
+        // Asked about the day it is, not the day it was asked for.
+        Assert.True(asked == today || asked == today.AddDays(1), $"asked about {asked}");
+        Assert.Equal((3.9m, asked), found["SEK"]);
     }
 
     [Fact]

@@ -28,6 +28,6 @@ public static class CommuteMath
             fares,
             Math.Round(hours, 2),
             net,
-            hours <= 0 ? 0m : Math.Round(net / (decimal)hours, 2));
+            hours <= 0 ? 0m : Kopecks.Round(net / (decimal)hours));
     }
 }

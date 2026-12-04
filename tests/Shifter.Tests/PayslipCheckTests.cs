@@ -233,6 +233,24 @@ public class PayslipCheckTests
     }
 
     [Fact]
+    public async Task A_line_on_half_a_kopeck_is_rounded_up_as_the_payslip_rounds_it()
+    {
+        var place = Place();
+
+        // Seven and a half hours at 100.35 is 752.625. A payslip says 752.63,
+        // and so does this one, or the screen would report a kopeck short.
+        Worked("2025-03-03", [Template(1, place, amount: 100.35m, start: "12:00", end: "19:30")]);
+
+        var check = await Check(place, "2025-03-15");
+        var line = Line(check, "base");
+
+        Assert.Equal((752.63m, "7.5 ч × 100.35"), (line.amount, line.formula));
+        Assert.DoesNotContain(check.lines, entry => entry.kind == "extras");
+        Assert.Equal(752.63m, check.gross);
+        Assert.Equal(752.63m, check.net);
+    }
+
+    [Fact]
     public async Task The_tax_line_names_its_rate()
     {
         var place = Place(tax: 5m);

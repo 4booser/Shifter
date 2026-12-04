@@ -14,6 +14,9 @@ public partial class DayHandler : IDayHandler
     private const int NoteMaxLength = 500;
     private const int MaxBulkDates = 400;
 
+    /// <summary>More than any evening's tips, takings or fine; past it a typed figure is a slip of the finger, and far past it the arithmetic overflows.</summary>
+    private const decimal MaxAmount = 100_000_000m;
+
     // Used for shifts with no place of work attached.
     private const double DefaultOvertimeHours = 40;
     private const decimal DefaultOvertimeMultiplier = 1.5m;
@@ -87,12 +90,14 @@ public partial class DayHandler : IDayHandler
         DayShift[] worked = entries.Where(entry => entry.Worked).ToArray();
         DayShift[] planned = entries.Where(entry => !entry.Worked).ToArray();
 
-        decimal salesEarned = dtos.SelectMany(day => day.sales).Sum(entry => entry.earned);
-        decimal tipsEarned = days.Sum(day => day.Tips ?? 0m);
-        decimal periodEarned = PeriodSalary(days, workedOnly: true, around);
-        decimal shiftsEarned = worked.Sum(entry => entry.Pay);
-        decimal revenueEarned = worked.Sum(entry => entry.RevenuePay);
-        decimal revenueCounted = worked.Sum(entry => entry.Revenue ?? 0m);
+        // Shifts as the days show them, and the period wage, overtime and
+        // premiums as each place holds them, so the parts of the headline
+        // add up to the places below to the kopeck. Revenue is a note beside
+        // them, already inside the shifts, and is rounded once.
+        decimal shiftsEarned = worked.Sum(entry => Kopecks.Round(entry.Pay));
+        decimal periodEarned = PeriodSalaryByPlace(days, workedOnly: true, around).Values.Sum(Kopecks.Round);
+        decimal revenueEarned = Kopecks.Round(worked.Sum(entry => entry.RevenuePay));
+        decimal revenueCounted = Kopecks.Round(worked.Sum(entry => entry.Revenue ?? 0m));
 
         // Only the shifts that recorded both. An average cheque computed from
         // the takings of one evening and the covers of another describes
@@ -101,7 +106,7 @@ public partial class DayHandler : IDayHandler
         int guestsCounted = counted.Sum(entry => entry.Guests!.Value);
         decimal? averageCheque = guestsCounted <= 0
             ? null
-            : Math.Round(counted.Sum(entry => entry.Revenue!.Value) / guestsCounted, 2);
+            : Kopecks.Round(counted.Sum(entry => entry.Revenue!.Value) / guestsCounted);
 
         // Tips follow the hours inside a day: a night split between the bar
         // and the terrace splits its tips the same way, because that is the
@@ -135,10 +140,10 @@ public partial class DayHandler : IDayHandler
             .Select(pair => new ZoneTotalDto(
                 ZoneName(pair.Key),
                 Math.Round(pair.Value.Hours, 2),
-                Math.Round(pair.Value.Tips, 2),
+                Kopecks.Round(pair.Value.Tips),
                 pair.Value.Hours <= 0
                     ? 0m
-                    : Math.Round(pair.Value.Tips / (decimal)pair.Value.Hours, 2),
+                    : Kopecks.Round(pair.Value.Tips / (decimal)pair.Value.Hours),
                 pair.Value.Shifts))
             .OrderByDescending(row => row.tips_per_hour)
             .ToArray();
@@ -150,31 +155,33 @@ public partial class DayHandler : IDayHandler
         var premiums = PremiumsByPlace(days, byId);
 
         double overtimeHours = Math.Round(overtime.Values.Sum(pair => pair.Hours), 2);
-        decimal overtimeExtra = overtime.Values.Sum(pair => pair.Extra);
+        decimal overtimeExtra = overtime.Values.Sum(pair => Kopecks.Round(pair.Extra));
         double nightHours = Math.Round(premiums.Values.Sum(pair => pair.Night), 2);
-        decimal premiumExtra = premiums.Values.Sum(pair => pair.Extra);
-
-        decimal tipOut = days.Sum(day => TipOutFor(day, byId));
-        decimal deductions = days.Sum(day => DeductionsFor(day, byId));
+        decimal premiumExtra = premiums.Values.Sum(pair => Kopecks.Round(pair.Extra));
 
         // What the work cost. Read here rather than folded into any total: a
         // taxi home is money that left after the wage arrived, and subtracting
         // it would stop the app agreeing with anybody's payslip.
         WorkExpense[] expenses = await _shifterQuery.GetExpensesAsync(userId, from, to, ct);
 
-        decimal totalEarned =
-            shiftsEarned + salesEarned + tipsEarned + periodEarned + overtimeExtra + premiumExtra
-            - tipOut - deductions;
-        decimal plannedEarned =
-            planned.Sum(entry => entry.Pay) + PeriodSalary(days, workedOnly: false, around)
+        decimal plannedEarned = planned.Sum(entry => Kopecks.Round(entry.Pay))
+            + PeriodSalaryByPlace(days, workedOnly: false, around).Values.Sum(Kopecks.Round)
             - periodEarned;
 
-        decimal paid = payouts.Sum(payout => payout.Amount);
+        decimal paid = Kopecks.Round(payouts.Sum(payout => payout.Amount));
 
         LocationTotalDto[] byLocation = ByLocation(days, byId, around);
 
         // Summed from the per-place figures rather than recomputed: each place
-        // taxes differently, and one blended rate would be a fiction.
+        // taxes differently, and one blended rate would be a fiction. The
+        // places are rounded line by line, so the headline is the sum of
+        // what the places show — shifts, sales, tips, the period wage,
+        // overtime and premiums, less tip-out and deductions — to the kopeck.
+        decimal totalEarned = byLocation.Sum(total => total.earned);
+        decimal tipsEarned = byLocation.Sum(total => total.tips);
+        decimal salesEarned = byLocation.Sum(total => total.sales);
+        decimal tipOut = byLocation.Sum(total => total.tip_out);
+        decimal deductions = byLocation.Sum(total => total.deductions);
         decimal tax = byLocation.Sum(total => total.tax);
         decimal holiday = byLocation.Sum(total => total.holiday);
 
@@ -208,7 +215,7 @@ public partial class DayHandler : IDayHandler
             ByReason(days),
             RaiseHistory.Of(days, _clock.Today),
             ExpenseRules.ByKind(expenses),
-            expenses.Sum(expense => expense.Amount),
+            Kopecks.Round(expenses.Sum(expense => expense.Amount)),
             ExpenseRules.TravelShareOfTips(expenses, tipsEarned),
             tax,
             totalEarned - tax,
@@ -237,6 +244,23 @@ public partial class DayHandler : IDayHandler
     {
         if (request.note?.Length > NoteMaxLength)
             throw new ValidationException($"Note must be at most {NoteMaxLength} characters.");
+
+        if (new[] { request.tips, request.tips_cash, request.tip_pool, request.deductions }
+                .Concat((request.shifts ?? []).Select(entry => entry.revenue))
+                .Any(amount => amount > MaxAmount))
+            throw new ValidationException($"An amount must be at most {MaxAmount:0}.");
+
+        // Money is kept to the kopeck, by the same rule it is reported by. A
+        // figure typed by hand never has more; a longer one is a client's
+        // floating-point tail, and stored as it came it would add fractions
+        // of a kopeck to every total the day is part of.
+        request = request with
+        {
+            tips = Kopecks.Round(request.tips),
+            tips_cash = Kopecks.Round(request.tips_cash),
+            tip_pool = Kopecks.Round(request.tip_pool),
+            deductions = Kopecks.Round(request.deductions),
+        };
 
         if (request.tips < 0 || request.tips_cash < 0)
             throw new ValidationException("Tips cannot be negative.");
@@ -409,8 +433,8 @@ public partial class DayHandler : IDayHandler
 
         return new ConversionDto(
             wanted,
-            Math.Round(total, 2),
-            Math.Round(net, 2),
+            Kopecks.Round(total),
+            Kopecks.Round(net),
             [.. places],
             rates
                 .Where(rate => codes.Contains(rate.Key))
@@ -452,11 +476,11 @@ public partial class DayHandler : IDayHandler
             // is against. Anything else would need a rate nobody wrote down.
             if (payout.RateToBase is not decimal rate || wanted != "UAH") return null;
 
-            total += payout.Amount * rate;
+            total += Kopecks.Round(payout.Amount * rate);
             any = true;
         }
 
-        return any ? Math.Round(total, 2) : null;
+        return any ? Kopecks.Round(total) : null;
     }
 
     /// <summary>Empty and null both mean "no colour": the client clears the swatch by sending either, and neither should…</summary>
@@ -512,7 +536,7 @@ public partial class DayHandler : IDayHandler
 
         if (shares.Length == 0) return null;
 
-        return Math.Round(amount * shares.Sum() / 100m, 2);
+        return Kopecks.Round(amount * shares.Sum() / 100m);
     }
 
     private async Task<List<DayShift>> ResolveShiftsAsync(
@@ -596,7 +620,7 @@ public partial class DayHandler : IDayHandler
                 // Null stays null: "not counted yet" and "took nothing" are
                 // different answers and only one of them is a zero.
                 if (entry.revenue is decimal revenue && revenue >= 0m)
-                    placed.Revenue = revenue;
+                    placed.Revenue = Kopecks.Round(revenue);
 
                 // Same rule for the covers: "nobody counted" and "nobody came"
                 // are different evenings and only one of them is a zero.
@@ -830,13 +854,18 @@ public partial class DayHandler : IDayHandler
             DaySplit split = SplitOf(day);
             DayShift[] worked = (day.Shifts ?? []).Where(entry => entry.Worked).ToArray();
 
+            // The day's tips and sales as the day shows them, shared out to
+            // the kopeck, so the places add up to the day and not to a kopeck
+            // either side of it.
+            Dictionary<int, decimal> tipsHere = Apportion(Kopecks.Round(split.Tips), split);
+            Dictionary<int, decimal> salesHere = Apportion(
+                (day.Sales ?? []).Sum(entry => Kopecks.Round(entry.Earned)), split);
+
             foreach (int key in split.Weight.Keys)
             {
                 DayShift[] here = worked
                     .Where(entry => (entry.Shift?.LocationId ?? 0) == key)
                     .ToArray();
-
-                decimal share = split.Share(key);
 
                 if (!totals.TryGetValue(key, out LocationAccumulator? bucket))
                 {
@@ -864,9 +893,12 @@ public partial class DayHandler : IDayHandler
                 }
 
                 bucket.Hours += here.Sum(entry => entry.PaidDuration.TotalHours);
-                bucket.ShiftPay += here.Sum(entry => entry.Pay);
-                bucket.Tips += split.Tips * share;
-                bucket.Sales += split.Sales * share;
+                // Each shift as the day shows it; the period wage, overtime and
+                // premiums below are rounded per place the same way, so the
+                // headline parts are sums of what the places hold.
+                bucket.ShiftPay += here.Sum(entry => Kopecks.Round(entry.Pay));
+                bucket.Tips += tipsHere[key];
+                bucket.Sales += salesHere[key];
                 bucket.TipOut += split.TipOut(key, locations);
                 bucket.Deductions += split.Deductions(key, locations);
                 if (here.Length > 0) bucket.Days += 1;
@@ -877,48 +909,18 @@ public partial class DayHandler : IDayHandler
         // its week, not to each day of it, and the overtime and premium figures
         // are already whole.
         foreach (var (key, amount) in periodPay)
-            Bucket(totals, key, locations).ShiftPay += amount;
+            Bucket(totals, key, locations).ShiftPay += Kopecks.Round(amount);
 
         foreach (var (key, pair) in overtime)
-            Bucket(totals, key, locations).ShiftPay += pair.Extra;
+            Bucket(totals, key, locations).ShiftPay += Kopecks.Round(pair.Extra);
 
         foreach (var (key, pair) in premiums)
-            Bucket(totals, key, locations).ShiftPay += pair.Extra;
+            Bucket(totals, key, locations).ShiftPay += Kopecks.Round(pair.Extra);
 
         return totals
             .Select(pair =>
             {
-                LocationAccumulator bucket = pair.Value;
-                decimal earned = bucket.ShiftPay + bucket.Tips + bucket.Sales
-                    - bucket.TipOut - bucket.Deductions;
-
-                // Tax is charged on what the place declares. Tips are in or out
-                // depending on the house rule, and tip-out is never taxed —
-                // that money was handed on before it was ever income.
-                decimal taxable = bucket.ShiftPay + bucket.Sales
-                    + (bucket.TaxTips ? bucket.Tips - bucket.TipOut : 0m);
-                decimal tax = Math.Max(0m, taxable) * bucket.TaxPercent / 100m;
-
-                // Holiday accrues on the wage only, and is owed later: it is
-                // reported beside the totals, never added to them.
-                decimal holiday = bucket.ShiftPay * bucket.HolidayPercent / 100m;
-
-                LocationTotalDto total = new LocationTotalDto(
-                    pair.Key,
-                    bucket.Name,
-                    bucket.Colour,
-                    Math.Round(bucket.Hours, 2),
-                    earned,
-                    bucket.Days,
-                    bucket.Tips,
-                    bucket.Sales,
-                    bucket.TipOut,
-                    bucket.Deductions,
-                    bucket.Hours == 0 ? 0m : earned / (decimal)bucket.Hours,
-                    tax,
-                    earned - tax,
-                    holiday,
-                    bucket.Currency);
+                LocationTotalDto total = Total(pair.Key, pair.Value);
 
                 // The journey, where the place knows about one. Worked out from
                 // the finished total so it can never drift from the hours and
@@ -929,6 +931,68 @@ public partial class DayHandler : IDayHandler
             })
             .OrderByDescending(total => total.earned)
             .ToArray();
+    }
+
+    /// <summary>A whole-kopeck amount shared between the day's places by their weight, the last taking what rounding left, so the shares add up to it exactly.</summary>
+    private static Dictionary<int, decimal> Apportion(decimal amount, DaySplit split)
+    {
+        Dictionary<int, decimal> shares = [];
+        int[] keys = [.. split.Weight.Keys];
+        decimal given = 0m;
+
+        for (int index = 0; index < keys.Length; index++)
+        {
+            decimal share = index == keys.Length - 1
+                ? amount - given
+                : Kopecks.Round(amount * split.Share(keys[index]));
+
+            shares[keys[index]] = share;
+            given += share;
+        }
+
+        return shares;
+    }
+
+    /// <summary>One place's figures, each rounded to the kopeck, with every total made of the rounded lines it is shown beside.</summary>
+    // The place's earned is the sum of the lines the payslip check lists for
+    // it, and the range's headline is the sum of the places, so nothing a
+    // client adds up can come out a kopeck away from the total it is shown.
+    private static LocationTotalDto Total(int key, LocationAccumulator bucket)
+    {
+        decimal pay = Kopecks.Round(bucket.ShiftPay);
+        decimal tips = Kopecks.Round(bucket.Tips);
+        decimal sales = Kopecks.Round(bucket.Sales);
+        decimal tipOut = Kopecks.Round(bucket.TipOut);
+        decimal deductions = Kopecks.Round(bucket.Deductions);
+
+        decimal earned = pay + tips + sales - tipOut - deductions;
+
+        // Tax is charged on what the place declares. Tips are in or out
+        // depending on the house rule, and tip-out is never taxed — that
+        // money was handed on before it was ever income.
+        decimal taxable = pay + sales + (bucket.TaxTips ? tips - tipOut : 0m);
+        decimal tax = Kopecks.Round(Math.Max(0m, taxable) * bucket.TaxPercent / 100m);
+
+        // Holiday accrues on the wage only, and is owed later: it is
+        // reported beside the totals, never added to them.
+        decimal holiday = Kopecks.Round(pay * bucket.HolidayPercent / 100m);
+
+        return new LocationTotalDto(
+            key,
+            bucket.Name,
+            bucket.Colour,
+            Math.Round(bucket.Hours, 2),
+            earned,
+            bucket.Days,
+            tips,
+            sales,
+            tipOut,
+            deductions,
+            bucket.Hours == 0 ? 0m : Kopecks.Round(earned / (decimal)bucket.Hours),
+            tax,
+            earned - tax,
+            holiday,
+            bucket.Currency);
     }
 
     /// <summary>The bucket for a place, made if it is not there yet.</summary>
@@ -997,7 +1061,7 @@ public partial class DayHandler : IDayHandler
             .GroupBy(day => string.IsNullOrWhiteSpace(day.DeductionReason) ? "unsaid" : day.DeductionReason!)
             .Select(group => new DeductionReasonDto(
                 group.Key,
-                group.Sum(day => day.Deductions ?? 0m),
+                Kopecks.Round(group.Sum(day => day.Deductions ?? 0m)),
                 group.Count()))
             .OrderByDescending(entry => entry.amount)
             .ThenBy(entry => entry.reason)
@@ -1210,8 +1274,11 @@ public partial class DayHandler : IDayHandler
 
     private static DayDto ToDto(Day day, Dictionary<int, Location> locations)
     {
-        decimal tipOut = TipOutFor(day, locations);
-        decimal deductions = DeductionsFor(day, locations);
+        // Every amount leaves here rounded to the kopeck, and the day's own
+        // figures are the sums of those rounded lines, so a day reads the same
+        // added up by hand as it does from the server.
+        decimal tipOut = Kopecks.Round(TipOutFor(day, locations));
+        decimal deductions = Kopecks.Round(DeductionsFor(day, locations));
 
         DaySaleDto[] sales = (day.Sales ?? [])
             .Select(entry => new DaySaleDto(
@@ -1220,7 +1287,7 @@ public partial class DayHandler : IDayHandler
                 entry.Quantity,
                 entry.UnitPrice,
                 entry.Percentage,
-                entry.Earned))
+                Kopecks.Round(entry.Earned)))
             .ToArray();
 
         DayShiftDto[] shifts = (day.Shifts ?? [])
@@ -1235,8 +1302,8 @@ public partial class DayHandler : IDayHandler
                 entry.StartTime.ToString("HH:mm"),
                 entry.EndTime.ToString("HH:mm"),
                 Math.Round(entry.PaidDuration.TotalHours, 2),
-                entry.Pay,
-                entry.Revenue,
+                Kopecks.Round(entry.Pay),
+                Kopecks.Round(entry.Revenue),
                 entry.Guests,
                 ZoneName(entry.Zone),
                 entry.RevenuePercent,
@@ -1256,9 +1323,11 @@ public partial class DayHandler : IDayHandler
             day.Date,
             shifts,
             sales,
-            day.Tips,
-            day.TipsCash,
-            day.TipPool,
+            // Rounded on the way out as well as on the way in: rows written
+            // before the rule, or by a path that skipped it, still have tails.
+            Kopecks.Round(day.Tips),
+            Kopecks.Round(day.TipsCash),
+            Kopecks.Round(day.TipPool),
             tipOut,
             deductions,
             day.DeductionReason,
@@ -1273,10 +1342,10 @@ public partial class DayHandler : IDayHandler
                     ?.Colour,
             BelowFloor(day, locations),
             Math.Round(shifts.Where(s => s.worked).Sum(s => s.hours), 2),
-            workedPay + salesPay + (day.Tips ?? 0m) - tipOut - deductions,
+            workedPay + salesPay + Kopecks.Round(day.Tips ?? 0m) - tipOut - deductions,
             plannedPay,
             day.Version,
-            day.Deductions ?? 0m
+            Kopecks.Round(day.Deductions ?? 0m)
         );
     }
 

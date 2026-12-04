@@ -193,7 +193,7 @@ public class ExpenseHandler : IExpenseHandler
             // What it comes to in a month, whatever its rhythm — the figure
             // that lets two costs on different cycles be compared at all.
             rule.Period == "week"
-                ? Math.Round(rule.Amount * 52m / 12m, 2)
+                ? Kopecks.Round(rule.Amount * 52m / 12m)
                 : rule.Amount);
     }
 

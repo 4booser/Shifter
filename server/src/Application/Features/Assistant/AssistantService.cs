@@ -241,7 +241,7 @@ public sealed class AssistantService
             range.hours,
             // An hourly rate divided out of minutes is not a rate; the same
             // one-hour floor the web pages hold to.
-            range.hours < 1 ? 0m : Math.Round(range.total_earned / (decimal)range.hours, 2),
+            range.hours < 1 ? 0m : Kopecks.Round(range.total_earned / (decimal)range.hours),
             range.shifts_earned,
             range.revenue_earned,
             range.revenue_counted,

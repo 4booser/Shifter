@@ -1,6 +1,11 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+using Shifter.Infrastructure.Persistence.DbContexts;
+
 using Xunit;
 
 namespace Shifter.Api.Tests;
@@ -251,5 +256,207 @@ public sealed class MoneyOverHttpTests(Api api)
         var response = await stranger.GetAsync($"/shifter/v1/days?from={Day(1)}&to={Day(31)}");
 
         Assert.Equal(System.Net.HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    // ==== To the kopeck ====
+
+    [Fact]
+    public async Task Money_typed_into_a_day_is_kept_to_the_kopeck()
+    {
+        var (client, _) = await api.SignInAsync("kopecks");
+        var shift = await ShiftAsync(client, "День", "hour", 100m);
+
+        var saved = await Read(await SaveAsync(client, Day(5), new
+        {
+            shifts = new[]
+            {
+                new
+                {
+                    shift_id = shift,
+                    worked = true,
+                    needs_cover = false,
+                    actual_start = (string?)null,
+                    actual_end = (string?)null,
+                    break_minutes = (int?)null,
+                    revenue = (decimal?)1_234.5678m,
+                },
+            },
+            sales = Array.Empty<object>(),
+            // Half a kopeck goes up; a floating-point tail goes.
+            tips = 1.005m,
+            tips_cash = 0.0000000001m,
+            deductions = 12.345678901234m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        }));
+
+        Assert.Equal(1.01m, saved.GetProperty("tips").GetDecimal());
+        Assert.Equal(0m, saved.GetProperty("tips_cash").GetDecimal());
+        Assert.Equal(12.35m, saved.GetProperty("fine").GetDecimal());
+        Assert.Equal(1_234.57m, saved.GetProperty("shifts")[0].GetProperty("revenue").GetDecimal());
+
+        // And it is what was stored, not only what was echoed.
+        var day = (await RangeAsync(client, Day(5), Day(5))).GetProperty("days")[0];
+
+        Assert.Equal("1.01", day.GetProperty("tips").GetRawText());
+        Assert.Equal("12.35", day.GetProperty("fine").GetRawText());
+    }
+
+    [Fact]
+    public async Task A_tiny_tip_is_not_kept_as_a_fraction_of_a_kopeck()
+    {
+        var (client, _) = await api.SignInAsync("dust");
+
+        var saved = await Read(await SaveAsync(client, Day(6), new
+        {
+            shifts = Array.Empty<object>(),
+            sales = Array.Empty<object>(),
+            tips = 0.0000000001m,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        }));
+
+        Assert.Equal(0m, saved.GetProperty("tips").GetDecimal());
+        Assert.Equal(0m, saved.GetProperty("earned").GetDecimal());
+    }
+
+    [Fact]
+    public async Task An_amount_nobody_earns_in_a_day_is_refused()
+    {
+        var (client, _) = await api.SignInAsync("toomuch");
+
+        var response = await SaveAsync(client, Day(7), new
+        {
+            shifts = Array.Empty<object>(),
+            sales = Array.Empty<object>(),
+            tips = 1_000_000_000m,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        });
+
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_share_of_the_pool_on_half_a_kopeck_rounds_up()
+    {
+        var (client, _) = await api.SignInAsync("poolhalf");
+
+        var pooled = await Read(await client.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = "Общак",
+            symbol = (string?)null,
+            location_id = (int?)null,
+            start_time = "12:00",
+            end_time = "20:00",
+            salary_period = "hour",
+            salary_amount = 100m,
+            break_minutes = 0,
+            tip_source = "pool",
+            tip_pool_percent = 12.5m,
+        }));
+
+        // 12.5% of 1 001 is 125.125.
+        var saved = await Read(await SaveAsync(client, Day(10), new
+        {
+            shifts = new[] { Placed(pooled.GetProperty("id").GetInt32()) },
+            sales = Array.Empty<object>(),
+            tips = (decimal?)null,
+            tips_cash = (decimal?)null,
+            tip_pool = 1_001m,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        }));
+
+        Assert.Equal(125.13m, saved.GetProperty("tips").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Nine_hours_twenty_two_at_210_is_1967_on_every_line()
+    {
+        var (client, _) = await api.SignInAsync("ninetwentytwo");
+        var shift = await ShiftAsync(client, "Вечер", "hour", 210m, "18:00", "03:52", breakMinutes: 30);
+
+        (await SaveAsync(client, Day(13), new
+        {
+            shifts = new[] { Placed(shift) },
+            sales = Array.Empty<object>(),
+            tips = (decimal?)null,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        })).EnsureSuccessStatusCode();
+
+        var range = await RangeAsync(client, Day(1), Day(31));
+        var day = range.GetProperty("days")[0];
+
+        Assert.Equal(1_967m, day.GetProperty("shifts")[0].GetProperty("earned").GetDecimal());
+        Assert.Equal(1_967m, day.GetProperty("earned").GetDecimal());
+        Assert.Equal(1_967m, range.GetProperty("total_earned").GetDecimal());
+        Assert.DoesNotContain("1967.0000", range.GetRawText());
+    }
+
+    [Fact]
+    public async Task Amounts_stored_with_a_tail_before_the_rule_leave_rounded()
+    {
+        var (client, login) = await api.SignInAsync("oldtails");
+        var shift = await ShiftAsync(client, "День", "hour", 100m);
+
+        (await SaveAsync(client, Day(20), new
+        {
+            shifts = new[] { Placed(shift) },
+            sales = Array.Empty<object>(),
+            tips = 1m,
+            tips_cash = (decimal?)null,
+            deductions = 1m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        })).EnsureSuccessStatusCode();
+
+        // What an older build, or the import, could have left in the row.
+        using (var scope = api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+            var user = await db.Users.SingleAsync(entry => entry.Login == login);
+            var day = await db.Days.Include(entry => entry.Shifts)
+                .SingleAsync(entry => entry.UserId == user.Id && entry.Date == DateOnly.Parse(Day(20)));
+
+            day.Tips = 1.6666666666666700m;
+            day.TipsCash = 0.3333333333m;
+            day.Deductions = 2.0049999m;
+            day.Shifts![0].Revenue = 10.005m;
+
+            await db.SaveChangesAsync();
+        }
+
+        var range = await RangeAsync(client, Day(20), Day(20));
+        var read = range.GetProperty("days")[0];
+
+        Assert.Equal("1.67", read.GetProperty("tips").GetRawText());
+        Assert.Equal("0.33", read.GetProperty("tips_cash").GetRawText());
+        Assert.Equal("2.00", read.GetProperty("fine").GetRawText());
+        Assert.Equal("10.01", read.GetProperty("shifts")[0].GetProperty("revenue").GetRawText());
+        Assert.Equal(800m + 1.67m - 2m, read.GetProperty("earned").GetDecimal());
+        Assert.Equal(799.67m, range.GetProperty("total_earned").GetDecimal());
+
+        // The takeout's spreadsheet writes the tips to the kopeck too.
+        var export = await client.GetAsync("/shifter/v1/account/export");
+
+        export.EnsureSuccessStatusCode();
+
+        using var zip = new System.IO.Compression.ZipArchive(
+            new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
+        using var sheet = new StreamReader(zip.GetEntry("days.csv")!.Open());
+
+        var row = (await sheet.ReadToEndAsync()).Split("\r\n")[1].Split(';');
+
+        Assert.Equal(800m, decimal.Parse(row[3], System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal("1.67", row[4]);
     }
 }

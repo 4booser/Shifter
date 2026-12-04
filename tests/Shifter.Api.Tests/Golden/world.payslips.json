@@ -9,14 +9,14 @@
   "lines": [
     {
       "kind": "base",
-      "amount": 19670.00,
+      "amount": 19670,
       "formula": "93.67 ч × 210",
       "hours": 93.67,
       "deducted": false
     },
     {
       "kind": "base",
-      "amount": 752.62,
+      "amount": 752.63,
       "formula": "7.5 ч × 100.35",
       "hours": 7.5,
       "deducted": false
@@ -37,7 +37,7 @@
     },
     {
       "kind": "tips",
-      "amount": 18480.12,
+      "amount": 18480.13,
       "formula": "чаевые, как их записали",
       "hours": 0,
       "deducted": false
@@ -71,8 +71,8 @@
       "deducted": true
     }
   ],
-  "gross": 51124.37,
-  "net": 46864.15,
+  "gross": 51124.39,
+  "net": 46864.17,
   "holiday_accrued": 2566.54
 }
 {
@@ -86,14 +86,14 @@
   "lines": [
     {
       "kind": "base",
-      "amount": 15736.00,
+      "amount": 15736,
       "formula": "74.93 ч × 210",
       "hours": 74.93,
       "deducted": false
     },
     {
       "kind": "extras",
-      "amount": 8823.69,
+      "amount": 8823.68,
       "formula": "оклад, переработки и надбавки",
       "hours": 0,
       "deducted": false
@@ -134,9 +134,9 @@
       "deducted": true
     }
   ],
-  "gross": 47389.69,
-  "net": 43433.21,
-  "holiday_accrued": 1964.78
+  "gross": 47389.68,
+  "net": 43433.20,
+  "holiday_accrued": 1964.77
 }
 {
   "location_id": "Кафе",
@@ -156,7 +156,7 @@
     },
     {
       "kind": "tips",
-      "amount": 1230.86,
+      "amount": 1230.87,
       "formula": "чаевые, как их записали",
       "hours": 0,
       "deducted": false
@@ -169,8 +169,8 @@
       "deducted": true
     }
   ],
-  "gross": 8230.86,
-  "net": 8196.08,
+  "gross": 8230.87,
+  "net": 8196.09,
   "holiday_accrued": 0
 }
 {
@@ -212,7 +212,7 @@
   "lines": [
     {
       "kind": "base",
-      "amount": 706.50,
+      "amount": 706.5,
       "formula": "22.5 ч × 31.4",
       "hours": 22.5,
       "deducted": false
@@ -296,6 +296,6 @@
     }
   ],
   "gross": 1246.01,
-  "net": 1093.48,
+  "net": 1093.47,
   "holiday_accrued": 0.00
 }

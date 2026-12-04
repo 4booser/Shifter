@@ -199,7 +199,7 @@ public class ReconciliationHandler : IReconciliationHandler
 
     /// <summary>The commission after this place's own withholding.</summary>
     private static decimal NetCommission(Location place, LocationTotalDto total)
-        => total.sales - (total.sales * place.TaxPercent / 100m);
+        => total.sales - Kopecks.Round(total.sales * place.TaxPercent / 100m);
 
     private static PayPeriodDto Row(
         Location place,

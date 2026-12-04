@@ -33,8 +33,13 @@ public sealed class OutsideConsentOverHttpTests(Api api)
     private const string Place = "Ресторан «Сад»";
     private const string Shift = "Сад — вечер";
 
-    /// <summary>A day in the past, so nothing here depends on when it runs.</summary>
-    private const string Day = "2026-07-15";
+    /// <summary>The server's own today: a brief for a day further than one from it is never the model's, so the day the model is asked about has to be this one.</summary>
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    private static readonly string Day = $"{Today:yyyy-MM-dd}";
+    private static readonly string MonthFrom = $"{new DateOnly(Today.Year, Today.Month, 1):yyyy-MM-dd}";
+    private static readonly string MonthTo =
+        $"{new DateOnly(Today.Year, Today.Month, DateTime.DaysInMonth(Today.Year, Today.Month)):yyyy-MM-dd}";
 
     // ==== The model that words the brief and the assistant ====
 
@@ -74,7 +79,7 @@ public sealed class OutsideConsentOverHttpTests(Api api)
 
         var brief = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
         var answer = await AskAsync(client, "сколько я заработал?");
-        var report = await Read(await client.GetAsync("/shifter/v1/assistant/report?from=2026-07-01&to=2026-07-31"));
+        var report = await Read(await client.GetAsync($"/shifter/v1/assistant/report?from={MonthFrom}&to={MonthTo}"));
 
         Assert.Equal("local", brief.GetProperty("source").GetString());
         Assert.Equal("local", answer.GetProperty("source").GetString());
@@ -139,13 +144,13 @@ public sealed class OutsideConsentOverHttpTests(Api api)
         Assert.Contains("где я заработал больше всего?", toldForAnswer);
 
         // The report, the same way.
-        outside.Wording = "Июль прошёл спокойно.\n\nПочти всё принесло МЕСТО_1.";
+        outside.Wording = "Месяц прошёл спокойно.\n\nПочти всё принесло МЕСТО_1.";
 
-        var report = await Read(await client.GetAsync("/shifter/v1/assistant/report?from=2026-07-01&to=2026-07-31"));
+        var report = await Read(await client.GetAsync($"/shifter/v1/assistant/report?from={MonthFrom}&to={MonthTo}"));
 
         Assert.Equal("model", report.GetProperty("source").GetString());
         Assert.Equal(
-            ["Июль прошёл спокойно.", $"Почти всё принесло {Place}."],
+            ["Месяц прошёл спокойно.", $"Почти всё принесло {Place}."],
             report.GetProperty("paragraphs").EnumerateArray().Select(one => one.GetString()));
 
         Assert.Equal(3, outside.ToTheModel.Length);
@@ -468,9 +473,9 @@ public sealed class OutsideConsentOverHttpTests(Api api)
         => await Read(await client.PostAsJsonAsync("/shifter/v1/assistant/ask", new
         {
             text,
-            from = "2026-07-01",
-            to = "2026-07-31",
-            today = "2026-07-31",
+            from = MonthFrom,
+            to = MonthTo,
+            today = Day,
         }));
 
     /// <summary>

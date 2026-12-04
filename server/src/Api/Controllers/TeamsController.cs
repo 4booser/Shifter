@@ -2,6 +2,8 @@ using System.Security.Claims;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Shifter.Api.Extensions;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Teams.DTOs;
 
@@ -29,6 +31,7 @@ public class TeamsController : Controller
 
     [HttpPost]
     [Route("join")]
+    [EnableRateLimiting(HardeningExtensions.JoinPolicy)]
     public async Task<ActionResult<TeamDto>> Join(
         [FromBody] JoinTeamBody request,
         CancellationToken ct)

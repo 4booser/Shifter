@@ -13,9 +13,6 @@ namespace Shifter.Api.Controllers;
 /// <summary>The rota photographed on the wall becomes rows on the calendar.</summary>
 [Authorize]
 [Route("shifter/v1/import")]
-// A model call costs money, and this one is the most expensive in the app —
-// the same reason the assistant and the daily brief carry a ceiling.
-[EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
 public class ImportController : ControllerBase
 {
     private const int MaxBytes = 8 * 1024 * 1024;
@@ -101,17 +98,24 @@ public class ImportController : ControllerBase
     }
 
     /// <summary>A photographed receipt, read into the beginnings of an expense.</summary>
+    // A model call costs money, and a photograph is the most expensive one in
+    // the app — the same reason the assistant and the daily brief carry a
+    // ceiling. The spreadsheet above is read by our own code and carries none.
     [HttpPost("receipt")]
+    [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
     [RequestSizeLimit(MaxBytes + 1024)]
     public async Task<ActionResult> Receipt(
         [FromForm] IFormFile photo, [FromQuery] DateOnly? today, CancellationToken ct)
     {
         if (!_service.Enabled) return NotFound();
 
-        await RequirePhotoConsentAsync(ct);
-
-        if (photo.Length is 0 or > MaxBytes)
+        // No photograph at all is what one too large for the route arrives
+        // as: the form it came in was never read. Said before the consent is
+        // asked for, so nobody agrees only to be told the photo cannot go.
+        if (photo is null || photo.Length is 0 or > MaxBytes)
             throw new ValidationException("The photo must be under 8 MB.");
+
+        await RequirePhotoConsentAsync(ct);
 
         if (!MediaTypes.ContainsKey(Path.GetExtension(photo.FileName)))
             throw new ValidationException("JPEG, PNG, WebP or GIF — HEIC needs converting first.");
@@ -150,6 +154,7 @@ public class ImportController : ControllerBase
     }
 
     [HttpPost("schedule")]
+    [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
     [RequestSizeLimit(MaxBytes + 1024)]
     public async Task<ActionResult> Schedule(
         [FromForm] IFormFile photo,
@@ -160,10 +165,13 @@ public class ImportController : ControllerBase
     {
         if (!_service.Enabled) return NotFound();
 
-        await RequirePhotoConsentAsync(ct);
-
-        if (photo.Length is 0 or > MaxBytes)
+        // No photograph at all is what one too large for the route arrives
+        // as: the form it came in was never read. Said before the consent is
+        // asked for, so nobody agrees only to be told the photo cannot go.
+        if (photo is null || photo.Length is 0 or > MaxBytes)
             throw new ValidationException("The photo must be under 8 MB.");
+
+        await RequirePhotoConsentAsync(ct);
 
         var extension = Path.GetExtension(photo.FileName);
 

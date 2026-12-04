@@ -134,6 +134,7 @@ public record SeekerDto(
     string? availability,
     decimal? pay_amount,
     string? pay_period,
+    /// <summary>Null on anybody's card but the reader's own: the board is a list of people, and how to reach one of them is asked for by card.</summary>
     string? phone,
     string? telegram,
     bool is_active,
@@ -141,6 +142,9 @@ public record SeekerDto(
     double? worker_rating,
     int worker_count,
     string updated_at);
+
+/// <summary>How to reach the person on a card, for the one account that asked.</summary>
+public record SeekerContactDto(string? phone, string? telegram);
 
 public record ReviewSaveDto(int target_user_id, int rating, string[]? chips, string? text);
 

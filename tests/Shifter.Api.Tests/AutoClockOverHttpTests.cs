@@ -1184,6 +1184,23 @@ public sealed class AutoClockOverHttpTests(Api api)
     }
 
     [Fact]
+    public async Task A_start_ahead_of_the_clock_writes_nothing()
+    {
+        var (client, login) = await api.SignInAsync("tgahead");
+        var id = await TemplateAsync(client, "13:00", "23:00");
+        var sunday = Monday.AddDays(6);
+        var user = await UserIdAsync(login);
+        var chat = 7_170_000_000L + user;
+
+        await SaveAsync(client, sunday, Entry(id));
+        await LinkAsync(user, chat, Kyiv(sunday, 13, 0));
+
+        Assert.StartsWith("Я не видел «начал»", await BotAtAsync(Kyiv(sunday, 12, 0), chat, "закончил"));
+        Assert.False((await ShiftOnAsync(client, sunday)).GetProperty("worked").GetBoolean());
+        Assert.Null((await ChatLinkAsync(chat)).ClockInAtUtc);
+    }
+
+    [Fact]
     public async Task A_finish_inside_the_limit_is_written_to_the_minute()
     {
         var (client, login) = await api.SignInAsync("tgeight");
@@ -1429,8 +1446,7 @@ public sealed class AutoClockOverHttpTests(Api api)
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         });
 
-        var reply = await api.Services.GetRequiredService<TelegramBotService>()
-            .HandleAsync(chat, "закончил", TestContext.Current.CancellationToken);
+        var reply = await BotAtAsync(Kyiv(Monday, 19, 0), chat, "закончил");
 
         Assert.StartsWith("Записал", reply);
 

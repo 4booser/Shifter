@@ -193,6 +193,8 @@ function Account() {
                       setCurrentPassword('');
                       setNewPassword('');
                       setRepeatPassword('');
+                      // A new password unbinds the bot's chat as well; the card says so without a reload.
+                      window.dispatchEvent(new Event(TELEGRAM_CHANGED));
                     },
                   )
                 }
@@ -667,6 +669,9 @@ function TwoFactorSection({ hasPassword, on }: { hasPassword: boolean; on: boole
   );
 }
 
+/** Said by whatever on this page makes the server unbind the chat, so the Telegram card reads its status again. */
+const TELEGRAM_CHANGED = 'shifter:telegram-changed';
+
 interface TelegramStatus {
   linked: boolean;
   bot: string;
@@ -682,9 +687,15 @@ function TelegramSection() {
   const [code, setCode] = useState<{ code: string; start: string } | null>(null);
 
   useEffect(() => {
-    void api<TelegramStatus>('/shifter/v1/telegram')
-      .then(setState)
-      .catch(() => setState('off'));
+    const read = () =>
+      void api<TelegramStatus>('/shifter/v1/telegram')
+        .then(setState)
+        .catch(() => setState('off'));
+
+    read();
+    window.addEventListener(TELEGRAM_CHANGED, read);
+
+    return () => window.removeEventListener(TELEGRAM_CHANGED, read);
   }, []);
 
   // While a code is on screen, the page watches for the chat to bind, so it
@@ -729,7 +740,7 @@ function TelegramSection() {
     <section className="card reveal p-4">
       <h2 className="mb-1 text-[0.98rem] font-bold">Telegram</h2>
       <p className="field-hint mb-3">
-        {t('«сегодня», «завтра», «неделя», «месяц», «зарплата», «начал», «закончил» — the calendar answers in the chat.')}
+        {t('«сегодня», «завтра», «неделя», «месяц», «зарплата», «начал», «закончил», «/tz <зона>» — the calendar answers in the chat.')}
       </p>
 
       {state.linked ? (

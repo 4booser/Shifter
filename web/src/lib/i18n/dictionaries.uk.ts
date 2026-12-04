@@ -622,7 +622,7 @@ const UK: Dictionary = {
   'Payday mornings and a Sunday digest': 'Ранок зарплати та недільний дайджест',
   'A calendar-subscription feed for Google and Apple Calendar': 'Підписка-календар для Google і Apple Calendar',
   'The monthly report: waterfall, ledger, print and XLSX': 'Місячний звіт: водоспад, гросбух, друк і XLSX',
-  '«сегодня», «завтра», «неделя», «месяц», «зарплата», «начал», «закончил» — the calendar answers in the chat.': '«сьогодні», «завтра», «тиждень», «місяць», «зарплата», «почав», «закінчив» — календар відповідає просто в чаті.',
+  '«сегодня», «завтра», «неделя», «месяц», «зарплата», «начал», «закончил», «/tz <зона>» — the calendar answers in the chat.': '«сьогодні», «завтра», «тиждень», «місяць», «зарплата», «почав», «закінчив», «/tz <зона>» — календар відповідає просто в чаті.',
   'Linked': 'Прив’язано',
   'Unlink': 'Відв’язати',
   'Link the chat': 'Прив’язати чат',

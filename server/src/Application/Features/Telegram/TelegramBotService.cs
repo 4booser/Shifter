@@ -285,7 +285,7 @@ public sealed class TelegramBotService : BackgroundService
                     TelegramLinkMisses.OverallWindow);
 
             return new TelegramAnswer(counted.ChatClosed
-                ? $"{WrongCode} Слишком много неверных кодов: следующие {TelegramLinkMisses.ChatWindow.TotalMinutes:0} минут коды из этого чата я не принимаю."
+                ? $"{WrongCode} Слишком много неверных кодов: до {TelegramLinkMisses.ChatWindow.TotalMinutes:0} минут коды из этого чата я не принимаю."
                 : WrongCode);
         }
 
@@ -297,7 +297,7 @@ public sealed class TelegramBotService : BackgroundService
         var zones = await UserZones.OfAsync(db, [userId], ct);
         var zone = ZoneId(_clock.ZoneOr(zones.GetValueOrDefault(userId)));
 
-        long[] left;
+        long[]? left;
 
         try
         {
@@ -349,6 +349,17 @@ public sealed class TelegramBotService : BackgroundService
                 }
 
                 await db.SaveChangesAsync(ct);
+
+                // Asked again just before the binding counts: signing out
+                // everywhere while this ran drops the code, and then nothing
+                // is bound.
+                if (_codes.Find(presented) != userId)
+                {
+                    await transaction.RollbackAsync(ct);
+
+                    return null;
+                }
+
                 await transaction.CommitAsync(ct);
 
                 return elsewhere;
@@ -364,6 +375,8 @@ public sealed class TelegramBotService : BackgroundService
 
             return new TelegramAnswer("Не получилось привязать чат — пришлите код ещё раз.");
         }
+
+        if (left is null) return new TelegramAnswer(WrongCode);
 
         // Spent only now that the chat is bound.
         _codes.Forget(userId);
@@ -625,6 +638,11 @@ public sealed class TelegramBotService : BackgroundService
             return await DropAsync(
                 $"Смена с {startLocal:dd.MM HH:mm} идёт больше {ShiftCloser.ForgottenAfter.TotalHours:0} часов — я её не записал. Закройте её в приложении.");
 
+        // A start ahead of the clock cannot have been said; there is nothing
+        // honest to write from it.
+        if (startedUtc > now)
+            return await DropAsync("Я не видел «начал» — нечего закрывать.");
+
         Shift? template;
 
         if (link.ShiftId is int chosen)
@@ -647,8 +665,10 @@ public sealed class TelegramBotService : BackgroundService
         }
 
         if (template is null)
-            return await DropAsync(
-                $"Начали в {startLocal:HH:mm}, закончили в {endLocal:HH:mm} — запишите смену в приложении: шаблона, по которому я её засёк, больше нет.");
+            return await DropAsync(link.ShiftId is null
+                ? $"Начали в {startLocal:HH:mm}, закончили в {endLocal:HH:mm} — запишите смену в приложении: я не знаю, по какому из шаблонов её считать."
+                : $"Начали в {startLocal:HH:mm}, закончили в {endLocal:HH:mm} — запишите смену в приложении: шаблона, по которому я её засёк, больше нет."
+            );
 
         var commands = services.GetRequiredService<IShifterCommand>();
         var date = ClockInDate(startedUtc, zone);

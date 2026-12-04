@@ -280,6 +280,7 @@ public class DeleteAccountHandler : IRequestHandler<DeleteAccountDto, Unit>
     private readonly ITokenCommand _tokens;
     private readonly Auth.Services.LoginThrottle _throttle;
     private readonly Shifter.Infrastructure.SessionGate _gate;
+    private readonly Telegram.TelegramLinkCodes _codes;
     private readonly ILogger<DeleteAccountHandler> _logger;
 
     public DeleteAccountHandler(
@@ -288,8 +289,10 @@ public class DeleteAccountHandler : IRequestHandler<DeleteAccountDto, Unit>
         ITokenCommand tokens,
         Auth.Services.LoginThrottle throttle,
         Shifter.Infrastructure.SessionGate gate,
+        Telegram.TelegramLinkCodes codes,
         ILogger<DeleteAccountHandler> logger)
     {
+        _codes = codes;
         _users = users;
         _command = command;
         _tokens = tokens;
@@ -332,6 +335,10 @@ public class DeleteAccountHandler : IRequestHandler<DeleteAccountDto, Unit>
         // Told once more now the row is gone: a request that asked about
         // this account between the two steps could have been told it exists.
         _gate.ForgetUser(user.Id);
+
+        // The chat went with the account row; a code not yet sent goes now,
+        // or it would bind a chat to an account that is no longer there.
+        _codes.Forget(user.Id);
 
         _logger.LogInformation("User {UserId} deleted their account.", user.Id);
 

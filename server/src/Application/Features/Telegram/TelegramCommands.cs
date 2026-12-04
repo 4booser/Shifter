@@ -46,7 +46,11 @@ public static class TelegramUpdates
 
         var name = Field("username") is { Length: > 0 } username
             ? "@" + username
-            : string.Join(' ', new[] { Field("first_name"), Field("last_name") }.Where(part => !string.IsNullOrEmpty(part)));
+            // A name can say anything, «@somebody» included; without the
+            // mark it cannot pass for a username on the account page.
+            : string.Join(' ', new[] { Field("first_name"), Field("last_name") }
+                .Select(part => part?.TrimStart('@').Trim())
+                .Where(part => !string.IsNullOrEmpty(part)));
 
         if (name.Length == 0) return null;
 

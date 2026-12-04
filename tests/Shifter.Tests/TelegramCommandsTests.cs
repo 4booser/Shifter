@@ -134,7 +134,7 @@ public class TelegramCommandsTests
 
         Assert.NotEqual("", hint);
 
-        foreach (var word in TelegramCommands.Line.Split(" · ").Where(word => !word.StartsWith('/')))
+        foreach (var word in TelegramCommands.Line.Split(" · "))
             Assert.Contains($"«{word}»", hint);
     }
 
@@ -195,6 +195,11 @@ public class TelegramCommandsTests
             TelegramUpdates.Read(Update("""{"id": 5, "type": "private", "first_name": "Оля", "last_name": "К"}"""))!.Name);
 
         Assert.Null(TelegramUpdates.Read(Update("""{"id": 5, "type": "private"}"""))!.Name);
+
+        // A name dressed up as a username is shown as the name it is.
+        Assert.Equal(
+            "olya_bar",
+            TelegramUpdates.Read(Update("""{"id": 5, "type": "private", "first_name": "@olya_bar"}"""))!.Name);
     }
 
     [Fact]

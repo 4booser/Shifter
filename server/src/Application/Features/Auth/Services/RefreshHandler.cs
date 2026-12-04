@@ -17,6 +17,7 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
     private readonly ITokenCommand _tokenCommand;
     private readonly IUserQuery _userQuery;
     private readonly IHasher _hasher;
+    private readonly Telegram.TelegramAccess _telegram;
     private readonly ILogger<RefreshHandler> _logger;
 
     public RefreshHandler(
@@ -25,8 +26,10 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
         ITokenCommand tokenCommand,
         IUserQuery userQuery,
         IHasher hasher,
+        Telegram.TelegramAccess telegram,
         ILogger<RefreshHandler> logger)
     {
+        _telegram = telegram;
         _issuer = issuer;
         _tokenQuery = tokenQuery;
         _tokenCommand = tokenCommand;
@@ -84,6 +87,10 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
             else if (rotated)
             {
                 int killed = await _tokenCommand.RevokeAllAsync(stored.UserId, ct);
+
+                // A token that leaked could have bound a chat as well, and
+                // the chat would outlive every session ended here.
+                await _telegram.EndAsync(stored.UserId, ct);
 
                 _logger.LogWarning(
                     "Refresh token replayed for user {UserId}; revoked {Count} sessions.",

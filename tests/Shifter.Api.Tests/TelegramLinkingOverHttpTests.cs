@@ -351,7 +351,7 @@ public sealed class TelegramLinkingOverHttpTests(Api api)
 
     // ==== What takes it back ====
 
-    public static TheoryData<string> Endings => ["password", "everywhere", "reset"];
+    public static TheoryData<string> Endings => ["password", "everywhere", "reset", "replay"];
 
     [Theory]
     [MemberData(nameof(Endings))]
@@ -379,6 +379,25 @@ public sealed class TelegramLinkingOverHttpTests(Api api)
                 Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/shifter/v1/auth/logout/all", new { }, Ct)).StatusCode);
                 break;
 
+            case "replay":
+            {
+                // A refresh token presented again after it was renewed: it
+                // leaked, and every session of the account ends.
+                var pair = await Sessions.EnterAsync(host, login);
+
+                Assert.Equal(HttpStatusCode.OK, (await host.RefreshAsync(pair.Refresh)).StatusCode);
+
+                using (var scope = host.Services.CreateScope())
+                {
+                    await scope.ServiceProvider.GetRequiredService<TokensDbContext>().Tokens
+                        .Where(row => row.UserId == user && row.RevokedAt != null)
+                        .ExecuteUpdateAsync(set => set.SetProperty(row => row.RevokedAt, row => row.RevokedAt!.Value.AddMinutes(-1)), Ct);
+                }
+
+                Assert.Equal(HttpStatusCode.Unauthorized, (await host.RefreshAsync(pair.Refresh)).StatusCode);
+                break;
+            }
+
             case "reset":
             {
                 var email = $"{login}@example.test";
@@ -398,6 +417,24 @@ public sealed class TelegramLinkingOverHttpTests(Api api)
         Assert.StartsWith("Этот чат не привязан", await Bot(host).HandleAsync(chat, "сегодня", Ct));
         Assert.StartsWith("Код не подошёл или истёк", await Bot(host).HandleAsync(Chat(user, 1), waiting.Code, Ct));
         Assert.StartsWith("Код не подошёл или истёк", await Bot(host).HandleAsync(Chat(user, 1), $"/start {waiting.Start}", Ct));
+    }
+
+    [Fact]
+    public async Task A_code_not_yet_sent_goes_with_a_deleted_account()
+    {
+        await using var host = Host(new Hands(Noon));
+        var (client, login) = await api.SignInAsync("tggone", host);
+        var user = await UserIdAsync(host, login);
+        var waiting = await LinkCodeAsync(client);
+
+        var deleted = await client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/shifter/v1/account")
+        {
+            Content = JsonContent.Create(new { password = "Integration1@x", confirm_login = login }),
+        }, Ct);
+
+        Assert.True(deleted.IsSuccessStatusCode, $"{(int)deleted.StatusCode}");
+        Assert.StartsWith("Код не подошёл", await Bot(host).HandleAsync(Chat(user), waiting.Code, Ct));
+        Assert.Empty(await LinksAsync(host, user));
     }
 
     // ==== The chat's clock ====

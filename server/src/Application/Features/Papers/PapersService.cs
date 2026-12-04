@@ -8,6 +8,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Time;
 using Shifter.Application.Features.business.Services;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
@@ -18,10 +19,15 @@ namespace Shifter.Application.Features.Papers;
 public sealed class PapersService
 {
     private readonly ShifterDbContext _db;
+    private readonly AppClock _clock;
 
     static PapersService() => QuestPDF.Settings.License = LicenseType.Community;
 
-    public PapersService(ShifterDbContext db) => _db = db;
+    public PapersService(ShifterDbContext db, AppClock? clock = null)
+    {
+        _db = db;
+        _clock = clock ?? new AppClock();
+    }
 
     private sealed record MonthRow(
         string Month, int Days, double Hours, decimal Earned, decimal Tips);
@@ -66,7 +72,7 @@ public sealed class PapersService
                         (day.Tips ?? 0m)
                         + (day.Shifts ?? []).Where(entry => entry.Worked).Sum(entry => entry.Pay))
                     + DayHandler.PeriodSalary(
-                        [.. group], workedOnly: true, days);
+                        [.. group], workedOnly: true, days, _clock.Today);
 
                 return new MonthRow(
                     group.Key,

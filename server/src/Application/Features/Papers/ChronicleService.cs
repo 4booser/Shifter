@@ -47,7 +47,11 @@ public sealed class ChronicleService
             .OrderBy(day => day.Date)
             .ToArrayAsync(ct);
 
-        var periodWage = DayHandler.PeriodSalaryByPlace(days, workedOnly: true);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        // The running month shared over its worked and still-planned shifts,
+        // as the calendar shares it.
+        var periodWage = DayHandler.PeriodSalaryByPlace(days, workedOnly: true, today: today);
 
         var worked = days
             .SelectMany(day => (day.Shifts ?? [])
@@ -66,8 +70,6 @@ public sealed class ChronicleService
                 }))
             .OrderBy(entry => entry.Date)
             .ToArray();
-
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         return places
             .Select(place =>

@@ -86,7 +86,7 @@ public class ReconciliationHandler : IReconciliationHandler
 
             foreach (var (periodFrom, periodTo) in PeriodsIn(place, from, to))
             {
-                LocationTotalDto? total = TotalFor(place, days, byId, periodFrom, periodTo);
+                LocationTotalDto? total = TotalFor(place, days, byId, periodFrom, periodTo, today);
 
                 if (total is null) continue;
 
@@ -105,7 +105,7 @@ public class ReconciliationHandler : IReconciliationHandler
 
             foreach (var (periodFrom, periodTo) in SalesPeriodsIn(place, from, to))
             {
-                LocationTotalDto? total = TotalFor(place, days, byId, periodFrom, periodTo);
+                LocationTotalDto? total = TotalFor(place, days, byId, periodFrom, periodTo, today);
 
                 if (total is null) continue;
 
@@ -156,7 +156,8 @@ public class ReconciliationHandler : IReconciliationHandler
         Day[] days,
         Dictionary<int, Location> byId,
         DateOnly from,
-        DateOnly to)
+        DateOnly to,
+        DateOnly today)
     {
         Day[] inPeriod = days
             .Where(day => day.Date >= from && day.Date <= to)
@@ -176,7 +177,7 @@ public class ReconciliationHandler : IReconciliationHandler
             .ToArray();
 
         LocationTotalDto? total = DayHandler
-            .ByLocation(inPeriod, byId, around)
+            .ByLocation(inPeriod, byId, around, today)
             .FirstOrDefault(entry => entry.location_id == place.Id);
 
         return total is null || total.hours == 0 ? null : total;
@@ -442,7 +443,7 @@ public class ReconciliationHandler : IReconciliationHandler
             .ToArray();
 
         LocationTotalDto total = DayHandler
-            .ByLocation(days, byId, around)
+            .ByLocation(days, byId, around, _clock.Today)
             .FirstOrDefault(entry => entry.location_id == place.Id)
             ?? new LocationTotalDto(
                 place.Id, place.Name, place.Colour, 0, 0m, 0,

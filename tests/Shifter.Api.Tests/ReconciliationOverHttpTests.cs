@@ -2,6 +2,11 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+
+using Shifter.Application.Common.Time;
+
 using Xunit;
 
 namespace Shifter.Api.Tests;
@@ -354,6 +359,52 @@ public sealed class ReconciliationOverHttpTests(Api api)
         Assert.Equal("paid", whole.GetProperty("status").GetString());
         Assert.Equal(whole.GetRawText(), opening.GetRawText());
         Assert.Equal(40_000m, await CalendarNetAsync(client, "2025-11-02", "2025-12-01", early));
+    }
+
+    private sealed class Stopped(DateTime now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(now);
+    }
+
+    private static async Task PlanAsync(HttpClient client, int shift, DateOnly date)
+        => await Read(await client.PutAsJsonAsync($"/shifter/v1/days/{Iso(date)}", new
+        {
+            shifts = new[] { new { shift_id = shift, worked = false, needs_cover = false } },
+            sales = Array.Empty<object>(),
+            deductions = 0m,
+        }));
+
+    [Fact]
+    public async Task A_period_reaching_into_the_running_month_takes_only_its_share_of_that_month()
+    {
+        // The 10th of December, the day the place pays: November is finished,
+        // December has seven shifts worked and sixteen still planned.
+        using var host = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton(new AppClock(time: new Stopped(new DateTime(2025, 12, 10, 10, 0, 0, DateTimeKind.Utc))))));
+
+        var (client, _) = await api.SignInAsync("running", host);
+
+        var place = await PlaceAsync(client, "Десятое", payDay: 10);
+        var salary = await ShiftAsync(client, place, "month", 30_000m);
+
+        foreach (var date in Weekdays(new DateOnly(2025, 11, 1), new DateOnly(2025, 12, 9)))
+            await WorkAsync(client, salary, date);
+
+        foreach (var date in Weekdays(new DateOnly(2025, 12, 10), new DateOnly(2025, 12, 31)))
+            await PlanAsync(client, salary, date);
+
+        var wide = await RowAsync(client, "2025-11-01", "2025-12-31", place, "2025-11-10");
+        var narrow = await RowAsync(client, "2025-12-09", "2025-12-09", place, "2025-11-10");
+
+        // Fifteen of November's twenty days, and seven of December's
+        // twenty-three by the plan: 22 500 + 9 130,43. Shared over the seven
+        // worked alone, December's whole wage landed in this row: 52 500.
+        Assert.Equal(31_630.43m, wide.GetProperty("expected").GetDecimal());
+        Assert.Equal(wide.GetRawText(), narrow.GetRawText());
+        Assert.Equal(31_630.43m, await CalendarNetAsync(client, "2025-11-10", "2025-12-09", place));
+
+        // November, finished, is still its whole wage.
+        Assert.Equal(30_000m, await CalendarNetAsync(client, "2025-11-01", "2025-11-30", place));
     }
 
     // ==== The same reckoning behind the board's three months ====

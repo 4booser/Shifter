@@ -130,7 +130,16 @@ public class DecideJoinRequestHandler : IRequestHandler<DecideJoinRequestDto, Jo
         // ever both a member and still at the door.
         _db.TeamJoinRequests.Remove(asked);
 
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // Two people answering the same request at once: the other answer
+            // is the one that stands.
+            throw new ConflictException("Somebody has already answered this request.");
+        }
 
         if (letIn)
         {
@@ -161,6 +170,8 @@ public class ListWaitingHandler : IRequestHandler<ListWaitingDto, WaitingDto[]>
         => await _db.TeamJoinRequests
             .AsNoTracking()
             .Where(row => row.UserId == request.UserId)
+            // A request left from before they got in is not a wait.
+            .Where(row => !row.Team!.Members!.Any(member => member.UserId == request.UserId))
             .OrderBy(row => row.RequestedAt)
             .Select(row => new WaitingDto(row.TeamId, row.Team!.Name, row.RequestedAt))
             .ToArrayAsync(ct);

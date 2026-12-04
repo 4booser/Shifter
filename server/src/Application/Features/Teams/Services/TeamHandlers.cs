@@ -109,7 +109,9 @@ public static class TeamRules
             owner ? team.InviteCode : null,
             owner ? CodeExpiresAt(team) : null,
             owner ? team.JoinApproval : null,
-            LetsIn(team, userId) ? waiting ?? 0 : null);
+            // Null where the count was not looked up, rather than a nought
+            // that reads as nobody waiting.
+            LetsIn(team, userId) ? waiting : null);
     }
 }
 
@@ -238,12 +240,15 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
 
         if (code.Length == 0) throw new ValidationException("Invite code is empty.");
 
+        Team team = await _teams.GetByCodeAsync(code, ct)
+            ?? throw new NotFoundException("No team with that code.");
+
         // A code past its week is answered exactly as one that never existed:
-        // the door is the same closed door whichever it is.
-        Team team = await _teams.GetByCodeAsync(code, ct) is { } found
-                    && _clock.UtcNow < TeamRules.CodeExpiresAt(found)
-            ? found
-            : throw new NotFoundException("No team with that code.");
+        // the door is the same closed door whichever it is. It is not counted
+        // as a wrong guess, though: a crew trying last week's code from the
+        // chat on one network must not lock out the colleague who arrives
+        // with this week's.
+        if (_clock.UtcNow >= TeamRules.CodeExpiresAt(team)) throw new InviteCodeExpiredException();
 
         if (team.Members?.Any(member => member.UserId == request.UserId) == true)
             return TeamRules.ToDto(team, request.UserId);
@@ -259,6 +264,13 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
             : TeamRules.RequireName(request.display_name, "Display name");
 
         if (team.JoinApproval) return await AskAsync(team, request.UserId, name, ct);
+
+        // Somebody who was waiting while the team let people in by hand, and
+        // came back once it no longer did, is in now: they are not also still
+        // at the door, for themselves or for whoever answers it.
+        await _db.TeamJoinRequests
+            .Where(row => row.TeamId == team.Id && row.UserId == request.UserId)
+            .ExecuteDeleteAsync(ct);
 
         await _teams.AddMemberAsync(
             new TeamMember
@@ -278,7 +290,9 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
     /// <summary>Waiting at the door of a team that lets people in by hand. Asking again while already waiting changes nothing.</summary>
     private async Task<TeamDto> AskAsync(Team team, int userId, string name, CancellationToken ct)
     {
-        TeamDto waiting = new(team.Id, team.Name, false, team.Members?.Count ?? 0, null, pending: true);
+        // Nothing of the team but its name until somebody lets them in, its
+        // size included.
+        TeamDto waiting = new(team.Id, team.Name, false, 0, null, pending: true);
 
         if (await _db.TeamJoinRequests.AnyAsync(row => row.TeamId == team.Id && row.UserId == userId, ct))
             return waiting;

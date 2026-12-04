@@ -59,7 +59,11 @@ function TeamAdmin() {
         setTeams(list);
 
         const asked = list.filter((team) => (team.join_requests ?? 0) > 0);
-        const lists = await Promise.all(asked.map((team) => teamApi.requests(team.id)));
+        // One that fails — a manager made an ordinary member a moment ago —
+        // is one empty list, not a page without its teams.
+        const lists = await Promise.all(
+          asked.map((team) => teamApi.requests(team.id).catch((): JoinRequest[] => [])),
+        );
 
         setRequests(Object.fromEntries(asked.map((team, at) => [team.id, lists[at]])));
 

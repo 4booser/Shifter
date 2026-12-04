@@ -393,7 +393,9 @@ export default function ScheduleScreen() {
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
-              void load().finally(() => setRefreshing(false));
+              // The teams as well as the rota: being let in, or somebody new
+              // at the door, happens while the tab is open.
+              void Promise.all([loadTeams(), load()]).finally(() => setRefreshing(false));
             }}
           />
         }

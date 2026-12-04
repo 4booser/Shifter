@@ -944,7 +944,7 @@ CSS. На ней название, месяц, имена, должности, �
 | Метод | Путь | Что делает |
 |---|---|---|
 | GET | `/{id}/rota?from=&to=` | смены участников за диапазон, не больше 120 дней; в `gig_outings` — кто и когда занят на стороне |
-| PATCH | `/{id}/me` | как тебя видит команда: имя, цвет, `share_earnings`, `private_by_default` |
+| PATCH | `/{id}/me` | как тебя видит команда: имя, цвет, `share_earnings`, `private_by_default`, `share_gigs` |
 | PUT | `/shifts/{dayShiftId}/visibility` | одна своя смена: `visible` `true` показывает, `false` скрывает, `null` возвращает к умолчанию |
 | GET | `/{id}/planner/who?date=` | кого можно позвать в этот день: `free`, `busy`, `away`, `out`; только владельцу и менеджерам |
 | GET | `/{id}/planner/pool?date=` | общак за вечер и как он делится |
@@ -958,11 +958,30 @@ CSS. На ней название, месяц, имена, должности, �
 
 Выход на подработку (`gig_outings` в графике, `out` в `who`) — это дата и часы,
 без заведения, денег и без того, разовая это смена или постоянное место. Он
-появляется, когда человек сам подтвердил отклик (stage `open`). Приглашение по
-тихому отклику (`invited`) команде не показывается: человек ещё ни на что не
-согласился. Участника с `private_by_default` нет ни в `gig_outings`, ни в `out`,
-кто бы ни спрашивал; в `who` он остаётся среди `free`, как если бы о нём ничего
-не было известно.
+появляется, когда человек сам подтвердил отклик (stage `open`) и включил
+«Показывать мои подработки команде» (`share_gigs`, по умолчанию выключено).
+Это отдельный переключатель: «Скрывать мои смены» на подработки не влияет.
+Приглашение по тихому отклику (`invited`) команде не показывается никогда:
+человек ещё ни на что не согласился. Без `share_gigs` участника нет ни в
+`gig_outings`, ни в `out`, кто бы ни спрашивал; в `who` он остаётся среди
+`free`, как если бы о нём ничего не было известно. Свои выходы человек видит в
+графике всегда; те, что команде не показаны, приходят ему с `only_you: true`.
+
+### Вход в команду — `/shifter/v1/teams`
+
+| Метод | Путь | Что делает |
+|---|---|---|
+| POST | `/join` | вступить по коду: 200 и команда, или 202 с `pending: true`, если команда впускает по одобрению |
+| POST | `/{id}/code` | новый код; только владельцу. Код действует 7 дней с выпуска (`invite_code_expires_at`), просроченный отвечает так же, как несуществующий |
+| PUT | `/{id}/approval` | `required`: впускать только после одобрения; только владельцу, по умолчанию выключено |
+| GET | `/{id}/requests` | кто ждёт, чтобы его впустили; владельцу и менеджерам |
+| POST | `/{id}/requests/{requestId}/approve` | впустить под именем, которое человек назвал |
+| DELETE | `/{id}/requests/{requestId}` | отказать |
+| GET | `/waiting` | команды, куда ты попросился и ждёшь ответа |
+| DELETE | `/{id}/me` | выйти из команды или отозвать свою заявку |
+
+Пока заявка ждёт, человек не участник: график, доска, доступность, общак,
+передача смены и обмены ему закрыты так же, как постороннему.
 
 ### Обмен и подмена смен — `/shifter/v1/teams/{id}`
 
@@ -1037,7 +1056,7 @@ CSS. На ней название, месяц, имена, должности, �
 | `auth` | 10 в минуту | адрес на маршрутах без входа, аккаунт на остальных | `POST /auth/user/login`, `/user/login/2fa`, `/user/register`, `/google`, `/password/forgot`, `/password/reset`, `/2fa/setup`, `/2fa/enable`, `/2fa/disable`; `PUT /account/password`; `POST` и `DELETE /account/google`; `DELETE /account`; `GET /account/export` | `RateLimits:AuthPerMinute` |
 | `contact` | 20 в час на аккаунт и 60 в час на адрес для всех его аккаунтов вместе | аккаунт и адрес | `GET /gigs/seekers/{id}/contact`, `POST /gigs/{id}/respond`, `/respond/open`, `/invite/{userId}`, `/reviews` | `RateLimits:ContactPerHour`, `RateLimits:ContactPerAddressPerHour` |
 | `assistant` | 40 в час | аккаунт | `POST /assistant/ask`, `GET /assistant/report`, `POST /import/receipt`, `POST /import/schedule` | `RateLimits:AssistantPerHour` |
-| `team-join` | 10 в час на аккаунт и 30 в час на адрес для всех его аккаунтов вместе | аккаунт и адрес | `POST /teams/join` | `RateLimits:JoinPerHour`, `RateLimits:JoinPerAddressPerHour` |
+| `team-join` | 10 в час на аккаунт и 30 в час на адрес для всех его аккаунтов вместе; отдельно 10 в час на аккаунт и 10 в час на адрес кодов, которые никого не впустили (просроченный код сюда не считается) | аккаунт и адрес | `POST /teams/join` | `RateLimits:JoinPerHour`, `RateLimits:JoinPerAddressPerHour`, `RateLimits:JoinFailuresPerHour`, `RateLimits:JoinFailuresPerAddressPerHour` |
 | `email` | 10 в час на аккаунт и 30 в час на адрес для всех его аккаунтов вместе | аккаунт и адрес | `PUT /account/avatar/email` | `RateLimits:EmailPerHour`, `RateLimits:EmailPerAddressPerHour` |
 | `feed` | 10 в минуту | ссылка календаря | `GET /feed/{token}.ics` | `RateLimits:FeedPerMinute` |
 | `seen` | 120 в час | адрес | `POST /status/seen` | `RateLimits:SeenPerHour` |

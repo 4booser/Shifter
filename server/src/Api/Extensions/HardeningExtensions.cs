@@ -304,7 +304,8 @@ public static class HardeningExtensions
             {
                 await next(context);
             }
-            catch (Shifter.Application.Common.Exceptions.NotFoundException)
+            catch (Shifter.Application.Common.Exceptions.NotFoundException missing)
+                when (missing is not Shifter.Application.Common.Exceptions.InviteCodeExpiredException)
             {
                 failures.Count(account, address);
 

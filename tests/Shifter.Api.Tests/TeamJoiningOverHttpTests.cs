@@ -366,4 +366,32 @@ public sealed class TeamJoiningOverHttpTests(Api api)
         Assert.Equal(HttpStatusCode.OK, (await JoinAsync(later, door.Code)).StatusCode);
         Assert.Single(await WaitingAsync(door.Owner, door.Team));
     }
+
+    [Fact]
+    public async Task Somebody_who_was_waiting_and_then_walked_in_is_no_longer_at_the_door()
+    {
+        var door = await DoorAsync("doorwalk");
+
+        await JoinAsync(door.Newcomer, door.Code, "Гнат");
+
+        await Read(await door.Owner.PutAsJsonAsync($"/shifter/v1/teams/{door.Team}/approval", new { required = false }));
+
+        Assert.Equal(HttpStatusCode.OK, (await JoinAsync(door.Newcomer, door.Code, "Гнат")).StatusCode);
+
+        // Nobody is told they are still waiting, and nobody can turn away a member.
+        Assert.Empty(await WaitingAsync(door.Owner, door.Team));
+        Assert.Empty((await Read(await door.Newcomer.GetAsync("/shifter/v1/teams/waiting"))).EnumerateArray());
+        Assert.Equal(0, (await MineAsync(door.Owner, door.Team)).GetProperty("join_requests").GetInt32());
+    }
+
+    [Fact]
+    public async Task Somebody_waiting_is_told_nothing_of_the_team_but_its_name()
+    {
+        var door = await DoorAsync("doorsize");
+
+        var answer = await Read(await JoinAsync(door.Newcomer, door.Code, "Гнат"));
+
+        Assert.Equal("Бар на углу", answer.GetProperty("name").GetString());
+        Assert.Equal(0, answer.GetProperty("member_count").GetInt32());
+    }
 }

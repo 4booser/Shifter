@@ -1078,6 +1078,54 @@ public sealed class RequestLimitsOverHttpTests(Api api)
             "/shifter/v1/teams/join", new { invite_code = "QQQQQQ", display_name = (string?)null })).StatusCode);
     }
 
+    private sealed class Hands(DateTime now) : TimeProvider
+    {
+        public DateTime Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => new(DateTime.SpecifyKind(Now, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task Last_weeks_code_tried_by_a_crew_on_one_network_does_not_lock_out_this_weeks()
+    {
+        var clock = new Hands(new DateTime(2033, 7, 1, 9, 0, 0, DateTimeKind.Utc));
+
+        await using var host = api.WithShippedLimits(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton(new Shifter.Application.Common.Time.AppClock(time: clock))));
+
+        string address = Api.SomeAddress();
+
+        var owner = await FromAsync(host, "ljoldo", Api.SomeAddress());
+
+        var team = JsonDocument.Parse(await (await owner.PostAsJsonAsync(
+            "/shifter/v1/teams", new { name = "Бар на углу" })).Content.ReadAsStringAsync()).RootElement;
+
+        string stale = team.GetProperty("invite_code").GetString()!;
+
+        clock.Now = clock.Now.AddDays(8);
+
+        // Twelve tries of the code pinned in the chat a week ago, from the bar's wifi.
+        for (var account = 1; account <= 2; account++)
+        {
+            var client = await FromAsync(host, $"ljold{account}", address);
+
+            for (var attempt = 1; attempt <= 6; attempt++)
+            {
+                Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(
+                    "/shifter/v1/teams/join", new { invite_code = stale, display_name = (string?)null })).StatusCode);
+            }
+        }
+
+        var renewed = JsonDocument.Parse(await (await owner.PostAsync(
+            $"/shifter/v1/teams/{team.GetProperty("id").GetInt32()}/code", null)).Content.ReadAsStringAsync()).RootElement;
+
+        var colleague = await FromAsync(host, "ljold3", address);
+
+        Assert.Equal(HttpStatusCode.OK, (await colleague.PostAsJsonAsync(
+            "/shifter/v1/teams/join",
+            new { invite_code = renewed.GetProperty("invite_code").GetString(), display_name = (string?)null })).StatusCode);
+    }
+
     /// <summary>An account signed in from an address of its own, then calling from the one given: on the shipped limits, registering and signing in from one address is itself limited.</summary>
     private async Task<HttpClient> FromAsync(WebApplicationFactory<Program> host, string who, string address)
     {

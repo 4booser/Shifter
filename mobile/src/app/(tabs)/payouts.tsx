@@ -481,7 +481,7 @@ function PeriodCard({
       <Press
         style={styles.periodRow}
         onPress={() =>
-          router.push(`/payslip?location=${row.location_id}&on=${row.period_from}`)
+          router.push(`/payslip?location=${row.location_id}&on=${row.period_from}&stream=${row.stream}`)
         }
       >
         <Text style={styles.cardPeriod}>

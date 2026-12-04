@@ -112,7 +112,10 @@ public static class DependencyInjection
         services.AddScoped<Shifter.Application.Features.Brief.BriefService>();
         services.AddScoped<Shifter.Application.Features.Assistant.GeminiAssistantClient>();
         services.AddScoped<Shifter.Application.Features.Assistant.AssistantService>();
-        services.AddScoped<Shifter.Application.Features.Money.NbuRateClient>();
+        // One for the whole application: it remembers that the bank is not
+        // answering, and a memory kept per request would wait on a hung bank
+        // every time.
+        services.AddSingleton<Shifter.Application.Features.Money.NbuRateClient>();
         // A singleton because the bank allows one call every five minutes and
         // the answer is the same for everybody: a scoped client would ask once
         // per request and be refused for its trouble.
@@ -130,6 +133,11 @@ public static class DependencyInjection
         services.AddScoped<Shifter.Application.Features.Weather.OpenMeteoClient>();
         services.AddScoped<Shifter.Application.Features.Weather.WeatherService>();
         services.AddScoped<Shifter.Application.Features.Money.RateService>();
+        // Payments are written down without waiting on the bank; their rate is
+        // filled in afterwards, nudged by the save and swept for regardless.
+        services.AddSingleton<Shifter.Application.Features.Money.PayoutRateQueue>();
+        services.AddScoped<Shifter.Application.Features.Money.PayoutRateFiller>();
+        services.AddHostedService<Shifter.Application.Features.Money.PayoutRateWorker>();
         services.AddScoped<Shifter.Application.Features.business.Services.DayAuditWriter>();
         services.AddScoped<Shifter.Application.Features.business.Services.GoalCelebrator>();
         services.AddSingleton<Shifter.Application.Features.business.Services.GoalCheckQueue>();

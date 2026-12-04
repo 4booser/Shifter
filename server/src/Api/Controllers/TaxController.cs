@@ -17,10 +17,11 @@ public class TaxController : ControllerBase
     public TaxController(TaxService tax) => _tax = tax;
 
     [HttpGet("{year:int}")]
-    public async Task<IActionResult> Read(int year, [FromQuery] DateOnly? today, CancellationToken ct)
+    public async Task<IActionResult> Read(
+        int year, [FromQuery] DateOnly? today, [FromQuery(Name = "base")] string? baseCurrency, CancellationToken ct)
     {
         var reading = await _tax.ReadAsync(
-            UserId(), year, today ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+            UserId(), year, today ?? DateOnly.FromDateTime(DateTime.UtcNow), ct, baseCurrency);
 
         // No profile is not an empty profile. A client shown zeroes would draw
         // a tax bill of nothing for somebody who has told us nothing.
@@ -49,6 +50,14 @@ public class TaxController : ControllerBase
             // earnings instead. Said out loud: a zero would read as a quiet
             // year rather than as an empty ledger.
             fell_back_to_earned = reading.Fell,
+            // The currency the income and everything worked out from it are
+            // in, every currency the money came in, and those that could not
+            // be converted and are left out of the income. With any of the
+            // last, the share of the ceiling is not given: it would be read
+            // off a figure known to be short.
+            currency = reading.Income.Currency,
+            currencies = reading.Income.Currencies,
+            unconverted = reading.Income.Unconverted,
         });
     }
 

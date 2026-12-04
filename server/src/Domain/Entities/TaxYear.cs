@@ -76,8 +76,12 @@ public static class TaxYear
 
         if (needed < 0m) return today;
 
-        var at = today.AddDays((int)Math.Ceiling((double)needed));
+        // Past the end of the year is no answer, and a small income against a
+        // large ceiling is thousands of years away: further than a date goes.
+        var left = new DateOnly(profile.Year, 12, 31).DayNumber - today.DayNumber;
 
-        return at.Year == profile.Year ? at : null;
+        if (needed > left) return null;
+
+        return today.AddDays((int)Math.Ceiling(needed));
     }
 }

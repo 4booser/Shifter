@@ -124,9 +124,9 @@ export const calendarApi = {
     }),
   deleteExpenseRule: (id: number) =>
     api<void>(`${API}/expenses/rules/${id}`, { method: 'DELETE' }),
-  /** One pay period at one place, in the shape a payslip is written in. */
-  payslipCheck: (location_id: number, on: string) =>
-    api<PayslipCheck>(`${API}/payouts/check?location_id=${location_id}&on=${on}`),
+  /** One pay period at one place, in the shape a payslip is written in: only what the row it was opened from is paid for. */
+  payslipCheck: (location_id: number, on: string, stream = 'all') =>
+    api<PayslipCheck>(`${API}/payouts/check?location_id=${location_id}&on=${on}&stream=${stream}`),
   /** Draws a line under one shortfall, or lifts it again with kind: null. */
   settlePeriod: (
     location_id: number,

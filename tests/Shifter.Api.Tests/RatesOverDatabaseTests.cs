@@ -28,13 +28,32 @@ public sealed class RatesOverDatabaseTests(Api api)
         public readonly Dictionary<DateOnly, Dictionary<string, decimal>> Published = [];
         public readonly ConcurrentQueue<DateOnly> Asked = new();
 
+        /// <summary>Takes every request and never answers it, as a bank behind a broken link does; the second bank too.</summary>
+        public volatile bool Hangs;
+
+        /// <summary>How many times the second bank was asked.</summary>
+        public int AskedMarket;
+
         public HttpClient CreateClient(string name) => new(new Handler(this));
 
         private sealed class Handler(Bank bank) : HttpMessageHandler
         {
-            protected override Task<HttpResponseMessage> SendAsync(
+            protected override async Task<HttpResponseMessage> SendAsync(
                 HttpRequestMessage request, CancellationToken ct)
             {
+                var market = request.RequestUri!.Host.Contains("monobank", StringComparison.Ordinal);
+
+                if (market) Interlocked.Increment(ref bank.AskedMarket);
+
+                if (bank.Hangs)
+                {
+                    if (!market) bank.Asked.Enqueue(DateOnly.MinValue);
+
+                    await Task.Delay(Timeout.Infinite, ct);
+                }
+
+                if (market) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") };
+
                 var query = request.RequestUri!.Query;
                 var at = query.IndexOf("date=", StringComparison.Ordinal) + "date=".Length;
                 var date = DateOnly.ParseExact(query.Substring(at, 8), "yyyyMMdd", CultureInfo.InvariantCulture);
@@ -45,10 +64,10 @@ public sealed class RatesOverDatabaseTests(Api api)
                 var body = "[" + string.Join(',', rates.Select(pair =>
                     $"{{\"cc\":\"{pair.Key}\",\"rate\":{pair.Value.ToString(CultureInfo.InvariantCulture)}}}")) + "]";
 
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(body, Encoding.UTF8, "application/json"),
-                });
+                };
             }
         }
     }
@@ -82,6 +101,34 @@ public sealed class RatesOverDatabaseTests(Api api)
 
         return await scope.ServiceProvider.GetRequiredService<RateService>()
             .OnAsync(codes, date, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task A_payment_dated_ahead_is_not_given_todays_rate_as_its_own()
+    {
+        var bank = new Bank();
+        using var host = Host(bank);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        await ForgetAsync(host, "SEK");
+        await RememberAsync(host, "SEK", today, 3.9m);
+
+        var (client, _) = await api.SignInAsync("rateahead", host);
+        var place = await PaidInAsync(client, "SEK", today.AddDays(-3).ToString("yyyy-MM-dd"));
+
+        var saved = await Read(await client.PostAsJsonAsync("/shifter/v1/payouts", new
+        {
+            period_from = today.AddDays(-3).ToString("yyyy-MM-dd"),
+            period_to = today.ToString("yyyy-MM-dd"),
+            amount = 1_000m,
+            received_on = today.AddDays(10).ToString("yyyy-MM-dd"),
+            location_id = place,
+        }));
+
+        // The rate of the day the money arrives is not known yet.
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("rate_to_base").ValueKind);
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("rate_on").ValueKind);
     }
 
     [Fact]
@@ -366,5 +413,205 @@ public sealed class RatesOverDatabaseTests(Api api)
         });
 
         Assert.Equal("KZT", (await Read(taken)).GetProperty("currency").GetString());
+    }
+
+    [Fact]
+    public async Task A_bank_that_hangs_is_given_up_on_within_the_budget_and_not_asked_again_for_a_while()
+    {
+        var bank = new Bank { Hangs = true };
+        using var host = Host(bank);
+
+        await ForgetAsync(host, "RON");
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var found = await OnAsync(host, ["RON"], new DateOnly(2019, 10, 15));
+
+        // One request, cut off at the budget, and no walk back through the
+        // week behind a bank that is not answering.
+        Assert.Empty(found);
+        Assert.True(watch.Elapsed < RateService.Budget + TimeSpan.FromSeconds(1), $"waited {watch.Elapsed}");
+        Assert.Single(bank.Asked);
+
+        // The next reading knows, and does not wait at all.
+        watch.Restart();
+
+        Assert.Empty(await OnAsync(host, ["RON"], new DateOnly(2019, 10, 16)));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"waited {watch.Elapsed}");
+        Assert.Single(bank.Asked);
+    }
+
+    [Fact]
+    public async Task With_both_banks_hanging_a_range_in_a_foreign_currency_answers_in_seconds_and_names_what_it_could_not_convert()
+    {
+        var bank = new Bank { Hangs = true };
+        using var host = Host(bank);
+
+        await ForgetAsync(host, "GBP");
+
+        var (client, _) = await api.SignInAsync("hungbank", host);
+
+        await PaidInAsync(client, "GBP", "2019-10-07");
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var conversion = (await Read(await client.GetAsync(
+                "/shifter/v1/days?from=2019-10-01&to=2019-10-31&base=UAH")))
+            .GetProperty("conversion");
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"waited {watch.Elapsed}");
+        Assert.Equal(["GBP"], conversion.GetProperty("unconverted").EnumerateArray().Select(code => code.GetString()));
+        Assert.Equal(1, bank.AskedMarket);
+
+        // Asked again straight away: neither bank is waited on a second time.
+        watch.Restart();
+
+        await Read(await client.GetAsync("/shifter/v1/days?from=2019-10-01&to=2019-10-31&base=UAH"));
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"waited {watch.Elapsed}");
+        Assert.Single(bank.Asked);
+        Assert.Equal(1, bank.AskedMarket);
+    }
+
+    [Fact]
+    public async Task A_payment_is_written_down_without_waiting_on_the_bank_and_given_its_rate_once_the_bank_is_back()
+    {
+        var bank = new Bank { Hangs = true };
+        using var host = Host(bank);
+
+        await ForgetAsync(host, "CZK");
+
+        var (client, _) = await api.SignInAsync("ratelater", host);
+        var place = await PaidInAsync(client, "CZK", "2019-11-04");
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var saved = await Read(await client.PostAsJsonAsync("/shifter/v1/payouts", new
+        {
+            period_from = "2019-11-01",
+            period_to = "2019-11-30",
+            amount = 1_000m,
+            received_on = "2019-11-05",
+            location_id = place,
+        }));
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"waited {watch.Elapsed}");
+        Assert.Equal("CZK", saved.GetProperty("currency").GetString());
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("rate_to_base").ValueKind);
+        Assert.Empty(bank.Asked);
+
+        // More hryvnia payments without a rate than one sweep takes, recorded
+        // after it. They never get a rate, and must not keep the koruna from
+        // getting one.
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+            var czk = await db.Payouts.SingleAsync(
+                payout => payout.Id == saved.GetProperty("id").GetInt32(), TestContext.Current.CancellationToken);
+
+            db.Payouts.AddRange(Enumerable.Range(0, PayoutRateFiller.Batch + 1).Select(_ => new Payout
+            {
+                UserId = czk.UserId,
+                PeriodFrom = czk.PeriodFrom,
+                PeriodTo = czk.PeriodTo,
+                Amount = 100m,
+                ReceivedOn = czk.ReceivedOn,
+                Currency = "UAH",
+            }));
+
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        // The bank comes back, and the sweep fills the rate in for the day
+        // the money arrived.
+        bank.Hangs = false;
+        bank.Published[new DateOnly(2019, 11, 5)] = new() { ["CZK"] = 1.0512m };
+
+        using (var scope = host.Services.CreateScope())
+            Assert.True(await scope.ServiceProvider.GetRequiredService<PayoutRateFiller>()
+                .FillAsync(CancellationToken.None) >= 1);
+
+        var listed = (await Read(await client.GetAsync("/shifter/v1/payouts?from=2019-11-01&to=2019-11-30")))
+            .EnumerateArray()
+            .Single(payout => payout.GetProperty("currency").GetString() == "CZK");
+
+        Assert.Equal(1.0512m, listed.GetProperty("rate_to_base").GetDecimal());
+        Assert.Equal("2019-11-05", listed.GetProperty("rate_on").GetString());
+
+        // And the range now counts the payment at that rate.
+        var conversion = (await Read(await client.GetAsync(
+                "/shifter/v1/days?from=2019-11-01&to=2019-11-30&base=UAH")))
+            .GetProperty("conversion");
+
+        Assert.Equal(1_051.2m + (PayoutRateFiller.Batch + 1) * 100m, conversion.GetProperty("paid").GetDecimal());
+    }
+
+    [Fact]
+    public async Task The_tax_year_counts_each_payment_in_its_own_currency_at_the_rate_of_the_day_it_arrived()
+    {
+        var bank = new Bank();
+        using var host = Host(bank);
+
+        await ForgetAsync(host, "PLN");
+        await ForgetAsync(host, "KZT");
+        await ForgetAsync(host, "MNT");
+
+        // The złoty's rate is remembered for the day its payment arrived, so
+        // the payment carries it; the tenge's is the bank's, asked for later.
+        await RememberAsync(host, "PLN", new DateOnly(2019, 12, 10), 11.0479m);
+        bank.Published[new DateOnly(2019, 12, 20)] = new() { ["KZT"] = 0.0812m, ["PLN"] = 11.1m };
+
+        var (client, _) = await api.SignInAsync("taxmixed", host);
+
+        var krakow = await PaidInAsync(client, "PLN", "2019-12-02");
+        var almaty = await PaidInAsync(client, "KZT", "2019-12-03");
+
+        async Task PayAsync(int place, decimal amount, string on) => (await client.PostAsJsonAsync("/shifter/v1/payouts", new
+        {
+            period_from = "2019-12-01",
+            period_to = "2019-12-31",
+            amount,
+            received_on = on,
+            location_id = place,
+        })).EnsureSuccessStatusCode();
+
+        await PayAsync(krakow, 240m, "2019-12-10");
+        await PayAsync(almaty, 16_000m, "2019-12-20");
+
+        (await client.PutAsJsonAsync("/shifter/v1/tax", new
+        {
+            name = "ФОП 3",
+            year = 2019,
+            percent = 5m,
+            fixed_monthly = (decimal?)null,
+            social_monthly = (decimal?)null,
+            annual_limit = 10_091_049m,
+            basis = "paid",
+        })).EnsureSuccessStatusCode();
+
+        var reading = await Read(await client.GetAsync("/shifter/v1/tax/2019?today=2019-12-31"));
+
+        // 240 × 11.0479 + 16 000 × 0.0812, not 16 240.
+        Assert.Equal(3_950.70m, reading.GetProperty("income").GetDecimal());
+        Assert.Equal(197.54m, reading.GetProperty("on_income").GetDecimal());
+        Assert.Equal(0.0004m, reading.GetProperty("limit_used").GetDecimal());
+        Assert.Equal("UAH", reading.GetProperty("currency").GetString());
+        Assert.Equal(["KZT", "PLN"], reading.GetProperty("currencies").EnumerateArray().Select(code => code.GetString()));
+        Assert.Empty(reading.GetProperty("unconverted").EnumerateArray());
+
+        // Counted in złoty for somebody whose app shows złoty: the tenge go
+        // through the złoty's rate of the same day.
+        var inZloty = await Read(await client.GetAsync("/shifter/v1/tax/2019?today=2019-12-31&base=PLN"));
+
+        Assert.Equal("PLN", inZloty.GetProperty("currency").GetString());
+        Assert.Equal(240m + 117.05m, inZloty.GetProperty("income").GetDecimal());
+
+        // Money in a currency with no rate at all is named, kept out of the
+        // income, and the share of the ceiling is not guessed at.
+        await PayAsync(await PaidInAsync(client, "MNT", "2019-12-04"), 800m, "2019-12-21");
+
+        var partial = await Read(await client.GetAsync("/shifter/v1/tax/2019?today=2019-12-31"));
+
+        Assert.Equal(3_950.70m, partial.GetProperty("income").GetDecimal());
+        Assert.Equal(["MNT"], partial.GetProperty("unconverted").EnumerateArray().Select(code => code.GetString()));
+        Assert.Equal(JsonValueKind.Null, partial.GetProperty("limit_used").ValueKind);
+        Assert.Equal(JsonValueKind.Null, partial.GetProperty("limit_on").ValueKind);
     }
 }

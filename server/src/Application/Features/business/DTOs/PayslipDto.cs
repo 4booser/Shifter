@@ -28,4 +28,6 @@ public record PayslipCheckDto(
     /// <summary>What should reach a pocket.</summary>
     decimal net,
     /// <summary>Holiday accrued over the period, owed later and never part of net.</summary>
-    decimal holiday_accrued);
+    decimal holiday_accrued,
+    /// <summary>Which payment this is: all of the period, the wage without the commission, or the commission alone.</summary>
+    string stream = "all");

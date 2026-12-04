@@ -2,13 +2,18 @@
 
 import { useEffect, useState } from 'react';
 
-import { TaxProfile, TaxReading, taxApi } from '@/lib/api/tax';
+import { TaxProfile, TaxReading, taxApi, taxCurrencyNotice, taxShowsCeiling } from '@/lib/api/tax';
 import { useI18n } from '@/lib/i18n';
+import { useSettings } from '@/lib/settings/store';
 import { Money } from '@/components/ui/bits';
 
 /** The year against the ceiling somebody entered themselves. */
 export function TaxCard() {
   const { t, lang } = useI18n();
+
+  // Counted in the currency the app shows money in, so the ceiling is read
+  // in the same money as everything around it.
+  const base = useSettings((state) => state.settings.baseCurrency);
 
   const year = new Date().getFullYear();
 
@@ -26,7 +31,7 @@ export function TaxCard() {
 
   const load = () => {
     void taxApi
-      .read(year)
+      .read(year, base)
       .then((response) => {
         setReading(response);
 
@@ -35,11 +40,13 @@ export function TaxCard() {
       .catch(() => setReading({ profile: null }));
   };
 
-  useEffect(load, [year]);
+  useEffect(load, [year, base]);
 
   if (reading === null) return null;
 
   const has = reading.profile !== null;
+  const currency = reading.currency ?? null;
+  const notice = taxCurrencyNotice(reading);
 
   const number = (value: number | null) => (value === null ? '' : String(value));
   const parse = (value: string) => (value.trim() === '' ? null : Number(value));
@@ -89,36 +96,51 @@ export function TaxCard() {
                   ? t('Received this year')
                   : t('Earned this year')}
               </dt>
-              <dd className="tabular"><Money value={reading.income ?? 0} /></dd>
+              <dd className="tabular"><Money value={reading.income ?? 0} currency={currency} /></dd>
             </div>
             {reading.on_income !== null && reading.on_income !== undefined && (
               <div className="flex justify-between gap-2">
                 <dt className="text-muted">
                   {t('At')} {reading.profile!.percent}%
                 </dt>
-                <dd className="tabular"><Money value={reading.on_income} /></dd>
+                <dd className="tabular"><Money value={reading.on_income} currency={currency} /></dd>
               </div>
             )}
             {reading.flat !== null && reading.flat !== undefined && (
               <div className="flex justify-between gap-2">
                 <dt className="text-muted">{t('Flat, months so far')}</dt>
-                <dd className="tabular"><Money value={reading.flat} /></dd>
+                <dd className="tabular"><Money value={reading.flat} currency={currency} /></dd>
               </div>
             )}
             {reading.social !== null && reading.social !== undefined && (
               <div className="flex justify-between gap-2">
                 <dt className="text-muted">{t('Contributions, months so far')}</dt>
-                <dd className="tabular"><Money value={reading.social} /></dd>
+                <dd className="tabular"><Money value={reading.social} currency={currency} /></dd>
               </div>
             )}
             <div className="mt-1 flex justify-between gap-2 border-t border-(--border) pt-1 font-semibold">
               <dt>{t('By your own figures')}</dt>
-              <dd className="tabular"><Money value={reading.total ?? 0} /></dd>
+              <dd className="tabular"><Money value={reading.total ?? 0} currency={currency} /></dd>
             </div>
           </dl>
 
+          {notice.kind === 'converted' && (
+            <p className="field-hint mt-2">
+              {t('Counted in {currency}: money in {codes} is converted at the National Bank rate of the day it arrived, and what the shifts came to at the rate of the last day of each month.')
+                .replace('{currency}', notice.currency)
+                .replace('{codes}', notice.from.join(', '))}
+            </p>
+          )}
+
+          {notice.kind === 'unconverted' && (
+            <p className="field-hint mt-2 !text-warn-read">
+              {t('There is no rate for {codes}, so that money is left out of the figures above and the share of your ceiling is not shown.')
+                .replace('{codes}', notice.codes.join(', '))}
+            </p>
+          )}
+
           {/* The half nobody can do in their head. */}
-          {reading.limit_used !== null && reading.limit_used !== undefined && (
+          {taxShowsCeiling(reading) && reading.limit_used != null && (
             <div className="mt-3">
               <div className="mb-1 flex justify-between gap-2 text-[0.84rem]">
                 <span className="text-muted">{t('Of your stated ceiling')}</span>

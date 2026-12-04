@@ -6,14 +6,40 @@ using Serilog;
 namespace Shifter.Application.Features.Money;
 
 /// <summary>The National Bank's published rates.</summary>
+/// <remarks>One for the whole application, because it remembers that the bank is not answering: everybody asks the same
+/// bank, and a refusal remembered per request is no memory at all.</remarks>
 public sealed class NbuRateClient
 {
+    /// <summary>How long the bank is left alone after it failed to answer.</summary>
+    public static readonly TimeSpan Rest = TimeSpan.FromMinutes(5);
+
     private readonly IHttpClientFactory _http;
+    private readonly TimeProvider _time;
 
-    public NbuRateClient(IHttpClientFactory http) => _http = http;
+    /// <summary>Until when the bank is taken to be down, in ticks of the clock; zero when it is not.</summary>
+    private long _downUntil;
 
-    /// <summary>Hryvnia per unit for each code on that day, as far as the bank knows, and whether the bank published a list…</summary>
-    public async Task<(Dictionary<string, decimal> Found, bool Published)> RatesAsync(
+    public NbuRateClient(IHttpClientFactory http, TimeProvider? time = null)
+    {
+        _http = http;
+        _time = time ?? TimeProvider.System;
+    }
+
+    /// <summary>What one day's question came back with.</summary>
+    /// <param name="Found">Hryvnia per unit for each code the bank quoted that day.</param>
+    /// <param name="Published">Whether the bank published a list for the day at all.</param>
+    /// <param name="Reached">Whether the bank answered. A day with no list is an answer; a connection that hangs, a
+    /// failure to connect and a server error are not.</param>
+    public sealed record Answer(Dictionary<string, decimal> Found, bool Published, bool Reached);
+
+    /// <summary>Whether the bank failed to answer a short while ago, so that asking again now would only wait on it.</summary>
+    public bool IsDown => _time.GetUtcNow().UtcTicks < Interlocked.Read(ref _downUntil);
+
+    /// <summary>The bank did not answer: leave it alone for a while.</summary>
+    public void MarkDown() => Interlocked.Exchange(ref _downUntil, _time.GetUtcNow().Add(Rest).UtcTicks);
+
+    /// <summary>Hryvnia per unit for each code on that day, as far as the bank knows, whether the bank published a list…</summary>
+    public async Task<Answer> RatesAsync(
         IEnumerable<string> codes, DateOnly date, CancellationToken ct)
     {
         var wanted = codes
@@ -25,7 +51,11 @@ public sealed class NbuRateClient
         Dictionary<string, decimal> found = [];
         var published = false;
 
-        if (wanted.Length == 0) return (found, published);
+        if (wanted.Length == 0) return new Answer(found, published, Reached: true);
+
+        // Asked again within minutes of failing, a bank that hangs hangs again,
+        // and everybody with a foreign place would wait on it in turn.
+        if (IsDown) return new Answer(found, published, Reached: false);
 
         try
         {
@@ -43,7 +73,9 @@ public sealed class NbuRateClient
             {
                 Log.Warning("The bank refused a rate list: {Status}", (int)response.StatusCode);
 
-                return (found, published);
+                MarkDown();
+
+                return new Answer(found, published, Reached: false);
             }
 
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
@@ -65,12 +97,21 @@ public sealed class NbuRateClient
                 found[name] = rate.GetDecimal();
             }
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Whoever asked has stopped waiting; they decide what that means.
+            throw;
+        }
         catch (Exception exception)
         {
             Log.Warning(exception, "Could not reach the bank for rates on {Date}", date);
+
+            MarkDown();
+
+            return new Answer(found, published, Reached: false);
         }
 
-        return (found, published);
+        return new Answer(found, published, Reached: true);
     }
 
     /// <summary>The hryvnia itself, which the bank does not quote against itself.</summary>

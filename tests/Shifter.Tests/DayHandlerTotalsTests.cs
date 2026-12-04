@@ -246,6 +246,103 @@ public class DayHandlerTotalsTests
     }
 
     [Fact]
+    public async Task OnADayOfTwoCurrenciesTheTipsGoWholeToThePlaceOfTheShiftThatEndedLast()
+    {
+        // A morning at a café paid in hryvnia, an evening at a restaurant
+        // paid in euros, and 20 of tips with no currency on them. Shared by
+        // the hours, half the euros would turn into hryvnia one to one.
+        Location cafe = Build.Place(1, "Cafe");
+        Location warsaw = Build.Place(2, "Warsaw", tipOutOfTips: 5m);
+
+        cafe.Currency = "UAH";
+        warsaw.Currency = "EUR";
+
+        _query.Locations.Add(cafe);
+        _query.Locations.Add(warsaw);
+
+        Shift morning = Build.Template(1, location: cafe, amount: 0m, start: "09:00", end: "17:00");
+        Shift evening = Build.Template(2, location: warsaw, amount: 0m, start: "16:00", end: "23:45");
+
+        // Entered evening first, so the order of entry is not what decides.
+        _query.Days.Add(new Day
+        {
+            UserId = Build.UserId,
+            Date = DateOnly.Parse("2026-03-04"),
+            Shifts = [DayShift.From(evening, true), DayShift.From(morning, true)],
+            Tips = 20m,
+        });
+
+        DaysDto result = await Range();
+
+        Assert.Equal(0m, result.by_location.Single(total => total.name == "Cafe").tips);
+        Assert.Equal(20m, result.by_location.Single(total => total.name == "Warsaw").tips);
+
+        // The tip-out follows the tips: five per cent of all twenty.
+        Assert.Equal(1m, result.by_location.Single(total => total.name == "Warsaw").tip_out);
+        Assert.Equal(1m, Assert.Single(result.days).tip_out);
+    }
+
+    [Fact]
+    public async Task AShiftPastMidnightEndsLaterThanOneThatEndsBeforeIt()
+    {
+        Location bar = Build.Place(1, "Bar");
+        Location club = Build.Place(2, "Club");
+
+        bar.Currency = "UAH";
+        club.Currency = "PLN";
+
+        _query.Locations.Add(bar);
+        _query.Locations.Add(club);
+
+        // The bar till 23:00, the club from eight in the evening to two in
+        // the morning: the club ends last.
+        Shift atBar = Build.Template(1, location: bar, amount: 0m, start: "15:00", end: "23:00");
+        Shift atClub = Build.Template(2, location: club, amount: 0m, start: "20:00", end: "02:00");
+
+        _query.Days.Add(new Day
+        {
+            UserId = Build.UserId,
+            Date = DateOnly.Parse("2026-03-06"),
+            Shifts = [DayShift.From(atBar, true), DayShift.From(atClub, true)],
+            Tips = 300m,
+        });
+
+        DaysDto result = await Range();
+
+        Assert.Equal(300m, result.by_location.Single(total => total.name == "Club").tips);
+        Assert.Equal(0m, result.by_location.Single(total => total.name == "Bar").tips);
+    }
+
+    [Fact]
+    public async Task APlaceWithNoCurrencySetCountsAsHryvniaAndSharesTipsWithOneInHryvnia()
+    {
+        Location bar = Build.Place(1, "Bar");
+        Location cafe = Build.Place(2, "Cafe");
+
+        bar.Currency = "";
+        cafe.Currency = "uah";
+
+        _query.Locations.Add(bar);
+        _query.Locations.Add(cafe);
+
+        Shift atBar = Build.Template(1, location: bar, amount: 0m, start: "08:00", end: "14:00");
+        Shift atCafe = Build.Template(2, location: cafe, amount: 0m, start: "14:00", end: "16:00");
+
+        _query.Days.Add(new Day
+        {
+            UserId = Build.UserId,
+            Date = DateOnly.Parse("2026-03-02"),
+            Shifts = [DayShift.From(atBar, true), DayShift.From(atCafe, true)],
+            Tips = 800m,
+        });
+
+        DaysDto result = await Range();
+
+        Assert.Equal(600m, result.by_location.Single(total => total.name == "Bar").tips);
+        Assert.Equal(200m, result.by_location.Single(total => total.name == "Cafe").tips);
+    }
+
+    [Fact]
     public async Task TwoKopecksOfTipsAcrossFourPlacesGiveNoPlaceLessThanNothing()
     {
         Shift[] shifts = [.. Enumerable.Range(1, 4).Select(id =>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
@@ -549,6 +550,8 @@ public sealed class MoneyGoldenTests(Api api)
 
         // The calendar, a month at a time and the four months whole, restated
         // in hryvnia so the euro place is converted.
+        Dictionary<string, JsonElement> months = [];
+
         foreach (var (from, to) in new[]
         {
             ("2025-09-01", "2025-09-30"),
@@ -561,6 +564,17 @@ public sealed class MoneyGoldenTests(Api api)
 
             AddsUp(month);
             Golden($"world.days.{from[..7]}.json", Json(month, ids));
+
+            months[from[..7]] = month;
+        }
+
+        // The café works beside Warsaw on 11.11 and 25.12, and the tips of
+        // those days are Warsaw's euros: none of them is the café's hryvnia.
+        foreach (var month in new[] { "2025-11", "2025-12" })
+        {
+            Assert.Equal(0m, months[month].GetProperty("by_location").EnumerateArray()
+                .Single(place => place.GetProperty("location_id").GetInt32() == world.Cafe)
+                .GetProperty("tips").GetDecimal());
         }
 
         var whole = await Read(await client.GetAsync("/shifter/v1/days?from=2025-09-01&to=2025-12-31&base=UAH"));
@@ -610,7 +624,56 @@ public sealed class MoneyGoldenTests(Api api)
 
         using var zip = new ZipArchive(new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
         using var sheet = new StreamReader(zip.GetEntry("days.csv")!.Open());
-        Golden("world.takeout.days.csv", Csv(await sheet.ReadToEndAsync()));
+        var days = Csv(await sheet.ReadToEndAsync());
+        Golden("world.takeout.days.csv", days);
+
+        // Each month of the sheet, currency by currency, is what the calendar
+        // shows for the places in that currency: earned and tips, to the kopeck.
+        var rows = days.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1)
+            .Select(line => line.Split(';'))
+            .ToArray();
+
+        // A day's tips are written once, and on its first row: the import
+        // keeps the first row of a date and nothing after it. The kopeck a
+        // month leaves over is the one exception, on its last row.
+        foreach (var day in rows.GroupBy(row => row[0]))
+        {
+            var tipped = day.Skip(1).Where(row => decimal.Parse(row[4], CultureInfo.InvariantCulture) != 0m).ToArray();
+
+            Assert.True(
+                tipped.All(row => Math.Abs(decimal.Parse(row[4], CultureInfo.InvariantCulture)) < 0.05m),
+                $"{day.Key}: tips below the first row");
+        }
+
+        foreach (var (month, range) in months)
+        {
+            foreach (var currency in new[] { "UAH", "EUR" })
+            {
+                var places = range.GetProperty("by_location").EnumerateArray()
+                    .Where(place => place.GetProperty("currency").GetString() == currency)
+                    .ToArray();
+                var mine = rows.Where(row => row[0].StartsWith(month, StringComparison.Ordinal) && row[5] == currency)
+                    .ToArray();
+
+                decimal Column(int at) => mine.Sum(row => decimal.Parse(row[at], CultureInfo.InvariantCulture));
+
+                Assert.Equal(places.Sum(place => place.GetProperty("tips").GetDecimal()), Column(4));
+                Assert.Equal(places.Sum(place => place.GetProperty("earned").GetDecimal()), Column(3) + Column(4));
+            }
+
+            // And the month whole, where it is in one currency, is the headline.
+            if (range.GetProperty("currencies").GetArrayLength() == 1)
+            {
+                var all = rows.Where(row => row[0].StartsWith(month, StringComparison.Ordinal)).ToArray();
+
+                Assert.Equal(
+                    range.GetProperty("total_earned").GetDecimal(),
+                    all.Sum(row => decimal.Parse(row[3], CultureInfo.InvariantCulture) + decimal.Parse(row[4], CultureInfo.InvariantCulture)));
+                Assert.Equal(
+                    range.GetProperty("tips_earned").GetDecimal(),
+                    all.Sum(row => decimal.Parse(row[4], CultureInfo.InvariantCulture)));
+            }
+        }
     }
 
     [Fact]

@@ -73,7 +73,8 @@
   ],
   "gross": 51124.39,
   "net": 46864.17,
-  "holiday_accrued": 2566.54
+  "holiday_accrued": 2566.54,
+  "stream": "all"
 }
 {
   "location_id": "Бар",
@@ -136,7 +137,8 @@
   ],
   "gross": 47389.68,
   "net": 43433.20,
-  "holiday_accrued": 1964.77
+  "holiday_accrued": 1964.77,
+  "stream": "all"
 }
 {
   "location_id": "Кафе",
@@ -171,7 +173,8 @@
   ],
   "gross": 8230.87,
   "net": 8196.09,
-  "holiday_accrued": 0
+  "holiday_accrued": 0,
+  "stream": "all"
 }
 {
   "location_id": "Офис",
@@ -199,7 +202,8 @@
   ],
   "gross": 30000,
   "net": 24600,
-  "holiday_accrued": 0
+  "holiday_accrued": 0,
+  "stream": "all"
 }
 {
   "location_id": "Варшава",
@@ -226,29 +230,30 @@
     },
     {
       "kind": "tips",
-      "amount": 34.40,
+      "amount": 40.85,
       "formula": "чаевые, как их записали",
       "hours": 0,
       "deducted": false
     },
     {
       "kind": "tip_out",
-      "amount": 1.72,
+      "amount": 2.05,
       "formula": "5% с чаевых",
       "hours": 0,
       "deducted": true
     },
     {
       "kind": "tax",
-      "amount": 116.96,
+      "amount": 117.70,
       "formula": "12% удержания",
       "hours": 0,
       "deducted": true
     }
   ],
-  "gross": 976.40,
-  "net": 857.72,
-  "holiday_accrued": 0.00
+  "gross": 982.85,
+  "net": 863.10,
+  "holiday_accrued": 0.00,
+  "stream": "all"
 }
 {
   "location_id": "Варшава",
@@ -275,27 +280,28 @@
     },
     {
       "kind": "tips",
-      "amount": 68.51,
+      "amount": 80.15,
       "formula": "чаевые, как их записали",
       "hours": 0,
       "deducted": false
     },
     {
       "kind": "tip_out",
-      "amount": 3.43,
+      "amount": 4.01,
       "formula": "5% с чаевых",
       "hours": 0,
       "deducted": true
     },
     {
       "kind": "tax",
-      "amount": 149.11,
+      "amount": 150.44,
       "formula": "12% удержания",
       "hours": 0,
       "deducted": true
     }
   ],
-  "gross": 1246.01,
-  "net": 1093.47,
-  "holiday_accrued": 0.00
+  "gross": 1257.65,
+  "net": 1103.20,
+  "holiday_accrued": 0.00,
+  "stream": "all"
 }

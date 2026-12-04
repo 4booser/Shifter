@@ -24,7 +24,7 @@ public class SalaryIsNotForgottenTests
     {
         ["DayHandler.cs"] = "adds PeriodSalary alongside, which is where the rule lives",
         ["MonthlyLetterService.cs"] = "EarnedOn is per-shift on purpose; Earned adds PeriodSalary",
-        ["TaxService.cs"] = "adds PeriodSalary over a window wide enough for a straddling week",
+        ["TaxService.cs"] = "its earned basis is EarnedByCurrency, read over the days ContextOf names",
         ["ReconciliationService.cs"] = "reconciles against the handler's own figures",
         // Not a figure anybody is shown as their income: it is one line of a
         // per-day change log, and a day's share of a monthly wage is not a
@@ -38,10 +38,9 @@ public class SalaryIsNotForgottenTests
         // bug this guard exists to catch. Hourly and daily ghosts carry
         // their price in Pay, and overtime is added separately.
         ["DraftPricer.cs"] = "extra days on a fixed wage genuinely add nothing",
-        // The months table runs the same PeriodSalary rule as the tax figure,
-        // with the same surrounding days in view; the per-shift sum next to
-        // it is the hourly half of the same total.
-        ["PapersService.cs"] = "adds PeriodSalary per month, same rule as tax",
+        // The months table is EarnedByCurrency, which adds each place's share
+        // from PeriodSalaryByPlace per month, the same rule as the tax figure.
+        ["PapersService.cs"] = "its months are EarnedByCurrency, same rule as tax",
         // Each chapter adds its place's share from PeriodSalaryByPlace; the
         // per-placement sum deliberately zeroes period-salary entries so the
         // wage arrives exactly once.

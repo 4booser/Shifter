@@ -29,15 +29,23 @@ public sealed class PapersService
         _clock = clock ?? new AppClock();
     }
 
+    /// <summary>One month in one currency: the places paid in it, and what arrived in it.</summary>
     private sealed record MonthRow(
-        string Month, int Days, double Hours, decimal Earned, decimal Tips);
+        string Month, string Currency, int Days, double Hours, decimal Earned, decimal Tips, decimal Paid);
 
-    private async Task<(User Who, MonthRow[] Months, Dictionary<string, decimal> Paid)> GatherAsync(
+    /// <summary>The months of the period, one row per month and currency. Money in two currencies is never one number.</summary>
+    private async Task<(User Who, MonthRow[] Months)> GatherAsync(
         int userId, DateOnly from, DateOnly to, CancellationToken ct)
     {
         var who = await _db.Users.AsNoTracking()
             .FirstOrDefaultAsync(user => user.Id == userId, ct)
             ?? throw new NotFoundException("No such account.");
+
+        // Archived places too: the money earned at a place since left is
+        // still in the period.
+        var places = await _db.Locations.AsNoTracking()
+            .Where(place => place.UserId == userId)
+            .ToDictionaryAsync(place => place.Id, ct);
 
         // A monthly wage is shared between every day worked in its calendar
         // month, so the first and the last month of the statement are read
@@ -55,63 +63,44 @@ public sealed class PapersService
             .Where(day => day.UserId == userId && day.Date >= contextFrom && day.Date <= contextTo)
             .ToArrayAsync(ct);
 
-        var months = days
-            .Where(day => day.Date >= from && day.Date <= to)
-            .GroupBy(day => day.Date.ToString("yyyy-MM"))
-            .OrderBy(group => group.Key)
-            .Select(group =>
-            {
-                var worked = group
-                    .Where(day => (day.Shifts ?? []).Any(entry => entry.Worked))
-                    .ToArray();
+        var rows = EarnedByCurrency.Of(days, places, from, to, _clock.Today)
+            .Select(month => new MonthRow(
+                month.Month, month.Currency, month.Days, month.Hours, month.Earned, month.Tips, 0m))
+            .ToList();
 
-                // The one correct way to count a weekly or monthly wage, run
-                // per month with the surrounding days in view — same rule as
-                // the tax profile and the letter, same reason.
-                var earned = worked.Sum(day =>
-                        (day.Tips ?? 0m)
-                        + (day.Shifts ?? []).Where(entry => entry.Worked).Sum(entry => entry.Pay))
-                    + DayHandler.PeriodSalary(
-                        [.. group], workedOnly: true, days, _clock.Today);
-
-                return new MonthRow(
-                    group.Key,
-                    worked.Length,
-                    Math.Round(worked.Sum(day =>
-                        (day.Shifts ?? []).Where(entry => entry.Worked)
-                            .Sum(entry => entry.PaidDuration.TotalHours)), 1),
-                    Kopecks.Round(earned),
-                    worked.Sum(day => day.Tips ?? 0m));
-            })
-            .Where(row => row.Days > 0)
-            .ToArray();
-
+        // What arrived, in the currency it arrived in. Money often arrives in
+        // a month with no work in it — the last settlement after leaving a
+        // place, December's wage paid in January — or in a currency nothing
+        // was earned in that month; such a row has nothing earned, or what
+        // came in would vanish from the paper that is meant to show it.
         var paid = (await _db.Payouts.AsNoTracking()
                 .Where(payout => payout.UserId == userId
                     && payout.ReceivedOn >= from && payout.ReceivedOn <= to)
                 .ToArrayAsync(ct))
-            .GroupBy(payout => payout.ReceivedOn.ToString("yyyy-MM"))
+            .GroupBy(payout => (Month: payout.ReceivedOn.ToString("yyyy-MM"), Currency: EarnedByCurrency.CurrencyOf(payout.Currency)))
             .ToDictionary(group => group.Key, group => group.Sum(payout => payout.Amount));
 
-        // Money often arrives in a month with no work in it: the last
-        // settlement after leaving a place, December's wage paid in January.
-        // Such a month is a row of its own with nothing earned, or what came
-        // in would vanish from the paper that is meant to show it.
-        months = months
-            .Concat(paid.Keys
-                .Where(month => months.All(row => row.Month != month))
-                .Select(month => new MonthRow(month, 0, 0, 0m, 0m)))
-            .OrderBy(row => row.Month, StringComparer.Ordinal)
-            .ToArray();
+        foreach (var ((month, currency), amount) in paid)
+        {
+            var at = rows.FindIndex(row => row.Month == month && row.Currency == currency);
 
-        return (who, months, paid);
+            if (at >= 0)
+                rows[at] = rows[at] with { Paid = amount };
+            else
+                rows.Add(new MonthRow(month, currency, 0, 0, 0m, 0m, amount));
+        }
+
+        return (who, rows
+            .OrderBy(row => row.Month, StringComparer.Ordinal)
+            .ThenBy(row => row.Currency, StringComparer.Ordinal)
+            .ToArray());
     }
 
     /// <summary>The CSV an accountant takes without a conversation: the most boring spreadsheet money can be written in.</summary>
     public async Task<string> AccountantCsvAsync(
         int userId, DateOnly from, DateOnly to, string lang, CancellationToken ct)
     {
-        var (_, months, paid) = await GatherAsync(userId, from, to, ct);
+        var (_, months) = await GatherAsync(userId, from, to, ct);
 
         var uk = lang == "uk";
         string T(string ru, string ua) => uk ? ua : ru;
@@ -120,30 +109,33 @@ public sealed class PapersService
         var culture = CultureInfo.GetCultureInfo(uk ? "uk-UA" : "ru-RU");
         string Number(decimal value) => value.ToString("0.##", culture);
 
+        // A row per month and currency, the currency in a column of its own:
+        // a column added up by an accountant must not add zlotys to hryvnia.
         var sheet = new StringBuilder(
-            T("Месяц;Дней;Часов;Начислено;Из них чаевые;Поступило\r\n",
-              "Місяць;Днів;Годин;Нараховано;З них чайові;Надійшло\r\n"));
+            T("Месяц;Валюта;Дней;Часов;Начислено;Из них чаевые;Поступило\r\n",
+              "Місяць;Валюта;Днів;Годин;Нараховано;З них чайові;Надійшло\r\n"));
 
         foreach (var row in months)
         {
             sheet
                 .Append(row.Month).Append(';')
+                .Append(row.Currency).Append(';')
                 .Append(row.Days).Append(';')
                 .Append(Number((decimal)row.Hours)).Append(';')
                 .Append(Number(row.Earned)).Append(';')
                 .Append(Number(row.Tips)).Append(';')
-                .Append(Number(paid.GetValueOrDefault(row.Month)))
+                .Append(Number(row.Paid))
                 .Append("\r\n");
         }
 
-        return "﻿" + sheet;
+        return "\uFEFF" + sheet;
     }
 
     /// <summary>The statement, as a file a landlord or a consulate will accept looking at.</summary>
     public async Task<byte[]> IncomeStatementAsync(
         int userId, DateOnly from, DateOnly to, string lang, CancellationToken ct)
     {
-        var (who, months, paid) = await GatherAsync(userId, from, to, ct);
+        var (who, months) = await GatherAsync(userId, from, to, ct);
 
         // Only a period with neither work nor money in it has nothing to show.
         if (months.Length == 0)
@@ -153,11 +145,13 @@ public sealed class PapersService
 
         string T(string ru, string ua) => uk ? ua : ru;
 
-        var total = months.Sum(row => row.Earned);
-        var received = paid.Values.Sum();
+        // Each currency is totalled on its own. A single figure across them
+        // would add zlotys to hryvnia as if they were the same money; the
+        // paper says what came to what, in what.
+        var currencies = months.Select(row => row.Currency).Distinct().Order(StringComparer.Ordinal).ToArray();
         var culture = CultureInfo.GetCultureInfo(uk ? "uk-UA" : "ru-RU");
 
-        string Money(decimal value) => value.ToString("#,##0.00", culture);
+        string Money(decimal value, string currency) => $"{value.ToString("#,##0.00", culture)} {currency}";
 
         string MonthName(string key)
         {
@@ -186,9 +180,19 @@ public sealed class PapersService
                     // The honesty line, at the top rather than the bottom:
                     // this paper works because of what it admits, not despite.
                     column.Item().PaddingTop(6).Text(T(
-                            "Составлено по записям владельца аккаунта в приложении Shifter.",
-                            "Складено за записами власника акаунта в застосунку Shifter."))
+                            "Составлено по записям владельца аккаунта в приложении Shifter. "
+                            + "Суммы до удержания налога, включая чаевые.",
+                            "Складено за записами власника акаунта в застосунку Shifter. "
+                            + "Суми до утримання податку, включно з чайовими."))
                         .FontSize(9).FontColor("#9C988C");
+
+                    if (currencies.Length > 1)
+                    {
+                        column.Item().PaddingTop(2).Text(T(
+                                "Суммы в разных валютах указаны отдельно и не складываются.",
+                                "Суми в різних валютах наведено окремо, вони не додаються."))
+                            .FontSize(9).FontColor("#9C988C");
+                    }
 
                     column.Item().PaddingTop(10).LineHorizontal(0.8f).LineColor("#E2DED4");
                 });
@@ -202,8 +206,8 @@ public sealed class PapersService
                             columns.RelativeColumn(3);
                             columns.RelativeColumn(1.2f);
                             columns.RelativeColumn(1.2f);
-                            columns.RelativeColumn(2);
-                            columns.RelativeColumn(2);
+                            columns.RelativeColumn(2.6f);
+                            columns.RelativeColumn(2.6f);
                         });
 
                         void Head(string text) => table.Cell()
@@ -222,27 +226,37 @@ public sealed class PapersService
                             table.Cell().PaddingVertical(4).Text($"{row.Days}");
                             table.Cell().PaddingVertical(4).Text(
                                 row.Hours.ToString("0.#", culture));
-                            table.Cell().PaddingVertical(4).Text(Money(row.Earned));
+                            table.Cell().PaddingVertical(4).Text(Money(row.Earned, row.Currency));
                             table.Cell().PaddingVertical(4).Text(
-                                paid.TryGetValue(row.Month, out var came)
-                                    ? Money(came)
-                                    : "—");
+                                row.Paid != 0m ? Money(row.Paid, row.Currency) : "—");
                         }
                     });
 
-                    column.Item().PaddingTop(12).AlignRight().Text(text =>
-                    {
-                        text.Span(T("Итого начислено: ", "Разом нараховано: "))
-                            .FontSize(11);
-                        text.Span(Money(total)).FontSize(13).Bold();
-                    });
+                    var first = true;
 
-                    column.Item().PaddingTop(4).AlignRight().Text(text =>
+                    foreach (var currency in currencies)
                     {
-                        text.Span(T("Итого поступило: ", "Разом надійшло: "))
-                            .FontSize(11);
-                        text.Span(Money(received)).FontSize(13).Bold();
-                    });
+                        column.Item().PaddingTop(first ? 12 : 4).AlignRight().Text(text =>
+                        {
+                            text.Span(T("Итого начислено: ", "Разом нараховано: "))
+                                .FontSize(11);
+                            text.Span(Money(months.Where(row => row.Currency == currency).Sum(row => row.Earned), currency))
+                                .FontSize(13).Bold();
+                        });
+
+                        first = false;
+                    }
+
+                    foreach (var currency in currencies)
+                    {
+                        column.Item().PaddingTop(4).AlignRight().Text(text =>
+                        {
+                            text.Span(T("Итого поступило: ", "Разом надійшло: "))
+                                .FontSize(11);
+                            text.Span(Money(months.Where(row => row.Currency == currency).Sum(row => row.Paid), currency))
+                                .FontSize(13).Bold();
+                        });
+                    }
                 });
 
                 page.Footer().Column(column =>

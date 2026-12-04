@@ -11,6 +11,11 @@ public sealed class RateService
     /// <summary>How far back a stale rate may be stretched.</summary>
     private const int StaleDays = 7;
 
+    /// <summary>How long one reading waits on the bank, the whole walk back included.</summary>
+    /// <remarks>The bank answers in well under a second when it is up. Past this it is not up in any sense that helps
+    /// somebody looking at a page: the reading goes on without the rate, and says which currency it could not convert.</remarks>
+    public static readonly TimeSpan Budget = TimeSpan.FromSeconds(4);
+
     private readonly ShifterDbContext _db;
     private readonly NbuRateClient _bank;
 
@@ -21,8 +26,10 @@ public sealed class RateService
     }
 
     /// <summary>Hryvnia per unit for each code on that day, with the day each rate actually came from.</summary>
+    /// <param name="askBank">False reads only what is remembered: for a caller that must not wait on the bank at all, and
+    /// leaves the rest to be filled in later.</param>
     public async Task<Dictionary<string, (decimal Rate, DateOnly On)>> OnAsync(
-        IEnumerable<string> codes, DateOnly date, CancellationToken ct)
+        IEnumerable<string> codes, DateOnly date, CancellationToken ct, bool askBank = true)
     {
         // Only what the bank quotes is asked for; a code it does not is left
         // without a rate, and whoever asked reports it as unconverted.
@@ -58,17 +65,42 @@ public sealed class RateService
 
         var missing = wanted.Where(code => !found.ContainsKey(code)).ToArray();
 
-        if (missing.Length > 0)
+        if (missing.Length > 0 && askBank && !_bank.IsDown)
         {
+            // One allowance for the whole walk. Each day is its own request,
+            // and a bank that hangs rather than refuses would otherwise be
+            // waited on for every day of the week in turn.
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+            budget.CancelAfter(Budget);
+
             // The bank publishes nothing on a weekend, so walk back until
             // something exists — but only within the staleness window, and
             // only for codes we have nothing at all for.
             for (var back = 0; back <= StaleDays && missing.Length > 0; back++)
             {
                 var on = asked.AddDays(-back);
-                var (fetched, published) = await _bank.RatesAsync(missing, on, ct);
+                NbuRateClient.Answer answer;
 
-                foreach (var (code, rate) in fetched)
+                try
+                {
+                    answer = await _bank.RatesAsync(missing, on, budget.Token);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    // Out of time, not stopped by the caller: the bank is too
+                    // slow to be any use, and the next reading should not wait
+                    // on it either.
+                    _bank.MarkDown();
+
+                    break;
+                }
+
+                // A bank that did not answer for this day will not answer for
+                // the day before it either.
+                if (!answer.Reached) break;
+
+                foreach (var (code, rate) in answer.Found)
                 {
                     found[code] = (rate, on);
 
@@ -78,7 +110,7 @@ public sealed class RateService
                 // A list for the day that leaves a code out says the bank does
                 // not quote it, and an earlier day will not either: only a day
                 // with no list at all is worth walking back from.
-                missing = published
+                missing = answer.Published
                     ? []
                     : missing.Where(code => !found.ContainsKey(code)).ToArray();
             }

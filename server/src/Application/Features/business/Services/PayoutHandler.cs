@@ -16,14 +16,51 @@ public class PayoutHandler : IPayoutHandler
     /// <summary>Optional: without it a payment is still recorded, it simply carries no rate.</summary>
     private readonly Money.RateService? _rates;
 
+    /// <summary>Optional like the rates: asked to fill in a rate that was not remembered when the payment was saved.</summary>
+    private readonly Money.PayoutRateQueue? _later;
+
     public PayoutHandler(
         IShifterCommand shifterCommand,
         IShifterQuery shifterQuery,
-        Money.RateService? rates = null)
+        Money.RateService? rates = null,
+        Money.PayoutRateQueue? later = null)
     {
         _shifterCommand = shifterCommand;
         _shifterQuery = shifterQuery;
         _rates = rates;
+        _later = later;
+    }
+
+    /// <summary>The rate remembered for the day the money arrived, or none for now.</summary>
+    // Only what is remembered. Writing a payment down never waits on the
+    // bank, which can hang for minutes; a rate not remembered yet is filled
+    // in afterwards, and until then the payment is simply not converted.
+    private async Task<(decimal? Rate, DateOnly? On)> RateAsync(
+        string currency, DateOnly receivedOn, CancellationToken ct)
+    {
+        if (_rates is null || currency.Length != 3
+            || string.Equals(currency, "UAH", StringComparison.OrdinalIgnoreCase))
+            return (null, null);
+
+        // Money that has not arrived yet has no rate yet. Today's, written
+        // onto it, would stay on it for good; left empty, it is filled in once
+        // the day comes.
+        if (receivedOn > DateOnly.FromDateTime(DateTime.UtcNow)) return (null, null);
+
+        var found = await _rates.OnAsync([currency], receivedOn, ct, askBank: false);
+
+        return found.TryGetValue(Money.NbuRateClient.Code(currency), out var pair)
+            ? (pair.Rate, pair.On)
+            : (null, null);
+    }
+
+    /// <summary>A payment saved in a foreign currency without its rate is put on the list to have it filled in.</summary>
+    // After the save, so the sweep it wakes finds the payment written.
+    private void FillLater(Payout payout)
+    {
+        if (payout.RateToBase is null && payout.Currency.Length == 3
+            && !string.Equals(payout.Currency, "UAH", StringComparison.OrdinalIgnoreCase))
+            _later?.Nudge();
     }
 
     public async Task<PayoutDto[]> ListAsync(
@@ -90,20 +127,7 @@ public class PayoutHandler : IPayoutHandler
             : null;
 
         var currency = place?.Currency ?? string.Empty;
-        decimal? rate = null;
-        DateOnly? rateOn = null;
-
-        if (_rates is not null && currency.Length == 3
-            && !string.Equals(currency, "UAH", StringComparison.OrdinalIgnoreCase))
-        {
-            var found = await _rates.OnAsync([currency], receivedOn, ct);
-
-            if (found.TryGetValue(Money.NbuRateClient.Code(currency), out var pair))
-            {
-                rate = pair.Rate;
-                rateOn = pair.On;
-            }
-        }
+        var (rate, rateOn) = await RateAsync(currency, receivedOn, ct);
 
         Payout payout = new Payout()
         {
@@ -123,6 +147,8 @@ public class PayoutHandler : IPayoutHandler
 
         if (! await _shifterCommand.AddPayoutAsync(payout, ct))
             throw new ForbiddenException("Can`t add payout.");
+
+        FillLater(payout);
 
         // Re-read so the response carries the place's name; a freshly built
         // entity has only the id on it.
@@ -156,20 +182,15 @@ public class PayoutHandler : IPayoutHandler
             : null;
 
         var currency = place?.Currency ?? string.Empty;
-        decimal? rate = null;
-        DateOnly? rateOn = null;
 
-        if (_rates is not null && currency.Length == 3
-            && !string.Equals(currency, "UAH", StringComparison.OrdinalIgnoreCase))
-        {
-            var found = await _rates.OnAsync([currency], receivedOn, ct);
-
-            if (found.TryGetValue(Money.NbuRateClient.Code(currency), out var pair))
-            {
-                rate = pair.Rate;
-                rateOn = pair.On;
-            }
-        }
+        // The same money on the same day keeps the rate it was given: an edit
+        // to the note is not a reason to look the rate up again, or to lose it
+        // while the bank is down.
+        var (rate, rateOn) = payout.RateToBase is not null
+            && payout.ReceivedOn == receivedOn
+            && Money.NbuRateClient.Code(payout.Currency) == Money.NbuRateClient.Code(currency)
+                ? (payout.RateToBase, payout.RateOn)
+                : await RateAsync(currency, receivedOn, ct);
 
         payout.LocationId = request.location_id;
         payout.PeriodFrom = periodFrom;
@@ -184,6 +205,8 @@ public class PayoutHandler : IPayoutHandler
         payout.RateOn = rateOn;
 
         await _shifterCommand.SaveAsync(ct);
+
+        FillLater(payout);
 
         return ToDto(await _shifterQuery.GetPayoutAsync(userId, id, ct) ?? payout);
     }

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using Shifter.Api.Extensions;
 using Shifter.Api.Pages;
 using Shifter.Application.Features.Gigs;
 using Shifter.Application.Features.Telegram;
@@ -16,6 +17,7 @@ namespace Shifter.Api.Controllers;
 
 /// <summary>The pages a stranger opens: a shared shift at shifter.ink/g/{slug} and somebody's record at /c/{slug}.</summary>
 [AllowAnonymous]
+[ScriptlessPages]
 [Route("g")]
 public class ShareController : ControllerBase
 {

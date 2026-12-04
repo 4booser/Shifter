@@ -117,6 +117,7 @@ public sealed class RequestLimitsOverHttpTests(Api api)
             "POST shifter/v1/import/receipt → assistant",
             "POST shifter/v1/import/schedule → assistant",
             "POST shifter/v1/status/client-error → client-error",
+            "POST shifter/v1/status/csp → csp",
             "POST shifter/v1/status/seen → seen",
             "POST shifter/v1/teams/join → team-join",
             "PUT shifter/v1/account/avatar/email → email",

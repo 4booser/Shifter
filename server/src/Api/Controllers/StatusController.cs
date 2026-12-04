@@ -55,6 +55,36 @@ public class StatusController : ControllerBase
     /// <summary>What a broken page is allowed to tell us about itself.</summary>
     public record ClientErrorDto(string? message, string? path, string? build);
 
+    /// <summary>Something the app's content policy refused, or would have refused while it only reports.</summary>
+    /// <remarks>
+    /// Read by hand rather than bound: browsers send it as
+    /// application/csp-report, which no formatter here takes. Always 204:
+    /// a browser does nothing with the answer, and a report that is not one
+    /// is simply not written down.
+    /// </remarks>
+    [HttpPost]
+    [Route("csp")]
+    [EnableRateLimiting(HardeningExtensions.ContentPolicyPolicy)]
+    public async Task<IActionResult> ContentPolicyBreach(CancellationToken ct)
+    {
+        var buffer = new char[ContentPolicyReport.BodyMax + 1];
+        using var reader = new StreamReader(Request.Body);
+        int read = await reader.ReadBlockAsync(buffer.AsMemory(), ct);
+
+        var report = ContentPolicyReport.Read(new string(buffer, 0, read));
+
+        if (report is { } seen)
+        {
+            _log.LogWarning(
+                "Content policy on {Path}: {Directive} refused {Blocked}",
+                seen.Path,
+                seen.Directive,
+                seen.Blocked);
+        }
+
+        return NoContent();
+    }
+
     /// <summary>One screen was opened.</summary>
     [HttpPost]
     [Route("seen")]

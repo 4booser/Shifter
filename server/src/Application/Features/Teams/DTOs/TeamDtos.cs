@@ -85,7 +85,9 @@ public record RotaMemberDto(
     /// crew's business, the date is yours.</summary>
     DateOnly? trial_ends_on = null,
     /// <summary>Whether the crew sees the hours of your gigs. Only ever set for you.</summary>
-    bool? share_gigs = null);
+    bool? share_gigs = null,
+    /// <summary>Which of your places this team is, where you said so. Only ever set for you: which places you have is yours.</summary>
+    int? location_id = null);
 
 /// <summary>One day of the rota, seen across the whole team.</summary>
 public record RotaDayDto(
@@ -186,7 +188,9 @@ public record MembershipDto(
     /// <summary>When the trial ends, where one was agreed.</summary>
     DateOnly? trial_ends_on = null,
     /// <summary>Whether the crew sees the hours of your gigs.</summary>
-    bool share_gigs = false);
+    bool share_gigs = false,
+    /// <summary>Which of your places this team is. Null: every shift of yours reaches it.</summary>
+    int? location_id = null);
 
 /// <summary>Marking one shift shown or hidden on the rota.</summary>
 public record SetShiftVisibilityDto(int UserId, int DayShiftId, bool? visible)
@@ -208,6 +212,41 @@ public record MembershipBody(
     bool? share_gigs = null);
 
 public record JoinApprovalBody(bool required);
+
+public record RenameTeamBody(string? name);
+
+public record OwnerBody(int user_id);
+
+/// <summary>Null unbinds: every shift of yours reaches the team again.</summary>
+public record PlaceBody(int? location_id);
+
+/// <summary>Somebody in the team, as everybody in it sees them, with what the caller may do about them.</summary>
+public record TeamMemberDto(
+    int user_id,
+    string display_name,
+    string colour,
+    bool is_owner,
+    bool is_manager,
+    bool is_you,
+    DateTime joined_at,
+    /// <summary>Whether the caller may take this person out of the team: the owner anybody but themselves, a manager the people who are neither.</summary>
+    bool can_remove,
+    /// <summary>Which of your own places this team is. Only ever set on your own row.</summary>
+    int? location_id = null);
+
+public record RenameTeamDto(int UserId, int TeamId, string? name) : IRequest<TeamDto>;
+
+public record ListMembersDto(int UserId, int TeamId) : IRequest<TeamMemberDto[]>;
+
+/// <summary>Taking somebody out of a team. Answers with who is left.</summary>
+public record RemoveMemberDto(int UserId, int TeamId, int MemberUserId) : IRequest<TeamMemberDto[]>;
+
+public record TransferOwnershipDto(int UserId, int TeamId, int NewOwnerUserId) : IRequest<TeamDto>;
+
+/// <summary>The owner ending the team for everybody in it.</summary>
+public record DeleteTeamDto(int UserId, int TeamId) : IRequest<Unit>;
+
+public record SetPlaceDto(int UserId, int TeamId, int? LocationId) : IRequest<MembershipDto>;
 
 public record VisibilityBody(bool? visible);
 

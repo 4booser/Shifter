@@ -10,14 +10,15 @@ namespace Shifter.Application.Features.Teams.Services;
 /// <summary>The other half of a cover request.</summary>
 public static class CoverRules
 {
-    /// <summary>Whether the crew is allowed to see a shift at all — the same rule the rota reads.</summary>
+    /// <summary>Whether the crew is allowed to see a shift at all — the same rules the rota reads: shown, and at the place its owner bound the team to.</summary>
     public static bool Shown(CoverShift shift, Team team)
     {
         var owner = (team.Members ?? [])
             .FirstOrDefault(member => member.UserId == shift.OwnerUserId);
 
         return owner is not null
-            && RotaVisibility.Allows(shift.TeamVisible, owner.PrivateByDefault);
+            && RotaVisibility.Allows(shift.TeamVisible, owner.PrivateByDefault)
+            && TeamPlaces.Allows(owner, shift.LocationId);
     }
 
     /// <summary>Members of the team the caller belongs to.</summary>

@@ -74,7 +74,7 @@ public record LeaveDto(
     string to,
     int days,
     string? reason,
-    /// <summary>pending, approved or declined.</summary>
+    /// <summary>pending, approved, declined, revoked (approved, then taken back by whoever plans) or withdrawn (approved, then given up by the person).</summary>
     string status,
     string? decided_by,
     string? decided_on,
@@ -82,11 +82,18 @@ public record LeaveDto(
     /// <summary>Whether this is the caller's own request.</summary>
     bool mine,
     /// <summary>Whether the caller can answer it.</summary>
-    bool can_decide);
+    bool can_decide,
+    /// <summary>Whether the caller can take back an approval already given: somebody who plans, on a colleague's approved request.</summary>
+    bool can_revoke = false,
+    /// <summary>Whether the caller can take their own request back: deleted while it waits, marked withdrawn once approved.</summary>
+    bool can_withdraw = false);
 
 public record LeaveSaveDto(string? from, string? to, string? reason);
 
 public record LeaveDecisionDto(bool approve, string? note);
+
+/// <summary>Taking back an approval. The reason is required: the person is told it.</summary>
+public record LeaveRevokeDto(string? note);
 
 /// <summary>One slot to hand out: this shift, on this day, to this many people.</summary>
 public record FillSlotDto(

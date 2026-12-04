@@ -37,6 +37,7 @@ import { HandoverPanel } from '@/components/team/handover';
 import { PoolPanel } from '@/components/team/pool';
 import { WeekCostPanel } from '@/components/team/week-cost';
 import { LeavePanel } from '@/components/team/leave';
+import { TeamPlace } from '@/components/team/place';
 import { drawRotaCard } from '@/lib/export/rota-card';
 import { tightTurnarounds } from '@/lib/calendar/on-shift';
 import { accountApi } from '@/lib/api/auth';
@@ -749,7 +750,9 @@ function Schedule() {
               ))}
             </div>
 
-            <div className="flex flex-col gap-1">
+            <TeamPlace teamId={selected!} bound={you.location_id ?? null} busy={busy} run={(call) => void run(call)} />
+
+            <div className="mt-3 flex flex-col gap-1">
               <label className="flex items-center gap-2 text-[0.88rem]">
                 <input
                   type="checkbox"
@@ -770,6 +773,9 @@ function Schedule() {
                 />
                 {t('Hide my shifts unless I show them')}
               </label>
+              <p className="field-hint">
+                {t('Nothing of yours reaches the rota until you show it, shift by shift. For a second job the crew has no part in.')}
+              </p>
               <label className="flex items-center gap-2 text-[0.88rem]">
                 <input
                   type="checkbox"

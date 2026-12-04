@@ -20,6 +20,21 @@ export interface Team {
   pending?: boolean;
 }
 
+/** Somebody in the team, as everybody in it sees them. */
+export interface TeamMember {
+  user_id: number;
+  display_name: string;
+  colour: string;
+  is_owner: boolean;
+  is_manager: boolean;
+  is_you: boolean;
+  joined_at: string;
+  /** Whether you may take this person out: the server's rule, never worked out here. */
+  can_remove: boolean;
+  /** Which of your places this team is. Only on your own row. */
+  location_id?: number | null;
+}
+
 /** Somebody waiting to be let in, as the owner and the managers see them. */
 export interface JoinRequest {
   id: number;
@@ -88,6 +103,8 @@ export interface RotaMember {
   private_by_default: boolean | null;
   /** Whether the crew sees the hours of your gigs. Only on your own row. */
   share_gigs?: boolean | null;
+  /** Which of your places this team is. Only on your own row; null is every place. */
+  location_id?: number | null;
   /** Still learning the room. Everybody on a shift already knows who is new. */
   trainee: boolean;
   /** Only on your own row: the flag is the crew's business, the date is yours. */
@@ -104,6 +121,7 @@ export interface Membership {
   /** When the trial ends, where one was agreed. */
   trial_ends_on: string | null;
   share_gigs?: boolean;
+  location_id?: number | null;
 }
 
 /** The colours a crew is drawn in, in the order the server hands them out. */
@@ -155,8 +173,19 @@ export const teamApi = {
   create: (name: string) => api<Team>(TEAMS, { body: { name } }),
   join: (invite_code: string, display_name: string | null) =>
     api<Team>(`${TEAMS}/join`, { body: { invite_code, display_name } }),
-  /** Leaving a team, or taking back a request to join one. */
+  /** Leaving a team, or taking back a request to join one. An owner leaving hands the team on. */
   leave: (id: number) => api<void>(`${TEAMS}/${id}/me`, { method: 'DELETE' }),
+  /** Ending the team for everybody. The owner's alone. */
+  remove: (id: number) => api<void>(`${TEAMS}/${id}`, { method: 'DELETE' }),
+  rename: (id: number, name: string) => api<Team>(`${TEAMS}/${id}`, { method: 'PUT', body: { name } }),
+  handOver: (id: number, userId: number) =>
+    api<Team>(`${TEAMS}/${id}/owner`, { method: 'POST', body: { user_id: userId } }),
+  members: (id: number) => api<TeamMember[]>(`${TEAMS}/${id}/members`),
+  removeMember: (id: number, userId: number) =>
+    api<TeamMember[]>(`${TEAMS}/${id}/members/${userId}`, { method: 'DELETE' }),
+  /** Which of your places this team is; null lets it go. */
+  setPlace: (id: number, locationId: number | null) =>
+    api<Membership>(`${TEAMS}/${id}/me/location`, { method: 'PUT', body: { location_id: locationId } }),
   rotateCode: (id: number) => api<Team>(`${TEAMS}/${id}/code`, { method: 'POST', body: {} }),
   waiting: () => api<Waiting[]>(`${TEAMS}/waiting`),
   setApproval: (id: number, required: boolean) =>
@@ -256,7 +285,8 @@ export interface Leave {
   to: string;
   days: number;
   reason: string | null;
-  status: 'pending' | 'approved' | 'declined';
+  /** Revoked and withdrawn are approvals taken back, kept on the list rather than gone. */
+  status: 'pending' | 'approved' | 'declined' | 'revoked' | 'withdrawn';
   decided_by: string | null;
   decided_on: string | null;
   decision_note: string | null;
@@ -264,6 +294,10 @@ export interface Leave {
   mine: boolean;
   /** Whether the caller can answer it. */
   can_decide: boolean;
+  /** Whether the caller can take back an approval already given. Absent from an older server. */
+  can_revoke?: boolean;
+  /** Whether the caller can take their own request back. Absent from an older server. */
+  can_withdraw?: boolean;
 }
 
 /** What the shift going home knows and the shift coming in does not. */
@@ -389,6 +423,9 @@ export const plannerApi = {
     api<Leave[]>(`${TEAMS}/${teamId}/planner/leave/${id}/decision`, { body: { approve, note } }),
   withdrawLeave: (teamId: number, id: number) =>
     api<Leave[]>(`${TEAMS}/${teamId}/planner/leave/${id}`, { method: 'DELETE' }),
+  /** Taking back time off already approved, with the reason the person is told. */
+  revokeLeave: (teamId: number, id: number, note: string) =>
+    api<Leave[]>(`${TEAMS}/${teamId}/planner/leave/${id}/revoke`, { body: { note } }),
   setManager: (teamId: number, userId: number, is_manager: boolean) =>
     api<void>(`${TEAMS}/${teamId}/planner/members/${userId}/manager`, { method: 'PUT', body: { is_manager } }),
 };

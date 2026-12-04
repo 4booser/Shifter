@@ -2026,6 +2026,37 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("Teams");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.TeamFormerMember", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("LeftAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("TeamId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("TeamFormerMembers");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.TeamJoinRequest", b =>
                 {
                     b.Property<int>("Id")
@@ -2079,6 +2110,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<DateTime>("JoinedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("LocationId")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("PrivateByDefault")
                         .HasColumnType("boolean");
 
@@ -2101,6 +2135,8 @@ namespace Shifter.Migrations.ShifterDb
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("LocationId");
 
                     b.HasIndex("UserId");
 
@@ -2541,6 +2577,11 @@ namespace Shifter.Migrations.ShifterDb
                         .HasForeignKey("ClaimantUserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Shifter.Domain.Entities.DayShift", null)
+                        .WithMany()
+                        .HasForeignKey("DayShiftId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("Shifter.Domain.Entities.User", "Owner")
                         .WithMany()
@@ -3169,6 +3210,25 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.TeamFormerMember", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Team");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.TeamJoinRequest", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.Team", "Team")
@@ -3190,6 +3250,11 @@ namespace Shifter.Migrations.ShifterDb
 
             modelBuilder.Entity("Shifter.Domain.Entities.TeamMember", b =>
                 {
+                    b.HasOne("Shifter.Domain.Entities.Location", "Location")
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Shifter.Domain.Entities.Team", "Team")
                         .WithMany("Members")
                         .HasForeignKey("TeamId")
@@ -3201,6 +3266,8 @@ namespace Shifter.Migrations.ShifterDb
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Location");
 
                     b.Navigation("Team");
 

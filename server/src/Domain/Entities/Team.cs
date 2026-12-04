@@ -7,7 +7,7 @@ public sealed class Team
 
     public required string Name { get; set; }
 
-    /// <summary>Who may rename it, remove people and delete it.</summary>
+    /// <summary>Who may rename it, remove anybody from it, hand it on and delete it.</summary>
     public int OwnerUserId { get; set; }
 
     /// <summary>What someone types to join.</summary>
@@ -59,6 +59,26 @@ public sealed class TeamMember
     public DateOnly? TrialEndsOn { get; set; }
 
     public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Which of this person's own places the team is, where they said so: then only shifts there reach its rota, its pool and its swaps. Unset, every shift of theirs does, as it always has.</summary>
+    public int? LocationId { get; set; }
+    public Location? Location { get; set; }
+}
+
+/// <summary>The name somebody went by in a team they are no longer in. What they did there stays as the team's history, and history reads better with a name on it than with a question mark.</summary>
+public sealed class TeamFormerMember
+{
+    public int Id { get; set; }
+
+    public int TeamId { get; set; }
+    public Team? Team { get; set; }
+
+    public int UserId { get; set; }
+    public User? User { get; set; }
+
+    public required string DisplayName { get; set; }
+
+    public DateTime LeftAt { get; set; } = DateTime.UtcNow;
 }
 
 /// <summary>Somebody who has the code and is waiting to be let in. Not a member: nothing of the team is shown to them until the owner or a manager says yes.</summary>

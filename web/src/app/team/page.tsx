@@ -5,13 +5,14 @@ import { useEffect, useState } from 'react';
 
 import { accountApi } from '@/lib/api/auth';
 import { apiErrorMessage } from '@/lib/api/http';
-import { JoinRequest, Team, teamApi, Waiting } from '@/lib/api/team';
+import { JoinRequest, plannerApi, Team, teamApi, TeamMember, Waiting } from '@/lib/api/team';
 import { useI18n } from '@/lib/i18n';
 import { useReveal } from '@/lib/fx';
 import { Shell } from '@/components/layout/shell';
 import { Alert } from '@/components/ui/bits';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { Icon } from '@/components/ui/icon';
+import { actionsFor } from '@/lib/team-admin';
 import { useTitle } from '@/lib/use-title';
 
 export default function TeamPage() {
@@ -26,7 +27,7 @@ export default function TeamPage() {
 const until = (iso: string, lang: string) =>
   new Date(iso).toLocaleString(lang, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
-/** Team membership: create, join, invite, leave. */
+/** Team membership: create, join, invite, rename, take people out, hand on, leave, delete. */
 function TeamAdmin() {
   const revealHost = useReveal<HTMLDivElement>();
   const { t, n, lang } = useI18n();
@@ -52,6 +53,10 @@ function TeamAdmin() {
   const [waiting, setWaiting] = useState<Waiting[]>([]);
   const [requests, setRequests] = useState<Record<number, JoinRequest[]>>({});
 
+  // Who is in each team, and what the reader may do about each of them.
+  const [members, setMembers] = useState<Record<number, TeamMember[]>>({});
+  const [names, setNames] = useState<Record<number, string>>({});
+
   const load = () =>
     void teamApi
       .list()
@@ -66,6 +71,13 @@ function TeamAdmin() {
         );
 
         setRequests(Object.fromEntries(asked.map((team, at) => [team.id, lists[at]])));
+
+        // A server from before the list existed is a team without one, not an error.
+        const people = await Promise.all(
+          list.map((team) => teamApi.members(team.id).catch((): TeamMember[] => [])),
+        );
+
+        setMembers(Object.fromEntries(list.map((team, at) => [team.id, people[at]])));
 
         // A server from before the door existed has no such list; that is
         // nobody waiting, not an error worth showing.
@@ -101,13 +113,36 @@ function TeamAdmin() {
   };
 
   const leave = (team: Team) => {
-    const question = team.is_owner
-      ? t('You own this team — leaving deletes it for everyone. Continue?')
-      : t('Leave this team?');
+    const question = !team.is_owner
+      ? t('Leave this team?')
+      : team.member_count > 1
+        ? t('You own this team. Leaving hands it to a manager, or else to whoever has been in it longest. Continue?')
+        : t('Nobody else is in this team, so leaving deletes it. Continue?');
 
     if (!window.confirm(question)) return;
 
     void run(teamApi.leave(team.id));
+  };
+
+  const remove = (team: Team) => {
+    if (!window.confirm(t('Delete this team for everybody in it? The rota, the board and the requests go with it.')))
+      return;
+
+    void run(teamApi.remove(team.id));
+  };
+
+  const takeOut = (team: Team, member: TeamMember) => {
+    if (!window.confirm(`${member.display_name}: ${t('take them out of the team? The invite code changes too.')}`))
+      return;
+
+    void run(teamApi.removeMember(team.id, member.user_id));
+  };
+
+  const handOver = (team: Team, member: TeamMember) => {
+    if (!window.confirm(`${member.display_name}: ${t('hand the team over? You stay in it, as an ordinary member.')}`))
+      return;
+
+    void run(teamApi.handOver(team.id, member.user_id));
   };
 
   const copyCode = async (team: Team) => {
@@ -167,11 +202,95 @@ function TeamAdmin() {
                   <Icon name="calendar" size={13} />
                   {t('Open the rota')}
                 </Link>
-                <button type="button" className="btn btn-quiet btn-sm btn-danger" disabled={busy} onClick={() => leave(team)}>
-                  {t(team.is_owner ? 'Delete team' : 'Leave the team')}
+                <button type="button" className="btn btn-quiet btn-sm" disabled={busy} onClick={() => leave(team)}>
+                  {t('Leave the team')}
                 </button>
+                {team.is_owner && (
+                  <button type="button" className="btn btn-quiet btn-sm btn-danger" disabled={busy} onClick={() => remove(team)}>
+                    {t('Delete team')}
+                  </button>
+                )}
               </span>
             </div>
+
+            {team.is_owner && (
+              <div className="mt-3 flex gap-2">
+                <input
+                  className="field-input flex-1"
+                  maxLength={40}
+                  value={names[team.id] ?? team.name}
+                  onChange={(event) => setNames({ ...names, [team.id]: event.target.value })}
+                  aria-label={t('Team name')}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy || (names[team.id] ?? team.name).trim() === '' || (names[team.id] ?? team.name).trim() === team.name}
+                  onClick={() =>
+                    void run(teamApi.rename(team.id, (names[team.id] ?? team.name).trim()), () =>
+                      setNames((drafts) => {
+                        const rest = { ...drafts };
+                        delete rest[team.id];
+                        return rest;
+                      }),
+                    )
+                  }
+                >
+                  {t('Rename')}
+                </button>
+              </div>
+            )}
+
+            {(members[team.id] ?? []).length > 0 && (
+              <div className="mt-3 flex flex-col gap-1.5">
+                <span className="field-label">{t('In the team')}</span>
+                {members[team.id].map((member) => {
+                  const can = actionsFor(member, team.is_owner);
+
+                  return (
+                    <div key={member.user_id} className="flex flex-wrap items-center gap-2 text-[0.88rem]">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: member.colour }} />
+                      <span>{member.display_name}</span>
+                      {member.is_you && <span className="chip">{t('you')}</span>}
+                      {member.is_owner && <span className="chip chip-accent">{t('owner')}</span>}
+                      {!member.is_owner && member.is_manager && <span className="chip">{t('manager')}</span>}
+                      <span className="ml-auto flex flex-wrap gap-1.5">
+                        {can.manager && (
+                          <button
+                            type="button"
+                            className="btn btn-quiet btn-sm"
+                            disabled={busy}
+                            onClick={() => void run(plannerApi.setManager(team.id, member.user_id, !member.is_manager))}
+                          >
+                            {t(member.is_manager ? 'Take the board away' : 'Make a manager')}
+                          </button>
+                        )}
+                        {can.handOver && (
+                          <button
+                            type="button"
+                            className="btn btn-quiet btn-sm"
+                            disabled={busy}
+                            onClick={() => handOver(team, member)}
+                          >
+                            {t('Hand the team over')}
+                          </button>
+                        )}
+                        {can.remove && (
+                          <button
+                            type="button"
+                            className="btn btn-quiet btn-sm btn-danger"
+                            disabled={busy}
+                            onClick={() => takeOut(team, member)}
+                          >
+                            {t('Take out')}
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {team.invite_code && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -284,8 +403,13 @@ function TeamAdmin() {
             onClick={() =>
               void run(
                 teamApi.join(joinCode.trim(), displayName.trim() || null).then((joined) => {
-                  if (joined.pending)
-                    setNotice(t('Request sent. You will see the rota once the owner or a manager lets you in.'));
+                  setNotice(
+                    t(
+                      joined.pending
+                        ? 'Request sent. You will see the rota once the owner or a manager lets you in.'
+                        : 'You are in. If this team is one of your places, pick it under «You, on this rota»: the crew then sees only that place’s shifts.',
+                    ),
+                  );
                 }),
                 () => {
                   setJoinCode('');

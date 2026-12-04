@@ -169,10 +169,13 @@ public class RotaPrivacyTests
         //
         // share_gigs is yours as well: whether the crew sees your gigs is a
         // setting of yours, and the gigs themselves say the rest.
+        //
+        // location_id too: which of your places this team is, a number only you
+        // can read a name into, and null on everybody else's row.
         Assert.Equal(
             [
                 "colour", "cover_requests", "days", "display_name", "earned",
-                "hidden", "hours", "is_you", "member_id", "private_by_default",
+                "hidden", "hours", "is_you", "location_id", "member_id", "private_by_default",
                 "share_gigs", "shares_earnings", "trainee", "trial_ends_on",
             ],
             Fields(typeof(RotaMemberDto)));
@@ -205,10 +208,12 @@ public class RotaPrivacyTests
     [Fact]
     public void TheDatabaseRowCarriesNoRate()
     {
+        // LocationId stays on the server: it decides whether a row reaches a
+        // team its owner tied to another place, and no entry carries it out.
         Assert.Equal(
             [
                 "BreakMinutes", "Colour", "Date", "DayShiftId", "EndTime",
-                "NeedsCover", "Pay", "ShiftName", "StartTime", "Symbol",
+                "LocationId", "NeedsCover", "Pay", "ShiftName", "StartTime", "Symbol",
                 "TeamVisible", "UserId", "Worked",
             ],
             Fields(typeof(RotaRow)));

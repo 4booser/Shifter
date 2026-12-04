@@ -98,6 +98,7 @@ export default function RootLayout() {
             <Stack.Screen name="search" options={{ presentation: 'modal' }} />
             <Stack.Screen name="board" options={{ presentation: 'modal' }} />
             <Stack.Screen name="crew" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="team" options={{ presentation: 'modal' }} />
             <Stack.Screen name="costs" options={{ presentation: 'modal' }} />
             <Stack.Screen name="roster" options={{ presentation: 'modal' }} />
           </Stack.Protected>

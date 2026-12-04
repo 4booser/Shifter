@@ -6,6 +6,7 @@ using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
+using Shifter.Infrastructure.Repositories.Interfaces;
 
 namespace Shifter.Application.Features.Teams.Services;
 
@@ -61,6 +62,14 @@ public sealed class SwapService
             .Include(entry => entry.Day)
             .FirstOrDefaultAsync(entry => entry.Id == request.my_day_shift_id && entry.Day!.UserId == userId, ct)
             ?? throw Missing();
+
+        // A shift of the caller's from a place this team is not, where they
+        // bound it to one, is not on this rota and is not offered through it:
+        // the bar is not told about the café by way of a swap.
+        if (!TeamPlaces.Allows(
+                (team.Members ?? []).FirstOrDefault(member => member.UserId == userId),
+                mine.Shift?.LocationId))
+            throw Missing();
 
         // The caller's own shifts they know already, so this one may say what it is.
         if (await _db.DayShifts.AnyAsync(
@@ -510,13 +519,14 @@ public sealed class SwapService
         return swap;
     }
 
-    /// <summary>The placement and the day it sits on.</summary>
+    /// <summary>Whether the placement is on this team's rota at all: shown to the crew, and at the place its owner bound the team to, where they bound it.</summary>
     private static bool Visible(DayShift placement, Team team, int ownerUserId)
     {
         var owner = (team.Members ?? []).FirstOrDefault(member => member.UserId == ownerUserId);
 
         return owner is not null
-            && RotaVisibility.Allows(placement.TeamVisible, owner.PrivateByDefault);
+            && RotaVisibility.Allows(placement.TeamVisible, owner.PrivateByDefault)
+            && TeamPlaces.Allows(owner, placement.Shift?.LocationId);
     }
 
     /// <summary>The one answer for a shift the caller may not name, whatever the reason.</summary>
@@ -531,11 +541,24 @@ public sealed class SwapService
         return cleaned.Length <= 200 ? cleaned : cleaned[..200];
     }
 
+    /// <summary>Everybody a swap in this team can name, the people who have left it by the name they went by.</summary>
     private async Task<Dictionary<int, string>> NamesAsync(int teamId, CancellationToken ct)
-        => await _db.TeamMembers
+    {
+        Dictionary<int, string> names = await _db.TeamFormerMembers
             .AsNoTracking()
-            .Where(member => member.TeamId == teamId)
-            .ToDictionaryAsync(member => member.UserId, member => member.DisplayName, ct);
+            .Where(former => former.TeamId == teamId)
+            .ToDictionaryAsync(former => former.UserId, former => former.DisplayName, ct);
+
+        foreach (var member in await _db.TeamMembers
+                     .AsNoTracking()
+                     .Where(member => member.TeamId == teamId)
+                     .ToArrayAsync(ct))
+        {
+            names[member.UserId] = member.DisplayName;
+        }
+
+        return names;
+    }
 
     private static SwapDto ToDto(ShiftSwap swap, int userId, Dictionary<int, string> names) => new(
         swap.Id,

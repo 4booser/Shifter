@@ -20,24 +20,39 @@ const coded = (): Record<string, string> => {
 };
 
 /**
- * The codes an answer to a swap or an offer to cover can be refused with,
- * read off the server itself, so a code added there without a phrase here
- * fails this test instead of reaching somebody's screen in English.
+ * Every code a team refusal can carry — swaps, offers to cover, somebody who
+ * has left, time off already answered — read off the server itself, so a
+ * code added there without a phrase here fails this test instead of reaching
+ * somebody's screen in English. A code is the second argument of an
+ * exception or a refusal, or a constant named for one.
  */
 const refusals = (): string[] => {
-  const swaps = read('server', 'src', 'Application', 'Features', 'Teams', 'Services', 'SwapService.cs');
-  const teams = read('server', 'src', 'Application', 'Features', 'Teams', 'Services', 'TeamHandlers.cs');
+  const services = ['SwapService.cs', 'CoverHandlers.cs', 'TeamHandlers.cs', 'TeamAdminHandlers.cs', 'PlannerService.cs', 'LeaveRules.cs'];
+  const codes = services.flatMap((file) => {
+    const source = read('server', 'src', 'Application', 'Features', 'Teams', 'Services', file);
 
-  return [
-    ...[...swaps.matchAll(/new\(\s*"[^"]+",\s*"([a-z.]+)"\)/g)].map((match) => match[1]),
-    ...[...teams.matchAll(/LeftCode\s*=\s*"([a-z.]+)"/g)].map((match) => match[1]),
-  ];
+    return [
+      ...[...source.matchAll(/,\s*"([a-z]+(?:\.[a-z]+)+)"\)/g)].map((match) => match[1]),
+      ...[...source.matchAll(/Code\s*=\s*"([a-z]+(?:\.[a-z]+)+)"/g)].map((match) => match[1]),
+    ];
+  });
+
+  return [...new Set(codes)].sort();
 };
 
 describe('a refused answer reads in the person’s language', () => {
   it('finds the codes it checks', () => {
     expect(refusals()).toEqual(
-      expect.arrayContaining(['swap.answered', 'swap.worked', 'swap.past', 'swap.gone', 'team.left']),
+      expect.arrayContaining([
+        'swap.answered',
+        'swap.worked',
+        'swap.past',
+        'swap.gone',
+        'swap.busy',
+        'cover.gone',
+        'team.left',
+        'leave.answered',
+      ]),
     );
   });
 

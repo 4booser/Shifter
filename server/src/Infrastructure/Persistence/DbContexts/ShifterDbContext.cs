@@ -19,6 +19,7 @@ public class ShifterDbContext : DbContext
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<TeamJoinRequest> TeamJoinRequests => Set<TeamJoinRequest>();
+    public DbSet<TeamFormerMember> TeamFormerMembers => Set<TeamFormerMember>();
     public DbSet<Event> Events => Set<Event>();
     public DbSet<EventTemplate> EventTemplates => Set<EventTemplate>();
     public DbSet<ExpenseRule> ExpenseRules => Set<ExpenseRule>();
@@ -618,6 +619,34 @@ public class ShifterDbContext : DbContext
             .HasForeignKey(member => member.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // A place taken off somebody's list leaves the team unbound rather
+        // than gone: the person is still in it, and sees every shift of
+        // theirs there again, as before they bound it.
+        modelBuilder.Entity<TeamMember>()
+            .HasOne(member => member.Location)
+            .WithMany()
+            .HasForeignKey(member => member.LocationId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // One name per person per team: leaving twice keeps the latest.
+        modelBuilder.Entity<TeamFormerMember>()
+            .HasIndex(former => new { former.TeamId, former.UserId })
+            .IsUnique();
+
+        // The name goes with the team, and with the account: somebody who
+        // deleted theirs is not kept on as a name in anybody's history.
+        modelBuilder.Entity<TeamFormerMember>()
+            .HasOne(former => former.Team)
+            .WithMany()
+            .HasForeignKey(former => former.TeamId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TeamFormerMember>()
+            .HasOne(former => former.User)
+            .WithMany()
+            .HasForeignKey(former => former.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         // Payout lookups always filter by owner and overlap a date range.
         modelBuilder.Entity<Payout>()
             .HasIndex(payout => new { payout.UserId, payout.PeriodFrom, payout.PeriodTo });
@@ -640,6 +669,21 @@ public class ShifterDbContext : DbContext
             .WithMany()
             .HasForeignKey(offer => offer.TeamId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // An open offer is an offer to take one particular shift, and goes
+        // with it whichever way it leaves the calendar: a day saved without
+        // it, a template taken off a run of days, a swap, an account closed.
+        // An accepted one no longer points at anything and is not touched.
+        modelBuilder.Entity<CoverOffer>()
+            .HasOne<DayShift>()
+            .WithMany()
+            .HasForeignKey(offer => offer.DayShiftId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // A swap gets no such key. It is a record two people read, and a yes
+        // claims its row before it reads both shifts afresh, refusing one
+        // that is gone (swap.gone); reading the list calls such a swap off.
+        // A key would make every save of a day wait on that claim instead.
 
         // Events are read the same way payouts are: whose, and what overlaps
         // the month on screen.

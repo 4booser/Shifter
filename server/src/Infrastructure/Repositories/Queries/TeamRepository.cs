@@ -56,7 +56,7 @@ public class TeamRepository : ITeamRepository
     }
 
     public Task<ShiftSwap[]> RemoveMemberAsync(
-        TeamMember member, DateTime now, DateOnly today, CancellationToken ct)
+        TeamMember member, DateTime now, DateOnly today, CancellationToken ct, int? heirUserId = null)
         // Leaving is one write. Nothing below hangs off the member row, so
         // nothing went with it by itself: the board kept asking shifts of
         // somebody who could no longer answer, counted them as cover, showed
@@ -74,9 +74,41 @@ public class TeamRepository : ITeamRepository
             int team = member.TeamId;
             int user = member.UserId;
 
+            // An owner leaving a team that still has people in it hands it on
+            // before going: claimed only while it is still theirs, so two
+            // hand-overs at once cannot both land.
+            if (heirUserId is int heir)
+            {
+                int handed = await _db.Teams
+                    .Where(row => row.Id == team && row.OwnerUserId == user)
+                    .ExecuteUpdateAsync(set => set.SetProperty(row => row.OwnerUserId, heir), ct);
+
+                if (handed == 0) throw new DbUpdateConcurrencyException("The team changed hands while it was being left.");
+
+                await _db.TeamMembers
+                    .Where(row => row.TeamId == team && row.UserId == heir)
+                    .ExecuteUpdateAsync(set => set.SetProperty(row => row.IsManager, true), ct);
+            }
+
             await _db.TeamMembers
                 .Where(row => row.Id == member.Id)
                 .ExecuteDeleteAsync(ct);
+
+            // The name they went by stays with what they did here: last
+            // month's board, the holiday that was approved, the swap they made.
+            await _db.TeamFormerMembers
+                .Where(row => row.TeamId == team && row.UserId == user)
+                .ExecuteDeleteAsync(ct);
+
+            _db.TeamFormerMembers.Add(new TeamFormerMember
+            {
+                TeamId = team,
+                UserId = user,
+                DisplayName = member.DisplayName,
+                LeftAt = now,
+            });
+
+            await _db.SaveChangesAsync(ct);
 
             // From today on, whatever state it is in: a draft, a question
             // still open, a shift they took or one they turned down. What is
@@ -154,8 +186,12 @@ public class TeamRepository : ITeamRepository
         int[] privateByDefaultUserIds,
         DateOnly from,
         DateOnly to,
-        CancellationToken ct)
+        CancellationToken ct,
+        TeamPlaces? places = null)
     {
+        int[] boundUsers = (places ?? TeamPlaces.None).BoundUserIds;
+        int[] boundPlaces = (places ?? TeamPlaces.None).LocationIds;
+
         // Projected in the database to exactly the columns a rota may show.
         // Tips, sales and rates are never read, so they cannot escape by
         // accident later on. The rate is the one exception and it does not
@@ -176,7 +212,12 @@ public class TeamRepository : ITeamRepository
                 && (entry.Day.UserId == callerUserId
                     || entry.TeamVisible == true
                     || (entry.TeamVisible == null
-                        && !privateByDefaultUserIds.Contains(entry.Day.UserId))))
+                        && !privateByDefaultUserIds.Contains(entry.Day.UserId)))
+                // A team its person bound to one of their places sees only
+                // the shifts there, theirs included: the rota of the bar is
+                // not where the café's hours belong, nor its pay.
+                && (!boundUsers.Contains(entry.Day.UserId)
+                    || (entry.Shift!.LocationId != null && boundPlaces.Contains(entry.Shift.LocationId.Value))))
             .Select(entry => new
             {
                 Row = new RotaRow(
@@ -195,7 +236,8 @@ public class TeamRepository : ITeamRepository
                     entry.Worked,
                     entry.NeedsCover,
                     entry.TeamVisible,
-                    null),
+                    null,
+                    entry.Shift.LocationId),
                 Period = sharingUserIds.Contains(entry.Day.UserId)
                     ? (SalaryPeriod?)entry.SalaryPeriod
                     : null,
@@ -266,7 +308,8 @@ public class TeamRepository : ITeamRepository
                 entry.EndTime,
                 entry.NeedsCover,
                 entry.Worked,
-                entry.TeamVisible))
+                entry.TeamVisible,
+                entry.Shift.LocationId))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -350,6 +393,19 @@ public class TeamRepository : ITeamRepository
 
             if (claimed == 0) return false;
 
+            // A swap waiting on this shift is off: its owner has given it to
+            // somebody, and the first yes is the one that stands. Called off
+            // before the shift goes, while the swap still names it; should
+            // the hand-over not go through, this goes back with it.
+            await _db.ShiftSwaps
+                .Where(swap => swap.Status == SwapStatus.Pending
+                    && (swap.ProposerDayShiftId == id || swap.TargetDayShiftId == id))
+                .ExecuteUpdateAsync(
+                    set => set
+                        .SetProperty(swap => swap.Status, SwapStatus.Cancelled)
+                        .SetProperty(swap => swap.RespondedAt, (DateTime?)now),
+                    ct);
+
             // Only a shift nobody has worked. One that was worked since it was
             // offered around is hours and pay on its owner's calendar, and
             // handing it over would delete them; one already taken off the
@@ -362,7 +418,8 @@ public class TeamRepository : ITeamRepository
 
             // The other offers on the same shift are dropped rather than left
             // pending: the shift is gone, and an offer to take something that
-            // no longer exists is only confusing.
+            // no longer exists is only confusing. The key from offer to shift
+            // already does this; said here as well, because it is the point.
             await _db.CoverOffers
                 .Where(offer => offer.DayShiftId == id && offer.Id != accepted.Id)
                 .ExecuteDeleteAsync(ct);

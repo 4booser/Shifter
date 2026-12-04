@@ -90,14 +90,8 @@ public class UserCommand : IUserCommand
 
         foreach (Team team in owned)
         {
-            TeamMember? heir = (team.Members ?? [])
-                .Where(member => member.UserId != userId)
-                // A manager first: they are already trusted with the rota.
-                // Then whoever has been there longest, because the crew knows
-                // them — and it is the one ordering nobody has to be told.
-                .OrderByDescending(member => member.IsManager)
-                .ThenBy(member => member.Id)
-                .FirstOrDefault();
+            // The same heir an owner leaving the team hands it to.
+            TeamMember? heir = TeamSuccession.Heir(team, userId);
 
             if (heir is null)
             {

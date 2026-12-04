@@ -74,7 +74,7 @@ public class TeamsController : Controller
     public async Task<ActionResult<JoinRequestDto[]>> DeclineJoin(int id, int requestId, CancellationToken ct)
         => Ok(await _mediator.Send(new DecideJoinRequestDto(UserId(), id, requestId, false), ct));
 
-    /// <summary>Leaves the team, or deletes it when the owner is the one leaving.</summary>
+    /// <summary>Leaves the team. An owner leaving hands it on to a manager or the longest-standing member, and takes it along only when nobody else is in it.</summary>
     [HttpDelete]
     [Route("{id:int}/me")]
     public async Task<IActionResult> Leave(int id, CancellationToken ct)
@@ -83,6 +83,46 @@ public class TeamsController : Controller
 
         return NoContent();
     }
+
+    /// <summary>Renames the team. The owner's alone.</summary>
+    [HttpPut]
+    [Route("{id:int}")]
+    public async Task<ActionResult<TeamDto>> Rename(int id, [FromBody] RenameTeamBody request, CancellationToken ct)
+        => Ok(await _mediator.Send(new RenameTeamDto(UserId(), id, request.name), ct));
+
+    /// <summary>Ends the team for everybody in it. The owner's alone.</summary>
+    [HttpDelete]
+    [Route("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        await _mediator.Send(new DeleteTeamDto(UserId(), id), ct);
+
+        return NoContent();
+    }
+
+    /// <summary>Hands the team to somebody in it.</summary>
+    [HttpPost]
+    [Route("{id:int}/owner")]
+    public async Task<ActionResult<TeamDto>> HandOver(int id, [FromBody] OwnerBody request, CancellationToken ct)
+        => Ok(await _mediator.Send(new TransferOwnershipDto(UserId(), id, request.user_id), ct));
+
+    /// <summary>Everybody in the team, and whom the caller may take out of it.</summary>
+    [HttpGet]
+    [Route("{id:int}/members")]
+    public async Task<ActionResult<TeamMemberDto[]>> Members(int id, CancellationToken ct)
+        => Ok(await _mediator.Send(new ListMembersDto(UserId(), id), ct));
+
+    /// <summary>Takes somebody out of the team, and issues a new code.</summary>
+    [HttpDelete]
+    [Route("{id:int}/members/{memberUserId:int}")]
+    public async Task<ActionResult<TeamMemberDto[]>> Remove(int id, int memberUserId, CancellationToken ct)
+        => Ok(await _mediator.Send(new RemoveMemberDto(UserId(), id, memberUserId), ct));
+
+    /// <summary>Which of your own places this team is; null lets it go.</summary>
+    [HttpPut]
+    [Route("{id:int}/me/location")]
+    public async Task<ActionResult<MembershipDto>> SetPlace(int id, [FromBody] PlaceBody request, CancellationToken ct)
+        => Ok(await _mediator.Send(new SetPlaceDto(UserId(), id, request.location_id), ct));
 
     /// <summary>Issues a new invite code; the old one stops working at once.</summary>
     [HttpPost]

@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   Modal,
   Pressable,
   RefreshControl,
@@ -118,7 +119,8 @@ interface Leave {
   to: string;
   days: number;
   reason: string | null;
-  status: 'pending' | 'approved' | 'declined';
+  /** Revoked and withdrawn are approvals taken back, kept on the list rather than gone. */
+  status: 'pending' | 'approved' | 'declined' | 'revoked' | 'withdrawn';
   decided_by: string | null;
   decided_on: string | null;
   decision_note: string | null;
@@ -411,6 +413,15 @@ export default function ScheduleScreen() {
               <Text style={styles.boardButtonText}>{t('Смена')}</Text>
             </Press>
           )}
+          {teamId !== null && (
+            <Press
+              style={styles.boardButton}
+              onPress={() => router.push(`/team?teamId=${teamId}`)}
+            >
+              <Ionicons name="people-outline" size={15} color={palette.accent} />
+              <Text style={styles.boardButtonText}>{t('Команда')}</Text>
+            </Press>
+          )}
           {board?.can_plan === true && (
             <Press style={styles.boardButton} onPress={() => router.push('/board')}>
               <Ionicons name="grid-outline" size={15} color={palette.accent} />
@@ -697,6 +708,17 @@ export default function ScheduleScreen() {
 
           setTeams((list) => [...(list ?? []), team]);
           setTeamId(team.id);
+
+          // Said once, at the door: a team with no place set sees every
+          // shift of yours, the second job's included.
+          Alert.alert(
+            t('Вы в команде'),
+            t('Команда видит ваши смены со всех мест. Если работаете не только здесь, выберите место этой команды.'),
+            [
+              { text: t('Позже'), style: 'cancel' },
+              { text: t('Выбрать место'), onPress: () => router.push(`/team?teamId=${team.id}`) },
+            ],
+          );
         }}
       />
 

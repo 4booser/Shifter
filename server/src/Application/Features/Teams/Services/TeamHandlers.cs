@@ -105,7 +105,8 @@ public static class TeamRules
             owner,
             team.Members?.Count ?? 0,
             // Handing the code to every member would make removing someone
-            // pointless: they could walk straight back in.
+            // pointless: they could walk straight back in. Removing somebody
+            // issues a new one for the same reason.
             owner ? team.InviteCode : null,
             owner ? CodeExpiresAt(team) : null,
             owner ? team.JoinApproval : null,
@@ -382,36 +383,82 @@ public class LeaveTeamHandler : IRequestHandler<LeaveTeamDto, Unit>
             return withdrawn > 0 ? Unit.Value : throw new NotFoundException("Team does not exist.");
         }
 
-        // The owner leaving takes the team with it: an ownerless rota nobody
-        // can administer is worse than none.
-        if (team.OwnerUserId == request.UserId)
-        {
-            await _teams.RemoveTeamAsync(team, ct);
-
-            return Unit.Value;
-        }
-
         TeamMember member = team.Members!.First(entry => entry.UserId == request.UserId);
 
+        // An owner leaving hands the team on, the way closing their account
+        // does: to a manager, or failing that whoever has been there longest.
+        // The crew's rota, pools and history stay. Only an owner who is the
+        // last one in it takes it along, and ending a team for everybody is
+        // its own act, done by deleting it.
+        int? heir = null;
+
+        if (team.OwnerUserId == request.UserId)
+        {
+            heir = TeamSuccession.Heir(team, request.UserId)?.UserId;
+
+            if (heir is null)
+            {
+                await _teams.RemoveTeamAsync(team, ct);
+
+                return Unit.Value;
+            }
+        }
+
+        await TeamDeparture.RunAsync(_teams, _db, _clock, _push, team, member, heir, ct);
+
+        if (heir is int successor)
+        {
+            string name = team.Name;
+
+            await _push.NotifyAsync(
+                successor,
+                language => language switch
+                {
+                    "ru" => ("Команда теперь ваша", $"Владелец вышел из «{name}», и команда перешла к вам."),
+                    "uk" => ("Команда тепер ваша", $"Власник вийшов із «{name}», і команда перейшла до вас."),
+                    _ => ("The team is yours now", $"The owner left {name}, and it has passed to you."),
+                },
+                "/team",
+                ct);
+        }
+
+        return Unit.Value;
+    }
+}
+
+/// <summary>Somebody going out of a team, by their own choice or somebody else's: what goes with them, and who is told.</summary>
+public static class TeamDeparture
+{
+    /// <summary>Takes the member out in one write and tells the other side of every swap that was called off with it.</summary>
+    public static async Task RunAsync(
+        ITeamRepository teams,
+        ShifterDbContext db,
+        AppClock clock,
+        IPushNotifier push,
+        Team team,
+        TeamMember member,
+        int? heir,
+        CancellationToken ct)
+    {
         // What is behind somebody stays as the team's history and what is
         // ahead goes with them, and which is which is told by their own
         // calendar: an evening that is over in Kyiv is over for the person
         // who was to work it there.
-        DateTime now = _clock.UtcNow;
-        Dictionary<int, string> zones = await UserZones.OfAsync(_db, [request.UserId], ct);
+        DateTime now = clock.UtcNow;
+        Dictionary<int, string> zones = await UserZones.OfAsync(db, [member.UserId], ct);
 
         DateOnly today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(
             DateTime.SpecifyKind(now, DateTimeKind.Utc),
-            _clock.ZoneOr(zones.GetValueOrDefault(request.UserId))));
+            clock.ZoneOr(zones.GetValueOrDefault(member.UserId))));
 
-        ShiftSwap[] calledOff = await _teams.RemoveMemberAsync(member, now, today, ct);
+        ShiftSwap[] calledOff = await teams.RemoveMemberAsync(member, now, today, ct, heir);
 
         // Only once it is committed, and only to somebody still there to
         // read it: the other side of each swap learns it is off, rather than
         // finding the offer gone from their list with no word why.
         foreach (ShiftSwap swap in calledOff)
         {
-            bool proposed = swap.ProposerUserId == request.UserId;
+            bool proposed = swap.ProposerUserId == member.UserId;
             int other = proposed ? swap.TargetUserId : swap.ProposerUserId;
 
             if ((team.Members ?? []).All(entry => entry.UserId != other)) continue;
@@ -419,7 +466,7 @@ public class LeaveTeamHandler : IRequestHandler<LeaveTeamDto, Unit>
             string who = member.DisplayName;
             DateOnly kept = proposed ? swap.TargetDate : swap.ProposerDate;
 
-            await _push.NotifyAsync(
+            await push.NotifyAsync(
                 other,
                 language => language switch
                 {
@@ -430,8 +477,6 @@ public class LeaveTeamHandler : IRequestHandler<LeaveTeamDto, Unit>
                 "/schedule",
                 ct);
         }
-
-        return Unit.Value;
     }
 }
 
@@ -527,7 +572,8 @@ public class UpdateMembershipHandler : IRequestHandler<UpdateMembershipDto, Memb
             member.PrivateByDefault,
             member.Trainee,
             member.TrialEndsOn,
-            member.ShareGigs);
+            member.ShareGigs,
+            member.LocationId);
     }
 }
 
@@ -619,7 +665,8 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
                 .ToArray(),
             request.From,
             request.To,
-            ct);
+            ct,
+            TeamPlaces.Of(members));
 
         Dictionary<int, TeamMember> byUser = members.ToDictionary(member => member.UserId);
 
@@ -642,6 +689,9 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
             // ever be the stricter of the two, never the one that decides.
             .Where(row => row.UserId == request.UserId
                 || RotaVisibility.Allows(row.TeamVisible, byUser[row.UserId].PrivateByDefault))
+            // And the place, put to every row the same way, the reader's own
+            // included: a team bound to the bar shows nobody the café.
+            .Where(row => TeamPlaces.Allows(byUser[row.UserId], row.LocationId))
             .Select(row =>
             {
                 double hours = PaidHours(row);
@@ -708,7 +758,8 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
                         : null,
                     you ? member.PrivateByDefault : null,
                     you ? member.TrialEndsOn : null,
-                    you ? member.ShareGigs : null);
+                    you ? member.ShareGigs : null,
+                    you ? member.LocationId : null);
             })
             .ToArray();
 

@@ -6,6 +6,12 @@ public enum LeaveStatus
     Pending = 0,
     Approved = 1,
     Declined = 2,
+
+    /// <summary>Approved, then taken back by whoever plans, with a reason. The row stays so the decision and its reversal can both be read.</summary>
+    Revoked = 3,
+
+    /// <summary>Approved, then given up by the person who asked. Kept so the planner sees the holiday is off rather than finding it gone.</summary>
+    Withdrawn = 4,
 }
 
 /// <summary>"I want these two weeks off." Deliberately not the same thing as blocking a day.</summary>

@@ -886,7 +886,7 @@ public sealed class TeamLeavingOverHttpTests(Api api)
     // ==== The owner ====
 
     [Fact]
-    public async Task The_owner_leaving_takes_the_team_and_everything_on_its_board_with_it()
+    public async Task The_owner_deleting_the_team_takes_everything_on_its_board_with_it()
     {
         var today = Wednesday.AddDays(168);
         var (host, _) = HostOn(today);
@@ -906,9 +906,10 @@ public sealed class TeamLeavingOverHttpTests(Api api)
         await ProposeAsync(member, team, theirs, mine);
         await OfferAsync(member, team, await PlaceAsync(mate, today.AddDays(15), needsCover: true));
 
-        Assert.Equal(HttpStatusCode.NoContent, (await LeaveAsync(owner, team)).StatusCode);
+        // Ending the team is its own act: an owner leaving hands it on, and
+        // only deleting it takes it away from everybody.
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.Client.DeleteAsync($"/shifter/v1/teams/{team}")).StatusCode);
 
-        // Nobody is left holding a team that nobody can run.
         Assert.Equal(
             (0, 0, 0, 0, 0, 0, 0),
             await WithDbAsync(async db => (

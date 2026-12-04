@@ -155,6 +155,7 @@ CREATE DATABASE tokens  OWNER shifter_user;
 | `Google__AndroidClientId` | OAuth-клиент Android-приложения; пусто — кнопки Google на Android нет | нет |
 | `Cors__AllowedOrigins__0` | origin для SPA с другого домена | нет |
 | `POSTGRES_PASSWORD` | пароль роли в compose | нет, по умолчанию `0000` |
+| `CONTENT_POLICY_ENFORCE` | `true` делает политику содержимого веб-приложения принудительной (в приложении это `ContentPolicy__Enforce`); иначе она только сообщает о нарушениях. См. «Политика содержимого» | нет, по умолчанию `false` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_NAME` | бот в Telegram (`Telegram__BotToken`, `Telegram__BotName`): токен от @BotFather и имя бота без `@`; пусто — бота нет | нет, обе или ни одной |
 
 **Бот отвечает только в личных сообщениях.** Сообщения из групп, супергрупп и
@@ -1040,6 +1041,7 @@ CSS. На ней название, месяц, имена, должности, �
 | Метод | Путь | Аноним | Что делает |
 |---|---|:---:|---|
 | GET | `/health` | ✓ | проверяет обе базы; для балансировщика |
+| POST | `/shifter/v1/status/csp` | ✓ | принимает от браузера отчёт о нарушении политики содержимого и пишет в журнал строку `Content policy on {путь}: {директива} refused {что}`; всегда 204 |
 
 ### Лимиты запросов
 
@@ -1061,6 +1063,7 @@ CSS. На ней название, месяц, имена, должности, �
 | `feed` | 10 в минуту | ссылка календаря | `GET /feed/{token}.ics` | `RateLimits:FeedPerMinute` |
 | `seen` | 120 в час | адрес | `POST /status/seen` | `RateLimits:SeenPerHour` |
 | `client-error` | 10 в час | адрес | `POST /status/client-error` | `RateLimits:ClientErrorPerHour` |
+| `csp` | 30 в час | адрес | `POST /status/csp` | `RateLimits:ContentPolicyPerHour` |
 
 Окно строгого лимита открывается первым запросом, а не по часам. Отказ — это
 429 в общем формате ошибок с заголовком `Retry-After`: сколько секунд осталось
@@ -1115,6 +1118,69 @@ Google, `/status/*`), строгий лимит считается на адре
 после первых 10 секунд (`RateLimits:BodyBytesPerSecond`). Тело медленнее
 обрывается и освобождает своё место, чтобы одна застрявшая загрузка не держала
 его часами.
+
+### Политика содержимого
+
+Каждая HTML-страница уходит с заголовком Content-Security-Policy. Ставит его
+приложение, не Caddy: только оно знает, какая страница отдаётся.
+
+**Страницы для посторонних** (`/r/*`, `/g/*`, `/c/*`, `/letters/*`) скриптов не
+содержат, и политика у них строгая и принудительная:
+
+```
+default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+```
+
+Инлайновые стили остаются из-за атрибутов `style` с цветами, а цвета проверяются
+до записи в страницу. Задаётся атрибутом `[ScriptlessPages]` на контроллере.
+
+**Страницы веб-приложения** — static export, nonce там невозможен. Вместо него
+сервер, отдавая файл `*.html` из `wwwroot`, считает sha256 каждого инлайнового
+`<script>` в этом файле (тема до первой отрисовки, загрузчик Next, блоки
+`self.__next_f.push`) и разрешает ровно их, без `'unsafe-inline'`:
+
+| Директива | Значение | Зачем |
+|---|---|---|
+| `script-src` | `'self'`, хэши скриптов этой страницы, `https://accounts.google.com/gsi/client` | свои файлы, свои инлайновые скрипты, вход через Google |
+| `style-src` | `'self' 'unsafe-inline' https://accounts.google.com/gsi/style` | React и анимации пишут атрибуты `style` |
+| `img-src` | `'self' data: blob:` | фото и постеры собираются в странице |
+| `connect-src` | `'self' https://accounts.google.com/gsi/ https://api.monobank.ua` | API, вход через Google, выписка monobank прямо из браузера |
+| `frame-src` | `https://accounts.google.com/gsi/` | кнопка Google |
+| `worker-src`, `font-src`, `manifest-src` | `'self'` | service worker, шрифты из сборки, манифест |
+| `object-src`, `base-uri`, `frame-ancestors` | `'none'` | |
+| `form-action` | `'self'` | |
+| `report-uri` | `/shifter/v1/status/csp` | нарушения попадают в журнал приложения |
+
+Хэши считаются по тем самым байтам, которые уходят браузеру, один раз на версию
+файла, поэтому разойтись со сборкой не могут: что собрано, то и разрешено. Код —
+`ContentPolicy` в `server/src/Api/Extensions/ContentPolicy.cs`.
+
+**Пока это Report-Only.** Политика веб-приложения уходит заголовком
+`Content-Security-Policy-Report-Only`: браузер ничего не блокирует, а только
+сообщает, что заблокировал бы, в консоль и на `/shifter/v1/status/csp`. Meta-тег
+так не умеет — он всегда принудительный, — поэтому политика в заголовке.
+
+Когда включать принудительно:
+
+1. Сайт на новом сервере открыт в браузере: вход по паролю и через Google,
+   календарь, смена темы, биржа с фото, банк, отчёт. В консоли нет строк
+   `[Report Only] Refused to …`.
+2. Неделя обычной работы без строк `Content policy on` в журнале:
+   `docker compose -f compose.prod.yaml logs shifter | grep 'Content policy on'`.
+   Строки с `refused chrome-extension`, `moz-extension` и подобными — это
+   расширения браузера, они не в счёт. Адрес пишется только как схема, хост и
+   порт, страница — только путём, без запроса.
+3. В `/opt/shifter/.env` дописать `CONTENT_POLICY_ENFORCE=true` и пересоздать
+   приложение:
+   `docker compose -f compose.prod.yaml --env-file .env --env-file .env.release up -d shifter`.
+   Проверить: `curl -sI https://shifter.ink/login | grep -i content-security`
+   показывает `Content-Security-Policy:` без `-Report-Only`.
+
+Откат — `CONTENT_POLICY_ENFORCE=false` (или убрать строку) и тот же `up -d
+shifter`, без сборки. Если сайт начнёт грузить что-то с нового внешнего адреса
+(скрипт, шрифт, API), адрес нужно вписать в `ContentPolicy.ForApp`, иначе
+принудительная политика его заблокирует. e2e `web/e2e/content-policy.spec.ts`
+проходит сайт с политикой и падает на любом нарушении в консоли.
 
 ### Ошибки
 

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using Shifter.Api.Extensions;
 using Shifter.Api.Pages;
 using Shifter.Application.Features.Rosters;
 
@@ -8,6 +9,7 @@ namespace Shifter.Api.Controllers;
 
 /// <summary>A roster at its link: the one page people who never signed up are sent to.</summary>
 [AllowAnonymous]
+[ScriptlessPages]
 [Route("r")]
 public class RosterPageController : ControllerBase
 {

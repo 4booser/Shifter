@@ -88,6 +88,9 @@ services:
       # an unset one only hides the button on that platform.
       Google__IosClientId: ${GOOGLE_IOS_CLIENT_ID:-}
       Google__AndroidClientId: ${GOOGLE_ANDROID_CLIENT_ID:-}
+      # The web app's content policy is only reported until this says true.
+      # See «Политика содержимого» in the README before turning it on.
+      ContentPolicy__Enforce: ${CONTENT_POLICY_ENFORCE:-false}
     depends_on:
       db:
         condition: service_healthy

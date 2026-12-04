@@ -2,12 +2,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
+using Shifter.Api.Extensions;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Api.Controllers;
 
 /// <summary>The way out of the month's letter.</summary>
 [AllowAnonymous]
+[ScriptlessPages]
 [Route("letters")]
 public class LettersController : ControllerBase
 {

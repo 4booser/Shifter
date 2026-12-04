@@ -29,6 +29,9 @@ public static class HardeningExtensions
     /// <summary>Crash reports from the browser.</summary>
     public const string ClientErrorPolicy = "client-error";
 
+    /// <summary>What the app's content policy refused in somebody's browser.</summary>
+    public const string ContentPolicyPolicy = "csp";
+
     /// <summary>The count of screens opened.</summary>
     public const string SeenPolicy = "seen";
 
@@ -50,6 +53,17 @@ public static class HardeningExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        // Every page of the exported app is sent with its own content policy.
+        // Configured here rather than passed to UseStaticFiles so the SPA
+        // fallback, which builds its own static-files step from these options,
+        // sends it with index.html too. Only a plain «true» enforces it: a
+        // typo in a setting must leave the site reporting, not refuse to start
+        // and not lock it down by accident.
+        bool enforce = bool.TryParse(configuration[ContentPolicy.EnforceSetting], out bool asked) && asked;
+
+        services.Configure<StaticFileOptions>(options =>
+            options.OnPrepareResponse = ContentPolicy.ForAppPages(enforce));
+
         // A body is read whole before a handler sees any of it, so a size a
         // handler checks is checked after the memory is already spent. Here
         // it is settled from the length the request declares, before the
@@ -180,6 +194,12 @@ public static class HardeningExtensions
             Window(ContactPolicy, "ContactPerHour", 20, TimeSpan.FromHours(1));
 
             Window(ClientErrorPolicy, "ClientErrorPerHour", 10, TimeSpan.FromHours(1));
+
+            // A page that trips its policy reports on every load, and one
+            // address is often a household or an office. Thirty an hour is
+            // plenty to see what is being refused; past it nothing is lost
+            // but repetition.
+            Window(ContentPolicyPolicy, "ContentPolicyPerHour", 30, TimeSpan.FromHours(1));
 
             // Forty an hour for one account: a long conversation fits, a loop
             // spending money at the model does not.

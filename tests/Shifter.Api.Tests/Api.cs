@@ -90,6 +90,13 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
         // putting the ticking back.
         builder.ConfigureTestServices(services => services.Remove(services.Single(
             entry => !entry.IsKeyedService && entry.ImplementationType == typeof(ShiftCloser))));
+
+        // The same for the sweep that fills in payment rates: left running it
+        // would ask the real bank about whatever payments other tests wrote,
+        // at moments nobody chose. Tests that need it run one sweep by hand.
+        builder.ConfigureTestServices(services => services.Remove(services.Single(
+            entry => !entry.IsKeyedService
+                && entry.ImplementationType == typeof(Shifter.Application.Features.Money.PayoutRateWorker))));
     }
 
     public async ValueTask InitializeAsync()

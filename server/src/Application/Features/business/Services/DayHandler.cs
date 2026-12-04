@@ -403,15 +403,18 @@ public partial class DayHandler : IDayHandler
         // One currency and it is the base: there is nothing to say.
         if (codes.Length <= 1 && codes.All(code => code == wanted)) return null;
 
-        var rates = await _rates.OnAsync([.. codes, wanted], on, ct);
-
         // The second opinion, asked for only where the base is hryvnia: a
         // Ukrainian bank's buy rate says nothing useful about converting
         // zlotys into euros, and printing it there would be a number beside
-        // the wrong question.
-        var market = wanted == "UAH" && _market is not null
-            ? await _market.QuotesAsync(ct)
+        // the wrong question. Asked alongside the official rate rather than
+        // after it, so that two slow banks cost the wait of one.
+        var asking = wanted == "UAH" && _market is not null
+            ? _market.QuotesAsync(ct)
             : null;
+
+        var rates = await _rates.OnAsync([.. codes, wanted], on, ct);
+
+        var market = asking is null ? null : await asking;
 
         List<ConvertedPlaceDto> places = [];
         List<string> unconverted = [];

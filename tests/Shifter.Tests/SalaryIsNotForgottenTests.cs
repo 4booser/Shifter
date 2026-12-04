@@ -22,7 +22,6 @@ public class SalaryIsNotForgottenTests
     /// <summary>Files that sum shift pay and are known to handle the period wage separately, each read before being listed.</summary>
     private static readonly Dictionary<string, string> Handled = new()
     {
-        ["DayHandler.cs"] = "adds PeriodSalary.ByPlace alongside",
         // The monthly letter's figures, moved out of the letter as they were.
         ["Earnings.cs"] = "TipsAndShiftsOn is per-shift on purpose; TipsShiftsAndWages adds PeriodSalary.Total",
         ["TaxService.cs"] = "its earned basis is EarnedByCurrency, read over the days ContextOf names",
@@ -85,5 +84,12 @@ public class SalaryIsNotForgottenTests
             Root(), "server", "src", "Domain", "Payroll", "PeriodSalary.cs"));
 
         Assert.Contains("public static decimal Total(", rule);
+
+        // Earnings.cs is listed because its letter figure adds the period
+        // wage beside the shift pay; if it stops doing so, the listing lies.
+        var earnings = File.ReadAllText(Path.Combine(
+            Root(), "server", "src", "Domain", "Payroll", "Earnings.cs"));
+
+        Assert.Contains("PeriodSalary.Total(", earnings);
     }
 }

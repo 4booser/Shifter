@@ -79,14 +79,16 @@ public partial class DayHandler : IDayHandler
 
         DayDto[] dtos = days.Select(day => ToDto(day, byId)).ToArray();
 
+        // One today for every share in the answer, so the parts and the
+        // places agree on what a running month is divided between.
+        DateOnly today = _clock.Today;
+
         // What the work cost. Read here rather than folded into any total: a
         // taxi home is money that left after the wage arrived, and subtracting
         // it would stop the app agreeing with anybody's payslip.
         WorkExpense[] expenses = await _shifterQuery.GetExpensesAsync(userId, from, to, ct);
 
-        // One today for every share in the answer, so the parts and the
-        // places agree on what a running month is divided between.
-        RangeEarnings earned = Earnings.For(days, around, byId, payouts, from, to, _clock.Today);
+        RangeEarnings earned = Earnings.For(days, around, byId, payouts, from, to, today);
 
         LocationTotalDto[] byLocation = LocationTotals.ToDtos(earned.Places, byId);
 

@@ -1012,7 +1012,8 @@ body,
 }
 
 .tile-value {
-  font-size: 1.35rem;
+  /* A tile may set it smaller for a figure too long for its width. */
+  font-size: var(--tile-value-size, 1.35rem);
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;

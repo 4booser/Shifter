@@ -102,6 +102,18 @@ describe('projectionSeries', () => {
 
     for (const point of points) expect(point.value).toBeGreaterThanOrEqual(5000);
   });
+
+  it('ends on the forecast, leave ahead and all', () => {
+    // Three days of leave from tomorrow: the forecast gives them no pace, and
+    // the line used to climb through them as if they were worked.
+    const days = [day(yesterday, 3000), day(today, 0, 800), day(shiftDays(today, 2), 0, 500)];
+    const away = new Set([tomorrow, shiftDays(today, 2), shiftDays(today, 3)]);
+    const forecast = forecastFor(days, from, to, away);
+    const points = projectionSeries(days, from, to, forecast, away);
+
+    expect(points.at(-1)?.value).toBeCloseTo(forecast.projected, 6);
+    expect(points.map((point) => point.label)).not.toContain(tomorrow.slice(8));
+  });
 });
 
 describe('paceToGoal', () => {

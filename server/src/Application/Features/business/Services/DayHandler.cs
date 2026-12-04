@@ -14,9 +14,6 @@ public partial class DayHandler : IDayHandler
     private const int NoteMaxLength = 500;
     private const int MaxBulkDates = 400;
 
-    /// <summary>More than any evening's tips, takings or fine; past it a typed figure is a slip of the finger, and far past it the arithmetic overflows.</summary>
-    private const decimal MaxAmount = 100_000_000m;
-
     // Used for shifts with no place of work attached.
     private const double DefaultOvertimeHours = 40;
     private const decimal DefaultOvertimeMultiplier = 1.5m;
@@ -253,8 +250,8 @@ public partial class DayHandler : IDayHandler
 
         if (new[] { request.tips, request.tips_cash, request.tip_pool, request.deductions }
                 .Concat((request.shifts ?? []).Select(entry => entry.revenue))
-                .Any(amount => amount > MaxAmount))
-            throw new ValidationException($"An amount must be at most {MaxAmount:0}.");
+                .Any(MoneyLimits.Exceeds))
+            throw new ValidationException(MoneyLimits.TooLarge);
 
         // Money is kept to the kopeck, by the same rule it is reported by. A
         // figure typed by hand never has more; a longer one is a client's

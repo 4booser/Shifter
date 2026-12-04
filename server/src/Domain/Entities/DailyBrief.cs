@@ -24,5 +24,8 @@ public sealed class DailyBrief
     /// <summary>The month's earnings at the moment these words were written.</summary>
     public decimal EarnedAtWriting { get; set; }
 
+    /// <summary>The month's forecast at the moment these words were written. It moves with shifts booked or leave taken while the earnings stand still, so the words are kept only while both do.</summary>
+    public decimal ProjectedAtWriting { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

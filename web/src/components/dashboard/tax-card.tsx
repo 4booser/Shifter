@@ -1,46 +1,94 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { TaxProfile, TaxReading, taxApi, taxCurrencyNotice, taxShowsCeiling } from '@/lib/api/tax';
+import {
+  TaxProfile,
+  TaxReading,
+  emptyTaxDraft,
+  taxApi,
+  taxCurrencyNotice,
+  taxDraftFrom,
+  taxShowsCeiling,
+} from '@/lib/api/tax';
 import { useI18n } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/store';
 import { Money } from '@/components/ui/bits';
 
-/** The year against the ceiling somebody entered themselves. */
-export function TaxCard() {
+/**
+ * The year against the ceiling somebody entered themselves.
+ *
+ * The year is the report's: a sole trader filing in January opens last year's
+ * report, and the card has to be about that year rather than the one that
+ * started a fortnight ago with nothing in it.
+ */
+export function TaxCard({ year }: { year: number }) {
   const { t, lang } = useI18n();
 
   // Counted in the currency the app shows money in, so the ceiling is read
   // in the same money as everything around it.
   const base = useSettings((state) => state.settings.baseCurrency);
 
-  const year = new Date().getFullYear();
-
   const [reading, setReading] = useState<TaxReading | null>(null);
+  // The year before, where this one has nothing: its figures are where a new
+  // year's arrangement usually starts.
+  const [before, setBefore] = useState<TaxProfile | null>(null);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<TaxProfile>({
-    name: '',
-    year,
-    percent: null,
-    fixed_monthly: null,
-    social_monthly: null,
-    annual_limit: null,
-    basis: 'paid',
-  });
+  const [draft, setDraft] = useState<TaxProfile>(() => emptyTaxDraft(year));
+
+  // The year and currency on screen now. A save's reload answers after the
+  // report may have moved to another year; it is dropped rather than shown
+  // under that year's heading.
+  const onScreen = useRef('');
+
+  onScreen.current = `${year}:${base}`;
 
   const load = () => {
+    let shut = false;
+    const asked = `${year}:${base}`;
+    const live = () => !shut && onScreen.current === asked;
+
     void taxApi
       .read(year, base)
       .then((response) => {
-        setReading(response);
+        if (!live()) return;
 
-        if (response.profile !== null) setDraft(response.profile);
+        setReading(response);
+        // A year without its own arrangement starts blank, never on the
+        // figures of whichever year was on screen a moment ago.
+        setDraft(response.profile ?? emptyTaxDraft(year));
+
+        if (response.profile !== null) {
+          setBefore(null);
+
+          return;
+        }
+
+        void taxApi
+          .read(year - 1, base)
+          .then((previous) => {
+            if (live()) setBefore(previous.profile);
+          })
+          .catch(() => undefined);
       })
-      .catch(() => setReading({ profile: null }));
+      .catch(() => {
+        if (live()) setReading({ profile: null });
+      });
+
+    return () => {
+      shut = true;
+    };
   };
 
-  useEffect(load, [year, base]);
+  useEffect(() => {
+    // Another year on screen: nothing of the last one stays up while it loads.
+    setReading(null);
+    setBefore(null);
+    setEditing(false);
+
+    return load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [year, base]);
 
   if (reading === null) return null;
 
@@ -85,6 +133,19 @@ export function TaxCard() {
         <p className="field-hint">
           {t('Enter the rates from your own registration and this will keep a running total against your own ceiling. It ships no rates of its own — they change by law and by year, and a wrong one here is a confident lie about what you owe.')}
         </p>
+      )}
+
+      {!has && !editing && before !== null && (
+        <button
+          type="button"
+          className="btn btn-quiet btn-sm mt-2"
+          onClick={() => {
+            setDraft(taxDraftFrom(before, year));
+            setEditing(true);
+          }}
+        >
+          {t('Take from {year}').replace('{year}', String(before.year))}
+        </button>
       )}
 
       {has && !editing && (
@@ -227,7 +288,8 @@ export function TaxCard() {
               className="btn btn-primary flex-1"
               disabled={draft.name.trim() === ''}
               onClick={() => {
-                void taxApi.save(draft).then(() => {
+                // Always under the year on screen, whichever year the figures came from.
+                void taxApi.save({ ...draft, year }).then(() => {
                   setEditing(false);
                   load();
                 });

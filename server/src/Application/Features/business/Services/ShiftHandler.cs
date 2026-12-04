@@ -120,6 +120,9 @@ public partial class ShiftHandler : IShiftHandler
         if (request.salary_amount < 0)
             throw new ValidationException("Salary cannot be negative.");
 
+        if (MoneyLimits.Exceeds(request.salary_amount))
+            throw new ValidationException(MoneyLimits.TooLarge);
+
         if (request.symbol?.Length > 8)
             throw new ValidationException("Symbol is too long for a badge.");
 

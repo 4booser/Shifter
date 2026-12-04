@@ -1,5 +1,6 @@
 'use client';
 
+import { todayKey } from '../calendar/calendar-date';
 import { api } from './http';
 
 const API = '/shifter/v1/tax';
@@ -61,10 +62,43 @@ export function taxShowsCeiling(reading: TaxReading): boolean {
   return reading.limit_used != null && (reading.unconverted ?? []).length === 0;
 }
 
+/**
+ * The year's reading, asked with the person's own date.
+ *
+ * The months already charged are counted up to `today`, and a server left to
+ * its own clock reads UTC: in Kyiv the first two or three hours of every month
+ * came out a month of contributions short, and the first night of January
+ * showed the new year as nothing at all.
+ */
+export function taxReadPath(year: number, base?: string, today: string = todayKey()): string {
+  const query = new URLSearchParams({ today });
+
+  if (base) query.set('base', base);
+
+  return `${API}/${year}?${query.toString()}`;
+}
+
+/** Last year's arrangement as the starting point for this one: the same figures, under the new year. */
+export function taxDraftFrom(previous: TaxProfile, year: number): TaxProfile {
+  return { ...previous, year };
+}
+
+/** An arrangement with nothing entered, for the year on screen. */
+export function emptyTaxDraft(year: number): TaxProfile {
+  return {
+    name: '',
+    year,
+    percent: null,
+    fixed_monthly: null,
+    social_monthly: null,
+    annual_limit: null,
+    basis: 'paid',
+  };
+}
+
 export const taxApi = {
   /** In the currency the app shows money in; the server counts in hryvnia when none is given. */
-  read: (year: number, base?: string) =>
-    api<TaxReading>(`${API}/${year}${base ? `?base=${encodeURIComponent(base)}` : ''}`),
+  read: (year: number, base?: string) => api<TaxReading>(taxReadPath(year, base)),
   save: (profile: TaxProfile) => api<void>(API, { method: 'PUT', body: profile }),
   remove: (year: number) => api<void>(`${API}/${year}`, { method: 'DELETE' }),
 };

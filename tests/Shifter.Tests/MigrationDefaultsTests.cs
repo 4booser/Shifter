@@ -23,6 +23,7 @@ public class MigrationDefaultsTests
         ["MealDeduction"] = "nothing withheld for food is the ordinary case",
         ["MinimumHourly"] = "zero is off — nobody has named a floor",
         ["EarnedAtWriting"] = "an amount, and nothing recorded is nothing",
+        ["ProjectedAtWriting"] = "matches no forecast, so a brief kept from before is written once more",
         ["ContactSeenCount"] = "a tally of looks, and nobody has looked yet",
         // A save counter: existing days genuinely have zero recorded saves
         // under the new scheme, and the conflict check treats zero and

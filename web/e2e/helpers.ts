@@ -76,8 +76,14 @@ export async function apiGet(token: string, path: string): Promise<unknown> {
   return response.json();
 }
 
-/** Creates the one template every scenario leans on. */
-export async function createShiftTemplate(token: string): Promise<number> {
+/**
+ * Creates the one template every scenario leans on.
+ *
+ * `autoClock: false` where a scenario counts today's money: a template that
+ * clocks itself counts today as worked only once 19:00 has passed, and the
+ * figure would depend on the hour the run happened to start.
+ */
+export async function createShiftTemplate(token: string, { autoClock }: { autoClock?: boolean } = {}): Promise<number> {
   const shift = (await apiPost(token, '/shifts', {
     name: 'Bar',
     symbol: '🍸',
@@ -88,6 +94,7 @@ export async function createShiftTemplate(token: string): Promise<number> {
     salary_period: 'hour',
     salary_amount: 100,
     break_minutes: 0,
+    ...(autoClock === undefined ? {} : { auto_clock: autoClock }),
   })) as { id: number };
 
   return shift.id;

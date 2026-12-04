@@ -63,6 +63,8 @@ public static class BriefBlocks
     public static BriefBlockDto[] Build(
         DaysDto month,
         DaysDto previous,
+        /// <summary>Last month from its 1st to today's date, as a range: what this month so far is set against.</summary>
+        DaysDto sameStretch,
         DateOnly today,
         BriefFacts facts,
         AheadFacts ahead,
@@ -76,7 +78,7 @@ public static class BriefBlocks
         List<BriefBlockDto> blocks =
         [
             Today(month, today, facts, say),
-            Month(month, previous, today, facts, say),
+            Month(month, sameStretch, facts, say),
             Observations(month, previous, today, say, restHours, weeklyGoalStreak),
             Ahead(month, today, ahead, say),
         ];
@@ -155,8 +157,7 @@ public static class BriefBlocks
 
     private static BriefBlockDto Month(
         DaysDto month,
-        DaysDto previous,
-        DateOnly today,
+        DaysDto sameStretch,
         BriefFacts facts,
         Say say)
     {
@@ -174,11 +175,10 @@ public static class BriefBlocks
             lines.Add(new BriefLineDto(say.Of("Ваш час стоит", "Ваша година коштує"), Money(month.total_earned / (decimal)month.hours)));
 
         // Only the same number of days back, or a full month always beats a
-        // month that is nine days old.
-        var elapsed = today.Day;
-        var sameSpan = previous.days
-            .Where(row => row.date.Day <= elapsed)
-            .Sum(row => row.earned);
+        // month that is nine days old. The stretch's own total, as this
+        // month's is: added up from its days it left out a weekly or monthly
+        // wage that this month's total has in it.
+        var sameSpan = sameStretch.total_earned;
 
         if (sameSpan > 0 && month.total_earned > 0)
         {

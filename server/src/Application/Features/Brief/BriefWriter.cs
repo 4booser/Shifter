@@ -54,8 +54,8 @@ public static class BriefWriter
         else if (facts.ProjectedMonth > facts.MonthEarned)
         {
             body.Add(say.Of(
-                $"Такими темпами к концу месяца выйдет около {money(facts.ProjectedMonth)} ₴.",
-                $"Такими темпами до кінця місяця вийде близько {money(facts.ProjectedMonth)} ₴."));
+                $"К концу месяца выйдет около {money(facts.ProjectedMonth)} ₴, считая уже поставленные смены.",
+                $"До кінця місяця вийде близько {money(facts.ProjectedMonth)} ₴, враховуючи вже поставлені зміни."));
         }
 
         if (facts.StreakDays >= 3)

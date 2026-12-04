@@ -15,12 +15,16 @@ namespace Shifter.Api.Controllers;
 // with [AllowAnonymous], so a new endpoint cannot be left open by forgetting an
 // attribute.
 [Authorize]
-// Credentials are guessable by definition, so this whole controller is held to
-// the stricter limit rather than the one the rest of the API runs under.
-[EnableRateLimiting(HardeningExtensions.AuthPolicy)]
 [Route("shifter/v1/auth")]
 public class AuthController : Controller
 {
+    // The stricter limit sits on each action where a password or a code is
+    // tried, set or sent for, and on nothing else here. Renewing a session
+    // presents a long random token nobody can guess, every open tab does it
+    // every quarter of an hour, and unsigned it is counted by address: a bar's
+    // whole crew behind one router would share ten a minute between them, and
+    // the one refused would be signed out for it. That and the settings this
+    // controller also happens to carry answer to the general limit.
     private readonly IMediator _mediator;
     private readonly Shifter.Application.Features.Auth.Services.PasswordResetService _resets;
     private readonly IWebHostEnvironment _environment;
@@ -39,6 +43,7 @@ public class AuthController : Controller
     [HttpPost]
     [AllowAnonymous]
     [Route("password/forgot")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<IActionResult> Forgot([FromBody] ForgotBody request, CancellationToken ct)
     {
         var token = await _resets.RequestAsync(request.email, _environment.IsDevelopment(), ct);
@@ -49,6 +54,7 @@ public class AuthController : Controller
     [HttpPost]
     [AllowAnonymous]
     [Route("password/reset")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<IActionResult> Reset([FromBody] ResetBody request, CancellationToken ct)
     {
         await _resets.RedeemAsync(request.token, request.password, ct);
@@ -59,6 +65,7 @@ public class AuthController : Controller
     [HttpPost]
     [AllowAnonymous]
     [Route("user/register")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<ActionResult<AuthResponseDto>> Register(
         [FromBody] RegisterDto request,
         CancellationToken ct)
@@ -71,6 +78,7 @@ public class AuthController : Controller
     [HttpPost]
     [AllowAnonymous]
     [Route("user/login")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<IActionResult> Login(
         [FromBody] LoginDto request,
         CancellationToken ct)
@@ -91,6 +99,7 @@ public class AuthController : Controller
     [HttpPost]
     [AllowAnonymous]
     [Route("user/login/2fa")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<ActionResult<AuthResponseDto>> LoginSecondFactor(
         [FromBody] SecondFactorBody request,
         [FromServices] TwoFactorService twoFactor,
@@ -111,6 +120,7 @@ public class AuthController : Controller
     [HttpPost]
     [Microsoft.AspNetCore.Authorization.Authorize]
     [Route("2fa/setup")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<ActionResult> TwoFactorSetup(
         [FromServices] TwoFactorService twoFactor,
         CancellationToken ct)
@@ -123,6 +133,7 @@ public class AuthController : Controller
     [HttpPost]
     [Microsoft.AspNetCore.Authorization.Authorize]
     [Route("2fa/enable")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<ActionResult> TwoFactorEnable(
         [FromBody] CodeBody request,
         [FromServices] TwoFactorService twoFactor,
@@ -132,6 +143,7 @@ public class AuthController : Controller
     [HttpPost]
     [Microsoft.AspNetCore.Authorization.Authorize]
     [Route("2fa/disable")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<ActionResult> TwoFactorDisable(
         [FromBody] CodeBody request,
         [FromServices] TwoFactorService twoFactor,
@@ -169,6 +181,7 @@ public class AuthController : Controller
     [HttpPost]
     [AllowAnonymous]
     [Route("google")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<ActionResult<AuthResponseDto>> Google(
         [FromBody] GoogleSignInDto request,
         CancellationToken ct)

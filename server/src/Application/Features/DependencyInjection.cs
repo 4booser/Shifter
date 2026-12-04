@@ -105,6 +105,9 @@ public static class DependencyInjection
         services.AddScoped<Shifter.Application.Features.Rosters.RosterService>();
         services.Configure<Shifter.Application.Features.Brief.BriefOptions>(
             configuration.GetSection(Shifter.Application.Features.Brief.BriefOptions.Section));
+        // One for the whole application: it is the count of calls made, and a
+        // count kept per request would start from nothing every time.
+        services.AddSingleton<Shifter.Application.Features.Brief.ModelBudget>();
         services.AddScoped<Shifter.Application.Features.Brief.GeminiBriefClient>();
         services.AddScoped<Shifter.Application.Features.Brief.BriefService>();
         services.AddScoped<Shifter.Application.Features.Assistant.GeminiAssistantClient>();

@@ -1,0 +1,75 @@
+using Microsoft.Extensions.Options;
+
+namespace Shifter.Application.Features.Brief;
+
+/// <summary>How often the model may be asked: so many times an hour for one account, so many a day for everybody. Every call to it is paid for, so the count is kept here, at the call, rather than at the routes that may lead to one — most requests for a brief are answered from what was already written and cost nothing. Whoever is refused writes in our own words instead, which is what happens when the model is down as well; nobody is shown an error for it.</summary>
+public sealed class ModelBudget
+{
+    private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
+
+    private readonly int _perAccount;
+    private readonly int _forEverybody;
+    private readonly TimeProvider _clock;
+    private readonly Lock _gate = new();
+
+    /// <summary>For each account that has asked lately: when its hour opened, and what it has taken of it.</summary>
+    private readonly Dictionary<int, (long OpenedAt, int Taken)> _accounts = [];
+
+    private DateOnly _day;
+    private int _takenToday;
+
+    public ModelBudget(IOptions<BriefOptions> options, TimeProvider? clock = null)
+    {
+        _perAccount = options.Value.HourlyPerAccount;
+        _forEverybody = options.Value.DailyForEverybody;
+        _clock = clock ?? TimeProvider.System;
+    }
+
+    /// <summary>Takes one call for this account, or says there is none left to take.</summary>
+    public bool TryTake(int userId)
+    {
+        lock (_gate)
+        {
+            long now = _clock.GetTimestamp();
+            DateOnly today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+
+            if (today != _day)
+            {
+                _day = today;
+                _takenToday = 0;
+            }
+
+            // The hour opens on the first call, like the limits on the routes.
+            if (!_accounts.TryGetValue(userId, out var mine)
+                || _clock.GetElapsedTime(mine.OpenedAt, now) >= Hour)
+            {
+                mine = (now, 0);
+            }
+
+            // Both are looked at before either is charged, so a call refused
+            // by one is not spent from the other.
+            if (mine.Taken >= _perAccount || _takenToday >= _forEverybody) return false;
+
+            _accounts[userId] = (mine.OpenedAt, mine.Taken + 1);
+            _takenToday += 1;
+
+            Forget(now);
+
+            return true;
+        }
+    }
+
+    /// <summary>Drops the accounts whose hour is over. An hour that has ended holds nothing a new one would not, and without this the table would keep one entry for everybody who ever asked.</summary>
+    private void Forget(long now)
+    {
+        if (_accounts.Count < 1_024) return;
+
+        foreach (int userId in _accounts
+                     .Where(entry => _clock.GetElapsedTime(entry.Value.OpenedAt, now) >= Hour)
+                     .Select(entry => entry.Key)
+                     .ToArray())
+        {
+            _accounts.Remove(userId);
+        }
+    }
+}

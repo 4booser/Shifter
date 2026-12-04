@@ -32,6 +32,25 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
     private static string Connection(string schema) =>
         new NpgsqlConnectionStringBuilder(Base) { SearchPath = schema }.ConnectionString;
 
+    /// <summary>The settings this host raises so that the suite can run at the speed of a machine.</summary>
+    private const string SignInLimit = "RateLimits:AuthPerMinute";
+
+    /// <summary>Counted per address for every account behind it, and every account here is behind the one address a test host has.</summary>
+    private static readonly string[] PerAddress = ["RateLimits:ContactPerAddressPerHour", "RateLimits:JoinPerAddressPerHour"];
+
+    private static readonly string[] Raised =
+        ["RateLimits:ApiBurst", "RateLimits:ApiPerPeriod", SignInLimit, .. PerAddress];
+
+    /// <summary>The same application with the limits a deployment has: nothing raised, so each is the number the code ships. Whoever tests a limit tests it here, and a host built this way is the proof that the limit in force is the shipped one rather than one a test wrote down.</summary>
+    public WebApplicationFactory<Program> WithShippedLimits(Action<IWebHostBuilder>? also = null) =>
+        WithWebHostBuilder(builder =>
+        {
+            // Blank, which the application reads as not set at all.
+            foreach (string setting in Raised) builder.UseSetting(setting, string.Empty);
+
+            also?.Invoke(builder);
+        });
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(Environments.Development);
@@ -48,6 +67,17 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
         // nowhere else — its own behaviour is tested separately.
         builder.UseSetting("RateLimits:ApiBurst", "100000");
         builder.UseSetting("RateLimits:ApiPerPeriod", "100000");
+
+        // The same for signing in: every test here registers and signs in an
+        // account of its own, all from the one address a test host has, which
+        // is some hundreds of them a minute against the ten a person gets.
+        // The limits that are counted per account stay as shipped, since an
+        // account here lives for one test.
+        builder.UseSetting(SignInLimit, "100000");
+
+        // And for the counts kept per address beside those per account: the
+        // whole suite joins teams and answers adverts from that one address.
+        foreach (string setting in PerAddress) builder.UseSetting(setting, "100000");
 
         // A phone client id, so the config endpoint has one to hand back.
         // Android stays unset on purpose: the same test reads its null.
@@ -88,11 +118,14 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
         await base.DisposeAsync();
     }
 
-    /// <summary>A signed-in client with an account of its own, on this host or one a test built from it.</summary>
-    public async Task<Signed> SignInAsync(string who, WebApplicationFactory<Program>? host = null)
+    /// <summary>A signed-in client with an account of its own, on this host or one a test built from it. On a host with the shipped limits each needs an address of its own to arrive from: registering and signing in are two of the ten attempts a minute one address gets.</summary>
+    public async Task<Signed> SignInAsync(
+        string who, WebApplicationFactory<Program>? host = null, string? from = null)
     {
         var client = (host ?? this).CreateClient();
         var login = $"{who}{Random.Shared.Next(100_000, 999_999)}";
+
+        if (from is not null) client.DefaultRequestHeaders.Add("X-Forwarded-For", from);
 
         var registered = await client.PostAsJsonAsync(
             "/shifter/v1/auth/user/register",
@@ -131,6 +164,16 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     public sealed record Signed(HttpClient Client, string Login);
+
+    private static int _address;
+
+    /// <summary>An address nobody else in this run has used, for a caller that has to be counted on its own.</summary>
+    public static string SomeAddress()
+    {
+        int n = Interlocked.Increment(ref _address);
+
+        return $"10.77.{n / 250 % 250}.{n % 250 + 1}";
+    }
 }
 
 /// <summary>One host for the whole run: booting it per test costs seconds each.</summary>

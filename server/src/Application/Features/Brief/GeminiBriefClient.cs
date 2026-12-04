@@ -14,20 +14,26 @@ public sealed class GeminiBriefClient
 {
     private readonly IHttpClientFactory _http;
     private readonly BriefOptions _options;
+    private readonly ModelBudget _budget;
 
-    public GeminiBriefClient(IHttpClientFactory http, IOptions<BriefOptions> options)
+    public GeminiBriefClient(IHttpClientFactory http, IOptions<BriefOptions> options, ModelBudget budget)
     {
         _http = http;
         _options = options.Value;
+        _budget = budget;
     }
 
     public bool Enabled => !string.IsNullOrWhiteSpace(_options.ApiKey);
+
+    /// <summary>The most the model may write for one brief. The three fields at their longest come to well under this; the room above them is for whatever the model thinks to itself first, which is counted in the same number, and an object cut short of its closing brace is no brief at all.</summary>
+    public const int Tokens = 400;
 
     /// <summary>
     /// The paragraph, the tip and the mood, or null to fall back. The headline
     /// is not asked for: it names today's shift, and that name stays here.
     /// </summary>
     public async Task<(string Body, string Tip, string Mood)?> WriteAsync(
+        int userId,
         BriefFacts facts,
         CancellationToken ct,
         string? lang = null)
@@ -35,6 +41,10 @@ public sealed class GeminiBriefClient
         var say = Say.In(lang);
 
         if (!Enabled) return null;
+
+        // Asked for here, at the one place a call is made, so that no route
+        // to this method is a way around the count.
+        if (!_budget.TryTake(userId)) return null;
 
         var prompt = $"""
             Ты — спокойный помощник в приложении учёта смен для работников общепита.
@@ -62,7 +72,12 @@ public sealed class GeminiBriefClient
             var payload = new
             {
                 contents = new[] { new { parts = new[] { new { text = prompt } } } },
-                generationConfig = new { temperature = 0.7, responseMimeType = "application/json" },
+                generationConfig = new
+                {
+                    temperature = 0.7,
+                    responseMimeType = "application/json",
+                    maxOutputTokens = Tokens,
+                },
             };
 
             using var response = await client.PostAsync(
@@ -78,8 +93,17 @@ public sealed class GeminiBriefClient
             }
 
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            var text = document.RootElement
-                .GetProperty("candidates")[0]
+            var candidate = document.RootElement.GetProperty("candidates")[0];
+
+            // Said in the log, because a ceiling set too low shows up nowhere
+            // else: the brief is quietly ours instead of the model's.
+            if (candidate.TryGetProperty("finishReason", out var reason)
+                && reason.GetString() == "MAX_TOKENS")
+            {
+                Log.Warning("Gemini stopped a brief at the ceiling of {Tokens} tokens", Tokens);
+            }
+
+            var text = candidate
                 .GetProperty("content")
                 .GetProperty("parts")[0]
                 .GetProperty("text")

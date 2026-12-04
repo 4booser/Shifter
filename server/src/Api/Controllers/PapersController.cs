@@ -2,16 +2,13 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 
-using Shifter.Api.Extensions;
 using Shifter.Application.Features.Papers;
 
 namespace Shifter.Api.Controllers;
 
 /// <summary>The papers: the income statement, the accountant's CSV, the chronicle.</summary>
 [Authorize]
-[EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
 [Route("shifter/v1/papers")]
 public class PapersController : ControllerBase
 {

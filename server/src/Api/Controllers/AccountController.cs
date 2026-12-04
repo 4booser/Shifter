@@ -14,7 +14,6 @@ namespace Shifter.Api.Controllers;
 
 /// <summary>The account itself, as opposed to signing in and out.</summary>
 [Authorize]
-[EnableRateLimiting(HardeningExtensions.AuthPolicy)]
 [Route("shifter/v1/account")]
 public class AccountController : Controller
 {
@@ -38,8 +37,12 @@ public class AccountController : Controller
         => Ok(await _mediator.Send(
             new UpdateProfileDto(UserId(), request.first_name, request.last_name), ct));
 
+    // The stricter limit is on what asks for a password or changes how the
+    // account is entered. Reading the profile is what every page does on
+    // arrival and answers to the general one.
     [HttpPut]
     [Route("password")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<ActionResult<ProfileDto>> ChangePassword(
         [FromBody] ChangePasswordBody request,
         CancellationToken ct)
@@ -49,6 +52,7 @@ public class AccountController : Controller
     /// <summary>Attaches a Google account to this one.</summary>
     [HttpPost]
     [Route("google")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<ActionResult<ProfileDto>> LinkGoogle(
         [FromBody] LinkGoogleBody request,
         CancellationToken ct)
@@ -56,6 +60,7 @@ public class AccountController : Controller
 
     [HttpDelete]
     [Route("google")]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<ActionResult<ProfileDto>> UnlinkGoogle(CancellationToken ct)
         => Ok(await _mediator.Send(new UnlinkGoogleDto(UserId()), ct));
 
@@ -94,6 +99,7 @@ public class AccountController : Controller
     }
 
     [HttpDelete]
+    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
     public async Task<IActionResult> Delete(
         [FromBody] DeleteAccountBody request,
         CancellationToken ct)

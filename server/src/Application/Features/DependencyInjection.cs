@@ -97,6 +97,8 @@ public static class DependencyInjection
 
         services.Configure<Shifter.Application.Features.Telegram.TelegramOptions>(
             configuration.GetSection(Shifter.Application.Features.Telegram.TelegramOptions.Section));
+        services.AddSingleton<Shifter.Application.Features.Telegram.TelegramLinkCodes>();
+        services.AddScoped<Shifter.Application.Features.Telegram.TelegramAccess>();
         services.AddSingleton<Shifter.Application.Features.Telegram.TelegramBotService>();
         services.AddHostedService(provider =>
             provider.GetRequiredService<Shifter.Application.Features.Telegram.TelegramBotService>());

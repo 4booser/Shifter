@@ -667,41 +667,83 @@ function TwoFactorSection({ hasPassword, on }: { hasPassword: boolean; on: boole
   );
 }
 
-/** The bot bridge: a six-digit code carried by hand from here to the chat. */
+interface TelegramStatus {
+  linked: boolean;
+  bot: string;
+  /** The @username or name of the bound chat; absent from a server older than this page, null for a chat bound before it was kept. */
+  chat?: string | null;
+  linked_at?: string | null;
+}
+
+/** The bot bridge: a code carried from here to the chat, by the bot link or by hand. */
 function TelegramSection() {
-  const { t } = useI18n();
-  const [state, setState] = useState<{ linked: boolean; bot: string } | null | 'off'>(null);
-  const [code, setCode] = useState<string | null>(null);
+  const { t, lang } = useI18n();
+  const [state, setState] = useState<TelegramStatus | null | 'off'>(null);
+  const [code, setCode] = useState<{ code: string; start: string } | null>(null);
 
   useEffect(() => {
-    void api<{ linked: boolean; bot: string }>('/shifter/v1/telegram')
+    void api<TelegramStatus>('/shifter/v1/telegram')
       .then(setState)
       .catch(() => setState('off'));
   }, []);
 
+  // While a code is on screen, the page watches for the chat to bind, so it
+  // says which chat it was without a reload. A code lives five minutes, and
+  // the watching stops with it.
+  useEffect(() => {
+    if (code === null) return;
+
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - started > 5 * 60_000) {
+        window.clearInterval(timer);
+        return;
+      }
+
+      void api<TelegramStatus>('/shifter/v1/telegram')
+        .then((status) => {
+          if (!status.linked) return;
+          window.clearInterval(timer);
+          setState(status);
+          setCode(null);
+        })
+        .catch(() => undefined);
+    }, 3000);
+
+    return () => window.clearInterval(timer);
+  }, [code]);
+
   if (state === null || state === 'off') return null;
 
   const issue = () =>
-    void api<{ code: string; bot: string }>('/shifter/v1/telegram/link-code', { method: 'POST', body: {} }).then(
-      (response) => setCode(response.code),
-    );
+    void api<{ code: string; start?: string; bot: string }>('/shifter/v1/telegram/link-code', {
+      method: 'POST',
+      body: {},
+    }).then((response) => setCode({ code: response.code, start: response.start ?? response.code }));
+
+  const since = state.linked_at
+    ? new Date(state.linked_at).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric' })
+    : null;
 
   return (
     <section className="card reveal p-4">
       <h2 className="mb-1 text-[0.98rem] font-bold">Telegram</h2>
       <p className="field-hint mb-3">
-        {t('«сегодня», «завтра», «месяц», «начал», «закончил» — the calendar answers in the chat.')}
+        {t('«сегодня», «завтра», «неделя», «месяц», «зарплата», «начал», «закончил» — the calendar answers in the chat.')}
       </p>
 
       {state.linked ? (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="chip chip-good">{t('Linked')}</span>
+          {(state.chat || since) && (
+            <span className="field-hint">{[state.chat, since].filter(Boolean).join(' · ')}</span>
+          )}
           <button
             type="button"
             className="btn btn-sm !text-danger-read"
             onClick={() =>
               void api('/shifter/v1/telegram', { method: 'DELETE' }).then(() =>
-                setState({ ...state, linked: false }),
+                setState({ ...state, linked: false, chat: null, linked_at: null }),
               )
             }
           >
@@ -716,12 +758,12 @@ function TelegramSection() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="field-hint">{t('Send this code to the bot within five minutes:')}</span>
           <code className="rounded-(--radius) border border-border bg-surface-2 px-2.5 py-1 text-[1.1rem] font-bold tracking-[0.25em] tabular">
-            {code}
+            {code.code}
           </code>
           {state.bot !== '' && (
             <a
               className="btn btn-sm"
-              href={`https://t.me/${state.bot}?start=${code}`}
+              href={`https://t.me/${state.bot}?start=${code.start}`}
               target="_blank"
               rel="noreferrer"
             >

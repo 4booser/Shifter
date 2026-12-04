@@ -1,9 +1,11 @@
 using System.Text.Json;
 
+using Shifter.Domain.Entities;
+
 namespace Shifter.Application.Features.Telegram;
 
-/// <summary>One message the bot is to answer: the chat it came from and what was typed.</summary>
-public sealed record TelegramMessage(long ChatId, string Text);
+/// <summary>One message the bot is to answer: the chat it came from, what was typed, and what the chat is called, for the account page to show which chat is bound.</summary>
+public sealed record TelegramMessage(long ChatId, string Text, string? Name = null);
 
 /// <summary>Reads what the bot is to answer out of one update from getUpdates.</summary>
 public static class TelegramUpdates
@@ -31,7 +33,24 @@ public static class TelegramUpdates
 
         if (!chat.TryGetProperty("id", out var id) || !id.TryGetInt64(out var chatId)) return null;
 
-        return new TelegramMessage(chatId, text.GetString() ?? "");
+        return new TelegramMessage(chatId, text.GetString() ?? "", NameOf(chat));
+    }
+
+    /// <summary>How the person in a private chat is known: their @username where they have one, which is what anybody would search for, else the name they gave Telegram.</summary>
+    private static string? NameOf(JsonElement chat)
+    {
+        string? Field(string name)
+            => chat.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()?.Trim()
+                : null;
+
+        var name = Field("username") is { Length: > 0 } username
+            ? "@" + username
+            : string.Join(' ', new[] { Field("first_name"), Field("last_name") }.Where(part => !string.IsNullOrEmpty(part)));
+
+        if (name.Length == 0) return null;
+
+        return name.Length > TelegramLink.ChatNameLength ? name[..TelegramLink.ChatNameLength] : name;
     }
 }
 
@@ -53,6 +72,14 @@ public enum TelegramCommand
 /// <summary>Turns whatever a person typed into one of the few things the bot does.</summary>
 public static class TelegramCommands
 {
+    /// <summary>Everything the bot answers to, in the one line every list of them is built from: the reply to a new link, the help, and the hint on the account page say the same thing.</summary>
+    public const string Line = "сегодня · завтра · неделя · месяц · зарплата · начал · закончил · /tz <зона>";
+
+    /// <summary>The ways to say «my time zone is», each followed by the zone itself.</summary>
+    private static readonly string[] ZonePrefixes = ["tz ", "часовой пояс ", "часовий пояс "];
+
+    private static readonly string[] ClockInWords = ["in", "start", "начал", "начала", "почав", "почала"];
+
     public static (TelegramCommand Command, string Argument) Parse(string? text)
     {
         var cleaned = (text ?? "").Trim();
@@ -67,27 +94,44 @@ public static class TelegramCommands
             return payload.Length > 0 ? (TelegramCommand.Link, payload) : (TelegramCommand.Help, "");
         }
 
-        var lower = cleaned.TrimStart('/').ToLowerInvariant();
+        var bare = cleaned.TrimStart('/');
+        var lower = bare.ToLowerInvariant();
 
-        if (lower.Length == 6 && lower.All(char.IsAsciiDigit))
-            return (TelegramCommand.Link, lower);
-
-        if (lower.StartsWith("tz ") || lower.StartsWith("часовой пояс "))
-            return (TelegramCommand.TimeZone, cleaned[(cleaned.IndexOf(' ') + 1)..].Trim());
-
-        return lower switch
+        // The zone is whatever follows the words that asked for it, so a
+        // prefix of two words leaves both of them behind, not just the first.
+        foreach (var prefix in ZonePrefixes)
         {
-            "today" or "сегодня" or "сьогодні" => (TelegramCommand.Today, ""),
+            if (lower.StartsWith(prefix, StringComparison.Ordinal))
+                return (TelegramCommand.TimeZone, bare[prefix.Length..].Trim());
+        }
+
+        // «начал вечер»: the start, and which of the person's shifts it is.
+        var space = lower.IndexOf(' ');
+
+        if (space > 0 && ClockInWords.Contains(lower[..space]))
+            return (TelegramCommand.ClockIn, bare[(space + 1)..].Trim());
+
+        var command = lower switch
+        {
+            "today" or "сегодня" or "сьогодні" => TelegramCommand.Today,
             "pay" or "зарплата" or "зарплатня" or "деньги" or "гроші" or "выплата" or "виплата"
-                => (TelegramCommand.Pay, ""),
-            "tomorrow" or "завтра" => (TelegramCommand.Tomorrow, ""),
-            "week" or "неделя" or "тиждень" => (TelegramCommand.Week, ""),
-            "month" or "месяц" or "місяць" => (TelegramCommand.Month, ""),
-            "in" or "start" or "начал" or "начала" or "почав" or "почала" => (TelegramCommand.ClockIn, ""),
-            "out" or "stop" or "закончил" or "закончила" or "закінчив" or "закінчила" => (TelegramCommand.ClockOut, ""),
-            "help" or "помощь" or "довідка" => (TelegramCommand.Help, ""),
-            _ => (TelegramCommand.None, ""),
+                => TelegramCommand.Pay,
+            "tomorrow" or "завтра" => TelegramCommand.Tomorrow,
+            "week" or "неделя" or "тиждень" => TelegramCommand.Week,
+            "month" or "месяц" or "місяць" => TelegramCommand.Month,
+            _ when ClockInWords.Contains(lower) => TelegramCommand.ClockIn,
+            "out" or "stop" or "закончил" or "закончила" or "закінчив" or "закінчила" => TelegramCommand.ClockOut,
+            "help" or "помощь" or "довідка" => TelegramCommand.Help,
+            _ => TelegramCommand.None,
         };
+
+        if (command is not TelegramCommand.None) return (command, "");
+
+        // Only once it is no word the bot knows: «tomorrow» is eight letters
+        // as well, and is not anybody's code.
+        return TelegramLinkCodes.LooksLikeCode(bare) is { } code
+            ? (TelegramCommand.Link, code)
+            : (TelegramCommand.None, "");
     }
 
     /// <summary>Russian/Ukrainian three-way declension: 1 смена, 2 смены, 5 смен — with the teens trap (11–14 always take the…</summary>

@@ -111,6 +111,7 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordDto, ProfileD
     private readonly IUserCommand _command;
     private readonly ITokenCommand _tokens;
     private readonly Auth.Services.LoginThrottle _throttle;
+    private readonly Telegram.TelegramAccess _telegram;
     private readonly ILogger<ChangePasswordHandler> _logger;
 
     public ChangePasswordHandler(
@@ -118,12 +119,14 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordDto, ProfileD
         IUserCommand command,
         ITokenCommand tokens,
         Auth.Services.LoginThrottle throttle,
+        Telegram.TelegramAccess telegram,
         ILogger<ChangePasswordHandler> logger)
     {
         _users = users;
         _command = command;
         _tokens = tokens;
         _throttle = throttle;
+        _telegram = telegram;
         _logger = logger;
     }
 
@@ -165,6 +168,11 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordDto, ProfileD
         int revoked = request.SessionId is Guid current
             ? await _tokens.RevokeAllExceptAsync(user.Id, current, ct)
             : await _tokens.RevokeAllAsync(user.Id, ct);
+
+        // The bot's chat goes with the other devices. Nothing here tells
+        // whether that chat is the person's own, and binding it again takes
+        // one fresh code from the account page, which this session can get.
+        await _telegram.EndAsync(user.Id, ct);
 
         // The marks devices earned with the old password stop counting by
         // themselves; the addresses it was typed at are forgotten here.

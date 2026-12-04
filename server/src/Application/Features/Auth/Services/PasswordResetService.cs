@@ -19,18 +19,21 @@ public sealed class PasswordResetService
     private readonly ITokenCommand _tokens;
     private readonly MailQueue _letters;
     private readonly LoginThrottle? _throttle;
+    private readonly Telegram.TelegramAccess _telegram;
 
     public PasswordResetService(
         ShifterDbContext db,
         MailSender mail,
         MailQueue letters,
         ITokenCommand tokens,
+        Telegram.TelegramAccess telegram,
         LoginThrottle? throttle = null)
     {
         _db = db;
         _mail = mail;
         _letters = letters;
         _tokens = tokens;
+        _telegram = telegram;
         _throttle = throttle;
     }
 
@@ -124,6 +127,9 @@ public sealed class PasswordResetService
         // so whoever had the old password kept refreshing their way back in
         // for the full life of their refresh token.
         await _tokens.RevokeAllAsync(reset.User.Id, ct);
+
+        // And the bot's chat with them: a session that does not expire.
+        await _telegram.EndAsync(reset.User.Id, ct);
 
         // Whoever opened the letter holds the mailbox the account trusts, so
         // a door that wrong passwords shut on this login opens for them.

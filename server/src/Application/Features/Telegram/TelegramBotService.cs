@@ -1,11 +1,11 @@
-using System.Collections.Concurrent;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Shifter.Application.Common.Time;
+using Shifter.Application.Features.business.Services;
 using Shifter.Application.Features.business.Services.Interfaces;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
@@ -26,28 +26,52 @@ public sealed class TelegramOptions
     public bool Enabled => BotToken != "";
 }
 
+/// <summary>What the bot says back to one message: the reply in that chat, and anything it has to tell another chat because of it.</summary>
+public sealed record TelegramAnswer(string? Reply, IReadOnlyList<TelegramMessage> Elsewhere)
+{
+    public TelegramAnswer(string? reply) : this(reply, []) { }
+}
+
+/// <summary>getUpdates answered, but with ok:false: Telegram refusing the bot rather than the network failing it.</summary>
+public sealed class TelegramRefusedException(int? code, string? description, int? retryAfter)
+    : Exception($"Telegram refused getUpdates: {code} {description}")
+{
+    public int? Code { get; } = code;
+
+    public string? Description { get; } = description;
+
+    /// <summary>Seconds Telegram asked to wait before the next request, with a 429.</summary>
+    public int? RetryAfter { get; } = retryAfter;
+}
+
 /// <summary>The bot, long-polling getUpdates: no webhook, no public endpoint, one outbound connection — the shape that…</summary>
 public sealed class TelegramBotService : BackgroundService
 {
-    /// <summary>Six-digit link codes, five minutes each, one node.</summary>
-    private static readonly ConcurrentDictionary<string, (int UserId, DateTime Expires)> LinkCodes = new();
-
     private readonly TelegramOptions _options;
     private readonly IHttpClientFactory _http;
     private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<TelegramBotService> _logger;
+    private readonly TelegramLinkCodes _codes;
+    private readonly TelegramLinkMisses _misses;
+    private readonly AppClock _clock;
     private long _offset;
 
     public TelegramBotService(
         IOptions<TelegramOptions> options,
         IHttpClientFactory http,
         IServiceScopeFactory scopes,
-        ILogger<TelegramBotService> logger)
+        ILogger<TelegramBotService> logger,
+        TelegramLinkCodes codes,
+        TelegramLinkMisses misses,
+        AppClock clock)
     {
         _options = options.Value;
         _http = http;
         _scopes = scopes;
         _logger = logger;
+        _codes = codes;
+        _misses = misses;
+        _clock = clock;
     }
 
     public bool Enabled => _options.Enabled;
@@ -55,19 +79,29 @@ public sealed class TelegramBotService : BackgroundService
     private const string PrivateOnly =
         "Я работаю только в личных сообщениях: откройте чат со мной и пишите туда.";
 
-    public static string IssueLinkCode(int userId)
-    {
-        var code = RandomNumberGenerator.GetInt32(100_000, 1_000_000).ToString();
+    private const string WrongCode = "Код не подошёл или истёк. Возьмите свежий на странице аккаунта.";
 
-        LinkCodes[code] = (userId, DateTime.UtcNow.AddMinutes(5));
+    private const string NotLinked =
+        "Этот чат не привязан. Откройте Аккаунт → Telegram в Shifter и нажмите «Открыть бота» или пришлите мне код оттуда.";
 
-        foreach (var (key, value) in LinkCodes)
-        {
-            if (value.Expires < DateTime.UtcNow) LinkCodes.TryRemove(key, out _);
-        }
+    private const string MovedAway =
+        "Этот чат отвязан: Shifter теперь привязан к другому чату Telegram. Если это были не вы, смените пароль в Shifter.";
 
-        return code;
-    }
+    private const string Broken = "Что-то пошло не так, попробуйте ещё раз.";
+
+    /// <summary>The first pause after a failed poll; each failure in a row doubles it, up to <see cref="LongestPause"/>.</summary>
+    private static readonly TimeSpan FirstPause = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan LongestPause = TimeSpan.FromMinutes(5);
+
+    /// <summary>Another poller or a webhook holds this token, and that does not clear in seconds.</summary>
+    private static readonly TimeSpan ConflictPause = TimeSpan.FromSeconds(30);
+
+    /// <summary>The token is wrong or revoked, which only a person can mend.</summary>
+    private static readonly TimeSpan RefusedPause = TimeSpan.FromMinutes(10);
+
+    /// <summary>The same failure is written to the log at most this often.</summary>
+    private static readonly TimeSpan LogEvery = TimeSpan.FromMinutes(1);
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -75,19 +109,79 @@ public sealed class TelegramBotService : BackgroundService
 
         _logger.LogInformation("Telegram bot polling started.");
 
+        var pause = TimeSpan.Zero;
+        string? lastFailure = null;
+        var lastLogged = DateTime.MinValue;
+
         while (!ct.IsCancellationRequested)
         {
             try
             {
                 await PollAsync(ct);
+
+                pause = TimeSpan.Zero;
+                lastFailure = null;
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            // A request that ran out of time is an OperationCanceledException
+            // too, and only the one that comes from shutting down ends the loop.
+            catch (Exception exception) when (!ct.IsCancellationRequested)
             {
-                _logger.LogWarning(exception, "Telegram poll failed; backing off.");
-                await Task.Delay(TimeSpan.FromSeconds(10), ct);
+                var refused = exception as TelegramRefusedException;
+
+                pause = PauseAfter(refused?.Code, refused?.RetryAfter, pause);
+
+                // A poll that keeps failing fails every few seconds; once a
+                // minute is enough to see it, and a change of failure is
+                // written at once. Nothing here carries the URL, which
+                // carries the token.
+                var failure = refused is null ? exception.GetType().Name : $"refused {refused.Code}";
+                var now = _clock.UtcNow;
+
+                if (failure != lastFailure || now - lastLogged >= LogEvery)
+                {
+                    lastFailure = failure;
+                    lastLogged = now;
+
+                    if (refused is null)
+                        _logger.LogWarning(exception, "Telegram poll failed; next try in {Pause}.", pause);
+                    else if (refused.Code is 401 or 404)
+                        _logger.LogError(
+                            "Telegram refused the bot token ({ErrorCode} {Description}); next try in {Pause}.",
+                            refused.Code, refused.Description, pause);
+                    else if (refused.Code is 409)
+                        _logger.LogWarning(
+                            "Telegram refused getUpdates ({ErrorCode} {Description}): another poller or a webhook is on this token; next try in {Pause}.",
+                            refused.Code, refused.Description, pause);
+                    else
+                        _logger.LogWarning(
+                            "Telegram refused getUpdates ({ErrorCode} {Description}); next try in {Pause}.",
+                            refused.Code, refused.Description, pause);
+                }
+
+                await Task.Delay(pause, ct);
             }
         }
     }
+
+    /// <summary>How long to wait before polling again, after a failure that followed a wait of <paramref name="previous"/>.</summary>
+    public static TimeSpan PauseAfter(int? code, int? retryAfter, TimeSpan previous)
+    {
+        var doubled = previous <= TimeSpan.Zero
+            ? FirstPause
+            : TimeSpan.FromTicks(Math.Min(previous.Ticks * 2, LongestPause.Ticks));
+
+        return code switch
+        {
+            // Telegram names the wait itself, and a request sooner than that
+            // is one more refusal and a step closer to the bot being banned.
+            429 when retryAfter is > 0 => Longer(TimeSpan.FromSeconds(retryAfter.Value), doubled),
+            409 => Longer(ConflictPause, doubled),
+            401 or 404 => Longer(RefusedPause, doubled),
+            _ => doubled,
+        };
+    }
+
+    private static TimeSpan Longer(TimeSpan one, TimeSpan other) => one > other ? one : other;
 
     private async Task PollAsync(CancellationToken ct)
     {
@@ -98,10 +192,26 @@ public sealed class TelegramBotService : BackgroundService
         var url = $"https://api.telegram.org/bot{_options.BotToken}/getUpdates?timeout=25&offset={_offset}";
         using var response = await client.GetAsync(url, ct);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        var root = document.RootElement;
 
-        if (!document.RootElement.GetProperty("ok").GetBoolean()) return;
+        if (!root.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
+        {
+            int? Number(JsonElement element, string name)
+                => element.ValueKind == JsonValueKind.Object
+                   && element.TryGetProperty(name, out var value)
+                   && value.TryGetInt32(out var number)
+                    ? number
+                    : null;
 
-        foreach (var update in document.RootElement.GetProperty("result").EnumerateArray())
+            throw new TelegramRefusedException(
+                Number(root, "error_code") ?? (int)response.StatusCode,
+                root.TryGetProperty("description", out var description) && description.ValueKind == JsonValueKind.String
+                    ? description.GetString()
+                    : null,
+                root.TryGetProperty("parameters", out var parameters) ? Number(parameters, "retry_after") : null);
+        }
+
+        foreach (var update in root.GetProperty("result").EnumerateArray())
         {
             _offset = update.GetProperty("update_id").GetInt64() + 1;
 
@@ -109,14 +219,32 @@ public sealed class TelegramBotService : BackgroundService
             // is read, and nothing is said back into it.
             if (TelegramUpdates.Read(update) is not { } message) continue;
 
-            var reply = await HandleAsync(message.ChatId, message.Text, ct);
+            TelegramAnswer answer;
 
-            if (reply is not null) await SendAsync(message.ChatId, reply, ct);
+            // One message the bot trips over is that message's problem. The
+            // rest of the batch is answered as usual, and nobody else waits.
+            try
+            {
+                answer = await AnswerAsync(message.ChatId, message.Text, message.Name, ct);
+            }
+            catch (Exception exception) when (!ct.IsCancellationRequested)
+            {
+                _logger.LogError(exception, "Telegram update {UpdateId} failed.", _offset - 1);
+                answer = new TelegramAnswer(Broken);
+            }
+
+            if (answer.Reply is not null) await SendAsync(message.ChatId, answer.Reply, ct);
+
+            foreach (var other in answer.Elsewhere) await SendAsync(other.ChatId, other.Text, ct);
         }
     }
 
     /// <summary>One message in, one reply out. Public so a test can talk to the bot without Telegram in between.</summary>
     public async Task<string?> HandleAsync(long chatId, string text, CancellationToken ct)
+        => (await AnswerAsync(chatId, text, null, ct)).Reply;
+
+    /// <summary>One message in: the reply, and whatever another chat is to be told because of it.</summary>
+    public async Task<TelegramAnswer> AnswerAsync(long chatId, string text, string? chatName, CancellationToken ct)
     {
         // Telegram numbers a chat with one person above zero and every group
         // below it. Polling drops group messages already; this keeps the rule
@@ -124,41 +252,140 @@ public sealed class TelegramBotService : BackgroundService
         // anything is looked up, so a code sent here is not spent, a group
         // bound before this rule existed reads nothing back, and the answer
         // is the same whatever was asked.
-        if (chatId <= 0) return PrivateOnly;
+        if (chatId <= 0) return new TelegramAnswer(PrivateOnly);
 
         var (command, argument) = TelegramCommands.Parse(text);
+
+        if (command is TelegramCommand.Link) return await LinkAsync(chatId, argument, chatName, ct);
 
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
         var link = await db.TelegramLinks.FirstOrDefaultAsync(entry => entry.ChatId == chatId, ct);
 
-        if (command is TelegramCommand.Link)
+        if (link is null) return new TelegramAnswer(NotLinked);
+
+        return new TelegramAnswer(await CommandAsync(scope.ServiceProvider, db, link, command, argument, ct));
+    }
+
+    /// <summary>A code or a bot link: binds this chat to the account it was issued for.</summary>
+    private async Task<TelegramAnswer> LinkAsync(long chatId, string presented, string? chatName, CancellationToken ct)
+    {
+        // A chat that has sent too many wrong codes, or any chat while the
+        // whole bot has, is not answered about codes: not even a right one is
+        // looked at, so trying more teaches nothing.
+        if (!_misses.Open(chatId)) return new TelegramAnswer(null);
+
+        if (_codes.Find(presented) is not int userId)
         {
-            if (!LinkCodes.TryGetValue(argument, out var pending) || pending.Expires < DateTime.UtcNow)
-                return "Код не подошёл или истёк. Возьмите свежий на странице аккаунта.";
+            var counted = _misses.Count(chatId);
 
-            LinkCodes.TryRemove(argument, out _);
+            if (counted.OverallClosed)
+                _logger.LogWarning(
+                    "Telegram link codes: too many wrong ones across all chats; none is taken for {Window}.",
+                    TelegramLinkMisses.OverallWindow);
 
-            if (link is null)
-            {
-                db.TelegramLinks.Add(new TelegramLink { UserId = pending.UserId, ChatId = chatId });
-            }
-            else
-            {
-                link.UserId = pending.UserId;
-            }
-
-            await db.SaveChangesAsync(ct);
-
-            return "Готово — этот чат привязан к вашему Shifter. Команды: сегодня · завтра · месяц · зарплата · начал · закончил";
+            return new TelegramAnswer(counted.ChatClosed
+                ? $"{WrongCode} Слишком много неверных кодов: следующие {TelegramLinkMisses.ChatWindow.TotalMinutes:0} минут коды из этого чата я не принимаю."
+                : WrongCode);
         }
 
-        if (link is null)
-            return "Этот чат не привязан. Откройте Аккаунт → Telegram в Shifter и пришлите мне шестизначный код.";
+        using var scope = _scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
 
-        var days = scope.ServiceProvider.GetRequiredService<IDayHandler>();
+        // Where the person last said they are, read before anything moves: a
+        // phone, else a browser, else the chat this account had until now.
+        var zones = await UserZones.OfAsync(db, [userId], ct);
+        var zone = ZoneId(_clock.ZoneOr(zones.GetValueOrDefault(userId)));
+
+        long[] left;
+
+        try
+        {
+            left = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                db.ChangeTracker.Clear();
+
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+                // An account has one chat. Sending its code from another one
+                // moves it there — a new phone, a new Telegram account — and
+                // the chat it leaves is told, below.
+                var elsewhere = await db.TelegramLinks
+                    .Where(row => row.UserId == userId && row.ChatId != chatId)
+                    .Select(row => row.ChatId)
+                    .ToArrayAsync(ct);
+
+                await db.TelegramLinks
+                    .Where(row => row.UserId == userId && row.ChatId != chatId)
+                    .ExecuteDeleteAsync(ct);
+
+                var here = await db.TelegramLinks.FirstOrDefaultAsync(row => row.ChatId == chatId, ct);
+
+                if (here is null)
+                {
+                    db.TelegramLinks.Add(new TelegramLink
+                    {
+                        UserId = userId,
+                        ChatId = chatId,
+                        TimeZone = zone,
+                        ChatName = chatName,
+                        LinkedAt = _clock.UtcNow,
+                    });
+                }
+                else
+                {
+                    // A chat bound to another account until now starts clean:
+                    // a «начал» said for that account is not this one's.
+                    if (here.UserId != userId)
+                    {
+                        here.UserId = userId;
+                        here.TimeZone = zone;
+                        here.ClockInAtUtc = null;
+                        here.ShiftId = null;
+                    }
+
+                    here.ChatName = chatName ?? here.ChatName;
+                    here.LinkedAt = _clock.UtcNow;
+                }
+
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+
+                return elsewhere;
+            });
+        }
+        // Two codes of one account arriving from two chats at the same moment:
+        // one of them is bound, and the other is asked to send its code again
+        // rather than left without an answer. The code is not spent.
+        catch (DbUpdateException exception)
+            when (exception.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            _logger.LogInformation("Telegram link for user {UserId} lost a race; asked to send the code again.", userId);
+
+            return new TelegramAnswer("Не получилось привязать чат — пришлите код ещё раз.");
+        }
+
+        // Spent only now that the chat is bound.
+        _codes.Forget(userId);
+
+        var linked = await db.TelegramLinks.AsNoTracking().FirstAsync(row => row.ChatId == chatId, ct);
+
+        return new TelegramAnswer(
+            $"Готово — этот чат привязан к вашему Shifter. Часовой пояс: {linked.TimeZone} (сменить: /tz <зона>).\nКоманды: {TelegramCommands.Line}",
+            left.Select(chat => new TelegramMessage(chat, MovedAway)).ToArray());
+    }
+
+    private async Task<string> CommandAsync(
+        IServiceProvider services,
+        ShifterDbContext db,
+        TelegramLink link,
+        TelegramCommand command,
+        string argument,
+        CancellationToken ct)
+    {
+        var days = services.GetRequiredService<IDayHandler>();
         var zone = ZoneOf(link);
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(new DateTimeOffset(_clock.UtcNow), zone).Date);
 
         switch (command)
         {
@@ -205,19 +432,16 @@ public sealed class TelegramBotService : BackgroundService
             }
 
             case TelegramCommand.ClockIn:
-                link.ClockInAtUtc = DateTime.UtcNow;
-                await db.SaveChangesAsync(ct);
-
-                return $"Засёк {TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone):HH:mm}. Напишите «закончил», когда смена кончится.";
+                return await ClockInAsync(db, link, zone, today, argument, ct);
 
             case TelegramCommand.ClockOut:
-                return await ClockOutAsync(scope.ServiceProvider, db, link, zone, ct);
+                return await ClockOutAsync(services, db, link, zone, ct);
 
             case TelegramCommand.Pay:
             {
                 // The same NextPayout the payouts page, the brief and the
                 // assistant read — a fourth reader, not a fourth opinion.
-                var reconciliation = scope.ServiceProvider
+                var reconciliation = services
                     .GetRequiredService<Shifter.Application.Features.business.Services.Interfaces.IReconciliationHandler>();
                 var schedule = await reconciliation.BuildAsync(
                     link.UserId, today.AddDays(-45), today.AddDays(60), ct);
@@ -237,38 +461,40 @@ public sealed class TelegramBotService : BackgroundService
             }
 
             case TelegramCommand.TimeZone:
+            {
+                TimeZoneInfo found;
+
                 try
                 {
-                    TimeZoneInfo.FindSystemTimeZoneById(argument);
+                    found = TimeZoneInfo.FindSystemTimeZoneById(argument);
                 }
-                catch (TimeZoneNotFoundException)
+                catch (Exception exception)
+                    when (exception is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
                 {
                     return "Не знаю такого пояса. Пример: /tz Europe/Warsaw";
                 }
 
-                link.TimeZone = argument;
+                link.TimeZone = ZoneId(found);
                 await db.SaveChangesAsync(ct);
 
-                return $"Часовой пояс: {argument}";
+                return $"Часовой пояс: {link.TimeZone}";
+            }
 
             case TelegramCommand.Help:
             case TelegramCommand.None:
             default:
-                return "Понимаю: сегодня · завтра · неделя · месяц · начал · закончил · /tz <зона>";
+                return $"Понимаю: {TelegramCommands.Line}";
         }
     }
 
-    private static TimeZoneInfo ZoneOf(TelegramLink link)
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById(link.TimeZone);
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return TimeZoneInfo.Utc;
-        }
-    }
+    /// <summary>The name a zone is kept under: the IANA one, which every client reads, even where the zone was found by its Windows name.</summary>
+    private static string ZoneId(TimeZoneInfo zone)
+        => zone.HasIanaId
+            ? zone.Id
+            : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : zone.Id;
+
+    /// <summary>The chat's clock, or the app's where the name it holds means nothing here.</summary>
+    private TimeZoneInfo ZoneOf(TelegramLink link) => _clock.ZoneOr(link.TimeZone);
 
     private static async Task<string> DayLineAsync(
         IDayHandler days, int userId, DateOnly date, string label, CancellationToken ct)
@@ -289,7 +515,85 @@ public sealed class TelegramBotService : BackgroundService
         => DateOnly.FromDateTime(
             TimeZoneInfo.ConvertTime(new DateTimeOffset(startedUtc, TimeSpan.Zero), zone).DateTime);
 
-    /// <summary>«Закончил»: the remembered clock-in and now become the actual edges of the person's one template, merged onto…</summary>
+    /// <summary>The local wall clock at a moment, to the minute, the way the app and the templates write edges.</summary>
+    private static DateTime Local(DateTime utc, TimeZoneInfo zone)
+    {
+        var local = TimeZoneInfo.ConvertTime(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)), zone).DateTime;
+
+        return new DateTime(local.Year, local.Month, local.Day, local.Hour, local.Minute, 0);
+    }
+
+    private static TimeOnly Minute(DateTime local) => new(local.Hour, local.Minute);
+
+    /// <summary>«Начал»: which of the person's shifts this is, and the moment it started.</summary>
+    private async Task<string> ClockInAsync(
+        ShifterDbContext db,
+        TelegramLink link,
+        TimeZoneInfo zone,
+        DateOnly today,
+        string named,
+        CancellationToken ct)
+    {
+        var templates = await db.Shifts
+            .AsNoTracking()
+            .Where(shift => shift.UserId == link.UserId && !shift.Archived)
+            .OrderBy(shift => shift.Id)
+            .ToArrayAsync(ct);
+
+        // Asked at the start, not discovered at the end: «закончил» files the
+        // shift at one template's rate, and there has to be one to file it under.
+        if (templates.Length == 0)
+            return "Сначала создайте шаблон смены в приложении — мне не во что записать часы.";
+
+        Shift? chosen;
+
+        if (named.Length > 0)
+        {
+            chosen = templates.FirstOrDefault(shift =>
+                string.Equals(shift.Name.Trim(), named, StringComparison.OrdinalIgnoreCase));
+
+            if (chosen is null) return "Не нашёл такой смены. " + Choice(templates);
+        }
+        else
+        {
+            // A plan for today answers the question by itself, as long as it
+            // names one template and not several.
+            var planned = await db.DayShifts
+                .AsNoTracking()
+                .Where(entry => entry.Day!.UserId == link.UserId && entry.Day.Date == today)
+                .Select(entry => entry.ShiftId)
+                .Distinct()
+                .ToArrayAsync(ct);
+
+            var plannedTemplates = templates.Where(shift => planned.Contains(shift.Id)).ToArray();
+
+            chosen = plannedTemplates.Length == 1
+                ? plannedTemplates[0]
+                : templates.Length == 1 ? templates[0] : null;
+
+            if (chosen is null) return Choice(templates);
+        }
+
+        var now = _clock.UtcNow;
+
+        // A start still running is replaced, and the reply says which one went;
+        // one past the limit was forgotten long ago and goes without a word.
+        var replaced = link.ClockInAtUtc is DateTime before && now - before <= ShiftCloser.ForgottenAfter
+            ? $" Прежний «начал» в {Local(before, zone):HH:mm} сброшен."
+            : "";
+
+        link.ClockInAtUtc = now;
+        link.ShiftId = chosen.Id;
+        await db.SaveChangesAsync(ct);
+
+        return $"Засёк {Local(now, zone):HH:mm} — {chosen.Name}.{replaced} Напишите «закончил», когда смена кончится.";
+    }
+
+    private static string Choice(Shift[] templates)
+        => "Какая смена? Напишите: "
+           + string.Join(" · ", templates.Select(shift => $"начал {shift.Name.Trim().ToLowerInvariant()}"));
+
+    /// <summary>«Закончил»: the remembered clock-in and now become the actual edges of the template «начал» was said for, merged onto the day the shift started.</summary>
     private async Task<string> ClockOutAsync(
         IServiceProvider services,
         ShifterDbContext db,
@@ -300,22 +604,58 @@ public sealed class TelegramBotService : BackgroundService
         if (link.ClockInAtUtc is not DateTime startedUtc)
             return "Я не видел «начал» — нечего закрывать.";
 
-        var templates = await db.Shifts
-            .AsNoTracking()
-            .Where(shift => shift.UserId == link.UserId && !shift.Archived)
-            .ToArrayAsync(ct);
+        var now = _clock.UtcNow;
+        var startLocal = Local(startedUtc, zone);
+        var endLocal = Local(now, zone);
 
-        if (templates.Length != 1)
-            return "У вас не одна смена-шаблон — закройте день в приложении, чтобы выбрать ставку.";
+        async Task<string> DropAsync(string reply)
+        {
+            link.ClockInAtUtc = null;
+            link.ShiftId = null;
+            await db.SaveChangesAsync(ct);
+
+            return reply;
+        }
+
+        // The line the rest of the product draws: sixteen hours on the clock
+        // is a «закончил» that never came. The edges are clock times on the
+        // day the shift started, so anything longer would be written as a
+        // wrapped shift of any length, over whatever the day already holds.
+        if (now - startedUtc > ShiftCloser.ForgottenAfter)
+            return await DropAsync(
+                $"Смена с {startLocal:dd.MM HH:mm} идёт больше {ShiftCloser.ForgottenAfter.TotalHours:0} часов — я её не записал. Закройте её в приложении.");
+
+        Shift? template;
+
+        if (link.ShiftId is int chosen)
+        {
+            template = await db.Shifts
+                .AsNoTracking()
+                .FirstOrDefaultAsync(shift => shift.Id == chosen && shift.UserId == link.UserId && !shift.Archived, ct);
+        }
+        else
+        {
+            // A start from before «начал» named its shift: the one template,
+            // where there is just one.
+            var templates = await db.Shifts
+                .AsNoTracking()
+                .Where(shift => shift.UserId == link.UserId && !shift.Archived)
+                .Take(2)
+                .ToArrayAsync(ct);
+
+            template = templates.Length == 1 ? templates[0] : null;
+        }
+
+        if (template is null)
+            return await DropAsync(
+                $"Начали в {startLocal:HH:mm}, закончили в {endLocal:HH:mm} — запишите смену в приложении: шаблона, по которому я её засёк, больше нет.");
 
         var commands = services.GetRequiredService<IShifterCommand>();
         var date = ClockInDate(startedUtc, zone);
-        var placement = DayShift.From(templates[0], worked: true, date);
-        var startLocal = TimeZoneInfo.ConvertTime(new DateTimeOffset(startedUtc, TimeSpan.Zero), zone);
-        var endLocal = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone);
+        var placement = DayShift.From(template, worked: true, date);
 
-        placement.ActualStart = TimeOnly.FromDateTime(startLocal.DateTime);
-        placement.ActualEnd = TimeOnly.FromDateTime(endLocal.DateTime);
+        placement.ActualStart = Minute(startLocal);
+        placement.ActualEnd = Minute(endLocal);
         placement.Shift = null;
 
         var day = await commands.MergeDayShiftAsync(link.UserId, date, placement, new MergeTerms(), ct);
@@ -324,19 +664,31 @@ public sealed class TelegramBotService : BackgroundService
 
         await audit.WriteAsync(link.UserId, day, "telegram", ct);
 
-        link.ClockInAtUtc = null;
-        await db.SaveChangesAsync(ct);
+        await DropAsync("");
 
-        return $"Записал: {templates[0].Name} · {placement.ActualStart:HH\\:mm}–{placement.ActualEnd:HH\\:mm} ✅";
+        return $"Записал: {template.Name} · {placement.ActualStart:HH\\:mm}–{placement.ActualEnd:HH\\:mm} ✅";
     }
 
+    /// <summary>Says something in a chat. A message that does not go is written to the log and is not the next message's problem; without a token there is nobody to say it to.</summary>
     private async Task SendAsync(long chatId, string text, CancellationToken ct)
     {
-        using var client = _http.CreateClient();
-        var payload = JsonSerializer.Serialize(new { chat_id = chatId, text });
+        if (!_options.Enabled) return;
 
-        using var content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json");
+        try
+        {
+            using var client = _http.CreateClient();
+            var payload = JsonSerializer.Serialize(new { chat_id = chatId, text });
 
-        await client.PostAsync($"https://api.telegram.org/bot{_options.BotToken}/sendMessage", content, ct);
+            using var content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json");
+            using var response = await client.PostAsync(
+                $"https://api.telegram.org/bot{_options.BotToken}/sendMessage", content, ct);
+
+            if (!response.IsSuccessStatusCode)
+                _logger.LogWarning("Telegram sendMessage answered {Status}.", (int)response.StatusCode);
+        }
+        catch (Exception exception) when (!ct.IsCancellationRequested)
+        {
+            _logger.LogWarning(exception, "Telegram sendMessage failed.");
+        }
     }
 }

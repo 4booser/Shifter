@@ -997,7 +997,7 @@ const RU: Dictionary = {
   'Payday mornings and a Sunday digest': 'Утро зарплаты и воскресный дайджест',
   'A calendar-subscription feed for Google and Apple Calendar': 'Подписка-календарь для Google и Apple Calendar',
   'The monthly report: waterfall, ledger, print and XLSX': 'Месячный отчёт: водопад, гроссбух, печать и XLSX',
-  '«сегодня», «завтра», «месяц», «начал», «закончил» — the calendar answers in the chat.': '«сегодня», «завтра», «месяц», «начал», «закончил» — календарь отвечает прямо в чате.',
+  '«сегодня», «завтра», «неделя», «месяц», «зарплата», «начал», «закончил» — the calendar answers in the chat.': '«сегодня», «завтра», «неделя», «месяц», «зарплата», «начал», «закончил» — календарь отвечает прямо в чате.',
   'Linked': 'Привязан',
   'Unlink': 'Отвязать',
   'Link the chat': 'Привязать чат',

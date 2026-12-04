@@ -1,6 +1,7 @@
 using Shifter.Application.Features.Money;
 using Shifter.Application.Features.Papers;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 
 namespace Shifter.Application.Features.Tax;
 

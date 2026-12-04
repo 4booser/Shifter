@@ -23,7 +23,8 @@ public class SalaryIsNotForgottenTests
     private static readonly Dictionary<string, string> Handled = new()
     {
         ["DayHandler.cs"] = "adds PeriodSalary.ByPlace alongside",
-        ["MonthlyLetterService.cs"] = "EarnedOn is per-shift on purpose; Earned adds PeriodSalary.Total",
+        // The monthly letter's figures, moved out of the letter as they were.
+        ["Earnings.cs"] = "TipsAndShiftsOn is per-shift on purpose; TipsShiftsAndWages adds PeriodSalary.Total",
         ["TaxService.cs"] = "its earned basis is EarnedByCurrency, read over the days ContextOf names",
         ["ReconciliationService.cs"] = "reconciles against the handler's own figures",
         // Not a figure anybody is shown as their income: it is one line of a

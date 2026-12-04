@@ -150,4 +150,20 @@ public static class Earnings
             averageCheque,
             ZoneTips.Of(days));
     }
+
+    /// <summary>A day's tips and the pay of its worked shifts, and nothing else.</summary>
+    /// <remarks>Per shift on purpose: a weekly or monthly wage earns nothing on any one day, so this is no one's income
+    /// on its own. It is what tells one day from another, where a share of a salary would not.</remarks>
+    public static decimal TipsAndShiftsOn(Day day)
+        => (day.Tips ?? 0m)
+            + (day.Shifts ?? []).Where(entry => entry.Worked).Sum(entry => entry.Pay);
+
+    /// <summary>Tips, the pay of the worked shifts and the range's share of weekly and monthly wages: the monthly
+    /// letter's "earned".</summary>
+    /// <remarks>Narrower than <see cref="For"/>, the same way <see cref="EarnedByCurrency"/> is, and kept so for the same
+    /// reason: it is how the letter has always counted.</remarks>
+    /// <param name="around">The days the wages are shared over.</param>
+    public static decimal TipsShiftsAndWages(Day[] range, Day[] around)
+        => range.Sum(TipsAndShiftsOn)
+            + PeriodSalary.Total(range, workedOnly: true, around);
 }

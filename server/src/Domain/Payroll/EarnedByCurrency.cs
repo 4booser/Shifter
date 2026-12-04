@@ -1,14 +1,19 @@
-using Shifter.Application.Features.business.Services;
 using Shifter.Domain.Entities;
-using Shifter.Domain.Payroll;
 
-namespace Shifter.Application.Features.Papers;
+namespace Shifter.Domain.Payroll;
 
 /// <summary>What the work of a period came to, a month and a currency at a time: the papers' "earned", which is never one…</summary>
 // Tips, the pay of the shifts worked and the share of weekly and monthly
 // wages, put under the currency each place is paid in. Two places in two
 // currencies are two figures; adding them is the reader's call, at a rate
 // they can see, and never a sum made here as if the money were the same.
+//
+// Narrower than the calendar's earned (Earnings.For): overtime, night and
+// holiday premiums, sales, tip-out and deductions are not in it. The tax
+// profile and the income statement have always counted it this way, and
+// that difference is kept as it was on purpose: putting them on the
+// calendar's rule moves sums people have already been shown, which is a
+// decision about money of its own and not a part of moving code about.
 public static class EarnedByCurrency
 {
     /// <summary>One month in one currency.</summary>
@@ -17,9 +22,9 @@ public static class EarnedByCurrency
     /// <summary>A currency as the papers write it: the code, and the hryvnia for a place or a payment that has none.</summary>
     public static string CurrencyOf(string? code)
     {
-        var upper = Money.NbuRateClient.Code(code);
+        var upper = Currencies.Code(code);
 
-        return upper.Length == 0 ? "UAH" : upper;
+        return upper.Length == 0 ? Currencies.Hryvnia : upper;
     }
 
     /// <summary>The months of the range, a line per month and currency with work in it.</summary>

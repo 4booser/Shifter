@@ -139,16 +139,12 @@ public sealed class MonthlyLetterService : BackgroundService
         // wage — theirs belongs to the period and is added below. Used on its
         // own only for the best day, where a share of a salary is not what
         // makes one day better than another anyway.
-        decimal EarnedOn(Day day)
-            => (day.Tips ?? 0m)
-                + (day.Shifts ?? []).Where(entry => entry.Worked).Sum(entry => entry.Pay);
+        decimal EarnedOn(Day day) => Earnings.TipsAndShiftsOn(day);
 
         // The whole figure, salaries included. A letter that told somebody on
         // a monthly wage they earned their tips and nothing else would be the
         // most memorable wrong number this app has ever sent.
-        decimal Earned(Day[] range)
-            => range.Sum(EarnedOn)
-                + PeriodSalary.Total(range, workedOnly: true, days);
+        decimal Earned(Day[] range) => Earnings.TipsShiftsAndWages(range, days);
 
         var month = days.Where(day => day.Date >= from && day.Date <= to).ToArray();
         var worked = month.Where(day => (day.Shifts ?? []).Any(entry => entry.Worked)).ToArray();

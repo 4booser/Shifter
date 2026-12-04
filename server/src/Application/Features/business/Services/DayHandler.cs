@@ -77,8 +77,6 @@ public partial class DayHandler : IDayHandler
         Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
         Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
 
-        DayDto[] dtos = days.Select(day => ToDto(day, byId)).ToArray();
-
         // One today for every share in the answer, so the parts and the
         // places agree on what a running month is divided between.
         DateOnly today = _clock.Today;
@@ -89,6 +87,13 @@ public partial class DayHandler : IDayHandler
         WorkExpense[] expenses = await _shifterQuery.GetExpensesAsync(userId, from, to, ct);
 
         RangeEarnings earned = Earnings.For(days, around, byId, payouts, from, to, today);
+
+        // Each day with its part of the overtime and the period wages beside
+        // its own money, so any span of the days adds up to what the calendar
+        // says that span came to.
+        DayDto[] dtos = days
+            .Select(day => ToDto(day, byId, earned.ByDay.GetValueOrDefault(day.Date) ?? new DayParts(0m, 0m)))
+            .ToArray();
 
         LocationTotalDto[] byLocation = LocationTotals.ToDtos(earned.Places, byId);
 
@@ -608,7 +613,9 @@ public partial class DayHandler : IDayHandler
     /// <summary>Locations are needed for the tip-out, so the day-level view takes them too; an empty map simply means no rule…</summary>
     private static DayDto ToDto(Day day) => ToDto(day, []);
 
-    private static DayDto ToDto(Day day, Dictionary<int, Location> locations)
+    /// <param name="parts">The day's part of the overtime and the period wages, known only where the days around it
+    /// were read; null leaves them unsaid rather than zero.</param>
+    private static DayDto ToDto(Day day, Dictionary<int, Location> locations, DayParts? parts = null)
     {
         // Every amount leaves here rounded to the kopeck, and the day's own
         // figures are the sums of those rounded lines.
@@ -675,7 +682,10 @@ public partial class DayHandler : IDayHandler
             totals.Earned,
             totals.Planned,
             day.Version,
-            Kopecks.Round(day.Deductions ?? 0m)
+            Kopecks.Round(day.Deductions ?? 0m),
+            totals.Premium,
+            parts?.Overtime,
+            parts?.Salary
         );
     }
 

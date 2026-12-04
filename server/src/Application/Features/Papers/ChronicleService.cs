@@ -5,6 +5,7 @@ using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
 
 using Shifter.Infrastructure.Persistence.DbContexts;
+using Shifter.Infrastructure.Repositories.Interfaces;
 
 namespace Shifter.Application.Features.Papers;
 
@@ -12,11 +13,13 @@ namespace Shifter.Application.Features.Papers;
 public sealed class ChronicleService
 {
     private readonly ShifterDbContext _db;
+    private readonly IShifterQuery _query;
     private readonly AppClock _clock;
 
-    public ChronicleService(ShifterDbContext db, AppClock? clock = null)
+    public ChronicleService(ShifterDbContext db, IShifterQuery query, AppClock? clock = null)
     {
         _db = db;
+        _query = query;
         _clock = clock ?? new AppClock();
     }
 
@@ -38,27 +41,23 @@ public sealed class ChronicleService
 
     public async Task<Chapter[]> ReadAsync(int userId, CancellationToken ct)
     {
-        var places = await _db.Locations.AsNoTracking()
-            .Where(place => place.UserId == userId)
-            .ToArrayAsync(ct);
+        var places = await _query.GetLocationsAsync(userId, true, ct);
+        var rules = places.ToDictionary(place => place.Id);
 
-        // Whole days rather than flat placements, because a chapter's
-        // «earned» must include each place's share of weekly and monthly
-        // wages — a salaried place summed per-day comes to zero, which is
-        // exactly the lie the salary guard exists to catch.
-        var days = await _db.Days.AsNoTracking()
-            .Include(day => day.Shifts)!
-            .ThenInclude(entry => entry.Shift)
-            .Where(day => day.UserId == userId)
-            .OrderBy(day => day.Date)
-            .ToArrayAsync(ct);
+        // Every day, read the way the calendar reads them: a chapter's
+        // «earned» is its place as the calendar adds it up over the whole
+        // record — shifts with their premiums, overtime, its share of the
+        // tips and sales and of weekly and monthly wages, less tip-out and
+        // deductions. Not the shifts alone: a salaried place summed per shift
+        // comes to zero, and a place with tips came to a sixth less than the
+        // calendar said it brought.
+        var days = await _query.GetDaysInRangeAsync(userId, DateOnly.MinValue, DateOnly.MaxValue, ct);
 
         // The app's own day, as the calendar reads it, not the date in UTC.
         var today = _clock.Today;
 
-        // The running month shared over its worked and still-planned shifts,
-        // as the calendar shares it.
-        var periodWage = PeriodSalary.ByPlace(days, workedOnly: true, today: today);
+        var earned = PlaceTotals.Of(days, rules, days, today)
+            .ToDictionary(total => total.LocationId, total => total.Earned);
 
         var worked = days
             .SelectMany(day => (day.Shifts ?? [])
@@ -68,10 +67,6 @@ public sealed class ChronicleService
                     day.Date,
                     LocationId = entry.Shift!.LocationId!.Value,
                     Hours = entry.PaidDuration,
-                    // Period wages come in once per period via the split
-                    // above; letting the per-day zero through here would be
-                    // fine, but excluding it keeps the intent readable.
-                    Pay = entry.IsPeriodSalary ? 0m : entry.Pay,
                     entry.SalaryPeriod,
                     entry.SalaryAmount,
                 }))
@@ -98,8 +93,7 @@ public sealed class ChronicleService
                     theirs.LastOrDefault()?.Date.ToString("yyyy-MM-dd"),
                     theirs.Select(entry => entry.Date).Distinct().Count(),
                     Math.Round(theirs.Sum(entry => entry.Hours.TotalHours), 1),
-                    Kopecks.Round(theirs.Sum(entry => entry.Pay)
-                        + periodWage.GetValueOrDefault(place.Id)),
+                    earned.GetValueOrDefault(place.Id),
                     hourly.FirstOrDefault()?.SalaryAmount,
                     hourly.LastOrDefault()?.SalaryAmount,
                     // Current means worked within the last five weeks — a gap

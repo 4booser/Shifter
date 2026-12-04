@@ -62,15 +62,21 @@ public record DayDto(
     bool below_floor,
     /// <summary>Paid hours of the shifts marked worked.</summary>
     double hours,
-    /// <summary>Money from shifts already worked, plus sales and tips.</summary>
+    /// <summary>The day's own money: its worked shifts with their night and holiday premium, sales and tips, less tip-out and deductions. Overtime and the weekly and monthly wage belong to a period and are stated beside it.</summary>
     decimal earned,
-    /// <summary>Money from shifts still only planned.</summary>
+    /// <summary>Money from shifts still only planned, with the premium they will add.</summary>
     decimal planned
     ,
     /// <summary>Bumped on every save.</summary>
     int version = 0,
     /// <summary>The fine alone, as stored. This is what a save echoes: deductions has the place's meal money in it, and sent back it would be stored as a fine and charged again.</summary>
-    decimal fine = 0m);
+    decimal fine = 0m,
+    /// <summary>The night and holiday premium of the worked shifts, already inside earned.</summary>
+    decimal premium = 0m,
+    /// <summary>The day's part of the range's overtime: what the hours worked past the week's threshold on this day add. Not inside earned. Null where the answer was made without the week around the day, as a save's is; a client keeps the figure it had.</summary>
+    decimal? overtime = null,
+    /// <summary>The day's share of its weekly and monthly wages, in whole kopecks. Not inside earned. Null as overtime is. Over any range, earned + overtime + salary of its days adds up to the range's total_earned.</summary>
+    decimal? salary = null);
 
 /// <summary>A day a stroke reached, as it stands afterwards. The same shape a day has anywhere else, with one thing more, so a client that reads days out of this answer keeps working.</summary>
 public record StruckDayDto : DayDto

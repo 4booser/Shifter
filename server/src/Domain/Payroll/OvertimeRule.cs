@@ -12,12 +12,37 @@ public static class OvertimeRule
 
     /// <summary>The hours past the threshold and what they add, per place, for the worked days between from and to.</summary>
     /// <param name="days">Whole weeks around the range, so the threshold is reached where it really is.</param>
+    /// <remarks>What each day adds at each place is rounded to the kopeck on its own and the range adds those up, so
+    /// a range is the sum of its days and a year the sum of its months.</remarks>
     public static Dictionary<int, (double Hours, decimal Extra)> ByPlace(
         Day[] days,
         Dictionary<int, Location> locations,
         DateOnly? from = null,
         DateOnly? to = null)
     {
+        Dictionary<int, (double Hours, decimal Extra)> byPlace = [];
+
+        foreach (var ((_, place), (hours, extra)) in ByDay(days, locations, from, to))
+        {
+            var (hoursSoFar, extraSoFar) = byPlace.GetValueOrDefault(place);
+
+            byPlace[place] = (hoursSoFar + hours, extraSoFar + extra);
+        }
+
+        return byPlace;
+    }
+
+    /// <summary>The overtime of each worked day between from and to, per place, what it adds rounded to the kopeck.</summary>
+    /// <remarks>The day an hour goes past the week's threshold is the day it is owed on: the shift that crossed the
+    /// line carries the part past it, and every shift after it in the week carries all of its hours.</remarks>
+    /// <param name="days">Whole weeks around the range, so the threshold is reached where it really is.</param>
+    public static Dictionary<(DateOnly Date, int Place), (double Hours, decimal Extra)> ByDay(
+        Day[] days,
+        Dictionary<int, Location> locations,
+        DateOnly? from = null,
+        DateOnly? to = null)
+    {
+        Dictionary<(DateOnly Date, int Place), (double Hours, decimal Extra)> raw = [];
         var byWeek = days
             .SelectMany(day => (day.Shifts ?? []).Select(entry => (day.Date, entry)))
             .Where(pair => pair.entry.Worked)
@@ -25,8 +50,6 @@ public static class OvertimeRule
                 Location: pair.entry.Shift?.LocationId ?? 0,
                 Year: ISOWeek.GetYear(pair.Date.ToDateTime(TimeOnly.MinValue)),
                 Week: ISOWeek.GetWeekOfYear(pair.Date.ToDateTime(TimeOnly.MinValue))));
-
-        Dictionary<int, (double Hours, decimal Extra)> byPlace = [];
 
         foreach (var week in byWeek)
         {
@@ -73,12 +96,12 @@ public static class OvertimeRule
                     ? (decimal)over * (entry.SalaryAmount ?? 0m) * premium
                     : 0m;
 
-                var (hoursSoFar, extraSoFar) = byPlace.GetValueOrDefault(week.Key.Location);
+                var (hoursSoFar, extraSoFar) = raw.GetValueOrDefault((on, week.Key.Location));
 
-                byPlace[week.Key.Location] = (hoursSoFar + over, extraSoFar + paid);
+                raw[(on, week.Key.Location)] = (hoursSoFar + over, extraSoFar + paid);
             }
         }
 
-        return byPlace;
+        return raw.ToDictionary(pair => pair.Key, pair => (pair.Value.Hours, Kopecks.Round(pair.Value.Extra)));
     }
 }

@@ -12,6 +12,7 @@ using Shifter.Application.Common.Time;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;
+using Shifter.Infrastructure.Repositories.Interfaces;
 
 namespace Shifter.Application.Features.Papers;
 
@@ -19,13 +20,15 @@ namespace Shifter.Application.Features.Papers;
 public sealed class PapersService
 {
     private readonly ShifterDbContext _db;
+    private readonly IShifterQuery _query;
     private readonly AppClock _clock;
 
     static PapersService() => QuestPDF.Settings.License = LicenseType.Community;
 
-    public PapersService(ShifterDbContext db, AppClock? clock = null)
+    public PapersService(ShifterDbContext db, IShifterQuery query, AppClock? clock = null)
     {
         _db = db;
+        _query = query;
         _clock = clock ?? new AppClock();
     }
 
@@ -41,29 +44,24 @@ public sealed class PapersService
             .FirstOrDefaultAsync(user => user.Id == userId, ct)
             ?? throw new NotFoundException("No such account.");
 
-        // Archived places too: the money earned at a place since left is
-        // still in the period.
-        var places = await _db.Locations.AsNoTracking()
-            .Where(place => place.UserId == userId)
-            .ToDictionaryAsync(place => place.Id, ct);
-
+        // Read the way the calendar reads them, and each month added up the
+        // way the calendar adds that month up: the statement and the CSV say
+        // what the screen says, a currency at a time. Shifts with their night
+        // and holiday premium, overtime, sales, tips and the share of weekly
+        // and monthly wages, less tip-out and deductions.
+        //
         // A monthly wage is shared between every day worked in its calendar
         // month, so the first and the last month of the statement are read
-        // whole even when the statement opens or closes inside them. A week
-        // either side of the range was all that was read, which left a
-        // statement from the 20th dividing September's wage between the days
-        // it could see, and two statements that split a month between them
-        // adding up to more than the wage.
+        // whole even when the statement opens or closes inside them.
         var (contextFrom, contextTo) = PeriodSalary.ContextOf(from, to);
 
-        var days = await _db.Days
-            .AsNoTracking()
-            .Include(day => day.Shifts)!
-            .ThenInclude(entry => entry.Shift)
-            .Where(day => day.UserId == userId && day.Date >= contextFrom && day.Date <= contextTo)
-            .ToArrayAsync(ct);
+        var days = await _query.GetDaysInRangeAsync(userId, contextFrom, contextTo, ct);
 
-        var rows = EarnedByCurrency.Of(days, places, from, to, _clock.Today)
+        // Archived places too: the money earned at a place since left is
+        // still in the period.
+        var places = (await _query.GetLocationsAsync(userId, true, ct)).ToDictionary(place => place.Id);
+
+        var rows = Earnings.ByMonth(days, places, from, to, _clock.Today)
             .Select(month => new MonthRow(
                 month.Month, month.Currency, month.Days, month.Hours, month.Earned, month.Tips, 0m))
             .ToList();
@@ -77,7 +75,7 @@ public sealed class PapersService
                 .Where(payout => payout.UserId == userId
                     && payout.ReceivedOn >= from && payout.ReceivedOn <= to)
                 .ToArrayAsync(ct))
-            .GroupBy(payout => (Month: payout.ReceivedOn.ToString("yyyy-MM"), Currency: EarnedByCurrency.CurrencyOf(payout.Currency)))
+            .GroupBy(payout => (Month: payout.ReceivedOn.ToString("yyyy-MM"), Currency: Earnings.CurrencyOf(payout.Currency)))
             .ToDictionary(group => group.Key, group => group.Sum(payout => payout.Amount));
 
         foreach (var ((month, currency), amount) in paid)
@@ -181,9 +179,11 @@ public sealed class PapersService
                     // this paper works because of what it admits, not despite.
                     column.Item().PaddingTop(6).Text(T(
                             "Составлено по записям владельца аккаунта в приложении Shifter. "
-                            + "Суммы до удержания налога, включая чаевые.",
+                            + "Начислено — как в календаре приложения: смены с надбавками и переработкой, оклад, "
+                            + "продажи и чаевые за вычетом отчислений с чаевых и удержаний, до удержания налога.",
                             "Складено за записами власника акаунта в застосунку Shifter. "
-                            + "Суми до утримання податку, включно з чайовими."))
+                            + "Нараховано — як у календарі застосунку: зміни з надбавками й понаднормовими, оклад, "
+                            + "продажі й чайові за вирахуванням відрахувань із чайових і утримань, до утримання податку."))
                         .FontSize(9).FontColor("#9C988C");
 
                     if (currencies.Length > 1)

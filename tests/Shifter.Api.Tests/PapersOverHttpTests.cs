@@ -272,7 +272,7 @@ public sealed class PapersOverHttpTests(Api api)
         Assert.Contains("Итого начислено: 410,00 PLN", text);
         Assert.Contains("Итого поступило: 16 000,00 KZT", text);
         Assert.Contains("Итого поступило: 240,00 PLN", text);
-        Assert.Contains("до удержания налога, включая чаевые", text);
+        Assert.Contains("за вычетом отчислений с чаевых и удержаний, до удержания налога", text);
         Assert.Contains("не складываются", text);
 
         // Nowhere is the tenge and the złoty one number.

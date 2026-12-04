@@ -23,7 +23,7 @@
     },
     {
       "kind": "extras",
-      "amount": 11659.13,
+      "amount": 11659.16,
       "formula": "оклад, переработки и надбавки",
       "hours": 0,
       "deducted": false
@@ -71,8 +71,8 @@
       "deducted": true
     }
   ],
-  "gross": 51124.39,
-  "net": 46864.17,
+  "gross": 51124.42,
+  "net": 46864.20,
   "holiday_accrued": 2566.54,
   "stream": "all"
 }
@@ -94,7 +94,7 @@
     },
     {
       "kind": "extras",
-      "amount": 8823.68,
+      "amount": 8823.70,
       "formula": "оклад, переработки и надбавки",
       "hours": 0,
       "deducted": false
@@ -129,15 +129,15 @@
     },
     {
       "kind": "tax",
-      "amount": 1250.48,
+      "amount": 1250.49,
       "formula": "5% удержания",
       "hours": 0,
       "deducted": true
     }
   ],
-  "gross": 47389.68,
-  "net": 43433.20,
-  "holiday_accrued": 1964.77,
+  "gross": 47389.70,
+  "net": 43433.21,
+  "holiday_accrued": 1964.78,
   "stream": "all"
 }
 {

@@ -9,6 +9,8 @@ using Serilog;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;
+using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Time;
 using Shifter.Application.Common.Text;
 
 namespace Shifter.Application.Features.Mail;
@@ -60,6 +62,8 @@ public sealed class MonthlyLetterService : BackgroundService
         if (!mail.Enabled) return;
 
         var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+        var query = scope.ServiceProvider.GetRequiredService<IShifterQuery>();
+        var clock = scope.ServiceProvider.GetService<AppClock>() ?? new AppClock();
         var month = MonthFor(now);
 
         var waiting = await db.Users
@@ -82,7 +86,7 @@ public sealed class MonthlyLetterService : BackgroundService
 
             try
             {
-                await SendAsync(db, mail, user, month, ct);
+                await SendAsync(query, clock, mail, user, month, ct);
             }
             catch (Exception exception)
             {
@@ -92,12 +96,12 @@ public sealed class MonthlyLetterService : BackgroundService
     }
 
     private static async Task SendAsync(
-        ShifterDbContext db, MailSender mail, User user, string month, CancellationToken ct)
+        IShifterQuery query, AppClock clock, MailSender mail, User user, string month, CancellationToken ct)
     {
         var from = DateOnly.Parse($"{month}-01");
         var to = from.AddMonths(1).AddDays(-1);
 
-        var facts = await FactsAsync(db, user.Id, from, to, ct);
+        var facts = await FactsAsync(query, user.Id, from, to, clock.Today, ct);
 
         // A month with nothing in it gets no letter. "You earned nothing in
         // August" is a true sentence nobody needs posted to them.
@@ -120,43 +124,41 @@ public sealed class MonthlyLetterService : BackgroundService
             ct);
     }
 
-    private static async Task<MonthlyLetter.Facts> FactsAsync(
-        ShifterDbContext db, int userId, DateOnly from, DateOnly to, CancellationToken ct)
+    /// <summary>What the letter says about a month: the month as the calendar shows it, beside the month before and
+    /// the same month a year earlier, each as the calendar shows that one.</summary>
+    public static async Task<MonthlyLetter.Facts> FactsAsync(
+        IShifterQuery query, int userId, DateOnly from, DateOnly to, DateOnly today, CancellationToken ct)
     {
-        var days = await db.Days
-            .AsNoTracking()
-            // Sales as well as shifts: the "not filled in" count asks about
-            // both, and an uninstantiated collection reads as an empty one —
-            // which would report every day as unrecorded.
-            .Include(day => day.Sales)
-            .Include(day => day.Shifts)
-            .Where(day => day.UserId == userId
-                && day.Date >= from.AddYears(-1)
-                && day.Date <= to)
-            .ToArrayAsync(ct);
+        var lastYearFrom = from.AddYears(-1);
+        var previousFrom = from.AddMonths(-1);
 
-        // Per-shift pay, which is nothing for anybody on a weekly or monthly
-        // wage — theirs belongs to the period and is added below. Used on its
-        // own only for the best day, where a share of a salary is not what
-        // makes one day better than another anyway.
-        decimal EarnedOn(Day day) => Earnings.TipsAndShiftsOn(day);
+        // From the same month a year back to this one, with the days around
+        // them a weekly or monthly wage is shared over.
+        var (contextFrom, contextTo) = PeriodSalary.ContextOf(lastYearFrom, to);
 
-        // The whole figure, salaries included. A letter that told somebody on
-        // a monthly wage they earned their tips and nothing else would be the
-        // most memorable wrong number this app has ever sent.
-        decimal Earned(Day[] range) => Earnings.TipsShiftsAndWages(range, days);
+        var days = await query.GetDaysInRangeAsync(userId, contextFrom, contextTo, ct);
+        var places = (await query.GetLocationsAsync(userId, true, ct)).ToDictionary(place => place.Id);
 
+        // The calendar's earned for a range, the one figure the screen, the
+        // papers and the tax card say: shifts with their premiums, overtime,
+        // sales, tips and the share of weekly and monthly wages, less tip-out
+        // and deductions. A letter that told somebody on a monthly wage they
+        // earned their tips and nothing else would be the most memorable wrong
+        // number this app has ever sent; one that disagreed with the screen by
+        // the night premium would be the second.
+        MonthEarnings[] Lines(DateOnly start, DateOnly end) => Earnings.ByMonth(days, places, start, end, today);
+
+        decimal Total(DateOnly start, DateOnly end) => Lines(start, end).Sum(line => line.Earned);
+
+        var lines = Lines(from, to);
         var month = days.Where(day => day.Date >= from && day.Date <= to).ToArray();
         var worked = month.Where(day => (day.Shifts ?? []).Any(entry => entry.Worked)).ToArray();
 
-        var previousFrom = from.AddMonths(-1);
-        var lastYearFrom = from.AddYears(-1);
-
-        decimal Total(DateOnly start, DateOnly end)
-            => Earned(days.Where(day => day.Date >= start && day.Date <= end).ToArray());
-
+        // A day as the calendar shows it: its own money, premium in it. Its
+        // share of a salary is no part of what makes one day better than
+        // another.
         var best = worked
-            .Select(day => (Date: day.Date.ToString("dd.MM"), Earned: EarnedOn(day)))
+            .Select(day => (Date: day.Date.ToString("dd.MM"), Earned: DayTotals.Of(day, places).Earned))
             .OrderByDescending(day => day.Earned)
             .FirstOrDefault();
 
@@ -165,8 +167,8 @@ public sealed class MonthlyLetterService : BackgroundService
             // name was whatever the server's culture said, so a box running
             // under en-US posted «September 2026» over Russian prose.
             from.ToString("MMMM yyyy", Figures.Ru),
-            Earned(worked),
-            worked.Sum(day => day.Tips ?? 0m),
+            lines.Sum(line => line.Earned),
+            lines.Sum(line => line.Tips),
             worked.Sum(day =>
                 (day.Shifts ?? []).Where(entry => entry.Worked).Sum(entry => entry.PaidDuration.TotalHours)),
             worked.Length,

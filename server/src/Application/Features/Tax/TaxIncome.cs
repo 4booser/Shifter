@@ -77,8 +77,8 @@ public sealed record TaxIncome(decimal Amount, string Currency, string[] Currenc
         return new TaxIncome(Kopecks.Round(total), target, [.. currencies], [.. unconverted]);
     }
 
-    /// <summary>What the shifts came to, each month and currency converted at the rate of the month's last day.</summary>
-    public static TaxIncome Earned(IEnumerable<EarnedByCurrency.Line> lines, string target, DateOnly today, Rates rates)
+    /// <summary>What the months came to, each month and currency converted at the rate of the month's last day.</summary>
+    public static TaxIncome Earned(IEnumerable<MonthEarnings> lines, string target, DateOnly today, Rates rates)
     {
         decimal total = 0m;
         SortedSet<string> currencies = new(StringComparer.Ordinal);

@@ -38,7 +38,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 6000
     },
     {
       "date": "2025-12-02",
@@ -78,7 +81,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 3500
     },
     {
       "date": "2025-12-03",
@@ -118,7 +124,10 @@
       "earned": 260.10,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-04",
@@ -158,7 +167,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 3500
     },
     {
       "date": "2025-12-05",
@@ -195,10 +207,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 9.37,
-      "earned": 5276.00,
+      "earned": 5860.79,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 584.79,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-06",
@@ -252,10 +267,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 9.37,
-      "earned": 5389.02,
+      "earned": 5973.81,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 584.79,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-08",
@@ -295,7 +313,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 6000
     },
     {
       "date": "2025-12-09",
@@ -335,7 +356,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 3500
     },
     {
       "date": "2025-12-10",
@@ -375,7 +399,10 @@
       "earned": 247.37,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-11",
@@ -415,7 +442,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 3500
     },
     {
       "date": "2025-12-12",
@@ -452,10 +482,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 9.37,
-      "earned": 5500.53,
+      "earned": 6085.32,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 584.79,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-13",
@@ -509,10 +542,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 9.37,
-      "earned": 5633.35,
+      "earned": 6218.14,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 584.79,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-15",
@@ -552,7 +588,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 6000
     },
     {
       "date": "2025-12-16",
@@ -592,7 +631,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 3500
     },
     {
       "date": "2025-12-17",
@@ -632,7 +674,10 @@
       "earned": 250.56,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-18",
@@ -672,7 +717,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 3500
     },
     {
       "date": "2025-12-19",
@@ -709,10 +757,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 9.37,
-      "earned": 5725.06,
+      "earned": 6309.85,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 584.79,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-20",
@@ -766,10 +817,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 9.37,
-      "earned": 5838.08,
+      "earned": 6422.87,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 584.79,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-22",
@@ -809,7 +863,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 6000
     },
     {
       "date": "2025-12-23",
@@ -849,7 +906,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 3500
     },
     {
       "date": "2025-12-24",
@@ -889,7 +949,10 @@
       "earned": 253.74,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-25",
@@ -946,10 +1009,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 15.5,
-      "earned": 256.92,
+      "earned": 492.42,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 235.50,
+      "overtime": 0,
+      "salary": 3500
     },
     {
       "date": "2025-12-26",
@@ -986,10 +1052,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 9.37,
-      "earned": 5949.58,
+      "earned": 6534.37,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 584.79,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-27",
@@ -1043,10 +1112,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 9.37,
-      "earned": 6082.40,
+      "earned": 6667.19,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 584.79,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2025-12-29",
@@ -1086,7 +1158,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 6000
     },
     {
       "date": "2025-12-30",
@@ -1126,7 +1201,10 @@
       "earned": 0,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 7000
     },
     {
       "date": "2025-12-31",
@@ -1166,7 +1244,10 @@
       "earned": 256.92,
       "planned": 0,
       "version": 1,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     }
   ],
   "hours": 231.93,
@@ -1175,7 +1256,7 @@
   "sales_earned": 450,
   "tips_earned": 27826.55,
   "period_earned": 65000,
-  "total_earned": 116833.43,
+  "total_earned": 116833.45,
   "planned_earned": 0,
   "days_worked": 27,
   "days_planned": 0,
@@ -1189,7 +1270,7 @@
   "expenses": 0,
   "travel_share_of_tips": null,
   "tax": 6891.49,
-  "net_earned": 109941.94,
+  "net_earned": 109941.96,
   "holiday_accrued": 2012.25,
   "currencies": [
     "EUR",
@@ -1201,15 +1282,15 @@
       "name": "Бар",
       "colour": "#1F3A5F",
       "hours": 74.93,
-      "earned": 50072.32,
+      "earned": 50072.34,
       "days_worked": 8,
       "tips": 27708,
       "sales": 450,
       "tip_out": 2878.8,
       "deductions": 360,
-      "per_hour": 668.22,
+      "per_hour": 668.23,
       "tax": 1280.16,
-      "net": 48792.16,
+      "net": 48792.18,
       "holiday": 2012.25,
       "currency": "UAH",
       "commute": null
@@ -1272,7 +1353,7 @@
   "overtime_hours": 0,
   "overtime_earned": 0,
   "night_hours": 44.56,
-  "premium_earned": 4913.80,
+  "premium_earned": 4913.82,
   "revenue_earned": 4738.83,
   "revenue_counted": 157961.08,
   "guests_counted": 275,
@@ -1296,15 +1377,15 @@
   "events": [],
   "conversion": {
     "base_currency": "UAH",
-    "total_earned": 195517.89,
-    "net_earned": 179184.41,
+    "total_earned": 195517.91,
+    "net_earned": 179184.43,
     "by_location": [
       {
         "location_id": "Бар",
         "name": "Бар",
         "currency": "UAH",
-        "earned": 50072.32,
-        "converted": 50072.32
+        "earned": 50072.34,
+        "converted": 50072.34
       },
       {
         "location_id": "Кафе",

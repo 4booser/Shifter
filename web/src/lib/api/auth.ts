@@ -1,8 +1,18 @@
 'use client';
 
+import { dropDataCache, forgetPerson } from '@/lib/auth/device';
+import { AUTH_BASE, AUTH_PATHS } from '@/lib/auth/session';
+import { disablePush } from '@/lib/push';
+
 import { api, AuthResponse, clearSession, readSession, saveSession } from './http';
 
-const AUTH = '/shifter/v1/auth';
+const AUTH = AUTH_BASE;
+
+/** A sign-in begins with nothing answered for anybody before it. */
+async function begin(response: AuthResponse): Promise<void> {
+  await dropDataCache();
+  saveSession(response);
+}
 
 export interface CurrentUser {
   id: number;
@@ -66,12 +76,12 @@ export const authApi = {
     /** Whoever's invite link brought them here; the server ignores unknown ones. */
     referral?: string | null;
   }): Promise<void> {
-    saveSession(await api<AuthResponse>(`${AUTH}/user/register`, { body: request }));
+    await begin(await api<AuthResponse>(AUTH_PATHS.register, { body: request }));
   },
 
   async login(request: { login: string; password: string }): Promise<string | null> {
     const response = await api<AuthResponse | { two_factor_required: true; ticket: string }>(
-      `${AUTH}/user/login`,
+      AUTH_PATHS.login,
       { body: request },
     );
 
@@ -79,7 +89,7 @@ export const authApi = {
     // instead of a session, and the form asks its second question.
     if ('two_factor_required' in response) return response.ticket;
 
-    saveSession(response);
+    await begin(response);
 
     return null;
   },
@@ -88,8 +98,8 @@ export const authApi = {
     credential: string,
     names?: { first_name: string; last_name: string | null },
   ): Promise<void> {
-    saveSession(
-      await api<AuthResponse>(`${AUTH}/google`, {
+    await begin(
+      await api<AuthResponse>(AUTH_PATHS.google, {
         body: {
           credential,
           first_name: names?.first_name ?? null,
@@ -101,7 +111,7 @@ export const authApi = {
 
   /** The whole application, on invented work. */
   async demo(): Promise<void> {
-    saveSession(await api<AuthResponse>('/shifter/v1/demo', { method: 'POST' }));
+    await begin(await api<AuthResponse>('/shifter/v1/demo', { method: 'POST' }));
   },
 
   googleConfig: () => api<{ client_id: string | null }>(`${AUTH}/google/config`),
@@ -111,27 +121,41 @@ export const authApi = {
   /** Revokes the refresh token server-side, then clears the session. */
   /** The second half of a two-factor sign-in. */
   async loginSecondFactor(ticket: string, code: string): Promise<void> {
-    saveSession(await api<AuthResponse>(`${AUTH}/user/login/2fa`, { body: { ticket, code } }));
+    await begin(await api<AuthResponse>(AUTH_PATHS.loginSecondFactor, { body: { ticket, code } }));
   },
 
   twoFactorSetup: () => api<{ secret: string; otpauth_url: string }>(`${AUTH}/2fa/setup`, { method: 'POST', body: {} }),
   twoFactorEnable: (code: string) => api<{ backup_codes: string[] }>(`${AUTH}/2fa/enable`, { body: { code } }),
   twoFactorDisable: (code: string) => api<void>(`${AUTH}/2fa/disable`, { body: { code } }),
 
-  logout(): void {
+  /**
+   * Ends this session on the server and forgets the person on this device:
+   * the bank token, the offline copy of their answers, their reminders. The
+   * caller then loads the sign-in page afresh, which leaves nothing of them in
+   * memory either. Days saved without a network stay, marked as theirs, for
+   * when they are back.
+   */
+  async logout(): Promise<void> {
     const session = readSession();
 
+    // While the session still speaks for them, so the server lets go of this
+    // browser's subscription and the next person is not reminded of their shifts.
+    await disablePush().catch(() => undefined);
+
     if (session !== null) {
-      void api(`${AUTH}/logout`, { body: { refresh_token: session.refresh_token } }).catch(
+      void api(AUTH_PATHS.logout, { body: { refresh_token: session.refresh_token }, keepalive: true }).catch(
         () => undefined,
       );
     }
 
+    await forgetPerson();
     clearSession();
   },
 
   async logoutEverywhere(): Promise<void> {
-    await api<{ revoked: number }>(`${AUTH}/logout/all`, { method: 'POST', body: {} });
+    await disablePush().catch(() => undefined);
+    await api<{ revoked: number }>(AUTH_PATHS.logoutEverywhere, { method: 'POST', body: {} });
+    await forgetPerson();
     clearSession();
   },
 };

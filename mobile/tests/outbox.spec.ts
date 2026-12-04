@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { drain, failureOf, heldDays, Pending, rebaseDay, SendResult, sendInOrder, stamp } from '@/lib/outbox';
+import { drain, failureOf, heldDays, Pending, rebaseDay, SendResult, sendInOrder, splitByOwner, stamp } from '@/lib/outbox';
 import { DaySave } from '@/lib/types';
 
 const write = (id: string, days: string[] = ['2026-08-01']): Pending => ({
@@ -98,6 +98,10 @@ describe('what a failed attempt means', () => {
 
   it('gives up on what the server said no to', () => {
     expect(failureOf({ status: 400 })).toBe('refused');
+  });
+
+  it('keeps what found the session over, for its owner to send once signed in again', () => {
+    expect(failureOf({ status: 401 })).toBe('offline');
   });
 
   it('keeps what the server asked to be sent later', () => {
@@ -385,5 +389,25 @@ describe('a stroke of writes sent from the calendar', () => {
 
   it('sends the whole stroke when nothing stands in the way', async () => {
     expect(await sendInOrder(['a', 'b'], async (id) => id)).toEqual({ answers: ['a', 'b'], left: [] });
+  });
+});
+
+describe('whose a held write is', () => {
+  const held = (id: string, owner?: string): Pending =>
+    ({ id, at: 1, method: 'PUT', path: `/shifter/v1/days/${id}`, body: {}, days: [id], label: id, owner }) as Pending;
+
+  it('shows each account its own writes and keeps the rest aside', () => {
+    const { mine, others } = splitByOwner([held('a', '1'), held('b', '2')], '1');
+
+    expect(mine.map((entry) => entry.id)).toEqual(['a']);
+    expect(others.map((entry) => entry.id)).toEqual(['b']);
+  });
+
+  it('shows nobody anything while nobody is signed in', () => {
+    expect(splitByOwner([held('a', '1')], null)).toEqual({ mine: [], others: [held('a', '1')] });
+  });
+
+  it('gives a write from before owners to whoever is signed in', () => {
+    expect(splitByOwner([held('a')], '3').mine).toEqual([{ ...held('a'), owner: '3' }]);
   });
 });

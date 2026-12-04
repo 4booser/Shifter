@@ -18,6 +18,8 @@ export interface Pending {
   base?: unknown;
   /** Whose write it is, where only the newest of them matters: a newer one takes its place, and a save that lands takes it back. */
   slot?: string;
+  /** The account it was made under. It goes out under that account only; a phone can change hands with writes still waiting. */
+  owner?: string;
 }
 
 /** What happened to one attempt. */
@@ -31,11 +33,11 @@ export interface Drained {
   left: Pending[];
 }
 
-/** What an attempt that threw says. A server that fell over may yet take it, and so may one that asked for a pause or gave up waiting for the request: neither looked at the write. One that said no will say it again. */
+/** What an attempt that threw says. A server that fell over may yet take it, and so may one that asked for a pause or gave up waiting for the request: neither looked at the write. Nor did one that found the session over: the write waits for its owner to sign in again. One that said no will say it again. */
 export const failureOf = (caught: unknown): SendResult => {
   const status = (caught as { status?: number } | null)?.status;
 
-  if (status === 429 || status === 408) return 'offline';
+  if (status === 429 || status === 408 || status === 401) return 'offline';
 
   return status !== undefined && status < 500 ? 'refused' : 'offline';
 };
@@ -208,3 +210,19 @@ export const stamp = (
     id: `${now}-${index}-${Math.random().toString(36).slice(2, 8)}`,
     at: now,
   }));
+
+/**
+ * The writes of one account, and everybody else's, out of all a phone holds.
+ * A write kept before writes said whose they were is taken as the account
+ * signed in now: the app had not been handed out then, so it was theirs.
+ */
+export function splitByOwner(all: Pending[], account: string | null): { mine: Pending[]; others: Pending[] } {
+  if (account === null) return { mine: [], others: all };
+
+  const adopted = all.map((entry) => (entry.owner === undefined ? { ...entry, owner: account } : entry));
+
+  return {
+    mine: adopted.filter((entry) => entry.owner === account),
+    others: adopted.filter((entry) => entry.owner !== account),
+  };
+}

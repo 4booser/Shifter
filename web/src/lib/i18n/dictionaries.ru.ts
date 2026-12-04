@@ -3001,6 +3001,11 @@ const RU: Dictionary = {
     'Чтобы прочитать фото, его нужно отправить внешнему сервису, а этот аккаунт на это ещё не согласился. Включается в аккаунте, в разделе «Внешние сервисы».',
   'The file did not read as a JPEG, PNG, WebP or GIF picture.':
     'Файл не читается как картинка JPEG, PNG, WebP или GIF.',
+  'Days not yet saved on the server:': 'Ещё не сохранено на сервере:',
+  'They stay on this device and go out the next time you sign in here.':
+    'Они останутся на этом устройстве и уйдут на сервер, когда вы снова войдёте здесь.',
+  'Sign out anyway': 'Всё равно выйти',
+  'Send and sign out': 'Отправить и выйти',
 };
 
 export default RU;

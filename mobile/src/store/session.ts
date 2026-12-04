@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 
 import { api, onAuthLost, Session, sessionStore, setSession } from '@/lib/api';
+import { AUTH_PATHS } from '@/lib/auth-session';
 import { rosterSavers } from '@/lib/roster-api';
+import { useOutbox } from '@/store/outbox';
 
 interface SessionState {
   /** null = signed out; undefined = still reading the keychain. */
@@ -23,13 +25,13 @@ export const useSession = create<SessionState>((set) => ({
     onAuthLost(() => set({ session: null }));
     const stored = await sessionStore.load();
 
-    setSession(stored);
+    void setSession(stored);
     set({ session: stored });
   },
 
   signIn: async (login, password) => {
     const response = await api<Session & { two_factor_required?: boolean; ticket?: string }>(
-      '/shifter/v1/auth/user/login',
+      AUTH_PATHS.login,
       { body: { login, password } },
     );
 
@@ -37,45 +39,49 @@ export const useSession = create<SessionState>((set) => ({
     if (response.two_factor_required === true && response.ticket !== undefined)
       return { ticket: response.ticket };
 
-    setSession(response);
+    void setSession(response);
     set({ session: response });
 
     return 'ok';
   },
 
   completeTwoFactor: async (ticket, code) => {
-    const response = await api<Session>('/shifter/v1/auth/user/login/2fa', {
+    const response = await api<Session>(AUTH_PATHS.loginSecondFactor, {
       body: { ticket, code: code.trim() },
     });
 
-    setSession(response);
+    void setSession(response);
     set({ session: response });
   },
 
   register: async (login, password, firstName, lastName) => {
-    const response = await api<Session>('/shifter/v1/auth/user/register', {
+    const response = await api<Session>(AUTH_PATHS.register, {
       body: { login, password, first_name: firstName, last_name: lastName },
     });
 
-    setSession(response);
+    void setSession(response);
     set({ session: response });
   },
 
   googleSignIn: async (credential) => {
     // Like the web: Google vouches for the person, so no second factor stands in the way here.
-    const response = await api<Session>('/shifter/v1/auth/google', { body: { credential } });
+    const response = await api<Session>(AUTH_PATHS.google, { body: { credential } });
 
-    setSession(response);
+    void setSession(response);
     set({ session: response });
   },
 
   signOut: () => {
-    setSession(null);
+    void setSession(null);
     set({ session: null });
   },
 }));
 
 // Unsent cells belong to whoever wrote them, and the next to sign in is not them.
-useSession.subscribe(({ session }) => {
+useSession.subscribe(({ session }, before) => {
   if (session === null) rosterSavers.forgetAll();
+
+  // Writes held without a network go out under the account that made them,
+  // and the calendar shows only those of whoever is signed in.
+  if (session?.access_token !== before.session?.access_token) void useOutbox.getState().regroup();
 });

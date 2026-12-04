@@ -482,6 +482,66 @@ public sealed class ReconciliationOverHttpTests(Api api)
             worth.GetProperty("your_per_hour").GetDecimal());
     }
 
+    [Fact]
+    public async Task Past_midnight_in_Kyiv_yesterdays_unworked_shift_is_not_counted_as_still_planned()
+    {
+        // Half past ten in the evening by UTC is half past midnight in Kyiv:
+        // the app's date has moved on and UTC's has not. A day well inside a
+        // month, three weeks ahead, so the window and the listing stay clear
+        // of month ends and of the real today.
+        var utcDay = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(21);
+        while (utcDay.Day is < 6 or > 24) utcDay = utcDay.AddDays(1);
+
+        using var host = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton(new AppClock(time: new Stopped(utcDay.ToDateTime(new TimeOnly(22, 30), DateTimeKind.Utc))))));
+
+        var (reader, _) = await api.SignInAsync("midnightread", host);
+        var (venue, _) = await api.SignInAsync("midnightvenue", host);
+
+        var place = await PlaceAsync(reader, "Офис", payDay: 1);
+        var monthly = await ShiftAsync(reader, place, "month", 30_000m, "08:00", "13:00");
+
+        // Five days worked this month — the board wants twenty hours behind
+        // it before it says anything — and a shift on the UTC date, the Kyiv
+        // yesterday, that was never worked.
+        foreach (var step in Enumerable.Range(1, 5))
+            await WorkAsync(reader, monthly, utcDay.AddDays(-step));
+
+        await PlanAsync(reader, monthly, utcDay);
+
+        var listing = (await Read(await venue.PostAsJsonAsync("/shifter/v1/gigs", new
+        {
+            venue = "Бар",
+            category = "bartender",
+            employment = "freelance",
+            photos = new[] { Pixel, Pixel, Pixel },
+            schedule = (string?)null,
+            title = "Бармен",
+            details = (string?)null,
+            date = Iso(utcDay.AddDays(5)),
+            start = "18:00",
+            end = "23:00",
+            pay_amount = 200m,
+            pay_period = "hour",
+            pay_percent = (decimal?)null,
+            city = "Одеса",
+            slots = 1,
+            urgent = false,
+        }))).GetProperty("id").GetInt32();
+
+        var board = await Read(await reader.GetAsync(
+            $"/shifter/v1/gigs?from={Iso(utcDay)}&to={Iso(utcDay.AddDays(30))}"));
+
+        var worth = board.EnumerateArray()
+            .Single(row => row.GetProperty("id").GetInt32() == listing)
+            .GetProperty("worth");
+
+        // The unworked shift is in the past by the app's date, so the month's
+        // wage is the five worked days' alone: 30 000 over 25 hours. Counted
+        // as still planned, it would take a sixth of it: 1 000 an hour.
+        Assert.Equal(1_200m, worth.GetProperty("your_per_hour").GetDecimal());
+    }
+
     // ==== The payslip check ====
 
     [Fact]

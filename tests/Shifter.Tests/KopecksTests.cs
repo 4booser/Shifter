@@ -68,4 +68,94 @@ public class KopecksTests
         Assert.Equal(1_967m, entry.BasePay);
         Assert.Equal("1967", entry.BasePay.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
+
+    // ==== Sharing an amount out ====
+
+    [Fact]
+    public void Two_kopecks_in_four_equal_parts_are_two_kopecks_and_two_nothings()
+    {
+        var shares = Kopecks.Apportion(0.02m, new Dictionary<int, decimal>
+        {
+            [1] = 0.005m,
+            [2] = 0.005m,
+            [3] = 0.005m,
+            [4] = 0.005m,
+        });
+
+        // Rounded one by one, the first three were a kopeck each and the last
+        // was handed minus one to make the sum come out.
+        Assert.Equal([0.01m, 0.01m, 0m, 0m], shares.Values);
+        Assert.Equal(0.02m, shares.Values.Sum());
+    }
+
+    [Fact]
+    public void A_negative_amount_is_shared_as_the_mirror_of_its_positive()
+    {
+        var shares = Kopecks.Apportion(-0.02m, new Dictionary<int, decimal>
+        {
+            [1] = -0.005m,
+            [2] = -0.005m,
+            [3] = -0.005m,
+            [4] = -0.005m,
+        });
+
+        Assert.Equal([-0.01m, -0.01m, 0m, 0m], shares.Values);
+    }
+
+    [Fact]
+    public void The_odd_kopeck_goes_to_the_part_that_lost_most_to_the_cut()
+    {
+        // Cut to whole kopecks the three are 9.99 between them. The kopeck left
+        // over goes to the middle one, which lost 0.7 of a kopeck to the cut,
+        // rather than to whichever comes first or last.
+        var shares = Kopecks.Apportion(10m, new Dictionary<string, decimal>
+        {
+            ["a"] = 3.331m,
+            ["b"] = 3.337m,
+            ["c"] = 3.332m,
+        });
+
+        Assert.Equal(3.33m, shares["a"]);
+        Assert.Equal(3.34m, shares["b"]);
+        Assert.Equal(3.33m, shares["c"]);
+    }
+
+    [Fact]
+    public void Without_an_amount_the_parts_add_up_to_their_own_sum_rounded()
+    {
+        // Two places on half a kopeck each: the day says 0.01, so the places do.
+        var shares = Kopecks.Apportion(new Dictionary<int, decimal> { [1] = 0.005m, [2] = 0.005m });
+
+        Assert.Equal(0.01m, shares.Values.Sum());
+        Assert.All(shares.Values, share => Assert.True(share >= 0m));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(7)]
+    public void Shares_add_up_exactly_and_none_strays_a_kopeck_from_its_part(int places)
+    {
+        var random = new Random(places);
+
+        for (int round = 0; round < 500; round++)
+        {
+            decimal amount = random.Next(-100_000, 100_000) / 100m;
+            double[] weights = [.. Enumerable.Range(0, places).Select(_ => random.NextDouble() + 0.01)];
+            double total = weights.Sum();
+            var parts = Enumerable.Range(0, places)
+                .ToDictionary(index => index, index => amount * (decimal)(weights[index] / total));
+
+            var shares = Kopecks.Apportion(amount, parts);
+
+            Assert.Equal(amount, shares.Values.Sum());
+
+            foreach (var (key, share) in shares)
+            {
+                Assert.Equal(share, Math.Round(share, 2));
+                Assert.True(Math.Abs(share - parts[key]) < 0.01m, $"{share} for {parts[key]} of {amount}");
+                Assert.True(amount >= 0m ? share >= 0m : share <= 0m, $"{share} of {amount}");
+            }
+        }
+    }
 }

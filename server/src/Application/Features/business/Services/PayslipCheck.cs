@@ -33,9 +33,11 @@ public static class PayslipCheck
 
             lines.Add(new PayslipLineDto(
                 "base",
-                // From the minutes, as a shift's own pay is, not from hours
-                // that have been through a double.
-                Kopecks.Round(band.Sum(entry => (decimal)entry.PaidDuration.TotalMinutes) * band.Key / 60m),
+                // Each shift rounded on its own and then added up, the way the
+                // place's total holds them. Rounding the band's sum instead put
+                // two shifts on half a kopeck each at a kopeck less than the
+                // total, and gross a kopeck away from net.
+                band.Sum(entry => Kopecks.Round(entry.BasePay)),
                 $"{Hours(hours)} × {Money(band.Key)}",
                 Math.Round(hours, 2),
                 false));
@@ -46,7 +48,8 @@ public static class PayslipCheck
 
         if (daily.Length > 0)
         {
-            decimal amount = daily.Sum(entry => entry.SalaryAmount ?? 0m);
+            // Each day rounded and then added up, as the place's total holds them.
+            decimal amount = daily.Sum(entry => Kopecks.Round(entry.BasePay));
 
             lines.Add(new PayslipLineDto(
                 "base",
@@ -110,7 +113,7 @@ public static class PayslipCheck
         // Meals and fines are separated here even though the totals pool them:
         // a payslip lists them apart, and half the point of this screen is
         // reading the two documents line against line.
-        decimal meals = place.MealDeduction * total.days_worked;
+        decimal meals = Kopecks.Round(place.MealDeduction) * total.days_worked;
         decimal fines = Math.Max(0m, total.deductions - meals);
 
         if (meals > 0m)

@@ -245,6 +245,124 @@ public class DayHandlerTotalsTests
         Assert.Equal(2, cafeTotal.hours);
     }
 
+    [Fact]
+    public async Task TwoKopecksOfTipsAcrossFourPlacesGiveNoPlaceLessThanNothing()
+    {
+        Shift[] shifts = [.. Enumerable.Range(1, 4).Select(id =>
+        {
+            Location place = Build.Place(id, $"Place {id}");
+
+            _query.Locations.Add(place);
+
+            return Build.Template(id, location: place, amount: 0m, start: $"{6 + id * 2:00}:00", end: $"{8 + id * 2:00}:00");
+        })];
+
+        // Two hours at each: every place's share of the tips and of the sales
+        // is half a kopeck.
+        _query.Days.Add(new Day
+        {
+            UserId = Build.UserId,
+            Date = DateOnly.Parse("2026-03-02"),
+            Shifts = [.. shifts.Select(shift => DayShift.From(shift, true))],
+            Tips = 0.02m,
+            Sales = [Build.Sale(1, quantity: 1, price: 2m, percentage: 1m)],
+        });
+
+        DaysDto result = await Range();
+
+        Assert.All(result.by_location, total => Assert.True(total.tips >= 0m, $"{total.name}: {total.tips}"));
+        Assert.All(result.by_location, total => Assert.True(total.sales >= 0m, $"{total.name}: {total.sales}"));
+        Assert.Equal(0.02m, result.by_location.Sum(total => total.tips));
+        Assert.Equal(0.02m, result.by_location.Sum(total => total.sales));
+        Assert.Equal(0.04m, result.total_earned);
+    }
+
+    [Fact]
+    public async Task TheRangeTipsOutWhatItsDaysTipOut()
+    {
+        Location place = Build.Place(1, tipOutOfTips: 5m);
+
+        _query.Locations.Add(place);
+
+        // Five percent of ten kopecks is half a kopeck on each day, and each
+        // day shows a kopeck.
+        _query.Days.Add(Build.WorkedDay("2026-03-02", Build.Template(1, location: place, amount: 0m), tips: 0.10m));
+        _query.Days.Add(Build.WorkedDay("2026-03-03", Build.Template(1, location: place, amount: 0m), tips: 0.10m));
+
+        DaysDto result = await Range();
+
+        Assert.Equal([0.01m, 0.01m], result.days.Select(day => day.tip_out));
+        Assert.Equal(0.02m, result.tip_out);
+        Assert.Equal(0.02m, Assert.Single(result.by_location).tip_out);
+        Assert.Equal(result.days.Sum(day => day.earned), result.total_earned);
+    }
+
+    [Fact]
+    public async Task EachPlaceTipsOutItsOwnShareRoundedOnItsOwn()
+    {
+        Location bar = Build.Place(1, "Bar", tipOutOfTips: 10m);
+        Location terrace = Build.Place(2, "Terrace", tipOutOfTips: 10m);
+
+        _query.Locations.Add(bar);
+        _query.Locations.Add(terrace);
+
+        Shift atBar = Build.Template(1, location: bar, amount: 0m, start: "08:00", end: "12:00");
+        Shift atTerrace = Build.Template(2, location: terrace, amount: 0m, start: "12:00", end: "16:00");
+
+        // Half of 100.10 at each, a tenth of it handed on: 5.005 a place a
+        // day. Two places under two rules are two lines of 5.01, not one day
+        // of 10.01 with the odd kopeck going to whichever place came first.
+        foreach (string date in new[] { "2026-03-02", "2026-03-03" })
+        {
+            _query.Days.Add(new Day
+            {
+                UserId = Build.UserId,
+                Date = DateOnly.Parse(date),
+                Shifts = [DayShift.From(atBar, true), DayShift.From(atTerrace, true)],
+                Tips = 100.10m,
+            });
+        }
+
+        DaysDto result = await Range();
+
+        Assert.Equal([10.02m, 10.02m], result.days.Select(day => day.tip_out));
+        Assert.Equal(10.02m, result.by_location.Single(total => total.name == "Bar").tip_out);
+        Assert.Equal(10.02m, result.by_location.Single(total => total.name == "Terrace").tip_out);
+        Assert.Equal(20.04m, result.tip_out);
+        Assert.Equal(result.days.Sum(day => day.earned), result.total_earned);
+    }
+
+    [Fact]
+    public async Task AKopeckFineSplitBetweenTwoPlacesIsStillAKopeck()
+    {
+        Location bar = Build.Place(1, "Bar");
+        Location cafe = Build.Place(2, "Cafe");
+
+        _query.Locations.Add(bar);
+        _query.Locations.Add(cafe);
+
+        Shift atBar = Build.Template(1, location: bar, amount: 0m, start: "08:00", end: "12:00");
+        Shift atCafe = Build.Template(2, location: cafe, amount: 0m, start: "12:00", end: "16:00");
+
+        _query.Days.Add(new Day
+        {
+            UserId = Build.UserId,
+            Date = DateOnly.Parse("2026-03-02"),
+            Shifts = [DayShift.From(atBar, true), DayShift.From(atCafe, true)],
+            Tips = 1m,
+            Deductions = 0.01m,
+        });
+
+        DaysDto result = await Range();
+
+        DayDto day = Assert.Single(result.days);
+
+        Assert.Equal(0.01m, day.deductions);
+        Assert.Equal(0.01m, result.deductions);
+        Assert.Equal(0.01m, result.by_location.Sum(total => total.deductions));
+        Assert.Equal(day.earned, result.total_earned);
+    }
+
     /// <summary>Two days at the same place must land in one bucket.</summary>
     [Fact]
     public async Task TheSamePlaceOnTwoDaysIsOneRow()

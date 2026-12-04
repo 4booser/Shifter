@@ -856,10 +856,19 @@ public partial class DayHandler : IDayHandler
 
             // The day's tips and sales as the day shows them, shared out to
             // the kopeck, so the places add up to the day and not to a kopeck
-            // either side of it.
-            Dictionary<int, decimal> tipsHere = Apportion(Kopecks.Round(split.Tips), split);
-            Dictionary<int, decimal> salesHere = Apportion(
-                (day.Sales ?? []).Sum(entry => Kopecks.Round(entry.Earned)), split);
+            // either side of it. Tip-out and deductions are each place's own
+            // lines, the same ones the day adds up, so a range adds up to its
+            // days.
+            decimal tipsOfDay = Kopecks.Round(split.Tips);
+            Dictionary<int, decimal> tipsHere = Kopecks.Apportion(
+                tipsOfDay,
+                split.Weight.Keys.ToDictionary(key => key, key => tipsOfDay * split.Share(key)));
+            decimal salesOfDay = (day.Sales ?? []).Sum(entry => Kopecks.Round(entry.Earned));
+            Dictionary<int, decimal> salesHere = Kopecks.Apportion(
+                salesOfDay,
+                split.Weight.Keys.ToDictionary(key => key, key => salesOfDay * split.Share(key)));
+            Dictionary<int, decimal> tipOutHere = split.TipOutByPlace(locations);
+            Dictionary<int, decimal> deductionsHere = split.DeductionsByPlace(locations);
 
             foreach (int key in split.Weight.Keys)
             {
@@ -899,8 +908,8 @@ public partial class DayHandler : IDayHandler
                 bucket.ShiftPay += here.Sum(entry => Kopecks.Round(entry.Pay));
                 bucket.Tips += tipsHere[key];
                 bucket.Sales += salesHere[key];
-                bucket.TipOut += split.TipOut(key, locations);
-                bucket.Deductions += split.Deductions(key, locations);
+                bucket.TipOut += tipOutHere[key];
+                bucket.Deductions += deductionsHere[key];
                 if (here.Length > 0) bucket.Days += 1;
             }
         }
@@ -931,26 +940,6 @@ public partial class DayHandler : IDayHandler
             })
             .OrderByDescending(total => total.earned)
             .ToArray();
-    }
-
-    /// <summary>A whole-kopeck amount shared between the day's places by their weight, the last taking what rounding left, so the shares add up to it exactly.</summary>
-    private static Dictionary<int, decimal> Apportion(decimal amount, DaySplit split)
-    {
-        Dictionary<int, decimal> shares = [];
-        int[] keys = [.. split.Weight.Keys];
-        decimal given = 0m;
-
-        for (int index = 0; index < keys.Length; index++)
-        {
-            decimal share = index == keys.Length - 1
-                ? amount - given
-                : Kopecks.Round(amount * split.Share(keys[index]));
-
-            shares[keys[index]] = share;
-            given += share;
-        }
-
-        return shares;
     }
 
     /// <summary>One place's figures, each rounded to the kopeck, with every total made of the rounded lines it is shown beside.</summary>
@@ -1068,11 +1057,7 @@ public partial class DayHandler : IDayHandler
             .ToArray();
 
     private static decimal DeductionsFor(Day day, Dictionary<int, Location> locations)
-    {
-        DaySplit split = SplitOf(day);
-
-        return split.Weight.Keys.Sum(place => split.Deductions(place, locations));
-    }
+        => SplitOf(day).DeductionsByPlace(locations).Values.Sum();
 
     /// <summary>How one day divides between the places worked on it.</summary>
     private sealed record DaySplit(
@@ -1101,12 +1086,31 @@ public partial class DayHandler : IDayHandler
                 + GrossSales * share * rules.TipOutOfSalesPercent / 100m;
         }
 
-        /// <summary>The fine follows the hours, because a fine belongs to the day.</summary>
-        public decimal Deductions(int place, Dictionary<int, Location> locations)
-            => Fine * Share(place)
-                + (Worked.Contains(place) && locations.TryGetValue(place, out Location? rules)
-                    ? rules.MealDeduction
-                    : 0m);
+        /// <summary>Each place's tip-out for the day, rounded to the kopeck on its own.</summary>
+        // Every place hands on under its own rule, so each is its own line,
+        // and the day and any range are sums of those lines. Rounding the
+        // day's sum once and sharing it out instead would hand the odd kopeck
+        // of a tie to the same place every day.
+        public Dictionary<int, decimal> TipOutByPlace(Dictionary<int, Location> locations)
+            => Weight.Keys.ToDictionary(place => place, place => Kopecks.Round(TipOut(place, locations)));
+
+        /// <summary>Each place's deductions for the day: its share of the fine, shared out to the kopeck, and its own meal.</summary>
+        // The fine follows the hours, because a fine belongs to the day; the
+        // meal belongs to the place and is whole on its own.
+        public Dictionary<int, decimal> DeductionsByPlace(Dictionary<int, Location> locations)
+        {
+            decimal fine = Kopecks.Round(Fine);
+            Dictionary<int, decimal> fines = Kopecks.Apportion(
+                fine,
+                Weight.Keys.ToDictionary(place => place, place => fine * Share(place)));
+
+            return Weight.Keys.ToDictionary(
+                place => place,
+                place => fines[place]
+                    + (Worked.Contains(place) && locations.TryGetValue(place, out Location? rules)
+                        ? Kopecks.Round(rules.MealDeduction)
+                        : 0m));
+        }
     }
 
     /// <summary>The zone as the wire writes it. "unset" is an answer, not a gap.</summary>
@@ -1172,11 +1176,7 @@ public partial class DayHandler : IDayHandler
     }
 
     private static decimal TipOutFor(Day day, Dictionary<int, Location> locations)
-    {
-        DaySplit split = SplitOf(day);
-
-        return split.Weight.Keys.Sum(place => split.TipOut(place, locations));
-    }
+        => SplitOf(day).TipOutByPlace(locations).Values.Sum();
 
     /// <summary>A weekly or monthly wage is earned once per period, however many shifts fall inside it.</summary>
     private static (int ShiftId, int Year, int Slot) SlotOf(DayShift entry, DateOnly date)
@@ -1277,8 +1277,8 @@ public partial class DayHandler : IDayHandler
         // Every amount leaves here rounded to the kopeck, and the day's own
         // figures are the sums of those rounded lines, so a day reads the same
         // added up by hand as it does from the server.
-        decimal tipOut = Kopecks.Round(TipOutFor(day, locations));
-        decimal deductions = Kopecks.Round(DeductionsFor(day, locations));
+        decimal tipOut = TipOutFor(day, locations);
+        decimal deductions = DeductionsFor(day, locations);
 
         DaySaleDto[] sales = (day.Sales ?? [])
             .Select(entry => new DaySaleDto(

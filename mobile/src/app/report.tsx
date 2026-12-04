@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { currentMonth, monthBounds, monthLabel } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { CalendarDayData, money } from '@/lib/types';
+import { earnedInRange } from '@/lib/earned';
 import { shareIncomePdf } from '@/lib/papers-share';
 
 /** The month, day by day — the site's report in the pocket. */
@@ -121,7 +122,7 @@ export default function ReportScreen() {
                   </View>
                   <Text style={styles.cellHours}>{hours > 0 ? Math.round(hours * 10) / 10 : '·'}</Text>
                   <Text style={styles.cellTips}>{tips > 0 ? money(tips) : '·'}</Text>
-                  <Text style={[styles.cellEarned, styles.earnedText]}>{money(day.earned)}</Text>
+                  <Text style={[styles.cellEarned, styles.earnedText]}>{money(earnedInRange(day))}</Text>
                 </View>
               );
             })}

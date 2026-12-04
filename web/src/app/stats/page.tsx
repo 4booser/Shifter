@@ -629,7 +629,7 @@ function Stats() {
     const days: Sheet = {
       name: t('By day').slice(0, 28),
       rows: [
-        [t('Period'), t('Shifts'), t('Hours'), t('Worked'), t('Sales'), t('Tips'), t('Earned'), t('Still planned'), t('Note')],
+        [t('Period'), t('Shifts'), t('Hours'), t('Worked'), t('Sales'), t('Tips'), t('Earned'), t('Overtime'), t('Wage share'), t('Still planned'), t('Note')],
         ...summary.days.map((day) => [
           day.date,
           day.shifts.map((entry) => entry.name).join(' + '),
@@ -638,6 +638,8 @@ function Stats() {
           day.sales.reduce((total, entry) => total + entry.earned, 0),
           day.tips ?? 0,
           day.earned,
+          day.overtime ?? 0,
+          day.salary ?? 0,
           day.planned,
           day.note ?? '',
         ]),

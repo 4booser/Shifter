@@ -52,6 +52,9 @@ public sealed class TelegramBotService : BackgroundService
 
     public bool Enabled => _options.Enabled;
 
+    private const string PrivateOnly =
+        "Я работаю только в личных сообщениях: откройте чат со мной и пишите туда.";
+
     public static string IssueLinkCode(int userId)
     {
         var code = RandomNumberGenerator.GetInt32(100_000, 1_000_000).ToString();
@@ -102,21 +105,27 @@ public sealed class TelegramBotService : BackgroundService
         {
             _offset = update.GetProperty("update_id").GetInt64() + 1;
 
-            if (!update.TryGetProperty("message", out var message)) continue;
-            if (!message.TryGetProperty("text", out var textElement)) continue;
+            // A group or a channel goes no further than this: nothing in it
+            // is read, and nothing is said back into it.
+            if (TelegramUpdates.Read(update) is not { } message) continue;
 
-            var chatId = message.GetProperty("chat").GetProperty("id").GetInt64();
-            var text = textElement.GetString() ?? "";
+            var reply = await HandleAsync(message.ChatId, message.Text, ct);
 
-            var reply = await HandleAsync(chatId, text, ct);
-
-            if (reply is not null) await SendAsync(chatId, reply, ct);
+            if (reply is not null) await SendAsync(message.ChatId, reply, ct);
         }
     }
 
     /// <summary>One message in, one reply out. Public so a test can talk to the bot without Telegram in between.</summary>
     public async Task<string?> HandleAsync(long chatId, string text, CancellationToken ct)
     {
+        // Telegram numbers a chat with one person above zero and every group
+        // below it. Polling drops group messages already; this keeps the rule
+        // with the one method everything is answered by. Asked before
+        // anything is looked up, so a code sent here is not spent, a group
+        // bound before this rule existed reads nothing back, and the answer
+        // is the same whatever was asked.
+        if (chatId <= 0) return PrivateOnly;
+
         var (command, argument) = TelegramCommands.Parse(text);
 
         using var scope = _scopes.CreateScope();

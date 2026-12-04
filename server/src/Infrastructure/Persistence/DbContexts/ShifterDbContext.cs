@@ -36,6 +36,7 @@ public class ShifterDbContext : DbContext
     public DbSet<GigListing> GigListings => Set<GigListing>();
     public DbSet<GigResponse> GigResponses => Set<GigResponse>();
     public DbSet<GigSeeker> GigSeekers => Set<GigSeeker>();
+    public DbSet<GigContactView> GigContactViews => Set<GigContactView>();
     public DbSet<GigReview> GigReviews => Set<GigReview>();
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
     public DbSet<ShiftSwap> ShiftSwaps => Set<ShiftSwap>();
@@ -133,6 +134,24 @@ public class ShifterDbContext : DbContext
             .IsUnique();
         modelBuilder.Entity<GigSeeker>()
             .HasIndex(seeker => seeker.IsActive);
+
+        // A record of a card's contacts being shown belongs to both people
+        // in it and outlives neither: it goes with the card, and it goes
+        // with whoever looked. Left at the default, the second of these
+        // would be what stops an account that ever looked at a contact from
+        // being deleted.
+        modelBuilder.Entity<GigContactView>()
+            .HasOne(view => view.Seeker).WithMany()
+            .HasForeignKey(view => view.SeekerId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<GigContactView>()
+            .HasOne(view => view.Viewer).WithMany()
+            .HasForeignKey(view => view.ViewerUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Read as "who has been shown this card's contacts, latest first".
+        modelBuilder.Entity<GigContactView>()
+            .HasIndex(view => new { view.SeekerId, view.ViewedAt });
 
         // One row per token, however many phones a person signs in on.
         modelBuilder.Entity<DeviceToken>()

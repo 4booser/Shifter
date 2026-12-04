@@ -84,7 +84,7 @@ public sealed class BriefService
                 .ExecuteDeleteAsync(ct);
         }
 
-        var written = consented ? await _model.WriteAsync(facts, ct, language) : null;
+        var written = consented ? await _model.WriteAsync(userId, facts, ct, language) : null;
         var local = BriefWriter.Compose(facts, language);
 
         // The headline is ours either way: it names today's shift, and the
@@ -127,6 +127,31 @@ public sealed class BriefService
         }
 
         return brief;
+    }
+
+    /// <summary>The brief for a day as our own writer puts it: no model asked, nothing kept.</summary>
+    public async Task<DailyBrief> InOurWordsAsync(
+        int userId,
+        DateOnly day,
+        CancellationToken ct,
+        string? lang = null)
+    {
+        var language = Say.Known(lang);
+        var facts = await GatherAsync(userId, day, ct);
+        var (headline, body, tip, mood) = BriefWriter.Compose(facts, language);
+
+        return new DailyBrief
+        {
+            UserId = userId,
+            Date = day,
+            Headline = headline,
+            Body = body,
+            Tip = string.IsNullOrWhiteSpace(tip) ? null : tip,
+            Mood = mood,
+            Source = "local",
+            Language = language,
+            EarnedAtWriting = facts.MonthEarned,
+        };
     }
 
     /// <summary>The day page: the same brief, plus everything the figures noticed, arranged in blocks.</summary>

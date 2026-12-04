@@ -70,8 +70,7 @@ import { useAutoStart } from '@/store/autostart';
 import { dueAutoStart, dueAutoStop, plannedClocks, stopHourFor } from '@/lib/autostart';
 import { closesItself, placedWorked, thrownAway, toldNo } from '@/lib/shift-window';
 import { writeFinishedShift, writeStartedShift } from '@/lib/live-finish';
-import { ApiError } from '@/lib/api';
-import { heldDays, Pending } from '@/lib/outbox';
+import { heldDays, Pending, sendInOrder } from '@/lib/outbox';
 import { useOutbox } from '@/store/outbox';
 import { t } from '@/lib/i18n';
 import { buzz } from '@/lib/haptics';
@@ -457,29 +456,12 @@ export default function CalendarScreen() {
   /** Sends a run of writes, and puts aside whatever the network would not take. */
   const post = useCallback(
     async (writes: Omit<Pending, 'id' | 'at'>[]) => {
-      const left: Omit<Pending, 'id' | 'at'>[] = [];
-      const answers: unknown[] = [];
-      let dropped = false;
-
-      for (const write of writes) {
-        if (dropped) {
-          left.push(write);
-          continue;
-        }
-
-        try {
-          answers.push(
-            await api(write.path, { method: write.method, body: write.body ?? undefined }),
-          );
-        } catch (caught) {
-          // The server answering "no" is a different thing from never
-          // reaching it: only the second is worth holding on to.
-          if (caught instanceof ApiError) throw caught;
-
-          dropped = true;
-          left.push(write);
-        }
-      }
+      // The server answering "no" is a different thing from never reaching
+      // it, or from being asked to wait: only the second two are worth
+      // holding on to, and a refusal for the pace of a stroke is one of them.
+      const { answers, left } = await sendInOrder(writes, (write) =>
+        api<unknown>(write.path, { method: write.method, body: write.body ?? undefined }),
+      );
 
       if (left.length > 0) await holdWrites(left);
 

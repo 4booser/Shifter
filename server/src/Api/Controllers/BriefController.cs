@@ -2,9 +2,6 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
-
-using Shifter.Api.Extensions;
 
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Brief;
@@ -13,10 +10,6 @@ namespace Shifter.Api.Controllers;
 
 /// <summary>The daily brief, computed by us and worded once a day.</summary>
 [Authorize]
-// The brief rewrites itself whenever the month's total moves, so a client in
-// a loop is a client spending money at the model. The assistant's ceiling
-// fits here for the same reason.
-[EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
 [Route("shifter/v1/brief")]
 public class BriefController : ControllerBase
 {
@@ -24,6 +17,11 @@ public class BriefController : ControllerBase
 
     public BriefController(BriefService briefs) => _briefs = briefs;
 
+    // No limit of its own on the route. A calendar asks for this on every
+    // visit and after every edit, and nearly always gets back what was already
+    // written; what costs money is the model writing it afresh, and that is
+    // counted where the model is called, one account's hour at a time. Past
+    // the count the words are our own, which is a brief all the same.
     [HttpGet("today")]
     public async Task<IActionResult> Today(
         [FromQuery] DateOnly? date,
@@ -32,8 +30,17 @@ public class BriefController : ControllerBase
     {
         // The client sends its own local date: a brief about "today" written
         // in UTC is about yesterday for half the planet.
-        var today = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
-        var brief = await _briefs.ForTodayAsync(UserId(), today, ct, lang);
+        var ours = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = date ?? ours;
+
+        // Nobody's today is further than a day from ours, whatever their time
+        // zone. A date beyond that is a clock set wrong or a question about
+        // some other day, and it is answered in our own words: the paragraph
+        // a model writes is kept per day, and a day nobody is living in is
+        // not one to pay for.
+        var brief = Math.Abs(today.DayNumber - ours.DayNumber) <= 1
+            ? await _briefs.ForTodayAsync(UserId(), today, ct, lang)
+            : await _briefs.InOurWordsAsync(UserId(), today, ct, lang);
 
         return Ok(new
         {

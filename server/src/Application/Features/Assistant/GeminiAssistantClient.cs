@@ -14,11 +14,13 @@ public sealed class GeminiAssistantClient
 {
     private readonly IHttpClientFactory _http;
     private readonly BriefOptions _options;
+    private readonly ModelBudget _budget;
 
-    public GeminiAssistantClient(IHttpClientFactory http, IOptions<BriefOptions> options)
+    public GeminiAssistantClient(IHttpClientFactory http, IOptions<BriefOptions> options, ModelBudget budget)
     {
         _http = http;
         _options = options.Value;
+        _budget = budget;
     }
 
     public bool Enabled => !string.IsNullOrWhiteSpace(_options.ApiKey);
@@ -28,14 +30,14 @@ public sealed class GeminiAssistantClient
     /// the model word for word; the places in the facts go under stand-ins,
     /// and come back under their own names.
     /// </summary>
-    public async Task<string?> AnswerAsync(string question, AssistantFacts facts, CancellationToken ct)
+    public async Task<string?> AnswerAsync(int userId, string question, AssistantFacts facts, CancellationToken ct)
     {
         if (!Enabled) return null;
 
         var aliases = PlaceAliases.For(facts);
         var told = aliases.Hide(facts);
 
-        return aliases.Restore(await AskAsync($"""
+        return aliases.Restore(await AskAsync(userId, $"""
             Ты — спокойный помощник в приложении учёта смен для работников общепита.
             Ниже готовые факты за период и вопрос человека.
 
@@ -54,18 +56,18 @@ public sealed class GeminiAssistantClient
 
             Для ориентира — вот как на этот вопрос отвечает наш собственный счётчик,
             его цифры верны: {AssistantWriter.Answer(question, told)}
-            """, 900, ct));
+            """, 900, AnswerTokens, ct));
     }
 
     /// <summary>The report's prose, or null to fall back.</summary>
-    public async Task<string?> ReportAsync(AssistantFacts facts, CancellationToken ct)
+    public async Task<string?> ReportAsync(int userId, AssistantFacts facts, CancellationToken ct)
     {
         if (!Enabled) return null;
 
         var aliases = PlaceAliases.For(facts);
         var told = aliases.Hide(facts);
 
-        return aliases.Restore(await AskAsync($"""
+        return aliases.Restore(await AskAsync(userId, $"""
             Ты — спокойный помощник в приложении учёта смен для работников общепита.
             Напиши короткий разбор периода по готовым фактам.
 
@@ -82,7 +84,7 @@ public sealed class GeminiAssistantClient
 
             Для ориентира — наш собственный разбор тех же фактов, его цифры верны:
             {string.Join("\n\n", AssistantWriter.Report(told).Paragraphs)}
-            """, 2_000, ct));
+            """, 2_000, ReportTokens, ct));
     }
 
     /// <summary>The model sees a stand-in where a place is named, and has to hand it back untouched for the real name to be put in.</summary>
@@ -99,8 +101,16 @@ public sealed class GeminiAssistantClient
 
     private static string Facts(AssistantFacts facts) => JsonSerializer.Serialize(facts, Plain);
 
-    private async Task<string?> AskAsync(string prompt, int cap, CancellationToken ct)
+    /// <summary>The most the model may write for one answer, and for one report. What it writes is paid for by the token whether or not it is shown, so the length is set where it is written rather than cut afterwards. Each is a little over what the characters kept can hold, because the same count covers whatever the model thinks to itself first.</summary>
+    public const int AnswerTokens = 500;
+    public const int ReportTokens = 1_000;
+
+    private async Task<string?> AskAsync(int userId, string prompt, int cap, int tokens, CancellationToken ct)
     {
+        // The same count the brief draws on: one account's hour of the model
+        // is one number, whichever screen spends it.
+        if (!_budget.TryTake(userId)) return null;
+
         try
         {
             using var client = _http.CreateClient();
@@ -112,7 +122,7 @@ public sealed class GeminiAssistantClient
             var payload = new
             {
                 contents = new[] { new { parts = new[] { new { text = prompt } } } },
-                generationConfig = new { temperature = 0.6 },
+                generationConfig = new { temperature = 0.6, maxOutputTokens = tokens },
             };
 
             using var response = await client.PostAsync(
@@ -128,8 +138,22 @@ public sealed class GeminiAssistantClient
             }
 
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            var text = document.RootElement
-                .GetProperty("candidates")[0]
+            var candidate = document.RootElement.GetProperty("candidates")[0];
+
+            // An answer stopped at the ceiling is not shown: it ends mid-word,
+            // and it may end inside a stand-in, where МЕСТО_12 cut short reads
+            // as МЕСТО_1 and would come back as another place's name. Ours
+            // goes out in its place. Said in the log, because a ceiling set
+            // too low shows up nowhere else.
+            if (candidate.TryGetProperty("finishReason", out var reason)
+                && reason.GetString() == "MAX_TOKENS")
+            {
+                Log.Warning("Gemini stopped an assistant answer at the ceiling of {Tokens} tokens", tokens);
+
+                return null;
+            }
+
+            var text = candidate
                 .GetProperty("content")
                 .GetProperty("parts")[0]
                 .GetProperty("text")

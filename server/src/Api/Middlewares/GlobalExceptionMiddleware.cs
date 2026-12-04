@@ -41,6 +41,11 @@ public class GlobalExceptionMiddleware
             ConflictException => StatusCodes.Status409Conflict,
             TooManyAttemptsException => StatusCodes.Status429TooManyRequests,
 
+            // The server's own verdict on a request it would not read: too
+            // large, cut short, too slow in arriving. It comes with the
+            // status that says which, and that is the answer to give.
+            BadHttpRequestException refused => refused.StatusCode,
+
             System.ArgumentException => StatusCodes.Status400BadRequest,
             ArgNullException => StatusCodes.Status400BadRequest,
 
@@ -98,6 +103,7 @@ public class GlobalExceptionMiddleware
             StatusCodes.Status403Forbidden => "Forbidden",
             StatusCodes.Status404NotFound => "Not Found",
             StatusCodes.Status409Conflict => "Conflict",
+            StatusCodes.Status413PayloadTooLarge => "Payload Too Large",
             StatusCodes.Status429TooManyRequests => "Too Many Requests",
             StatusCodes.Status500InternalServerError => "Internal Server Error",
             _ => "Error"

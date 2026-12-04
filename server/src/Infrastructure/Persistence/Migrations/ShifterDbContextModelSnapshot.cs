@@ -718,6 +718,32 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("ExpenseRules");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.GigContactView", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("SeekerId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ViewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ViewerUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ViewerUserId");
+
+                    b.HasIndex("SeekerId", "ViewedAt");
+
+                    b.ToTable("GigContactViews");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.GigListing", b =>
                 {
                     b.Property<int>("Id")
@@ -2622,6 +2648,25 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("Location");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.GigContactView", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.GigSeeker", "Seeker")
+                        .WithMany()
+                        .HasForeignKey("SeekerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shifter.Domain.Entities.User", "Viewer")
+                        .WithMany()
+                        .HasForeignKey("ViewerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Seeker");
+
+                    b.Navigation("Viewer");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.GigListing", b =>

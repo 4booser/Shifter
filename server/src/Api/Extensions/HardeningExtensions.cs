@@ -1,7 +1,15 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Api.Extensions;
@@ -9,27 +17,51 @@ namespace Shifter.Api.Extensions;
 /// <summary>The things that keep the API standing up in public: a limit on how fast credentials can be guessed, a health…</summary>
 public static class HardeningExtensions
 {
-    /// <summary>Applied to the endpoints that accept or mint credentials.</summary>
+    /// <summary>Applied to the endpoints where a password or a code is tried, set or sent for.</summary>
     public const string AuthPolicy = "auth";
-
-    /// <summary>Everything else, so one client cannot monopolise the server.</summary>
-    public const string ApiPolicy = "api";
 
     /// <summary>Actions that hand somebody's phone number to a stranger, or take one.</summary>
     public const string ContactPolicy = "contact";
 
-    /// <summary>The assistant.</summary>
+    /// <summary>The questions and photographs a model somebody pays for is asked to answer.</summary>
     public const string AssistantPolicy = "assistant";
 
     /// <summary>Crash reports from the browser.</summary>
     public const string ClientErrorPolicy = "client-error";
 
+    /// <summary>The count of screens opened.</summary>
+    public const string SeenPolicy = "seen";
+
+    /// <summary>The calendar feed, read by link.</summary>
+    public const string FeedPolicy = "feed";
+
+    /// <summary>Joining a team by its invite code.</summary>
+    public const string JoinPolicy = "team-join";
+
     public const string CorsPolicy = "spa";
+
+    /// <summary>The most a request may carry where its route does not name a size of its own. Everything the clients send as JSON is a small fraction of this; the routes that take a file or photographs say how much they take.</summary>
+    public const long BodyBytes = 1_000_000;
 
     public static IServiceCollection AddHardening(
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        // A body is read whole before a handler sees any of it, so a size a
+        // handler checks is checked after the memory is already spent. Here
+        // it is settled from the length the request declares, before the
+        // reading starts.
+        services.Configure<KestrelServerOptions>(options =>
+            options.Limits.MaxRequestBodySize = BodyBytes);
+
+        // And how much of that may be arriving at once. Twenty megabytes for
+        // everybody is two of the largest photographs a route takes with room
+        // beside them; ten for one caller is one of them and a listing.
+        services.AddSingleton(_ => new BodyBudget(
+            Setting(configuration, "BodyBytesAtOnce", 20_000_000),
+            Setting(configuration, "BodyBytesPerClient", 10_000_000),
+            Setting(configuration, "BodyBytesPerSecond", 4_096)));
+
         // In production Caddy is the only thing that can reach the app: port
         // 8080 is not published, so the request always arrives from inside the
         // compose network. The default trust list is loopback only, which would
@@ -50,34 +82,10 @@ public static class HardeningExtensions
             // produces, so the client can show it without a special case.
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            options.OnRejected = async (context, ct) =>
-            {
-                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retryAfter))
-                {
-                    context.HttpContext.Response.Headers.RetryAfter =
-                        ((int)retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-                }
-
-                await context.HttpContext.Response.WriteAsJsonAsync(
-                    new
-                    {
-                        status = StatusCodes.Status429TooManyRequests,
-                        error = "TooManyRequests",
-                        message = "Too many attempts. Wait a moment and try again."
-                    },
-                    ct);
-            };
-
-            // Ten attempts a minute per address: no real person types a password
-            // that often, and it makes a dictionary run pointless.
-            options.AddPolicy(AuthPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
-                ClientKey(context),
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 10,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0
-                }));
+            options.OnRejected = async (context, ct) => await RefuseAsync(
+                context.HttpContext,
+                context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan wait) ? wait : null,
+                ct);
 
             // A burst big enough for a month view that fans out into several
             // parallel requests, refilled steadily after it. Configurable
@@ -85,47 +93,96 @@ public static class HardeningExtensions
             // measurement writing years of days as fast as it can — and
             // because a deployment behind a shared address may need a
             // different number than one that is not.
-            var burst = configuration.GetValue("RateLimits:ApiBurst", 120);
-            var refill = configuration.GetValue("RateLimits:ApiPerPeriod", 30);
+            int burst = Setting(configuration, "ApiBurst", 120);
+            int refill = Setting(configuration, "ApiPerPeriod", 30);
 
-            options.AddPolicy(ApiPolicy, context => RateLimitPartition.GetTokenBucketLimiter(
-                ClientKey(context),
-                _ => new TokenBucketRateLimiterOptions
+            // On every controller, and beside whatever a route asks for by
+            // name rather than instead of it. The limiter reads one named
+            // policy per route — the last one — so a general limit given by
+            // name would be the only limit a route has. Held here, it is the
+            // one every request passes before its own.
+            var general = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                IsApi(context)
+                    ? RateLimitPartition.GetTokenBucketLimiter(
+                        ClientKey(context),
+                        _ => new TokenBucketRateLimiterOptions
+                        {
+                            TokenLimit = burst,
+                            TokensPerPeriod = refill,
+                            ReplenishmentPeriod = TimeSpan.FromSeconds(10),
+                            QueueLimit = 0
+                        })
+                    : RateLimitPartition.GetNoLimiter(Unlimited));
+
+            // An account is made in one request and is signed in at once, so
+            // a limit counted per account is only as strong as the number of
+            // accounts one caller can make. Where that matters — other
+            // people's contacts and guessing invite codes — the address is
+            // counted as well, with room for a few people sharing a network.
+            int contactsPerAddress = Setting(configuration, "ContactPerAddressPerHour", 60);
+            int joinsPerAddress = Setting(configuration, "JoinPerAddressPerHour", 30);
+
+            var byAddress = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName switch
                 {
-                    TokenLimit = burst,
-                    TokensPerPeriod = refill,
-                    ReplenishmentPeriod = TimeSpan.FromSeconds(10),
-                    QueueLimit = 0
-                }));
+                    ContactPolicy => RateLimitPartition.Get(
+                        $"{ContactPolicy}:{Address(context)}",
+                        _ => new WindowLimiter(contactsPerAddress, TimeSpan.FromHours(1))),
+                    JoinPolicy => RateLimitPartition.Get(
+                        $"{JoinPolicy}:{Address(context)}",
+                        _ => new WindowLimiter(joinsPerAddress, TimeSpan.FromHours(1))),
+                    _ => RateLimitPartition.GetNoLimiter(Unlimited),
+                });
+
+            options.GlobalLimiter = PartitionedRateLimiter.CreateChained(general, byAddress);
+
+            void Window(
+                string policy,
+                string setting,
+                int limit,
+                TimeSpan window,
+                Func<HttpContext, string>? key = null)
+            {
+                // Each can be set, so a test host is free to sign in more
+                // often than a person does without the limit being switched
+                // off for the hosts that test it.
+                int allowed = Setting(configuration, setting, limit);
+
+                options.AddPolicy(policy, context => RateLimitPartition.Get(
+                    (key ?? LimitKey)(context),
+                    _ => new WindowLimiter(allowed, window)));
+            }
+
+            // Ten attempts a minute: no real person types a password that
+            // often, and it makes a dictionary run pointless. Per address
+            // where anybody may knock, per account where the caller has
+            // already said who they are.
+            Window(AuthPolicy, "AuthPerMinute", 10, TimeSpan.FromMinutes(1));
 
             // Twenty an hour: answering twenty ads in an hour is already a
             // busy evening, and harvesting contacts at that rate is not.
-            options.AddPolicy(ContactPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
-                ClientKey(context),
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 20,
-                    Window = TimeSpan.FromHours(1),
-                    QueueLimit = 0
-                }));
+            Window(ContactPolicy, "ContactPerHour", 20, TimeSpan.FromHours(1));
 
-            options.AddPolicy(ClientErrorPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
-                ClientKey(context),
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 10,
-                    Window = TimeSpan.FromHours(1),
-                    QueueLimit = 0
-                }));
+            Window(ClientErrorPolicy, "ClientErrorPerHour", 10, TimeSpan.FromHours(1));
 
-            options.AddPolicy(AssistantPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
-                ClientKey(context),
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 40,
-                    Window = TimeSpan.FromHours(1),
-                    QueueLimit = 0
-                }));
+            // Forty an hour for one account: a long conversation fits, a loop
+            // spending money at the model does not.
+            Window(AssistantPolicy, "AssistantPerHour", 40, TimeSpan.FromHours(1));
+
+            // Counted apart from everything else. Every screen anybody opens
+            // reports here, and reports without saying who is asking, so the
+            // count is per address and a busy address is several people
+            // moving about. Nobody is shown the refusal; past the limit the
+            // counter of screens simply stops going up for a while.
+            Window(SeenPolicy, "SeenPerHour", 120, TimeSpan.FromHours(1));
+
+            // By link, not by address: a calendar service fetches from
+            // addresses it shares between everybody who uses it, so one
+            // address is a great many people and one link is one.
+            Window(FeedPolicy, "FeedPerMinute", 10, TimeSpan.FromMinutes(1), FeedKey);
+
+            // A code is six characters, and each wrong one costs an attempt.
+            Window(JoinPolicy, "JoinPerHour", 10, TimeSpan.FromHours(1));
         });
 
         string[] origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -150,6 +207,116 @@ public static class HardeningExtensions
         return services;
     }
 
+    /// <summary>
+    /// Holds the bodies on their way in to the budget, for the routes a
+    /// controller answers. It goes after authorization, so a request nobody
+    /// is going to read the body of sets nothing aside.
+    /// </summary>
+    public static IApplicationBuilder UseBodyBudget(this IApplicationBuilder app)
+    {
+        var budget = app.ApplicationServices.GetRequiredService<BodyBudget>();
+
+        return app.Use(async (HttpContext context, RequestDelegate next) =>
+        {
+            if (Counted(context) is not { } bytes)
+            {
+                await next(context);
+
+                return;
+            }
+
+            using IDisposable? held = budget.Take(ClientKey(context), bytes);
+
+            if (held is null)
+            {
+                await RefuseAsync(context, BodyWait, context.RequestAborted);
+
+                return;
+            }
+
+            // The share is held for as long as the body takes to arrive, and
+            // the server's own floor for a body is a few hundred bytes a
+            // second: a large body sent at that pace would hold its share for
+            // hours and keep everybody else's uploads waiting. One that is
+            // counted is held to a pace any phone network keeps, and one that
+            // falls below it is cut off and gives its share back.
+            if (context.Features.Get<IHttpMinRequestBodyDataRateFeature>() is { } pace)
+                pace.MinDataRate = budget.Pace;
+
+            await next(context);
+        });
+    }
+
+    /// <summary>How long a caller turned away for the bodies already on their way in is told to wait. Room comes back as each of those finishes, which is soon; nothing knows exactly when.</summary>
+    private static readonly TimeSpan BodyWait = TimeSpan.FromSeconds(1);
+
+    /// <summary>The bytes a request's body counts for, or null where it is not counted.</summary>
+    private static long? Counted(HttpContext context)
+    {
+        if (!IsApi(context)) return null;
+
+        long? declared = context.Request.ContentLength;
+
+        bool carries = context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody
+            ?? declared > 0;
+
+        if (!carries) return null;
+
+        long most = context.GetEndpoint()?.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize
+            ?? BodyBytes;
+
+        // A body that does not say how long it is may be as long as its route
+        // takes, and is counted as that.
+        long bytes = declared ?? most;
+
+        // Longer than its route takes: it is turned away for its size further
+        // on, unread, and so has nothing to set aside.
+        if (bytes > most) return null;
+
+        return bytes > BodyBudget.CountedFrom ? bytes : null;
+    }
+
+    /// <summary>The refusal every limit here gives: 429 in the same shape as every other error the API produces, so the client can show it without a special case, and with the wait where one is known.</summary>
+    private static Task RefuseAsync(HttpContext context, TimeSpan? wait, CancellationToken ct)
+    {
+        context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+        if (wait is { } named)
+        {
+            // Rounded up: a wait of half a second written as zero reads as
+            // "now", and now is when it was just refused.
+            context.Response.Headers.RetryAfter =
+                Math.Max(1, (int)Math.Ceiling(named.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        }
+
+        return context.Response.WriteAsJsonAsync(
+            new
+            {
+                status = StatusCodes.Status429TooManyRequests,
+                error = "TooManyRequests",
+                message = "Too many attempts. Wait a moment and try again."
+            },
+            ct);
+    }
+
+    /// <summary>A limit as configured, or the shipped one where nothing usable is. Blank, a word, nought and a negative all count as nothing: a variable left empty in a compose file is nobody choosing a number, a limit of nothing is a route switched off, and neither is something to refuse to start over or to do by accident.</summary>
+    private static int Setting(IConfiguration configuration, string name, int shipped)
+        => int.TryParse(
+               configuration[$"RateLimits:{name}"],
+               NumberStyles.None,
+               CultureInfo.InvariantCulture,
+               out int set)
+           && set > 0
+            ? set
+            : shipped;
+
+    /// <summary>One partition for everything the general limit leaves alone.</summary>
+    private const string Unlimited = "unlimited";
+
+    /// <summary>Whether a controller answers this. The health check has no token to present and is asked every few seconds, and the page shell is a file; neither was limited before and neither is now.</summary>
+    private static bool IsApi(HttpContext context)
+        => context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>() is not null;
+
     /// <summary>Signed-in callers are limited per account, everyone else per address, so one busy office network does not…</summary>
     private static string ClientKey(HttpContext context)
     {
@@ -157,6 +324,36 @@ public static class HardeningExtensions
             ? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
             : null;
 
-        return user ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return user ?? Address(context);
     }
+
+    /// <summary>Who a named limit counts a request against. On a route open to anybody that is the address, whatever token comes with the request: the token is not what lets the caller in there, so it is no reason to count them apart from the address they call from. A route that asks who is calling counts by account.</summary>
+    private static string LimitKey(HttpContext context)
+        => context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null
+            ? Address(context)
+            : ClientKey(context);
+
+    /// <summary>Where a request comes from, as the limits count it. An IPv6 network hands one subscriber a whole /64, and anybody on it can take a fresh address for every request, so the /64 is what is counted.</summary>
+    private static string Address(HttpContext context)
+    {
+        IPAddress? address = context.Connection.RemoteIpAddress;
+
+        if (address is null) return "unknown";
+
+        if (address.IsIPv4MappedToIPv6) return address.MapToIPv4().ToString();
+
+        if (address.AddressFamily != AddressFamily.InterNetworkV6) return address.ToString();
+
+        byte[] network = address.GetAddressBytes();
+
+        Array.Clear(network, 8, 8);
+
+        return $"{new IPAddress(network)}/64";
+    }
+
+    /// <summary>The link being read. Something too short or too long to be one is counted against whoever sent it instead.</summary>
+    private static string FeedKey(HttpContext context)
+        => context.Request.RouteValues["token"] is string { Length: >= 24 and <= 64 } token
+            ? token
+            : Address(context);
 }

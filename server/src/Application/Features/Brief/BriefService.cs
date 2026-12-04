@@ -171,8 +171,19 @@ public sealed class BriefService
         var monthTo = monthFrom.AddMonths(1).AddDays(-1);
 
         var month = await _days.ListAsync(userId, monthFrom, monthTo, ct);
-        var previous = await _days.ListAsync(
-            userId, monthFrom.AddMonths(-1), monthFrom.AddDays(-1), ct);
+        var previousFrom = monthFrom.AddMonths(-1);
+        var previousTo = monthFrom.AddDays(-1);
+        var previous = await _days.ListAsync(userId, previousFrom, previousTo, ct);
+
+        // The 1st to this date of last month, asked for as a range of its own
+        // so its total holds the share of a weekly or monthly wage that this
+        // month's total holds. Its days alone hold none of it, and a month on
+        // a salary read as many times last month's. Past the end of a shorter
+        // month it is all of that month.
+        var stretchTo = previousFrom.AddDays(Math.Min(today.Day, previousTo.Day) - 1);
+        var sameStretch = stretchTo >= previousTo
+            ? previous
+            : await _days.ListAsync(userId, previousFrom, stretchTo, ct);
 
         var facts = await GatherAsync(userId, today, ct);
 
@@ -212,7 +223,7 @@ public sealed class BriefService
 
         var goalStreak = GoalStreaks.Weekly(weekCheers, today);
 
-        return BriefBlocks.Build(month, previous, today, facts, ahead, lang, restHours, goalStreak);
+        return BriefBlocks.Build(month, previous, sameStretch, today, facts, ahead, lang, restHours, goalStreak);
     }
 
     /// <summary>Only finished numbers, straight from the handlers the screens read.</summary>

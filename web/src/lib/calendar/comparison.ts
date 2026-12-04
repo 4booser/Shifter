@@ -72,24 +72,14 @@ export function comparableUpTo(
 }
 
 /**
- * The previous period's figures up to that day.
+ * The previous period's figures, read off the totals of a range.
  *
- * Read off the days, as the day's summary reads them, so the arrow beside
- * «Earned» and its «than by this day last month» say the same thing.
+ * Always the range's own totals, never the days added up: a weekly or monthly
+ * wage is in the range's total and in none of its days, so the days of last
+ * month set against this month's total showed anybody on a salary growing
+ * by the whole of it. The stretch a running period is fair against is asked
+ * of the server as a range of its own, as this period's total is.
  */
-export function baselineFor(previous: DaysResponse, upTo: string | null): Baseline {
-  if (upTo === null) {
-    return { hours: previous.hours, tips_earned: previous.tips_earned, total_earned: previous.total_earned };
-  }
-
-  return previous.days
-    .filter((day) => day.date <= upTo)
-    .reduce<Baseline>(
-      (sum, day) => ({
-        hours: sum.hours + day.hours,
-        tips_earned: sum.tips_earned + (day.tips ?? 0),
-        total_earned: sum.total_earned + day.earned,
-      }),
-      { hours: 0, tips_earned: 0, total_earned: 0 },
-    );
+export function baselineOf(range: DaysResponse): Baseline {
+  return { hours: range.hours, tips_earned: range.tips_earned, total_earned: range.total_earned };
 }

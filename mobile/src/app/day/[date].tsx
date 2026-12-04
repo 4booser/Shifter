@@ -52,7 +52,7 @@ import {
   tint,
 } from '@/lib/types';
 import { t } from '@/lib/i18n';
-import { dayAmountProblem } from '@/lib/money-limits';
+import { dayAmountProblem, takingsProblem } from '@/lib/money-limits';
 import { buzz } from '@/lib/haptics';
 import { useAutoStart } from '@/store/autostart';
 import { useLive } from '@/store/live';
@@ -442,6 +442,8 @@ export default function DayScreen() {
   // sending it only brought the refusal back to a line at the top of the
   // screen, and «повторить» sent the very same figure.
   const amountProblem = drafted === null ? null : dayAmountProblem(drafted);
+  // The money boxes alone: a shift's takings say theirs under their own box.
+  const boxesProblem = drafted === null ? null : dayAmountProblem({ ...drafted, shifts: [] });
 
   useEffect(() => {
     if (drafted !== null && dayAmountProblem(drafted) === null) saver.edit(drafted);
@@ -725,6 +727,9 @@ export default function DayScreen() {
                           onChangeText={(value) => setRevenue(entry.shift_id, value)}
                           onBlur={leaveField}
                         />
+                        {takingsProblem(entry.revenue) !== null && (
+                          <Text style={styles.error}>{t(takingsProblem(entry.revenue) ?? '')}</Text>
+                        )}
 
                         {/* Takings alone do not describe an evening: twelve thousand off forty covers is a different night from twelve… */}
                         <Text style={styles.fieldLabel}>{t('Гостей')}</Text>
@@ -806,7 +811,7 @@ export default function DayScreen() {
               </View>
             </View>
 
-            {amountProblem !== null && <Text style={styles.error}>{t(amountProblem)}</Text>}
+            {boxesProblem !== null && <Text style={styles.error}>{t(boxesProblem)}</Text>}
             {amountProblem === null && saveState === 'failed' && error !== null && (
               <Text style={styles.error}>{error}</Text>
             )}

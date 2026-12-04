@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDayLabel, formatDayLabelShort, fromKey, shiftDays, todayKey, weekBounds } from '@/lib/calendar/calendar-date';
 import { SaveState, baselineAfterAnswer, cashWithin, closeOverruled, saveStateOf, withoutEchoes } from '@/lib/calendar/day-draft';
 import { holidaysInRange } from '@/lib/calendar/holidays';
-import { MAX_AMOUNT, anyAmountProblem, dayAmountProblems } from '@/lib/calendar/money-limits';
+import { MAX_AMOUNT, anyAmountProblem, dayAmountProblems, firstAmountProblem } from '@/lib/calendar/money-limits';
 import {
   CalendarEvent,
   DayShiftEntry,
@@ -307,9 +307,9 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
   const unsent = useRef<() => string | null>(() => null);
 
   unsent.current = () => {
-    const reason = Object.values(dayAmountProblems(draftOf())).find((problem) => problem !== null);
+    const reason = firstAmountProblem(dayAmountProblems(draftOf()));
 
-    return reason === undefined
+    return reason === null
       ? null
       : t('{date}: not saved — {reason}').replace('{date}', formatDayLabel(key, lang)).replace('{reason}', t(reason));
   };
@@ -346,7 +346,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
   }, []);
 
   const saveState = saveStateOf(dayStatus, dirty);
-  const problems = dayAmountProblems({ tips, tips_cash: cash, tip_pool: tipPool, deductions });
+  const problems = dayAmountProblems(draftOf());
   const blocked = anyAmountProblem(problems);
   // The server's own word on the last refused save of this date, kept here
   // beside the boxes rather than only in the page's alert far above them.
@@ -503,8 +503,10 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
                           type="number"
                           inputMode="decimal"
                           min={0}
+                          max={MAX_AMOUNT}
                           className="field-input"
                           placeholder={t('not counted')}
+                          aria-invalid={entry.shift_id in problems.takings}
                           value={(entry.shift_id in revenue ? revenue[entry.shift_id] : entry.revenue) ?? ''}
                           onChange={(event) =>
                             setRevenue((current) => ({
@@ -513,6 +515,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
                             }))
                           }
                         />
+                        <FieldProblem text={problems.takings[entry.shift_id] ?? null} />
                       </label>
 
                       {/* Takings alone do not describe an evening. */}

@@ -1,8 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { baselineFor, comparableUpTo, previousWindow } from '@/lib/calendar/comparison';
+import { calendarApi } from '@/lib/api/calendar';
+import { comparableUpTo, previousWindow } from '@/lib/calendar/comparison';
 import { monthBounds, weekBounds } from '@/lib/calendar/calendar-date';
 import { CalendarDayData, DaysResponse, EMPTY_SUMMARY } from '@/lib/calendar/models';
+import { loadSummary, useCalendar } from '@/lib/store/calendar';
+
+vi.mock('@/lib/api/calendar', () => ({
+  calendarApi: {
+    days: vi.fn(),
+    payouts: vi.fn(),
+  },
+}));
+
+const api = vi.mocked(calendarApi);
 
 function day(date: string, earned: number, hours: number, tips: number | null = null): CalendarDayData {
   return {
@@ -93,18 +104,82 @@ describe('the window a summary is set against', () => {
 });
 
 describe('the baseline', () => {
+  // A month on a 9 000 salary: the wage is in each range's total and in none
+  // of its days, which show the tips alone.
   const november = range(
-    [day('2026-11-01', 1000, 8, 100), day('2026-11-02', 1000, 8), day('2026-11-03', 1000, 8, 50), day('2026-11-20', 9000, 72, 900)],
-    { hours: 96, tips_earned: 1050, total_earned: 12_000 },
+    [day('2026-11-01', 100, 8, 100), day('2026-11-02', 0, 8), day('2026-11-03', 50, 8, 50), day('2026-11-20', 900, 72, 900)],
+    { hours: 96, tips_earned: 1050, total_earned: 10_050 },
   );
+  // The same three days asked for as a range: three of the twelve shifts, so
+  // a quarter of the wage.
+  const novemberToThe3rd = range(november.days.slice(0, 3), { hours: 24, tips_earned: 150, total_earned: 2400 });
 
-  it('is the same stretch of last month while this one runs', () => {
-    // On the 3rd, three days of December against the 1st to the 3rd of
-    // November: the arrow says what the day's summary says.
-    expect(baselineFor(november, '2026-11-03')).toEqual({ hours: 24, tips_earned: 150, total_earned: 3000 });
+  const answers: Record<string, DaysResponse> = {
+    '2026-11-01..2026-11-30': november,
+    '2026-11-01..2026-11-03': novemberToThe3rd,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+
+    api.days.mockImplementation(async (from: string, to: string) => answers[`${from}..${to}`] ?? EMPTY_SUMMARY);
+    api.payouts.mockResolvedValue([]);
   });
 
-  it('is the whole of it otherwise, which the month’s forecast still reads', () => {
-    expect(baselineFor(november, null)).toEqual({ hours: 96, tips_earned: 1050, total_earned: 12_000 });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is the same stretch of last month while this one runs, salary and all', async () => {
+    // On the 3rd, three days of December against the 1st to the 3rd of
+    // November, read as a range: summed from the days it left the wage out
+    // while this month's total had it in, and the arrow grew by a salary.
+    useCalendar.setState({ month: { year: 2026, month: 12 }, summaryPeriod: 'month' });
+
+    await loadSummary();
+
+    expect(api.days).toHaveBeenCalledWith('2026-11-01', '2026-11-03');
+    expect(useCalendar.getState().previousBaseline).toEqual({ hours: 24, tips_earned: 150, total_earned: 2400 });
+    // The month's forecast still reads all of last month.
+    expect(useCalendar.getState().previousSummary).toBe(november);
+  });
+
+  it('is Monday to the same weekday of last week while this week runs', async () => {
+    // Thursday the 3rd of December: Monday the 23rd to Thursday the 26th of November.
+    useCalendar.setState({ month: { year: 2026, month: 12 }, summaryPeriod: 'week' });
+    answers['2026-11-23..2026-11-26'] = range([], { hours: 30, tips_earned: 400, total_earned: 3100 });
+
+    await loadSummary();
+
+    expect(useCalendar.getState().previousBaseline).toEqual({ hours: 30, tips_earned: 400, total_earned: 3100 });
+  });
+
+  it('keeps last month whole for the forecast when only the stretch could not be read', async () => {
+    useCalendar.setState({ month: { year: 2026, month: 12 }, summaryPeriod: 'month' });
+    api.days.mockImplementation(async (from: string, to: string) => {
+      if (to === '2026-11-03') throw new Error('offline');
+
+      return answers[`${from}..${to}`] ?? EMPTY_SUMMARY;
+    });
+
+    await loadSummary();
+
+    expect(useCalendar.getState().previousSummary).toBe(november);
+    // No arrows rather than arrows against the whole of last month.
+    expect(useCalendar.getState().previousBaseline).toEqual({ hours: 0, tips_earned: 0, total_earned: 0 });
+  });
+
+  it('is the whole of it once the period is over', async () => {
+    useCalendar.setState({ month: { year: 2026, month: 12 }, summaryPeriod: 'previous' });
+    answers['2026-10-01..2026-10-31'] = range([], { hours: 80, tips_earned: 700, total_earned: 9700 });
+
+    await loadSummary();
+
+    // November is finished on the 3rd of December: whole against whole, and
+    // nothing else asked for.
+    expect(api.days).not.toHaveBeenCalledWith('2026-10-01', expect.not.stringMatching('2026-10-31'));
+    expect(useCalendar.getState().previousBaseline).toEqual({ hours: 80, tips_earned: 700, total_earned: 9700 });
   });
 });

@@ -105,6 +105,7 @@ export function TileStrip() {
 
   const today = todayKey();
   const bounds = monthBounds(today);
+  const paceShown = ((tiles as TileId[] | undefined) ?? TILE_IDS).includes('pace');
 
   // The tiles' own window: six weeks back for streaks, the month for totals.
   // Re-fetched after every save, debounced so a burst of painting is one call.
@@ -114,20 +115,30 @@ export function TileStrip() {
         .days(shiftDays(bounds.from, -84), bounds.to)
         .then((response) => setWindowDays(response.days))
         .catch(() => undefined);
-
-      // Only where the forecast is on the strip: one more read of the month
-      // is not worth making for a tile nobody chose.
-      if (((tiles as TileId[] | undefined) ?? TILE_IDS).includes('pace')) {
-        void calendarApi
-          .days(bounds.from, bounds.to)
-          .then(setMonthRange)
-          .catch(() => undefined);
-      }
     }, 400);
 
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeDays, saving]);
+
+  // Only where the forecast is on the strip: one more read of the month is
+  // not worth making for a tile nobody chose. Asked again when the tile is
+  // put on the strip too: read only after a save, a tile switched on later
+  // forecast from the days alone, without the wage, and disagreed with the
+  // statistics and the day's summary until something was saved.
+  useEffect(() => {
+    if (!paceShown) return;
+
+    const handle = setTimeout(() => {
+      void calendarApi
+        .days(bounds.from, bounds.to)
+        .then(setMonthRange)
+        .catch(() => undefined);
+    }, 400);
+
+    return () => clearTimeout(handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeDays, saving, paceShown]);
 
   useEffect(() => {
     void calendarApi.goals().then(setGoals).catch(() => setGoals([]));

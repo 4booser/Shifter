@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { baselineFor, comparableUpTo, previousWindow } from '@/lib/calendar/comparison';
 import { daysToCsv, downloadCsv } from '@/lib/calendar/csv-export';
 import { averagesFor, change } from '@/lib/calendar/insights';
 import { EventTemplate, SalesPosition, ShiftTemplate, WorkLocation, rateLabel } from '@/lib/calendar/models';
@@ -62,11 +61,7 @@ export function Sidebar() {
   const before = averagesFor(previous);
   // The totals of a running period against the same stretch of the one
   // before; the averages above are fair whole against whole.
-  const shown = summaryRange();
-  const baseline = baselineFor(
-    previous,
-    comparableUpTo(state.summaryPeriod, shown, previousWindow(state.summaryPeriod, shown.from, shown.to), todayKey()),
-  );
+  const baseline = state.previousBaseline;
 
   const exportCsv = () => {
     const range = summaryRange();

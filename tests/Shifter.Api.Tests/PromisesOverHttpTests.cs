@@ -171,6 +171,49 @@ public sealed class PromisesOverHttpTests(Api api)
     }
 
     [Fact]
+    public async Task The_brief_sets_a_salaried_month_against_last_months_same_days_salary_and_all()
+    {
+        // A 9 000 monthly wage and 100 in tips a shift. March: four shifts, so
+        // 2 250 each, and the 1st to the 3rd came to 6 750 + 300. April by
+        // the 3rd: three shifts, 9 300. Last month's days alone hold only the
+        // tips, and set against them April read «в 31 раз больше» while the
+        // arrow beside «Earned» said something else.
+        var (client, _) = await api.SignInAsync("salarystretch");
+
+        var place = await PlaceAsync(client, "Бар");
+        var shift = (await Read(await client.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = "Оклад",
+            symbol = (string?)null,
+            location_id = place,
+            start_time = "10:00",
+            end_time = "18:00",
+            salary_period = "month",
+            salary_amount = 9_000m,
+            break_minutes = 0,
+        }))).GetProperty("id").GetInt32();
+
+        foreach (var day in new[] { 1, 2, 3 })
+            (await WorkAsync(client, $"2026-03-{day:00}", shift, tips: 100m)).EnsureSuccessStatusCode();
+
+        (await WorkAsync(client, "2026-03-20", shift)).EnsureSuccessStatusCode();
+
+        foreach (var day in new[] { 1, 2, 3 })
+            (await WorkAsync(client, Day(day), shift, tips: 100m)).EnsureSuccessStatusCode();
+
+        // The stretch is what /days says of the same three days.
+        var stretch = await RangeAsync(client, "2026-03-01", "2026-03-03");
+
+        Assert.Equal(7_050m, stretch.GetProperty("total_earned").GetDecimal());
+
+        var blocks = await client.GetStringAsync($"/shifter/v1/brief/blocks?date={Day(3)}&lang=ru");
+
+        // (9 300 − 7 050) / 7 050 = 32 %.
+        Assert.Contains("На 32% больше, чем к этому дню прошлого месяца", blocks);
+        Assert.DoesNotContain("раз больше", blocks);
+    }
+
+    [Fact]
     public async Task A_kept_brief_is_written_again_when_a_booked_shift_moves_the_forecast()
     {
         // The day's words were kept while the month's earnings stood still. A

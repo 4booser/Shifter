@@ -90,7 +90,6 @@ describe('a session that needs renewing', () => {
   it.each([
     ['asks for a pause', 429],
     ['gave up waiting for the request', 408],
-    ['could not be reached behind its proxy', 502],
     ['is not taking requests', 503],
   ])('stays when the server %s', async (_what, status) => {
     server.renewal = () => ({ status, body: { message: 'Not now.' }, headers: { 'Retry-After': '30' } });
@@ -105,7 +104,7 @@ describe('a session that needs renewing', () => {
 
   // The refresh token may have been spent before the answer went wrong, and
   // nothing here can tell. Kept, it would be offered a second time.
-  it.each([500, 504])('ends when the server answers %i to the renewal', async (status) => {
+  it.each([500, 502, 504])('ends when the server answers %i to the renewal', async (status) => {
     server.renewal = () => ({ status, body: { message: 'Broken.' } });
 
     const { api, getSession, lost } = await load();

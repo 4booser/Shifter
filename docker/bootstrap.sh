@@ -14,8 +14,22 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
+# ==== A key to come back in with ====
+
+# Asked before anything is changed: this script ends by switching password
+# logins off, so a key has to be in place first. Without one it stops here
+# and says what to do. ssh-keygen is the judge of what a key is.
+ROOT_KEYS=${ROOT_KEYS:-/root/.ssh/authorized_keys}
+
+if [ ! -s "$ROOT_KEYS" ] || ! ssh-keygen -l -f "$ROOT_KEYS" >/dev/null 2>&1; then
+    echo "нет ключей в $ROOT_KEYS" >&2
+    echo "положите туда свой публичный ключ (ssh-copy-id root@сервер) и запустите bootstrap ещё раз" >&2
+    exit 1
+fi
+
 # ==== Which distribution ====
 
+# shellcheck source=/dev/null
 . /etc/os-release
 FAMILY=""
 
@@ -33,21 +47,42 @@ if [ "$FAMILY" = arch ]; then
     # Never -Sy on its own: Arch is a rolling release and a partial upgrade
     # leaves a system that installs packages against libraries it does not
     # have. -Syu is the only safe form.
+    #
+    # cronie, because Arch installs no cron and everything the box does for
+    # itself — the nightly dump, the restore drills, the watch — is a line in
+    # the deploy user's crontab. bzip2 unpacks the restic that carries the
+    # dumps off the machine (docker/offsite.sh).
     pacman -Syu --noconfirm --needed \
-        git curl ufw fail2ban docker docker-compose docker-buildx
+        git curl ufw fail2ban docker docker-compose docker-buildx cronie bzip2
+    CRON=cronie
 else
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq ca-certificates curl git ufw fail2ban
+    # python3-systemd is what lets fail2ban read the journal, which is where
+    # sshd logs here.
+    apt-get install -y -qq ca-certificates curl git ufw fail2ban cron bzip2 python3-systemd
+    CRON=cron
 
     if ! command -v docker >/dev/null; then
+        # Docker keeps separate repositories for Debian and Ubuntu, and the
+        # wrong one fails apt-get update outright: Debian's codenames do not
+        # exist under linux/ubuntu. Derivatives say which they follow in
+        # ID_LIKE, and an Ubuntu derivative names its base in UBUNTU_CODENAME.
+        if [ "$ID" = ubuntu ] || [[ " ${ID_LIKE:-} " == *" ubuntu "* ]]; then
+            DOCKER_OS=ubuntu
+            DOCKER_CODENAME=${UBUNTU_CODENAME:-$VERSION_CODENAME}
+        else
+            DOCKER_OS=debian
+            DOCKER_CODENAME=$VERSION_CODENAME
+        fi
+
         install -m 0755 -d /etc/apt/keyrings
-        curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+        curl -fsSL "https://download.docker.com/linux/$DOCKER_OS/gpg" \
             -o /etc/apt/keyrings/docker.asc
         chmod a+r /etc/apt/keyrings/docker.asc
 
         echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
-https://download.docker.com/linux/ubuntu $VERSION_CODENAME stable" \
+https://download.docker.com/linux/$DOCKER_OS $DOCKER_CODENAME stable" \
             > /etc/apt/sources.list.d/docker.list
 
         apt-get update -qq
@@ -57,6 +92,7 @@ https://download.docker.com/linux/ubuntu $VERSION_CODENAME stable" \
 fi
 
 systemctl enable --now docker
+systemctl enable --now "$CRON"
 
 # Arch ships compose as a standalone binary in some versions; the CLI only
 # finds it as "docker compose" when it sits in a plugin directory.
@@ -101,22 +137,115 @@ systemctl enable ufw
 
 # ==== SSH ====
 
-# Password logins are the most attacked door on a public host, and by this
-# point the key is already installed.
-SSHD_CONFIG=/etc/ssh/sshd_config
+# Keys only, and checked by asking sshd.
+#
+# The three lines go into a file of their own, named to sort first in the
+# drop-in directory, and the directory is included first in the main file:
+# sshd uses the first value it reads for each keyword.
+SSHD_CONFIG=${SSHD_CONFIG:-/etc/ssh/sshd_config}
+SSHD_DROPIN_DIR=${SSHD_DROPIN_DIR:-/etc/ssh/sshd_config.d}
+SSHD_OURS=$SSHD_DROPIN_DIR/00-shifter.conf
 
-sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' "$SSHD_CONFIG"
-sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin prohibit-password/' "$SSHD_CONFIG"
+# What was there, both files, to put back if sshd will not take what is
+# written below: a configuration it cannot parse is a daemon that does not
+# come up after the next reboot.
+SSHD_BEFORE=$(mktemp)
+SSHD_OURS_BEFORE=$(mktemp)
+cat "$SSHD_CONFIG" > "$SSHD_BEFORE"
 
-# Refuse to lock the door with the key still inside.
-if [ ! -s /root/.ssh/authorized_keys ]; then
-    echo "нет ключей в /root/.ssh/authorized_keys — пароль оставлен включённым" >&2
-    sed -i 's/^PasswordAuthentication no/PasswordAuthentication yes/' "$SSHD_CONFIG"
+if [ -f "$SSHD_OURS" ]; then
+    cat "$SSHD_OURS" > "$SSHD_OURS_BEFORE"
+    HAD_OURS=yes
+else
+    HAD_OURS=no
 fi
 
-sshd -t && (systemctl reload sshd 2>/dev/null || systemctl reload ssh)
+install -d -m 0755 "$SSHD_DROPIN_DIR"
+cat > "$SSHD_OURS" <<'CONF'
+# Written by docker/bootstrap.sh, and named to be read first: sshd uses the
+# first value it reads for each of these.
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+CONF
+chmod 0644 "$SSHD_OURS"
 
-systemctl enable --now fail2ban
+# The directory counts only if the main file includes it, and comes first
+# only if it does so before saying anything else.
+if [ "$(awk '!/^[[:space:]]*(#|$)/ { print tolower($1) " " $2; exit }' "$SSHD_CONFIG")" != "include $SSHD_DROPIN_DIR/*.conf" ]; then
+    {
+        echo "Include $SSHD_DROPIN_DIR/*.conf"
+        awk -v ours="$SSHD_DROPIN_DIR/*.conf" '!(tolower($1) == "include" && $2 == ours && NF == 2)' "$SSHD_BEFORE"
+    } > "$SSHD_CONFIG"
+fi
+
+if ! sshd -t -f "$SSHD_CONFIG"; then
+    cat "$SSHD_BEFORE" > "$SSHD_CONFIG"
+
+    if [ "$HAD_OURS" = yes ]; then
+        cat "$SSHD_OURS_BEFORE" > "$SSHD_OURS"
+    else
+        rm -f "$SSHD_OURS"
+    fi
+
+    rm -f "$SSHD_BEFORE" "$SSHD_OURS_BEFORE"
+    echo "sshd не принял новую конфигурацию; всё возвращено как было, sshd не тронут" >&2
+    exit 1
+fi
+
+rm -f "$SSHD_BEFORE" "$SSHD_OURS_BEFORE"
+
+# A daemon that is not running has nothing to reload, and reads the files
+# when it next starts.
+systemctl try-reload-or-restart sshd 2>/dev/null || systemctl try-reload-or-restart ssh
+
+# The configuration in effect, asked of sshd itself, for a login from outside
+# as root and as the deploy user: a Match block can set these per login, so
+# each of the two is asked.
+for login in root "$DEPLOY_USER"; do
+    arriving="user=$login,host=example.invalid,addr=203.0.113.1,laddr=203.0.113.2,lport=22"
+    effective=$(sshd -T -f "$SSHD_CONFIG" -C "$arriving")
+
+    for expected in 'passwordauthentication no' 'kbdinteractiveauthentication no' \
+                    'permitrootlogin (prohibit-password|without-password|no)'; do
+        if ! printf '%s\n' "$effective" | grep -Eqx "$expected"; then
+            echo "итоговая конфигурация sshd для $login не та: в ней нет «$expected»" >&2
+            echo "проверьте: sshd -T -C $arriving | grep -E 'authentication|permitrootlogin'" >&2
+            exit 1
+        fi
+    done
+done
+
+# One jail, for sshd, reading the journal, which is where sshd logs on a
+# systemd machine.
+FAIL2BAN_DIR=${FAIL2BAN_DIR:-/etc/fail2ban}
+
+install -d -m 0755 "$FAIL2BAN_DIR/jail.d"
+cat > "$FAIL2BAN_DIR/jail.d/shifter.local" <<'CONF'
+# Written by docker/bootstrap.sh.
+[sshd]
+enabled = true
+backend = systemd
+CONF
+
+systemctl enable fail2ban
+systemctl restart fail2ban
+
+# Checked the way sshd is: by asking it. A small machine can take a while.
+JAIL=off
+
+for _ in $(seq 1 30); do
+    if fail2ban-client status sshd >/dev/null 2>&1; then
+        JAIL=on
+        break
+    fi
+    sleep 1
+done
+
+if [ "$JAIL" != on ]; then
+    echo "fail2ban не поднял jail sshd; проверьте: fail2ban-client status sshd" >&2
+    exit 1
+fi
 
 # ==== Swap ====
 

@@ -47,19 +47,33 @@ if ! flock -w 300 9; then
   exit 75
 fi
 
-# Nightly database dumps: the script ships with every release and the crontab
-# line is rewritten idempotently, so changing the schedule or the script is
-# just another deploy. The deploy user's own crontab, because /etc/cron.d is
-# root's and this user is not.
-chmod +x docker/backup.sh docker/restore-drill.sh
+# What the box does for itself between releases: the scripts ship with every
+# release and their crontab lines are rewritten idempotently, so changing a
+# schedule or a script is just another deploy. The deploy user's own crontab,
+# because /etc/cron.d is root's and this user is not.
+#
+#   - the nightly dump of both databases, sent off the machine when
+#     .backup.env says where to;
+#   - a weekly restore drill, because a dump nobody has ever restored is a
+#     hope rather than a backup: it loads the newest pair into scratch
+#     databases and compares them with the live ones;
+#   - the same drill once a month from the offsite copy, which is the copy
+#     that has to work on the day this machine is gone;
+#   - the watch, every ten minutes, which is how a failure of any of the
+#     above — or a full disk, or a container that keeps dying — reaches
+#     somebody instead of a log file.
+#
+# The tags at the ends of the lines are what the filter removes, so each of
+# them has to stay findable by the release that comes after this one. The
+# offsite drill's begins with the weekly drill's on purpose: a release from
+# before it existed removes both and writes back the one it knows.
+chmod +x docker/backup.sh docker/restore-drill.sh docker/offsite.sh docker/watch.sh
 mkdir -p backups "$HOME/.cache"
-# And a weekly restore drill, because a dump nobody has ever restored is a
-# hope rather than a backup. It loads the newest one into a scratch database
-# and compares row counts against the live one — an empty restore loads
-# perfectly and is worth nothing.
-( crontab -l 2>/dev/null | grep -v -e shifter-backup -e shifter-restore-drill || true ; \
+( crontab -l 2>/dev/null | grep -v -e shifter-backup -e shifter-restore-drill -e shifter-watch || true ; \
   echo '17 3 * * * /opt/shifter/docker/backup.sh >> /opt/shifter/backups/backup.log 2>&1 # shifter-backup' ; \
-  echo '41 5 * * 1 /opt/shifter/docker/restore-drill.sh >> /opt/shifter/backups/restore-drill.log 2>&1 # shifter-restore-drill' \
+  echo '41 5 * * 1 /opt/shifter/docker/restore-drill.sh >> /opt/shifter/backups/restore-drill.log 2>&1 # shifter-restore-drill' ; \
+  echo '23 6 2 * * /opt/shifter/docker/restore-drill.sh --offsite >> /opt/shifter/backups/restore-drill.log 2>&1 # shifter-restore-drill-offsite' ; \
+  echo '*/10 * * * * /opt/shifter/docker/watch.sh >> /opt/shifter/backups/watch.log 2>&1 # shifter-watch' \
 ) | crontab -
 
 # Written aside and moved into place only once its images are on the box. A

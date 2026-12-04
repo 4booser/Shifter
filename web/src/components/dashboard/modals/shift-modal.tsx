@@ -12,6 +12,7 @@ import {
   TipSource,
 } from '@/lib/calendar/models';
 import { WEEKDAY_LABELS } from '@/lib/calendar/calendar-date';
+import { MAX_AMOUNT } from '@/lib/calendar/money-limits';
 import { WeekRow, flatOf, hasEmptyRow, rowsOf, toggleWeekday } from '@/lib/calendar/shift-hours';
 import { useI18n } from '@/lib/i18n';
 import { catalogueActions, useCalendar } from '@/lib/store/calendar';
@@ -398,6 +399,7 @@ export function ShiftModal({
             type="number"
             inputMode="decimal"
             min={0}
+            max={MAX_AMOUNT}
             className="field-input"
             value={amount ?? ''}
             onChange={(event) => setAmount(event.target.value === '' ? null : Number(event.target.value))}

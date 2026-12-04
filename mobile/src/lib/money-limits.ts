@@ -1,0 +1,26 @@
+import type { DaySave } from './types';
+
+/**
+ * The largest single amount the server takes in any money field
+ * (server/src/Domain/Entities/MoneyLimits.cs), checked before a day goes out.
+ * The site checks the same number (web/src/lib/calendar/money-limits.ts).
+ *
+ * A figure past it, or below nought, used to be sent, refused, and reported
+ * in a line at the top of the screen, away from the box it was typed in.
+ */
+export const MAX_AMOUNT = 100_000_000;
+
+/** What is wrong with the day's money boxes, as a phrase to say beside them, or null where nothing is. */
+export function dayAmountProblem(day: Pick<DaySave, 'tips' | 'tips_cash' | 'tip_pool' | 'deductions'>): string | null {
+  const amounts = [day.tips, day.tips_cash, day.tip_pool, day.deductions].filter(
+    (value): value is number => value !== null && value !== undefined,
+  );
+
+  if (amounts.some((value) => !Number.isFinite(value) || value > MAX_AMOUNT)) {
+    return 'Сумма не может быть больше 100 000 000.';
+  }
+
+  if (amounts.some((value) => value < 0)) return 'Сумма не может быть отрицательной.';
+
+  return null;
+}

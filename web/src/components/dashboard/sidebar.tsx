@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { baselineFor, comparableUpTo, previousWindow } from '@/lib/calendar/comparison';
 import { daysToCsv, downloadCsv } from '@/lib/calendar/csv-export';
 import { averagesFor, change } from '@/lib/calendar/insights';
 import { EventTemplate, SalesPosition, ShiftTemplate, WorkLocation, rateLabel } from '@/lib/calendar/models';
@@ -59,6 +60,13 @@ export function Sidebar() {
   const previous = state.previousSummary;
   const averages = averagesFor(summary);
   const before = averagesFor(previous);
+  // The totals of a running period against the same stretch of the one
+  // before; the averages above are fair whole against whole.
+  const shown = summaryRange();
+  const baseline = baselineFor(
+    previous,
+    comparableUpTo(state.summaryPeriod, shown, previousWindow(state.summaryPeriod, shown.from, shown.to), todayKey()),
+  );
 
   const exportCsv = () => {
     const range = summaryRange();
@@ -467,7 +475,7 @@ export function Sidebar() {
           <Row label={t('Days worked')}>{summary.days_worked}</Row>
           <Row label={t('Hours')}>
             <span className="tabular">{num(Math.round(summary.hours * 100) / 100)}</span>{' '}
-            <Delta percent={change(summary.hours, previous.hours)} />
+            <Delta percent={change(summary.hours, baseline.hours)} />
           </Row>
           <Row label={t('Shifts')}>
             <Money value={summary.shifts_earned} />
@@ -486,13 +494,13 @@ export function Sidebar() {
             <Money value={summary.sales_earned} />
           </Row>
           <Row label={t('Tips')}>
-            <Money value={summary.tips_earned} /> <Delta percent={change(summary.tips_earned, previous.tips_earned)} />
+            <Money value={summary.tips_earned} /> <Delta percent={change(summary.tips_earned, baseline.tips_earned)} />
           </Row>
           <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[0.95rem] font-bold">
             <dt>{t('Earned')}</dt>
             <dd className="text-good-read">
-              <Money value={summary.total_earned} />{' '}
-              <Delta percent={change(summary.total_earned, previous.total_earned)} />
+              <span data-testid="summary-earned"><Money value={summary.total_earned} /></span>{' '}
+              <Delta percent={change(summary.total_earned, baseline.total_earned)} />
             </dd>
           </div>
           {summary.tax > 0 && (

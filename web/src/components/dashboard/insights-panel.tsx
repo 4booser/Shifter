@@ -3,12 +3,12 @@
 import { useMemo } from 'react';
 
 import { monthBounds, todayKey } from '@/lib/calendar/calendar-date';
-import { forecastFor } from '@/lib/calendar/forecast';
+import { forecastFor, forecastOfRange } from '@/lib/calendar/forecast';
 import { insightsFor } from '@/lib/calendar/insights-feed';
 import { stagger } from '@/lib/fx';
 import { useI18n } from '@/lib/i18n';
 import { useMoney } from '@/lib/settings/money';
-import { useCalendar } from '@/lib/store/calendar';
+import { summaryRange, useCalendar } from '@/lib/store/calendar';
 
 const WEEKDAY_KEYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 
@@ -31,7 +31,13 @@ export function InsightsPanel() {
     /* Прогноз строится по тому месяцу, чью сводку мы держим. */
     const first = summary.days[0]?.date ?? today;
     const bounds = monthBounds(first);
-    const forecast = forecastFor(summary.days, bounds.from, bounds.to);
+    // Where the summary is that very month, the whole response, so the
+    // insight projects the sum the «Heading for» tile shows.
+    const shown = summaryRange();
+    const forecast =
+      shown.from === bounds.from && shown.to === bounds.to
+        ? forecastOfRange(summary, bounds.from, bounds.to)
+        : forecastFor(summary.days, bounds.from, bounds.to);
 
     return insightsFor({
       summary,

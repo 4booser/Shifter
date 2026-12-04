@@ -2,6 +2,7 @@
 
 import { useSettings } from '../settings/store';
 import type { Dictionary } from './dictionary-type';
+import { formatHours } from './hours';
 import { nWord } from './plural';
 import type { Language } from '../settings/settings';
 
@@ -66,5 +67,7 @@ export function useI18n() {
      * under it.
      */
     num: (value: number) => value.toLocaleString(lang),
+    /** Hours to a tenth, the reader's way: «7,5», never «8» beside a rate that only adds up to 7.5. */
+    hrs: (value: number) => formatHours(value, lang),
   };
 }

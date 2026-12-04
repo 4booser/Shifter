@@ -33,6 +33,7 @@ import {
   fineOf,
   toSavePayload,
 } from '../calendar/models';
+import { previousWindow } from '../calendar/comparison';
 import { replayEdits } from '../calendar/day-draft';
 import { schemeColourFor } from '../calendar/scheme';
 import { hoursOn, workedByDefault } from '../calendar/shift-hours';
@@ -151,6 +152,8 @@ interface CalendarState {
   pendingOffline: number;
   /** A save refused because another device edited the day first. */
   conflict: DayConflict | null;
+  /** Why the last save of a date was turned down, for the panel that holds the field: the page's own alert sits a screen above it. */
+  dayErrors: Map<string, string>;
   /** Counted up when a panel's edits are given up, so it starts over from the day. */
   draftsDropped: number;
 }
@@ -195,6 +198,7 @@ export const useCalendar = create<CalendarState>(() => ({
   multiSelected: new Set(),
   pendingOffline: 0,
   conflict: null,
+  dayErrors: new Map(),
   draftsDropped: 0,
 }));
 
@@ -374,13 +378,15 @@ export async function loadSummary(): Promise<void> {
     set({ error: apiErrorMessage(error) });
   }
 
-  // The window of the same length immediately before, so every figure on
-  // screen can say which way it moved. A failure here only costs the arrows.
-  const span = keysBetween(from, to).length;
-  const previousTo = shiftDays(from, -1);
+  // The period before, so every figure on screen can say which way it moved:
+  // the calendar month before a month, the week before a week. Read whole;
+  // what a running period is fair against is cut from it where it is shown,
+  // because the month's forecast is set against all of last month. A failure
+  // here only costs the arrows.
+  const before = previousWindow(get().summaryPeriod, from, to);
 
   try {
-    const previous = await calendarApi.days(shiftDays(previousTo, -(span - 1)), previousTo);
+    const previous = await calendarApi.days(before.from, before.to);
 
     set({ previousSummary: previous });
   } catch {
@@ -942,7 +948,14 @@ function statusOf(key: string, status: DayStatus | null): void {
     if (status === null) next.delete(key);
     else next.set(key, status);
 
-    return { dayStatus: next };
+    // A date that is saving again, saved or queued has nothing left to explain.
+    if (status === 'failed' || !state.dayErrors.has(key)) return { dayStatus: next };
+
+    const errors = new Map(state.dayErrors);
+
+    errors.delete(key);
+
+    return { dayStatus: next, dayErrors: errors };
   });
 }
 
@@ -1188,7 +1201,10 @@ async function refused(
 
   rollBack(key, lane.rollback);
   statusOf(key, 'failed');
-  set({ error: apiErrorMessage(error) });
+
+  const message = apiErrorMessage(error);
+
+  set((state) => ({ error: message, dayErrors: new Map(state.dayErrors).set(key, message) }));
 
   return 'failed';
 }

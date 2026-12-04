@@ -52,6 +52,7 @@ import {
   tint,
 } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import { dayAmountProblem } from '@/lib/money-limits';
 import { buzz } from '@/lib/haptics';
 import { useAutoStart } from '@/store/autostart';
 import { useLive } from '@/store/live';
@@ -437,8 +438,13 @@ export default function DayScreen() {
     [day, date, quantities, tips, tipPool, deductions, deductionReason, note],
   );
 
+  // A figure the server would refuse is said beside the boxes and not sent:
+  // sending it only brought the refusal back to a line at the top of the
+  // screen, and «повторить» sent the very same figure.
+  const amountProblem = drafted === null ? null : dayAmountProblem(drafted);
+
   useEffect(() => {
-    if (drafted !== null) saver.edit(drafted);
+    if (drafted !== null && dayAmountProblem(drafted) === null) saver.edit(drafted);
   }, [drafted, saver]);
 
   const leaveField = () => void saver.flush();
@@ -481,7 +487,9 @@ export default function DayScreen() {
   };
 
   const saveWord =
-    saveState === 'saving' || saveState === 'waiting'
+    amountProblem !== null
+      ? t('Не сохранено')
+      : saveState === 'saving' || saveState === 'waiting'
       ? t('Сохраняется…')
       : saveState === 'saved'
         ? t('Сохранено')
@@ -507,7 +515,8 @@ export default function DayScreen() {
           </Press>
         </View>
 
-        {error !== null && <Text style={styles.error}>{error}</Text>}
+        {/* A refused save is said beside the money boxes below, where it was typed. */}
+        {error !== null && saveState !== 'failed' && <Text style={styles.error}>{error}</Text>}
         {day === null && error === null && <ActivityIndicator color={palette.accent} />}
 
         {/* What the day is worth, while it is being changed. The editor used
@@ -731,7 +740,7 @@ export default function DayScreen() {
               {saveWord !== null && (
                 <Press
                   hitSlop={8}
-                  disabled={saveState !== 'failed'}
+                  disabled={saveState !== 'failed' || amountProblem !== null}
                   onPress={leaveField}
                   style={styles.saveMark}
                 >
@@ -775,6 +784,11 @@ export default function DayScreen() {
                 />
               </View>
             </View>
+
+            {amountProblem !== null && <Text style={styles.error}>{t(amountProblem)}</Text>}
+            {amountProblem === null && saveState === 'failed' && error !== null && (
+              <Text style={styles.error}>{error}</Text>
+            )}
 
             {(Number(deductions) || 0) > 0 && (
               <View style={styles.reasonRow}>

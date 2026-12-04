@@ -6,9 +6,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { calendarApi } from '@/lib/api/calendar';
 import { fromKey, keyOf, monthBounds, shiftDays, todayKey } from '@/lib/calendar/calendar-date';
-import { forecastFor } from '@/lib/calendar/forecast';
+import { forecastFor, forecastOfRange } from '@/lib/calendar/forecast';
 import { bestDay } from '@/lib/calendar/insights';
-import { CalendarDayData, Goal, Reconciliation, ShiftTemplate } from '@/lib/calendar/models';
+import { CalendarDayData, DaysResponse, Goal, Reconciliation, ShiftTemplate } from '@/lib/calendar/models';
 import { activeGoalFor } from '@/lib/calendar/stats-math';
 import { stagger } from '@/lib/fx';
 import { useEscape } from '@/lib/a11y';
@@ -95,6 +95,9 @@ export function TileStrip() {
   const saving = useCalendar((state) => state.saving);
 
   const [windowDays, setWindowDays] = useState<CalendarDayData[]>([]);
+  // The month's own response, for the money its days do not carry (a wage,
+  // overtime, premiums) and its leave: the forecast is read off the whole of it.
+  const [monthRange, setMonthRange] = useState<DaysResponse | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [schedule, setSchedule] = useState<Reconciliation | null>(null);
   const [customising, setCustomising] = useState(false);
@@ -111,6 +114,15 @@ export function TileStrip() {
         .days(shiftDays(bounds.from, -84), bounds.to)
         .then((response) => setWindowDays(response.days))
         .catch(() => undefined);
+
+      // Only where the forecast is on the strip: one more read of the month
+      // is not worth making for a tile nobody chose.
+      if (((tiles as TileId[] | undefined) ?? TILE_IDS).includes('pace')) {
+        void calendarApi
+          .days(bounds.from, bounds.to)
+          .then(setMonthRange)
+          .catch(() => undefined);
+      }
     }, 400);
 
     return () => clearTimeout(handle);
@@ -161,6 +173,7 @@ export function TileStrip() {
             <Tile
               id={id}
               monthDays={monthDays}
+              monthRange={monthRange}
               window={windowDays}
               goals={goals}
               schedule={schedule}
@@ -257,6 +270,7 @@ function TilePicker({
 function Tile(props: {
   id: TileId;
   monthDays: CalendarDayData[];
+  monthRange: DaysResponse | null;
   window: CalendarDayData[];
   goals: Goal[];
   schedule: Reconciliation | null;
@@ -266,7 +280,7 @@ function Tile(props: {
     case 'today':
       return <TodayTile window={props.window} templates={props.templates} />;
     case 'pace':
-      return <PaceTile monthDays={props.monthDays} />;
+      return <PaceTile monthDays={props.monthDays} monthRange={props.monthRange} />;
     case 'goal':
       return <GoalTile monthDays={props.monthDays} goals={props.goals} />;
     case 'payday':
@@ -365,7 +379,7 @@ function BankTile() {
 
 /** What an hour of this month actually paid — the figure people quote. */
 function HourlyTile({ monthDays }: { monthDays: CalendarDayData[] }) {
-  const { t } = useI18n();
+  const { t, hrs } = useI18n();
   const hours = monthDays.reduce((sum, day) => sum + day.hours, 0);
   const earned = monthDays.reduce((sum, day) => sum + day.earned, 0);
 
@@ -377,7 +391,7 @@ function HourlyTile({ monthDays }: { monthDays: CalendarDayData[] }) {
         {hours >= 1 ? <FlowMoney value={Math.round(earned / hours)} /> : '—'}
       </span>
       <span className="field-hint">
-        {hours >= 1 ? `${Math.round(hours)} ${t('h this month')}` : t('No hours yet')}
+        {hours >= 1 ? `${hrs(hours)} ${t('h this month')}` : t('No hours yet')}
       </span>
     </>
   );
@@ -548,7 +562,7 @@ function DeductionsTile({ monthDays }: { monthDays: CalendarDayData[] }) {
 
 /** The seven days somebody is actually inside right now. */
 function WeekTile({ window }: { window: CalendarDayData[] }) {
-  const { t, num } = useI18n();
+  const { t, hrs } = useI18n();
   const today = fromKey(todayKey());
   const monday = new Date(today);
 
@@ -566,7 +580,7 @@ function WeekTile({ window }: { window: CalendarDayData[] }) {
       <span className="tile-value">
         <FlowMoney value={Math.round(earned)} />
       </span>
-      <span className="field-hint">{num(Math.round(hours * 10) / 10)} {t('h so far')}</span>
+      <span className="field-hint">{hrs(hours)} {t('h so far')}</span>
     </>
   );
 }
@@ -766,10 +780,17 @@ function TodayTile({ window, templates }: { window: CalendarDayData[]; templates
   );
 }
 
-function PaceTile({ monthDays }: { monthDays: CalendarDayData[] }) {
+function PaceTile({ monthDays, monthRange }: { monthDays: CalendarDayData[]; monthRange: DaysResponse | null }) {
   const { t } = useI18n();
+  const { format } = useMoney();
   const bounds = monthBounds(todayKey());
-  const forecast = forecastFor(monthDays, bounds.from, bounds.to);
+  // The day's summary and the statistics project the month by this same rule
+  // from the same response, so «Heading for» is the sum they say. Until the
+  // month has been read, its days alone.
+  const forecast =
+    monthRange === null
+      ? forecastFor(monthDays, bounds.from, bounds.to)
+      : forecastOfRange(monthRange, bounds.from, bounds.to);
 
   // The month so far as a tiny cumulative line under the number.
   const spark = useMemo(() => {
@@ -786,7 +807,8 @@ function PaceTile({ monthDays }: { monthDays: CalendarDayData[] }) {
     <>
       <Label icon="chart">{t('Heading for')}</Label>
       <span className="tile-value">
-        <CountUp value={forecast.projected} />
+        {/* An estimate, so in whole money, and every frame of the count on the way to it too. */}
+        <CountUp value={Math.round(forecast.projected)} format={(value) => format(Math.round(value))} />
       </span>
       <span className="field-hint">
         <Money value={forecast.earnedSoFar} /> {t('so far')}
@@ -936,7 +958,7 @@ function BestTile({ monthDays }: { monthDays: CalendarDayData[] }) {
 
 /** Часы месяца целиком, и сколько из них уже отстояно. */
 function HoursTile({ monthDays }: { monthDays: CalendarDayData[] }) {
-  const { t, n, lang } = useI18n();
+  const { t, n, hrs } = useI18n();
   const all = monthDays.reduce(
     (sum, day) => sum + day.shifts.reduce((inner, entry) => inner + entry.hours, 0),
     0,
@@ -946,23 +968,17 @@ function HoursTile({ monthDays }: { monthDays: CalendarDayData[] }) {
     (sum, day) => sum + day.shifts.filter((entry) => entry.worked).length,
     0,
   );
-  // Rounded before the whole-number test: a month of 9.5s and 7.5s adds up to 113.99999999999999, which is not a…
-  const round = (value: number) => {
-    const tenth = Math.round(value * 10) / 10;
-
-    return tenth.toLocaleString(lang, { maximumFractionDigits: 1 });
-  };
 
   return (
     <>
       <Label icon="clock">{t('Hours')}</Label>
       <span className="tile-value">
-        <CountUp value={all} format={round} />
+        <CountUp value={all} format={hrs} />
       </span>
       <span className="field-hint">
         {/* The headline counts every shift on the month, worked or not, and the caption used to open «отработано 0 ч»… */}
         {done < all
-          ? `${t('of them worked')} ${round(done)} ${t('h')} · ${n(shifts, 'shifts')}`
+          ? `${t('of them worked')} ${hrs(done)} ${t('h')} · ${n(shifts, 'shifts')}`
           : `${n(shifts, 'shifts')} ${t('this month')}`}
       </span>
     </>

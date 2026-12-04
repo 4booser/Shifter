@@ -219,9 +219,11 @@ public sealed class BriefService
         var todayDay = month.days.FirstOrDefault(day => day.date == today);
         var shift = todayDay?.shifts.FirstOrDefault();
 
-        var elapsed = today.Day;
-        var perDay = elapsed == 0 ? 0m : month.total_earned / elapsed;
-        var projected = Math.Round(perDay * monthTo.Day, 0);
+        // The month's end by the rule the dashboard tile and the statistics
+        // use: earned so far, the shifts booked ahead, the pace on the days
+        // still empty. A straight line through the total stood beside the
+        // tile on one screen with a sum half as large again.
+        var projected = MonthForecast.Of(month, monthFrom, monthTo, today).Rounded;
 
         var goal = await _db.Goals
             .AsNoTracking()

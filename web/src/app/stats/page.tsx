@@ -7,7 +7,7 @@ import { calendarApi } from '@/lib/api/calendar';
 import { apiErrorMessage } from '@/lib/api/http';
 import { addMonths, currentMonth, formatPeriod, fromKey, keysBetween, monthBounds, sentenceCase, shiftDays, todayKey } from '@/lib/calendar/calendar-date';
 import { seasonalIndex, yearShape } from '@/lib/calendar/seasonality';
-import { forecastFor, paceToGoal, projectionSeries } from '@/lib/calendar/forecast';
+import { forecastOfRange, paceToGoal, projectionSeries } from '@/lib/calendar/forecast';
 import { averagesFor } from '@/lib/calendar/insights';
 import {
   CalendarDayData,
@@ -25,6 +25,7 @@ import { Sheet, buildXlsx, downloadBlob } from '@/lib/export/xlsx';
 import { currentCardTheme, drawShareCard } from '@/lib/export/share-card';
 import { drawStoryCard } from '@/lib/export/story-card';
 import { useI18n } from '@/lib/i18n';
+import { roundHours } from '@/lib/i18n/hours';
 import { formatMoney, formatMoneyCompact, formatMoneyIn } from '@/lib/settings/money';
 import { useSettings } from '@/lib/settings/store';
 import { Shell } from '@/components/layout/shell';
@@ -124,7 +125,7 @@ export default function StatsPage() {
 }
 
 function Stats() {
-  const { t, n, lang, num } = useI18n();
+  const { t, n, lang, hrs } = useI18n();
 
   useTitle('Statistics');
   const revealHost = useReveal<HTMLDivElement>();
@@ -274,20 +275,6 @@ function Stats() {
           reached: summary.total_earned >= active.target,
         };
 
-  // Leave and sickness are days the person is not available, not days they
-  // failed to earn — the forecast is told so explicitly.
-  const awayDays = useMemo(() => {
-    const away = new Set<string>();
-
-    for (const event of summary.events) {
-      if (event.kind !== 'vacation' && event.kind !== 'sick') continue;
-
-      for (const key of keysBetween(event.start_date, event.end_date)) away.add(key);
-    }
-
-    return away;
-  }, [summary.events]);
-
   // The month's own history, where there is enough of it.
   const season = useMemo(() => {
     if (!range.from.startsWith(range.to.slice(0, 4))) return null;
@@ -295,7 +282,11 @@ function Stats() {
     return seasonalIndex(yearShape(history, todayKey()), Number(range.from.slice(5, 7)));
   }, [history, range]);
 
-  const forecast = forecastFor(summary.days, range.from, range.to, awayDays, season);
+  // Leave and sickness are days the person is not available, not days they
+  // failed to earn; the wage no day carries is in the figure too. The same
+  // rule the dashboard tile and the day's summary use, so a calendar month
+  // projects to one sum wherever it is read.
+  const forecast = forecastOfRange(summary, range.from, range.to, season);
   const waterfallSteps = useMemo(() => waterfall(summary), [summary]);
   const bands = useMemo(() => weekBands(summary.days), [summary.days]);
   const dial = useMemo(() => hourDial(summary.days), [summary.days]);
@@ -591,14 +582,14 @@ function Stats() {
       summary.tips_earned > 0 ? `${t('Tips')}: ${formatMoney(settings, summary.tips_earned)}` : null,
       // Never fewer than three: a card with a hole in it reads as broken.
       `${t('Days worked')}: ${summary.days_worked}`,
-      summary.hours > 0 ? `${t('Hours')}: ${Math.round(summary.hours)}` : null,
+      summary.hours > 0 ? `${t('Hours')}: ${hrs(summary.hours)}` : null,
     ].filter((line): line is string => line !== null);
 
     void drawStoryCard(
       {
         period: preset === 'month' ? new Intl.DateTimeFormat(lang, { month: 'long' }).format(fromKey(range.from)) : `${range.from.slice(8)}.${range.from.slice(5, 7)} — ${range.to.slice(8)}.${range.to.slice(5, 7)}`,
         earned: formatMoney(settings, summary.total_earned),
-        meta: `${n(summary.days_worked, 'shifts')} · ${n(Math.round(summary.hours), 'hours')}`,
+        meta: `${n(summary.days_worked, 'shifts')} · ${n(roundHours(summary.hours), 'hours')}`,
         lines,
         rhythm: byWeekday.map((value) => value / peak),
         brand: 'shifter.ink',
@@ -628,7 +619,7 @@ function Stats() {
         [t('Days worked'), summary.days_worked],
         [t('Paid'), summary.paid],
         [t('Difference from take-home'), summary.difference],
-        [t('Projected by period end'), forecast.projected],
+        [t('Projected by period end'), Math.round(forecast.projected)],
       ],
     };
 
@@ -748,6 +739,11 @@ function Stats() {
           icon="coins"
           label={t('Earned')}
           delta={summary.conversion === null ? delta(summary.total_earned, previous.total_earned) : null}
+          fit={
+            summary.conversion === null
+              ? formatMoney(settings, summary.total_earned)
+              : `≈ ${formatWith(summary.conversion.base_currency, summary.conversion.total_earned)}`
+          }
         >
           {/* Не earnedTone: на залитой акцентом плитке зелёный и красный — пара нечитаемых тёмных пятен, а знак минуса… */}
           {summary.conversion === null ? (
@@ -760,9 +756,14 @@ function Stats() {
         </Tile>
         {/* «Отработанные», not «Часы»: the calendar's tile counts the whole month including what is still booked, and… */}
         <Tile icon="clock" label={t('Hours worked')} delta={delta(summary.hours, previous.hours)}>
-          <CountUp value={summary.hours} format={(value) => num(Math.round(value))} className="tile-value" />
+          <CountUp value={summary.hours} format={hrs} className="tile-value" />
         </Tile>
-        <Tile icon="calendar" label={t('Per working day')} delta={delta(averages.perDay, beforeAverages.perDay)}>
+        <Tile
+          icon="calendar"
+          label={t('Per working day')}
+          delta={delta(averages.perDay, beforeAverages.perDay)}
+          fit={formatMoney(settings, averages.perDay)}
+        >
           <FlowMoney value={averages.perDay} className="tile-value" />
         </Tile>
         <Tile
@@ -773,6 +774,7 @@ function Stats() {
               ? null
               : delta(averages.perHour, beforeAverages.perHour)
           }
+          fit={averages.perHour === null ? undefined : formatMoney(settings, averages.perHour)}
         >
           {averages.perHour === null ? (
             <span className="tile-value">—</span>
@@ -780,7 +782,7 @@ function Stats() {
             <FlowMoney value={averages.perHour} className="tile-value" />
           )}
         </Tile>
-        <Tile icon="chart" label={t('Median day')} delta={null}>
+        <Tile icon="chart" label={t('Median day')} delta={null} fit={dayMedian === null ? undefined : formatMoney(settings, dayMedian)}>
           {dayMedian === null ? (
             <span className="tile-value">—</span>
           ) : (
@@ -802,10 +804,11 @@ function Stats() {
           hint={
             forecast.live
               ? forecast.seasonal === null
-                ? `${t('Projected by period end')}: ${formatMoney(settings, forecast.projected)}`
+                // An estimate, so in whole money: kopecks on a guess claim a precision it has not got.
+                ? `${t('Projected by period end')}: ${formatMoney(settings, Math.round(forecast.projected))}`
                 // Both, because they disagree for a reason worth reading.
-                : `${t('Projected by period end')}: ${formatMoney(settings, forecast.projected)}`
-                  + ` · ${t('with the season')}: ${formatMoney(settings, forecast.seasonal)}`
+                : `${t('Projected by period end')}: ${formatMoney(settings, Math.round(forecast.projected))}`
+                  + ` · ${t('with the season')}: ${formatMoney(settings, Math.round(forecast.seasonal))}`
               : undefined
           }
           /* Легенда переехала в шапку карточки: под графиком она стояла
@@ -1087,7 +1090,7 @@ function Stats() {
                           <Money value={row.money} />
                         ) : weekMode === 'hours' ? (
                           <>
-                            {num(Math.round(row.hours * 10) / 10)} {t('h')}
+                            {hrs(row.hours)} {t('h')}
                           </>
                         ) : row.hours >= 1 ? (
                           <>
@@ -1222,7 +1225,7 @@ function Stats() {
                           {row.name}
                         </span>
                       </td>
-                      <td className="px-4 py-2 text-right tabular text-muted">{num(row.hours)}</td>
+                      <td className="px-4 py-2 text-right tabular text-muted">{hrs(row.hours)}</td>
                       <td className="px-4 py-2 text-right tabular">
                         <Money value={row.value} />
                       </td>
@@ -1358,7 +1361,7 @@ function Stats() {
             </p>
             <p className="field-hint">
               {summary.night_hours > 0
-                ? `${num(Math.round(summary.night_hours * 10) / 10)} ${t('night hours and public holidays')}`
+                ? `${hrs(summary.night_hours)} ${t('night hours and public holidays')}`
                 : t('public holidays')}
             </p>
           </Fact>
@@ -1370,7 +1373,7 @@ function Stats() {
               +<Money value={summary.overtime_earned} />
             </p>
             <p className="field-hint">
-              {num(Math.round(summary.overtime_hours * 10) / 10)} {t('hours past the weekly threshold')}
+              {hrs(summary.overtime_hours)} {t('hours past the weekly threshold')}
             </p>
           </Fact>
         )}
@@ -1460,7 +1463,7 @@ function Stats() {
                         )}
                       </td>
                       <td className="px-4 py-2 tabular">{place.days_worked}</td>
-                      <td className="px-4 py-2 tabular">{num(Math.round(place.hours * 10) / 10)}</td>
+                      <td className="px-4 py-2 tabular">{hrs(place.hours)}</td>
                       {/* Where the range mixes currencies, each place is labelled with its own: printing zloty with a hryvnia mark… */}
                       {summary.currencies.length > 1 ? (
                         <>
@@ -1505,16 +1508,31 @@ function Tile({
   icon,
   delta: change,
   hero = false,
+  fit,
   children,
 }: {
   label: string;
   icon: string;
   delta: number | null;
   hero?: boolean;
+  /** The figure as it will read, so a long one is set smaller rather than cut off. */
+  fit?: string;
   children: React.ReactNode;
 }) {
+  // A tile on a phone is some 140 px wide inside, which holds about eleven
+  // figures at the usual size: a month near the top of what the server takes
+  // («₴3 100 000 000») was cut off mid-number. The tile measures itself and
+  // the figure is set no larger than fits; a short one keeps the usual size.
+  const sized =
+    fit === undefined
+      ? undefined
+      : ({ ['--tile-value-size' as string]: `min(1.35rem, calc(100cqi / ${(fit.length * 0.64).toFixed(2)}))` } as React.CSSProperties);
+
   return (
-    <div className={`tile reveal lift glow ${hero ? 'tile--hero' : ''}`}>
+    <div
+      className={`tile reveal lift glow ${hero ? 'tile--hero' : ''} ${fit === undefined ? '' : '[container-type:inline-size]'}`}
+      style={sized}
+    >
       <span className="tile-label !gap-2 justify-between">
         <span className="truncate">{label}</span>
         <Icon name={icon} size={15} className={hero ? '' : 'text-(--accent)'} />

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { apiErrorMessage } from '@/lib/api/http';
 import { formatDate, todayKey } from '@/lib/calendar/calendar-date';
+import { MAX_AMOUNT, amountProblem } from '@/lib/calendar/money-limits';
 import { Payout } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
 import { catalogueActions, summaryRange, useCalendar } from '@/lib/store/calendar';
@@ -113,9 +114,12 @@ export function PayoutModal({
   // rather than the gross: at a place that withholds tax the gross would make
   // every exact payment look short by the tax.
   const difference = amount === null ? null : amount - summary.net_earned;
+  // Said under the box and the button held, rather than sent to be refused.
+  // Nought is a payment: «nothing arrived for this period» is worth recording.
+  const amountWrong = amountProblem(amount, 'Amount cannot be negative.');
 
   const submit = async () => {
-    if (amount === null || from === '' || to === '') return;
+    if (amount === null || amountWrong !== null || from === '' || to === '') return;
 
     try {
       const body = {
@@ -179,10 +183,17 @@ export function PayoutModal({
               type="number"
               inputMode="decimal"
               min={0}
+              max={MAX_AMOUNT}
               className="field-input"
+              aria-invalid={amountWrong !== null}
               value={amount ?? ''}
               onChange={(event) => setAmount(event.target.value === '' ? null : Number(event.target.value))}
             />
+            {amountWrong !== null && (
+              <span className="mt-1 block text-[0.8rem] text-danger-read" role="alert">
+                {t(amountWrong)}
+              </span>
+            )}
           </label>
           <label>
             <span className="field-label">{t('Received on')}</span>
@@ -266,7 +277,7 @@ export function PayoutModal({
           <button type="button" className="btn btn-quiet" onClick={onClose}>
             {t('Cancel')}
           </button>
-          <button type="button" className="btn btn-primary" disabled={amount === null} onClick={() => void submit()}>
+          <button type="button" className="btn btn-primary" disabled={amount === null || amountWrong !== null} onClick={() => void submit()}>
             {editing != null ? t('Fix') : t('Record payment')}
           </button>
         </div>

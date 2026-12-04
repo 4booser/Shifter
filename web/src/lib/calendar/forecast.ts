@@ -1,5 +1,18 @@
-import { CalendarDayData } from './models';
+import { CalendarDayData, DaysResponse } from './models';
 import { keysBetween, todayKey } from './calendar-date';
+
+/**
+ * Money of a range that no single day carries: the weekly and monthly wage,
+ * overtime and the night and holiday premiums. `earned` is what of it the
+ * worked shifts have already brought; `planned` is the wage still to come
+ * with the shifts booked ahead.
+ */
+export interface OutsideMoney {
+  earned: number;
+  planned: number;
+}
+
+const NOTHING_OUTSIDE: OutsideMoney = { earned: 0, planned: 0 };
 
 export interface Forecast {
   /** Days in the period that have already passed, inclusive of today. */
@@ -21,9 +34,19 @@ export interface Forecast {
   live: boolean;
   /** The projection with the month's own history applied, and null where there is not enough of it. */
   seasonal: number | null;
+  /** The money no day carries, already inside earnedSoFar and plannedAhead. */
+  outside: OutsideMoney;
 }
 
-/** Projects a period forward. */
+/**
+ * Projects a period forward.
+ *
+ * The one rule for «by the end of the month», held to the same cases as the
+ * server's copy (shared/forecast/forecast.cases.json): what is earned so far,
+ * plus what is booked from today on, plus the pace so far on the days still
+ * empty. The pace is read off the days alone; a wage arrives with the shifts
+ * it is shared between, not with an empty Tuesday.
+ */
 export function forecastFor(
   days: CalendarDayData[],
   from: string,
@@ -32,8 +55,8 @@ export function forecastFor(
   awayDays: ReadonlySet<string> = new Set(),
   /** How this month usually compares with a typical one, from the person's own years. */
   season: number | null = null,
+  { outside = NOTHING_OUTSIDE, today = todayKey() }: { outside?: OutsideMoney; today?: string } = {},
 ): Forecast {
-  const today = todayKey();
   const everything = keysBetween(from, to);
   const byDate = new Map(days.map((day) => [day.date, day]));
 
@@ -43,10 +66,11 @@ export function forecastFor(
   const past = all.filter((key) => key <= today);
   const future = all.filter((key) => key > today);
 
-  const earnedSoFar = past.reduce(
+  const earnedOnDays = past.reduce(
     (total, key) => total + (byDate.get(key)?.earned ?? 0),
     0,
   );
+  const earnedSoFar = earnedOnDays + outside.earned;
 
   // Today counts as still ahead for anything booked on it.
   const ahead = all.filter((key) => key >= today);
@@ -54,11 +78,11 @@ export function forecastFor(
   const plannedAhead = ahead.reduce(
     (total, key) => total + (byDate.get(key)?.planned ?? 0),
     0,
-  );
+  ) + outside.planned;
 
   const elapsed = past.length;
   const remaining = future.length;
-  const perDay = elapsed === 0 ? 0 : earnedSoFar / elapsed;
+  const perDay = elapsed === 0 ? 0 : earnedOnDays / elapsed;
 
   // Only days with nothing booked get the pace applied; the rest already have
   // a real number attached to them.
@@ -85,7 +109,53 @@ export function forecastFor(
     // A period with work booked on its last day is still live: there is
     // something left to happen, even if no whole day remains after it.
     live: (remaining > 0 || plannedAhead > 0) && elapsed > 0,
+    outside,
   };
+}
+
+/**
+ * The money of a range that its days do not carry, read off the range's own
+ * totals: whatever the headline holds beyond the sum of the days.
+ *
+ * The planned part is the wage of the shifts still booked; it cannot be less
+ * than nothing, whatever a kopeck of rounding says.
+ */
+export function outsideMoney(summary: DaysResponse): OutsideMoney {
+  const earned = summary.days.reduce((total, day) => total + day.earned, 0);
+  const planned = summary.days.reduce((total, day) => total + day.planned, 0);
+
+  return {
+    earned: summary.total_earned - earned,
+    planned: Math.max(0, summary.planned_earned - planned),
+  };
+}
+
+/** The days of leave and sickness a range's events cover. */
+export function awayDaysOf(summary: DaysResponse): Set<string> {
+  const away = new Set<string>();
+
+  for (const event of summary.events) {
+    if (event.kind !== 'vacation' && event.kind !== 'sick') continue;
+
+    for (const key of keysBetween(event.start_date, event.end_date)) away.add(key);
+  }
+
+  return away;
+}
+
+/**
+ * The forecast of a range from its whole response: the days, the money no day
+ * carries and the leave inside it. What the dashboard tile, the statistics and
+ * the day's summary all say for a month, so they say one figure.
+ */
+export function forecastOfRange(
+  summary: DaysResponse,
+  from: string,
+  to: string,
+  season: number | null = null,
+  today: string = todayKey(),
+): Forecast {
+  return forecastFor(summary.days, from, to, awayDaysOf(summary), season, { outside: outsideMoney(summary), today });
 }
 
 export interface PaceToGoal {
@@ -123,7 +193,9 @@ export function projectionSeries(
   const byDate = new Map(days.map((day) => [day.date, day]));
   const all = keysBetween(from, to);
 
-  let running = forecast.earnedSoFar;
+  // The wage still to come lands with today's point: it belongs to no one day,
+  // and the line has to end where the forecast does.
+  let running = forecast.earnedSoFar + forecast.outside.planned;
   const points: { label: string; value: number }[] = [];
 
   for (const key of all) {

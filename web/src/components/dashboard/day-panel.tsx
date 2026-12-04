@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDayLabel, formatDayLabelShort, fromKey, shiftDays, todayKey, weekBounds } from '@/lib/calendar/calendar-date';
 import { SaveState, baselineAfterAnswer, cashWithin, closeOverruled, saveStateOf, withoutEchoes } from '@/lib/calendar/day-draft';
 import { holidaysInRange } from '@/lib/calendar/holidays';
+import { MAX_AMOUNT, anyAmountProblem, dayAmountProblems } from '@/lib/calendar/money-limits';
 import {
   CalendarEvent,
   DayShiftEntry,
@@ -122,6 +123,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
     0,
   );
   const dayStatus = useCalendar((state) => state.dayStatus.get(key));
+  const dayError = useCalendar((state) => state.dayErrors.get(key));
 
   // Every map below holds only what the person changed, and an entry leaves
   // once the server says it back. Prefilled from the day, a stale copy would
@@ -253,6 +255,11 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
   const save = (breakOverride?: Record<number, number>) => {
     const payload = draftOf(breakOverride);
 
+    // A figure the server would refuse is said beside its box and not sent:
+    // sending it only brought the refusal back to an alert a screen away, and
+    // «Try again» sent the very same figure.
+    if (anyAmountProblem(dayAmountProblems(payload))) return;
+
     sent.current = fingerprint(payload);
     void saveDay(key, payload);
   };
@@ -321,6 +328,11 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
   }, []);
 
   const saveState = saveStateOf(dayStatus, dirty);
+  const problems = dayAmountProblems({ tips, tips_cash: cash, tip_pool: tipPool, deductions });
+  const blocked = anyAmountProblem(problems);
+  // The server's own word on the last refused save of this date, kept here
+  // beside the boxes rather than only in the page's alert far above them.
+  const refused = saveState === 'failed' && !blocked ? (dayError ?? null) : null;
 
   // A column of cards, the same shape as the sidebar opposite it.
   return (
@@ -740,7 +752,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
           <Icon name="coins" size={12} />
           {t(pooled === null ? 'Tips' : 'Tip pool today')}
           <span className="ml-auto">
-            <SaveLine state={saveState} onRetry={() => save()} />
+            <SaveLine state={saveState} blocked={blocked} onRetry={() => save()} />
           </span>
         </h3>
 
@@ -750,14 +762,17 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
               type="number"
               inputMode="decimal"
               min={0}
+              max={MAX_AMOUNT}
               className="field-input"
               aria-label={t('Tip pool today')}
+              aria-invalid={problems.tipPool !== null}
               value={tipPool ?? ''}
               placeholder="0"
               onChange={(event) =>
                 setTipPool(event.target.value === '' ? null : Number(event.target.value))
               }
             />
+            <FieldProblem text={problems.tipPool} />
             <p className="field-hint mt-1">
               {t('Your share')} · {pooled}% ={' '}
               <Money value={((tipPool ?? 0) * pooled) / 100} className="font-semibold text-ink" />
@@ -769,12 +784,15 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
           type="number"
           inputMode="decimal"
           min={0}
+          max={MAX_AMOUNT}
           className="field-input"
           aria-label={t('Tips')}
+          aria-invalid={problems.tips !== null}
           value={tips ?? ''}
           placeholder="0"
           onChange={(event) => setTips(event.target.value === '' ? null : Number(event.target.value))}
         />
+        <FieldProblem text={problems.tips} />
         {(tips ?? 0) === 0 && yesterdayTips !== null && yesterdayTips > 0 && (
           <button
             type="button"
@@ -814,16 +832,25 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
                 type="number"
                 inputMode="decimal"
                 min={0}
+                max={MAX_AMOUNT}
                 className="field-input"
+                aria-invalid={problems.tipsCash !== null}
                 value={cash ?? ''}
                 placeholder="0"
                 onChange={(event) => setTipsCash(event.target.value === '' ? null : Number(event.target.value))}
               />
+              <FieldProblem text={problems.tipsCash} />
             </label>
             <span className="field-hint mt-4">
               {t('Card')}: <Money value={Math.max(0, (tips ?? 0) - (cash ?? 0))} />
             </span>
           </div>
+        )}
+
+        {refused !== null && (
+          <p className="mt-1.5 text-[0.8rem] text-danger-read" role="alert" data-testid="day-save-error">
+            {refused}
+          </p>
         )}
       </section>
 
@@ -837,12 +864,15 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
           type="number"
           inputMode="decimal"
           min={0}
+          max={MAX_AMOUNT}
           className="field-input"
           aria-label={t('Fines and shortfalls')}
+          aria-invalid={problems.deductions !== null}
           value={deductions ?? ''}
           placeholder="0"
           onChange={(event) => setDeductions(event.target.value === '' ? null : Number(event.target.value))}
         />
+        <FieldProblem text={problems.deductions} />
 
         {deductions !== null && deductions > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -882,7 +912,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
 
       {/* Saved figures */}
       <p className="field-hint flex items-center justify-center gap-1.5" role="status">
-        <SaveLine state={saveState} onRetry={() => save()} />
+        <SaveLine state={saveState} blocked={blocked} onRetry={() => save()} />
       </p>
 
       {day && (
@@ -950,9 +980,28 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
   );
 }
 
-/** Where the day stands, instead of something to press. */
-function SaveLine({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
+/** What is wrong with one money box, said under it. */
+function FieldProblem({ text }: { text: string | null }) {
   const { t } = useI18n();
+
+  if (text === null) return null;
+
+  return (
+    <p className="mt-1 text-[0.8rem] text-danger-read" role="alert">
+      {t(text)}
+    </p>
+  );
+}
+
+/** Where the day stands, instead of something to press. */
+function SaveLine({ state, blocked = false, onRetry }: { state: SaveState; blocked?: boolean; onRetry: () => void }) {
+  const { t } = useI18n();
+
+  // A figure that would be refused: nothing to retry until it is put right,
+  // and what is wrong is said under the box itself.
+  if (blocked) {
+    return <span className="inline-flex items-center gap-1.5 font-normal normal-case text-danger-read">{t('Not saved')}</span>;
+  }
 
   if (state === 'failed') {
     return (

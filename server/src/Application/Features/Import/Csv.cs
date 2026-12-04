@@ -6,6 +6,27 @@ public static class Csv
     public const int MaxRows = 5_000;
     public const int MaxColumns = 60;
 
+    /// <summary>What a spreadsheet takes for the start of a formula, the tab and the carriage return it steps over on the way to one included.</summary>
+    private const string OpensAFormula = "=+-@\t\r";
+
+    /// <summary>
+    /// A cell of words on its way out to a spreadsheet. One that opens with =,
+    /// +, - or @ is worked out as a formula by whatever program opens the file,
+    /// whoever typed it and whatever they meant; an apostrophe in front is how
+    /// each of those programs is told the cell is text. For words only: a minus
+    /// in front of a figure is the figure.
+    /// </summary>
+    public static string Guarded(string text)
+        => text.Length > 0 && OpensAFormula.Contains(text[0]) ? $"'{text}" : text;
+
+    /// <summary>
+    /// The same cell on its way back in. The apostrophe was the file's and not
+    /// the person's, so it comes off, and a note carried out and in again is
+    /// the note that was written.
+    /// </summary>
+    public static string Unguarded(string cell)
+        => cell.Length > 1 && cell[0] == '\'' && OpensAFormula.Contains(cell[1]) ? cell[1..] : cell;
+
     /// <summary>The separator this file actually uses.</summary>
     public static char Delimiter(string text)
     {

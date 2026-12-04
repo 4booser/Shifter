@@ -743,6 +743,17 @@ export interface Shortfall {
   since: string;
   /** Which payment is short, where a place settles more than one. */
   stream: 'all' | 'wage' | 'commission';
+  /** 'short' where money came and fell short; 'unpaid' where nothing came for the whole run. Absent from an older server. */
+  kind?: 'short' | 'unpaid';
+}
+
+/** A place owing for periods running that no payment has ever been recorded from: an invitation, not an accusation. */
+export interface Unrecorded {
+  location_id: number;
+  location_name: string;
+  periods: number;
+  since: string;
+  stream: 'all' | 'wage' | 'commission';
 }
 
 export interface Reconciliation {
@@ -752,6 +763,8 @@ export interface Reconciliation {
   awaited: number;
   /** Owed and past its due date. */
   overdue: number;
+  /** Absent from an older server. */
+  unrecorded?: Unrecorded[];
 }
 
 /** A day is always sent whole, never patched. */

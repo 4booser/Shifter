@@ -58,8 +58,15 @@ public class ReconciliationHandler : IReconciliationHandler
 
         Day[] days = await _shifterQuery.GetDaysInRangeAsync(userId, reachFrom, reachTo, ct);
 
-        Payout[] payouts = await _shifterQuery.GetPayoutsAsync(
-            userId, from.AddDays(-45), to.AddDays(45), ct);
+        // Every payment up to the range, not only those near it: whether a
+        // place has ever been recorded paying is what tells "they pay short"
+        // from "nobody writes the payments down".
+        Payout[] history = await _shifterQuery.GetPayoutsAsync(
+            userId, DateOnly.MinValue, to.AddDays(45), ct);
+
+        Payout[] payouts = history
+            .Where(payout => payout.PeriodTo >= from.AddDays(-45))
+            .ToArray();
 
         PeriodSettlement[] closed = await _shifterQuery.GetSettlementsAsync(userId, ct);
         Dictionary<(int, DateOnly, string), PeriodSettlement> lines = closed.ToDictionary(
@@ -125,9 +132,11 @@ public class ReconciliationHandler : IReconciliationHandler
                 : row)
             .ToArray();
 
+        var (shortfalls, unrecorded) = Shortfalls(periods, history);
+
         return new ReconciliationDto(
             periods,
-            Shortfalls(periods),
+            shortfalls,
             // Only settled work counts as awaited; a period still being worked
             // has not been earned in full yet.
             periods.Where(row => row.settled is null && row.status is "due" or "overdue" or "partial")
@@ -137,7 +146,8 @@ public class ReconciliationHandler : IReconciliationHandler
                         // A half-paid period whose settlement date has passed is
                         // late for the rest of it, not merely unfinished.
                         || (row.status == "partial" && today > row.due_on)))
-                .Sum(row => row.expected - row.paid));
+                .Sum(row => row.expected - row.paid),
+            unrecorded);
     }
 
     /// <summary>What this place earned between two dates, or null when nothing was worked there — an empty period is not an…</summary>
@@ -332,10 +342,13 @@ public class ReconciliationHandler : IReconciliationHandler
         return "paid";
     }
 
-    /// <summary>A run of short periods at one place, newest first.</summary>
-    private static ShortfallDto[] Shortfalls(PayPeriodDto[] periods)
+    /// <summary>A run of short periods at one place, newest first, and the places that only look short because nothing is…</summary>
+    private static (ShortfallDto[] Shortfalls, UnrecordedDto[] Unrecorded) Shortfalls(
+        PayPeriodDto[] periods,
+        Payout[] history)
     {
         List<ShortfallDto> found = [];
+        List<UnrecordedDto> unrecorded = [];
 
         // By payment, not just by place: where a place settles the wage and the
         // commission separately they are two different things going wrong, and
@@ -366,16 +379,40 @@ public class ReconciliationHandler : IReconciliationHandler
             // One short period is an argument about rounding; two is a habit.
             if (run.Count < 2) continue;
 
+            bool nothingArrived = run.All(row => row.status == "overdue");
+
+            // Periods with nothing recorded, from a place nothing has ever
+            // been recorded from, are not a place paying short: they are
+            // somebody who does not write the payments down. Accusing the
+            // employer there is wrong, so it is an invitation instead.
+            if (nothingArrived && !history.Any(payout =>
+                    payout.LocationId == group.Key.location_id && Settles(payout, group.Key.stream)))
+            {
+                unrecorded.Add(new UnrecordedDto(
+                    group.Key.location_id,
+                    group.First().location_name,
+                    run.Count,
+                    run.Min(row => row.period_from),
+                    group.Key.stream));
+
+                continue;
+            }
+
             found.Add(new ShortfallDto(
                 group.Key.location_id,
                 group.First().location_name,
                 run.Count,
                 run.Sum(row => row.expected - row.paid),
                 run.Min(row => row.period_from),
-                group.Key.stream));
+                group.Key.stream,
+                // A place that has paid before and has now stopped is not
+                // paying less; it is not paying.
+                nothingArrived ? "unpaid" : "short"));
         }
 
-        return found.OrderByDescending(entry => entry.total_short).ToArray();
+        return (
+            found.OrderByDescending(entry => entry.total_short).ToArray(),
+            unrecorded.OrderBy(entry => entry.since).ToArray());
     }
 
     /// <summary>One pay period at one place, taken apart into the lines a payslip has.</summary>

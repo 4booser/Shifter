@@ -177,10 +177,65 @@ public class ReconciliationTests
 
         ShortfallDto shortfall = Assert.Single(result.shortfalls);
 
+        Assert.Equal("short", shortfall.kind);
         Assert.Equal(3, shortfall.periods);
         // Positive: the amount owed, not the direction it went.
         Assert.Equal(600m, shortfall.total_short);
         Assert.Equal(new DateOnly(2020, 1, 1), shortfall.since);
+    }
+
+    [Fact]
+    public async Task MonthsWithNothingRecordedFromAPlaceThatWasNeverRecordedAreNotAShortfall()
+    {
+        // Somebody who simply does not write the payments down: two finished
+        // months, not a single payment from the place, ever.
+        Location place = Monthly(name: "Бар");
+
+        Worked(place, "2020-01-06");
+        Worked(place, "2020-02-06");
+
+        ReconciliationDto result = await Reconcile("2020-01-01", "2020-03-31");
+
+        Assert.All(result.periods.Where(row => row.period_to < new DateOnly(2020, 3, 1)),
+            row => Assert.Equal("overdue", row.status));
+        Assert.Empty(result.shortfalls);
+
+        // Asked to record, rather than told they were robbed.
+        UnrecordedDto invite = Assert.Single(result.unrecorded);
+
+        Assert.Equal(place.Id, invite.location_id);
+        Assert.Equal("Бар", invite.location_name);
+        Assert.Equal(2, invite.periods);
+        Assert.Equal(new DateOnly(2020, 1, 1), invite.since);
+    }
+
+    [Fact]
+    public async Task APlaceThatHasPaidBeforeAndStoppedIsNotPayingAtAll()
+    {
+        Location place = Monthly();
+
+        // October was recorded in full; November and December nothing.
+        Worked(place, "2019-10-07");
+        Received(place, "2019-10-01", "2019-10-31", 800m);
+        Worked(place, "2019-11-06");
+        Worked(place, "2019-12-06");
+
+        // Asked about the winter only: the October payment still counts as
+        // the place having been recorded.
+        ReconciliationDto result = await Reconcile("2019-12-01", "2020-01-31");
+        ReconciliationDto wide = await Reconcile("2019-11-01", "2020-01-31");
+
+        Assert.Empty(wide.unrecorded);
+
+        ShortfallDto stopped = Assert.Single(wide.shortfalls);
+
+        Assert.Equal("unpaid", stopped.kind);
+        Assert.Equal(2, stopped.periods);
+        Assert.Equal(1600m, stopped.total_short);
+
+        // A single month in view is not a run either way.
+        Assert.Empty(result.shortfalls);
+        Assert.Empty(result.unrecorded);
     }
 
     [Fact]

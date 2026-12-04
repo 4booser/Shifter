@@ -132,6 +132,7 @@ function Payouts() {
 
   const periods = data?.periods ?? [];
   const shortfalls = data?.shortfalls ?? [];
+  const unrecorded = data?.unrecorded ?? [];
   const upcoming = periods
     .filter(
       (row) =>
@@ -269,17 +270,33 @@ function Payouts() {
         <section key={`${shortfall.location_id}-${shortfall.stream}`} className="card reveal !border-danger/40 !bg-(--danger-soft) p-4">
           <h2 className="mb-1 flex items-center gap-2 font-bold text-danger-read">
             <Icon name="flame" size={16} />
-            {t('Underpaid repeatedly')}
+            {shortfall.kind === 'unpaid' ? t('Payments have stopped') : t('Underpaid repeatedly')}
           </h2>
           <p className="text-[0.9rem]">
             <strong>{shortfall.location_name}</strong>
-            {streamChip(shortfall) && <span className="chip mx-1.5">{streamChip(shortfall)}</span>} {t('has paid short')}{' '}
+            {streamChip(shortfall) && <span className="chip mx-1.5">{streamChip(shortfall)}</span>}{' '}
+            {shortfall.kind === 'unpaid' ? t('has paid nothing for') : t('has paid short')}{' '}
             <strong>{shortfall.periods}</strong> {t('periods running')}, {t('since')} {label(shortfall.since)}.
           </p>
           <p className="mt-1 text-[1.2rem] font-bold text-danger-read">
             {t('You are owed')} <Money value={shortfall.total_short} />
           </p>
           <p className="field-hint">{t('Broken down by period below. Take the dates and amounts to whoever does the payroll.')}</p>
+        </section>
+      ))}
+
+      {/* A place nothing has ever been recorded from: nothing to accuse it of yet, only payments to write down. */}
+      {unrecorded.map((place) => (
+        <section key={`unrecorded-${place.location_id}-${place.stream}`} className="card reveal p-4">
+          <h2 className="mb-1 flex items-center gap-2 font-bold">
+            <Icon name="wallet" size={16} />
+            {t('No payments recorded yet')}
+          </h2>
+          <p className="text-[0.9rem]">
+            {t('Payments from')} <strong>{place.location_name}</strong>
+            {streamChip(place) && <span className="chip mx-1.5">{streamChip(place)}</span>}{' '}
+            {t('are not recorded yet — record them and we will check them.')}
+          </p>
         </section>
       ))}
 

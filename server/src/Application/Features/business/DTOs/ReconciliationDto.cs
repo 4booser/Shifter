@@ -37,6 +37,17 @@ public record ShortfallDto(
     decimal total_short,
     DateOnly since,
     /// <summary>Which payment is short.</summary>
+    string stream = "all",
+    /// <summary>"short" where money arrived and fell short; "unpaid" where nothing at all arrived for the whole run, from a…</summary>
+    string kind = "short");
+
+/// <summary>A place owing for periods running that nothing has ever been recorded from: no evidence of underpayment, only…</summary>
+public record UnrecordedDto(
+    int location_id,
+    string location_name,
+    /// <summary>Consecutive finished periods with nothing recorded.</summary>
+    int periods,
+    DateOnly since,
     string stream = "all");
 
 public record ReconciliationDto(
@@ -45,7 +56,9 @@ public record ReconciliationDto(
     /// <summary>Everything still owed across every place.</summary>
     decimal awaited,
     /// <summary>Owed and past its due date.</summary>
-    decimal overdue);
+    decimal overdue,
+    /// <summary>Places whose payments are not being recorded, so whether they pay short cannot be told yet.</summary>
+    UnrecordedDto[] unrecorded);
 
 /// <summary>The one rule for "when does money land next": the earliest unsettled period with something owed, due today or…</summary>
 public static class NextPayout

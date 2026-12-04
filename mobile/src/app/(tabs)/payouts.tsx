@@ -22,7 +22,7 @@ import { addMonths, currentMonth, monthBounds, shortDate, todayKey } from '@/lib
 import { MonoStatementItem, wageCandidates } from '@/lib/mono';
 import { money } from '@/lib/types';
 import { useMono } from '@/store/mono';
-import { t } from '@/lib/i18n';
+import { plural, t } from '@/lib/i18n';
 
 type Status = 'open' | 'due' | 'overdue' | 'partial' | 'paid' | 'short' | 'over';
 
@@ -63,6 +63,17 @@ interface Shortfall {
   total_short: number;
   since: string;
   stream: 'all' | 'wage' | 'commission';
+  /** 'unpaid' where nothing at all came for the whole run. Absent from an older server. */
+  kind?: 'short' | 'unpaid';
+}
+
+/** A place owing for periods running that no payment has ever been recorded from. */
+interface Unrecorded {
+  location_id: number;
+  location_name: string;
+  periods: number;
+  since: string;
+  stream: 'all' | 'wage' | 'commission';
 }
 
 interface Reconciliation {
@@ -70,6 +81,8 @@ interface Reconciliation {
   shortfalls: Shortfall[];
   awaited: number;
   overdue: number;
+  /** Absent from an older server. */
+  unrecorded?: Unrecorded[];
 }
 
 interface Payout {
@@ -168,6 +181,11 @@ export default function PayoutsScreen() {
   }, [load]);
 
   const periods = data?.periods ?? [];
+  // Paid short, and stopped paying altogether, are two different claims; a
+  // place never recorded paying is neither, only an invitation to record.
+  const short = (data?.shortfalls ?? []).filter((row) => row.kind !== 'unpaid');
+  const stopped = (data?.shortfalls ?? []).filter((row) => row.kind === 'unpaid');
+  const unrecorded = data?.unrecorded ?? [];
   const ahead = periods.filter((row) => row.status !== 'paid' && row.status !== 'over');
   const settled = periods.filter((row) => row.status === 'paid' || row.status === 'over');
 
@@ -217,7 +235,7 @@ export default function PayoutsScreen() {
         )}
 
         {/* Where an account is not connected, the shortfall above is still only the app's own arithmetic. */}
-        {data !== null && bankToken == null && (data?.shortfalls.length ?? 0) > 0 && (
+        {data !== null && bankToken == null && short.length > 0 && (
           <Press style={styles.connect} onPress={() => router.push('/(tabs)/bank')}>
             <Ionicons name="card-outline" size={18} color={palette.accent} />
             <Text style={styles.connectText}>
@@ -227,14 +245,43 @@ export default function PayoutsScreen() {
           </Press>
         )}
 
-        {(data?.shortfalls.length ?? 0) > 0 && (
+        {short.length > 0 && (
           <View style={styles.warning}>
             <Text style={styles.warningTitle}>{t('Заплатили меньше, чем начислено')}</Text>
-            {data?.shortfalls.map((short) => (
-              <Text key={`${short.location_id}-${short.stream}`} style={styles.warningLine}>
-                {short.location_name}
-                {short.stream !== 'all' ? ` · ${t(STREAM_LABEL[short.stream])}` : ''} — не хватает{' '}
-                {money(short.total_short)} с {shortDate(short.since)}
+            {short.map((row) => (
+              <Text key={`${row.location_id}-${row.stream}`} style={styles.warningLine}>
+                {row.location_name}
+                {row.stream !== 'all' ? ` · ${t(STREAM_LABEL[row.stream])}` : ''} — {t('не хватает')}{' '}
+                {money(row.total_short)} {t('начиная с')} {shortDate(row.since)}
+              </Text>
+            ))}
+          </View>
+        )}
+
+        {/* A place that paid before and has stopped: not paying less, not paying. */}
+        {stopped.length > 0 && (
+          <View style={styles.warning}>
+            <Text style={styles.warningTitle}>{t('Выплаты прекратились')}</Text>
+            {stopped.map((row) => (
+              <Text key={`${row.location_id}-${row.stream}`} style={styles.warningLine}>
+                {row.location_name}
+                {row.stream !== 'all' ? ` · ${t(STREAM_LABEL[row.stream])}` : ''} — {t('ничего не пришло за')}{' '}
+                {plural(row.periods, t('период'), t('периода'), t('периодов'))} {t('подряд')}, {money(row.total_short)}{' '}
+                {t('начиная с')} {shortDate(row.since)}
+              </Text>
+            ))}
+          </View>
+        )}
+
+        {/* Nothing ever recorded from the place: no evidence of anything yet, only payments to write down. */}
+        {unrecorded.length > 0 && (
+          <View style={styles.invite}>
+            <Text style={styles.inviteTitle}>{t('Выплаты ещё не записаны')}</Text>
+            {unrecorded.map((row) => (
+              <Text key={`${row.location_id}-${row.stream}`} style={styles.inviteLine}>
+                {t('Выплаты от')} {row.location_name}
+                {row.stream !== 'all' ? ` · ${t(STREAM_LABEL[row.stream])}` : ''}{' '}
+                {t('ещё не записаны — запишите, и мы сверим')}
               </Text>
             ))}
           </View>
@@ -707,6 +754,17 @@ const makeStyles = (palette: Palette) =>
     },
     warningTitle: { color: palette.danger, fontSize: 15, fontWeight: '700' },
     warningLine: { color: palette.text, fontSize: 13, lineHeight: 19 },
+
+    invite: {
+      backgroundColor: palette.backgroundElement,
+      borderColor: palette.border,
+      borderWidth: 1,
+      borderRadius: 16,
+      padding: 14,
+      gap: 6,
+    },
+    inviteTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
+    inviteLine: { color: palette.text, fontSize: 13, lineHeight: 19 },
 
     section: { gap: 10 },
     sectionTitle: { color: palette.text, fontSize: 17, fontWeight: '700', marginTop: 6 },

@@ -17,6 +17,13 @@ describe('sums in the brief, under the shut eye', () => {
     );
   });
 
+  it('shutters a three-letter mark of the person\'s own written before the figure', () => {
+    expect(maskMoney('Заработано USD1 234,00 за неделю', 'USD')).toBe('Заработано USD••• за неделю');
+    expect(maskIf(true, 'USD 980', 'USD')).toBe('USD•••');
+    // A code after a sum is still read as the code of that sum.
+    expect(maskMoney('Krakow — 240,50 PLN', 'USD')).toBe('Krakow — ••• PLN');
+  });
+
   it('knows a no-break space, a fraction, a minus and the mark in front', () => {
     expect(maskMoney('1 575 ₴')).toBe('₴•••');
     expect(maskMoney('= 87,50 ₴ сверх смены')).toBe('= ₴••• сверх смены');

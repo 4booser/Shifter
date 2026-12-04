@@ -19,7 +19,9 @@ const CODE = String.raw`[A-Z]{3}(?![A-Za-z])`;
 const escaped = (mark: string) => mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const sums = (mark: string | undefined): RegExp => {
-  const marks = ['₴', ...(mark && mark !== '₴' && !/^[A-Z]{3}$/.test(mark) ? [escaped(mark)] : [])].join('|');
+  // A three-letter mark too: written before the figure («USD1 234») it is the
+  // person's own sign, not a code after a sum, and only this catches it.
+  const marks = ['₴', ...(mark && mark !== '₴' ? [escaped(mark)] : [])].join('|');
 
   return new RegExp(
     String.raw`${FIGURE}${SPACE}(${CODE})|${FIGURE}${SPACE}?(?:${marks})|(?:${marks})${SPACE}?${FIGURE}`,

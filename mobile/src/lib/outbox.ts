@@ -31,12 +31,41 @@ export interface Drained {
   left: Pending[];
 }
 
-/** What an attempt that threw says. A server that fell over may yet take it; one that said no will say it again. */
+/** What an attempt that threw says. A server that fell over may yet take it, and so may one that asked for a pause or gave up waiting for the request: neither looked at the write. One that said no will say it again. */
 export const failureOf = (caught: unknown): SendResult => {
   const status = (caught as { status?: number } | null)?.status;
 
+  if (status === 429 || status === 408) return 'offline';
+
   return status !== undefined && status < 500 ? 'refused' : 'offline';
 };
+
+/**
+ * Sends a run of writes one after another, as the calendar makes them, and
+ * hands back what did not get through. From the first write that never
+ * reached anybody, that the server asked to wait with or that it fell over on,
+ * everything after it waits too, in the order it was made: the queue reads
+ * those the same way, and holds rather than loses them. A write the server
+ * considered and turned down is thrown, since it will be turned down again.
+ */
+export async function sendInOrder<W, A>(
+  writes: W[],
+  send: (write: W) => Promise<A>,
+): Promise<{ answers: A[]; left: W[] }> {
+  const answers: A[] = [];
+
+  for (let at = 0; at < writes.length; at += 1) {
+    try {
+      answers.push(await send(writes[at]));
+    } catch (caught) {
+      if (failureOf(caught) === 'refused') throw caught;
+
+      return { answers, left: writes.slice(at) };
+    }
+  }
+
+  return { answers, left: [] };
+}
 
 /** Empties the queue as far as the network allows. */
 export async function drain(

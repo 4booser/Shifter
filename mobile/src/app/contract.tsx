@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { contractToSend } from '@/lib/contract';
 import { t } from '@/lib/i18n';
 
 /** What to ask before signing — on the device that is in the room. */
@@ -83,7 +84,7 @@ export default function ContractScreen() {
 
             void api<{ read: boolean; missing: string[]; also: string[] }>(
               '/shifter/v1/contract/questions',
-              { body: { text } },
+              { body: { text: contractToSend(text) } },
             )
               .then(setResult)
               .catch(() => setResult(null))

@@ -73,6 +73,7 @@ const CODED: Record<string, string> = {
   'swap.past': 'Этот день уже прошёл — обменять смену нельзя.',
   'swap.gone': 'Этой смены уже нет в календаре — обмен не состоится.',
   'swap.answered': 'На этот обмен уже ответили.',
+  'team.left': 'Этот человек уже вышел из команды.',
   'auth.password.short': PASSWORD_TOO_SHORT,
   'auth.password.long': PASSWORD_TOO_LONG,
 };

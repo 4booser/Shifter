@@ -3,8 +3,11 @@ using MediatR;
 
 using Microsoft.EntityFrameworkCore;
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Time;
+using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Domain.Entities;
+using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Infrastructure.Repositories.Interfaces;
 
 namespace Shifter.Application.Features.Teams.Services;
@@ -13,6 +16,15 @@ public static class TeamRules
 {
     public const int NameMaxLength = 60;
     public const int MaxMembers = 60;
+
+    /// <summary>
+    /// What anything agreed with somebody is refused with once they are no
+    /// longer in the team, whether it was a swap or an offer to cover: one
+    /// sentence, and one name for the clients to translate it by.
+    /// </summary>
+    public const string LeftMessage = "That person has left the team.";
+
+    public const string LeftCode = "team.left";
 
     /// <summary>The colours a crew is drawn in, in the order they are handed out.</summary>
     public static readonly string[] MemberColours =
@@ -211,8 +223,17 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
 public class LeaveTeamHandler : IRequestHandler<LeaveTeamDto, Unit>
 {
     private readonly ITeamRepository _teams;
+    private readonly ShifterDbContext _db;
+    private readonly AppClock _clock;
+    private readonly IPushNotifier _push;
 
-    public LeaveTeamHandler(ITeamRepository teams) => _teams = teams;
+    public LeaveTeamHandler(ITeamRepository teams, ShifterDbContext db, AppClock clock, IPushNotifier push)
+    {
+        _teams = teams;
+        _db = db;
+        _clock = clock;
+        _push = push;
+    }
 
     public async Task<Unit> Handle(LeaveTeamDto request, CancellationToken ct)
     {
@@ -230,7 +251,43 @@ public class LeaveTeamHandler : IRequestHandler<LeaveTeamDto, Unit>
 
         TeamMember member = team.Members!.First(entry => entry.UserId == request.UserId);
 
-        await _teams.RemoveMemberAsync(member, ct);
+        // What is behind somebody stays as the team's history and what is
+        // ahead goes with them, and which is which is told by their own
+        // calendar: an evening that is over in Kyiv is over for the person
+        // who was to work it there.
+        DateTime now = _clock.UtcNow;
+        Dictionary<int, string> zones = await UserZones.OfAsync(_db, [request.UserId], ct);
+
+        DateOnly today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.SpecifyKind(now, DateTimeKind.Utc),
+            _clock.ZoneOr(zones.GetValueOrDefault(request.UserId))));
+
+        ShiftSwap[] calledOff = await _teams.RemoveMemberAsync(member, now, today, ct);
+
+        // Only once it is committed, and only to somebody still there to
+        // read it: the other side of each swap learns it is off, rather than
+        // finding the offer gone from their list with no word why.
+        foreach (ShiftSwap swap in calledOff)
+        {
+            bool proposed = swap.ProposerUserId == request.UserId;
+            int other = proposed ? swap.TargetUserId : swap.ProposerUserId;
+
+            if ((team.Members ?? []).All(entry => entry.UserId != other)) continue;
+
+            string who = member.DisplayName;
+            DateOnly kept = proposed ? swap.TargetDate : swap.ProposerDate;
+
+            await _push.NotifyAsync(
+                other,
+                language => language switch
+                {
+                    "ru" => ("Обмен отменён", $"{who} больше не в команде. Ваша смена {kept:dd.MM} остаётся у вас."),
+                    "uk" => ("Обмін скасовано", $"{who} більше не в команді. Ваша зміна {kept:dd.MM} лишається у вас."),
+                    _ => ("Swap called off", $"{who} is no longer in the team. Your shift on {kept:dd.MM} stays with you."),
+                },
+                "/schedule",
+                ct);
+        }
 
         return Unit.Value;
     }

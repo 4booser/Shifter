@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Shifter.Application.Features.Telegram;
 
 using Xunit;
@@ -88,5 +90,31 @@ public class TelegramCommandsTests
     [Fact]
     public void A_word_containing_money_keeps_its_own_command()
         => Assert.Equal(TelegramCommand.Today, TelegramCommands.Parse("сегодня").Command);
-}
 
+    private static JsonElement Update(string chat)
+        => JsonDocument.Parse(
+            """{"update_id": 7, "message": {"message_id": 1, "chat": """ + chat + """, "text": "месяц"}}""")
+            .RootElement;
+
+    [Theory]
+    [InlineData("""{"id": -1001234567890, "type": "supergroup", "title": "Бар"}""")]
+    [InlineData("""{"id": -123456789, "type": "group", "title": "Бар"}""")]
+    [InlineData("""{"id": -1001234567890, "type": "channel", "title": "Бар"}""")]
+    [InlineData("""{"id": 123456789}""")]
+    public void A_message_from_a_chat_that_is_not_one_persons_own_goes_no_further(string chat)
+        => Assert.Null(TelegramUpdates.Read(Update(chat)));
+
+    [Fact]
+    public void A_message_in_a_private_chat_is_read_with_its_chat_and_text()
+        => Assert.Equal(
+            new TelegramMessage(123456789, "месяц"),
+            TelegramUpdates.Read(Update("""{"id": 123456789, "type": "private", "first_name": "Оля"}""")));
+
+    [Fact]
+    public void An_update_without_a_text_message_is_skipped()
+    {
+        Assert.Null(TelegramUpdates.Read(JsonDocument.Parse("""{"update_id": 8, "edited_message": {}}""").RootElement));
+        Assert.Null(TelegramUpdates.Read(JsonDocument.Parse(
+            """{"update_id": 9, "message": {"chat": {"id": 5, "type": "private"}, "sticker": {}}}""").RootElement));
+    }
+}

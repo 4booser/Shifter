@@ -288,6 +288,101 @@ public sealed class SwapsOverHttpTests(Api api)
             await RefusalAsync(await ProposeAsync(crew.Other, crew.Team, crew.OtherShift, crew.OwnerShift)));
     }
 
+    /// <summary>The whole answer, as somebody holding two of them side by side would compare them.</summary>
+    private static async Task<string> AnswerAsync(HttpResponseMessage response)
+        => $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}";
+
+    /// <summary>Puts a template on a day and says which placement that is, for somebody with more than one on their calendar.</summary>
+    private async Task<int> PlacedAsync(HttpClient client, DateOnly date, int shiftId, bool worked = false)
+    {
+        await PlaceAsync(client, date, shiftId, worked);
+
+        return await WithDbAsync(db => db.DayShifts
+            .Where(entry => entry.ShiftId == shiftId && entry.Day!.Date == date)
+            .Select(entry => entry.Id)
+            .SingleAsync(TestContext.Current.CancellationToken));
+    }
+
+    private static async Task HideAsync(HttpClient client, int placement)
+        => Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await client.PutAsJsonAsync(
+                $"/shifter/v1/teams/shifts/{placement}/visibility", new { visible = false })).StatusCode);
+
+    [Fact]
+    public async Task A_shift_that_is_not_there_for_the_caller_is_refused_one_way_whatever_the_reason()
+    {
+        var date = Monday.AddDays(266);
+        var ahead = date.AddDays(3);
+        var (host, clock) = HostAt(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        // The caller and a colleague, each with a shift the other can see.
+        var crew = await CrewAsync("swapsame", ahead, host: host, autoClock: false);
+
+        var team = (await Read(await crew.Owner.GetAsync("/shifter/v1/teams")))
+            .EnumerateArray()
+            .Single(row => row.GetProperty("id").GetInt32() == crew.Team);
+
+        // A colleague who keeps three shifts from the crew: one ahead, one
+        // already worked, one on a day that will have gone by.
+        var (keeper, _) = await api.SignInAsync("swapsamek", host);
+
+        await JoinAsync(keeper, team, "Ира");
+
+        var kept = await TemplateAsync(keeper, autoClock: false);
+        var hidden = await PlacedAsync(keeper, ahead, kept);
+        var hiddenWorked = await PlacedAsync(keeper, ahead.AddDays(1), kept, worked: true);
+        var hiddenPast = await PlacedAsync(keeper, date, kept);
+
+        foreach (var placement in new[] { hidden, hiddenWorked, hiddenPast }) await HideAsync(keeper, placement);
+
+        // Somebody who was in the team and is not any more, and somebody who never was.
+        var (former, _) = await api.SignInAsync("swapsamef", host);
+        var (stranger, _) = await api.SignInAsync("swapsames", host);
+
+        await JoinAsync(former, team, "Гнат");
+
+        var gone = await PlacedAsync(former, ahead, await TemplateAsync(former, autoClock: false));
+        var elsewhere = await PlacedAsync(stranger, ahead, await TemplateAsync(stranger, autoClock: false));
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await former.DeleteAsync($"/shifter/v1/teams/{crew.Team}/me")).StatusCode);
+
+        var mine = await PlacementAsync(crew.OwnerShift);
+        var colleagues = await PlacementAsync(crew.OtherShift);
+
+        // An id nothing was ever given.
+        const int nowhere = int.MaxValue;
+
+        clock.Now = Kyiv(date.AddDays(1), 9);
+
+        Task<HttpResponseMessage> AskAsync(int give, int take) => crew.Owner.PostAsJsonAsync(
+            $"/shifter/v1/teams/{crew.Team}/swaps",
+            new { my_day_shift_id = give, their_day_shift_id = take, note = (string?)null });
+
+        List<string> answers = [];
+
+        // Offered as the caller's own: only their own shift is theirs to give.
+        foreach (var give in new[] { elsewhere, gone, colleagues, hidden, hiddenWorked, hiddenPast, nowhere })
+            answers.Add(await AnswerAsync(await AskAsync(give, colleagues)));
+
+        // Asked for: only a shift the rota shows them is theirs to ask for.
+        foreach (var take in new[] { elsewhere, gone, hidden, hiddenWorked, hiddenPast, nowhere })
+            answers.Add(await AnswerAsync(await AskAsync(mine, take)));
+
+        // One answer for all of them, word for word: nothing in it says
+        // whether there was a shift behind the number, whose, or in what state.
+        Assert.Equal(
+            ["404 {\"status\":404,\"error\":\"Not Found\",\"code\":null,\"message\":\"That shift does not exist.\"}"],
+            answers.Distinct().ToArray());
+
+        // And the pair the caller can see goes through.
+        await Read(await AskAsync(mine, colleagues));
+    }
+
     // ==== What a yes may take ====
 
     [Fact]

@@ -785,16 +785,42 @@ public partial class DayHandler : IDayHandler
 
                 double paidShare = clock <= 0 ? 0 : entry.PaidDuration.TotalHours / clock;
 
-                night = Math.Min(night * paidShare, entry.PaidDuration.TotalHours);
+                double paid = entry.PaidDuration.TotalHours;
 
-                decimal earned = entry.SalaryPeriod == SalaryPeriod.Hour
+                night = Math.Min(night * paidShare, paid);
+
+                // The holiday is judged on the same hours as the night window —
+                // the recorded ones where both edges exist — and only the hours
+                // that fall on the holiday day earn its rate. A shift ending at
+                // midnight before a holiday has no minute on it.
+                bool startDay = Holidays.IsPublicHoliday(place.HolidayCountry, day.Date);
+                bool nextDay = Holidays.IsPublicHoliday(place.HolidayCountry, day.Date.AddDays(1));
+
+                double holidayClock = startDay || nextDay
+                    ? PremiumCalculator.HolidayHours(from, to, startDay, nextDay)
+                    : 0;
+
+                // A shift wholly on the holiday is paid it on every paid hour,
+                // exactly; a part of one shares the unpaid break like the night.
+                double holiday = holidayClock <= 0 ? 0
+                    : holidayClock >= clock ? paid
+                    : Math.Min(holidayClock * paidShare, paid);
+
+                double nightOnHoliday = holiday > 0
+                    ? Math.Min(
+                        PremiumCalculator.NightHoursOnHoliday(
+                            from, to, place.NightFrom, place.NightTo, startDay, nextDay) * paidShare,
+                        night)
+                    : 0;
+
+                decimal earned = entry.SalaryPeriod == SalaryPeriod.Hour && paid > 0
                     ? PremiumCalculator.Extra(
                         night,
-                        entry.PaidDuration.TotalHours,
+                        holiday,
+                        nightOnHoliday,
                         entry.SalaryAmount ?? 0m,
                         place.NightMultiplier,
-                        place.PublicHolidayMultiplier,
-                        HolidayHours(entry, day.Date, place))
+                        place.PublicHolidayMultiplier)
                     : 0m;
 
                 int key = entry.Shift?.LocationId ?? 0;
@@ -807,19 +833,6 @@ public partial class DayHandler : IDayHandler
         }
 
         return byPlace;
-    }
-
-    /// <summary>Whether a shift touches a public holiday, judged by the hours rather than by the date it happens to be filed…</summary>
-    private static bool HolidayHours(DayShift entry, DateOnly date, Location place)
-    {
-        if (Holidays.IsPublicHoliday(place.HolidayCountry, date)) return true;
-
-        // Past midnight the shift is on the next day, so that day's status
-        // counts too. Only whole-shift for now: the premium itself is applied
-        // to the whole shift, and splitting it is a separate change.
-        bool wraps = entry.EndTime <= entry.StartTime;
-
-        return wraps && Holidays.IsPublicHoliday(place.HolidayCountry, date.AddDays(1));
     }
 
     /// <summary>Worked hours and pay per place of work.</summary>

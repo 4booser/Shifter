@@ -277,7 +277,86 @@ public class MoneyIntegrityTests
 
         DaysDto month = await Range("2025-12-01", "2025-12-31");
 
-        Assert.True(month.premium_earned > 0m, "a shift running into the 1st is a holiday shift");
+        // Six of the eight hours on the 1st, at double: 6 × 100.
+        Assert.Equal(600m, month.premium_earned);
+    }
+
+    // ==== Holiday hours are the hours on the holiday ====
+
+    /// <summary>Kyiv: Ukrainian holidays at double, nights 22:00–06:00 at 1.2, a hundred an hour.</summary>
+    private Location Kyiv()
+    {
+        Location bar = Place(1, "Kyiv");
+
+        bar.PublicHolidayMultiplier = 2m;
+        bar.HolidayCountry = "UA";
+        bar.NightMultiplier = 1.2m;
+        bar.NightFrom = new TimeOnly(22, 0);
+        bar.NightTo = new TimeOnly(6, 0);
+
+        return bar;
+    }
+
+    private async Task<decimal> PremiumOf(Location place, string date, string start, string end, Action<DayShift>? edit = null)
+    {
+        Day day = Build.WorkedDay(date, Build.Template(1, location: place, amount: 100m, start: start, end: end));
+
+        edit?.Invoke(day.Shifts![0]);
+        _query.Days.Add(day);
+
+        DateOnly on = DateOnly.Parse(date);
+
+        return (await Range(on.ToString("yyyy-MM-01"), on.ToString("yyyy-MM-dd"))).premium_earned;
+    }
+
+    [Fact]
+    public async Task AShiftEndingAtMidnightBeforeAHolidayEarnsOnlyItsNight()
+        // 22:00–00:00 at night, nothing on the 1st: 2 × 20.
+        => Assert.Equal(40m, await PremiumOf(Kyiv(), "2025-12-31", "10:00", "00:00"));
+
+    [Fact]
+    public async Task AShiftRunningIntoAHolidayEarnsTheHolidayOnlyForItsHoursOnIt()
+        // 22:00–00:00 at night on the 27th, 00:00–02:00 on Constitution Day:
+        // 2 × 20 + 2 × 100.
+        => Assert.Equal(240m, await PremiumOf(Kyiv(), "2025-06-27", "18:00", "02:00"));
+
+    [Fact]
+    public async Task AShiftRunningOutOfAHolidayKeepsItsNightOnTheOrdinaryDay()
+        // 22:00–00:00 on Independence Day at double, 00:00–06:00 on the 25th
+        // at night: 2 × 100 + 6 × 20.
+        => Assert.Equal(320m, await PremiumOf(Kyiv(), "2025-08-24", "22:00", "06:00"));
+
+    [Fact]
+    public async Task TheHolidayIsJudgedOnTheHoursActuallyWorked()
+    {
+        // Planned to 23:00, stayed until 01:00 into Constitution Day: one
+        // holiday hour (100) and 22:00–00:00 at night (40).
+        Assert.Equal(140m, await PremiumOf(Kyiv(), "2025-06-27", "15:00", "23:00", entry =>
+        {
+            entry.ActualStart = new TimeOnly(15, 0);
+            entry.ActualEnd = new TimeOnly(1, 0);
+        }));
+    }
+
+    [Fact]
+    public async Task APlannedOvernightShiftThatEndedBeforeMidnightEarnsNoHoliday()
+    {
+        // Planned into the 28th, left at 23:00: only an hour of night (20).
+        Assert.Equal(20m, await PremiumOf(Kyiv(), "2025-06-27", "18:00", "02:00", entry =>
+        {
+            entry.ActualStart = new TimeOnly(18, 0);
+            entry.ActualEnd = new TimeOnly(23, 0);
+        }));
+    }
+
+    [Fact]
+    public async Task AnUnpaidBreakShrinksTheHolidayHoursLikeTheNightOnes()
+    {
+        // 24.08 22:00–06:00 with an hour unpaid: seven paid hours of eight, so
+        // 2 × 7/8 on the holiday and 6 × 7/8 at night.
+        decimal premium = await PremiumOf(Kyiv(), "2025-08-24", "22:00", "06:00", entry => entry.BreakMinutes = 60);
+
+        Assert.Equal(280m, Math.Round(premium, 2));
     }
 
     [Fact]

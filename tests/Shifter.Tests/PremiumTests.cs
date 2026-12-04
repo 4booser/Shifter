@@ -45,24 +45,66 @@ public class PremiumExtraTests
 {
     [Fact]
     public void Nothing_is_added_when_the_place_pays_no_premium()
-        => Assert.Equal(0m, PremiumCalculator.Extra(6, 8, 200m, nightMultiplier: 1m, holidayMultiplier: 1m, isPublicHoliday: false));
+        => Assert.Equal(0m, PremiumCalculator.Extra(6, 0, 0, 200m, nightMultiplier: 1m, holidayMultiplier: 1m));
 
     [Fact]
     public void Night_hours_earn_only_the_difference()
-        => Assert.Equal(240m, PremiumCalculator.Extra(6, 8, 200m, nightMultiplier: 1.2m, holidayMultiplier: 1m, isPublicHoliday: false));
+        => Assert.Equal(240m, PremiumCalculator.Extra(6, 0, 0, 200m, nightMultiplier: 1.2m, holidayMultiplier: 1m));
 
     [Fact]
-    public void A_holiday_pays_on_the_whole_shift_and_replaces_the_night_rule()
+    public void A_holiday_pays_on_its_own_hours_and_replaces_the_night_rule_where_they_meet()
     {
-        // ×2 on all eight hours, not ×2 on eight plus ×1.2 on six.
-        var extra = PremiumCalculator.Extra(6, 8, 200m, nightMultiplier: 1.2m, holidayMultiplier: 2m, isPublicHoliday: true);
+        // All eight hours on the holiday, six of them at night: ×2 on eight,
+        // not ×2 on eight plus ×1.2 on six.
+        Assert.Equal(1600m, PremiumCalculator.Extra(6, 8, 6, 200m, nightMultiplier: 1.2m, holidayMultiplier: 2m));
 
-        Assert.Equal(1600m, extra);
+        // Two hours on the holiday, six night hours on an ordinary day: each
+        // rule pays its own hours.
+        Assert.Equal(200m + 120m, PremiumCalculator.Extra(8, 2, 2, 100m, nightMultiplier: 1.2m, holidayMultiplier: 2m));
     }
 
     [Fact]
+    public void A_holiday_paid_at_the_plain_rate_leaves_the_night_rule_alone()
+        => Assert.Equal(160m, PremiumCalculator.Extra(8, 8, 8, 100m, nightMultiplier: 1.2m, holidayMultiplier: 1m));
+
+    [Fact]
     public void A_shift_with_no_hourly_rate_earns_no_premium()
-        => Assert.Equal(0m, PremiumCalculator.Extra(6, 8, 0m, 1.5m, 2m, true));
+        => Assert.Equal(0m, PremiumCalculator.Extra(6, 8, 6, 0m, 1.5m, 2m));
+}
+
+public class HolidayHoursTests
+{
+    [Theory]
+    // Ending at midnight before a holiday: not a minute on it.
+    [InlineData("10:00", "00:00", false, true, 0)]
+    // Running into a holiday at two in the morning.
+    [InlineData("18:00", "02:00", false, true, 2)]
+    // Running out of a holiday at six in the morning.
+    [InlineData("22:00", "06:00", true, false, 2)]
+    // A shift on the holiday that stays on it.
+    [InlineData("10:00", "18:00", true, false, 8)]
+    // Both days holidays: every hour.
+    [InlineData("22:00", "06:00", true, true, 8)]
+    // Around the clock, starting on the holiday.
+    [InlineData("12:00", "12:00", true, false, 12)]
+    public void Counts_only_the_hours_on_the_holiday(
+        string start, string end, bool today, bool tomorrow, double expected)
+        => Assert.Equal(
+            expected,
+            PremiumCalculator.HolidayHours(TimeOnly.Parse(start), TimeOnly.Parse(end), today, tomorrow),
+            3);
+
+    [Theory]
+    [InlineData("18:00", "02:00", false, true, 2)]
+    [InlineData("22:00", "06:00", true, false, 2)]
+    [InlineData("10:00", "00:00", false, true, 0)]
+    public void Night_on_the_holiday_is_where_the_window_and_the_holiday_meet(
+        string start, string end, bool today, bool tomorrow, double expected)
+        => Assert.Equal(
+            expected,
+            PremiumCalculator.NightHoursOnHoliday(
+                TimeOnly.Parse(start), TimeOnly.Parse(end), new TimeOnly(22, 0), new TimeOnly(6, 0), today, tomorrow),
+            3);
 }
 
 public class HolidayTests

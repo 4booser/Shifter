@@ -64,13 +64,25 @@ else
     CRON=cron
 
     if ! command -v docker >/dev/null; then
+        # Docker keeps separate repositories for Debian and Ubuntu, and the
+        # wrong one fails apt-get update outright: Debian's codenames do not
+        # exist under linux/ubuntu. Derivatives say which they follow in
+        # ID_LIKE, and an Ubuntu derivative names its base in UBUNTU_CODENAME.
+        if [ "$ID" = ubuntu ] || [[ " ${ID_LIKE:-} " == *" ubuntu "* ]]; then
+            DOCKER_OS=ubuntu
+            DOCKER_CODENAME=${UBUNTU_CODENAME:-$VERSION_CODENAME}
+        else
+            DOCKER_OS=debian
+            DOCKER_CODENAME=$VERSION_CODENAME
+        fi
+
         install -m 0755 -d /etc/apt/keyrings
-        curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+        curl -fsSL "https://download.docker.com/linux/$DOCKER_OS/gpg" \
             -o /etc/apt/keyrings/docker.asc
         chmod a+r /etc/apt/keyrings/docker.asc
 
         echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
-https://download.docker.com/linux/ubuntu $VERSION_CODENAME stable" \
+https://download.docker.com/linux/$DOCKER_OS $DOCKER_CODENAME stable" \
             > /etc/apt/sources.list.d/docker.list
 
         apt-get update -qq

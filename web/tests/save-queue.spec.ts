@@ -590,8 +590,11 @@ describe('painting', () => {
   it('takes the version the stroke moved to, or a tip typed before the read lands is refused over its own paint', async () => {
     const template = { id: 7, name: 'Вечер', start_time: '11:00', end_time: '22:00', break_minutes: 0, week_hours: [] };
 
-    useCalendar.setState({ days: new Map([[DATE, answer(4)]]) });
+    // The brush is armed from the sidebar, so the page knows the template.
+    useCalendar.setState({ days: new Map([[DATE, answer(4)]]), templates: [template as unknown as ShiftTemplate] });
     api.bulk.mockResolvedValue([answer(5)]);
+    // The read that follows the stroke has not come back yet.
+    api.days.mockReturnValue(new Promise(() => {}));
 
     await applyToDates([DATE], template as unknown as ShiftTemplate);
 

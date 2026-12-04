@@ -13,7 +13,7 @@ import {
 import { hoursLabel } from '@/lib/calendar/shift-hours';
 import { useI18n } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/store';
-import { calendarActions, paintPattern, patternTemplateFor, useCalendar } from '@/lib/store/calendar';
+import { calendarActions, fillPattern, patternTemplateFor, useCalendar } from '@/lib/store/calendar';
 import { Segmented } from '@/components/ui/bits';
 import { Modal } from '@/components/ui/modal';
 
@@ -164,7 +164,7 @@ export function PatternModal({ open, onClose }: { open: boolean; onClose: () => 
               className="btn btn-primary"
               disabled={!hasPattern || willPlace === 0}
               onClick={() => {
-                paintPattern(dates);
+                void fillPattern(dates);
                 onClose();
               }}
             >

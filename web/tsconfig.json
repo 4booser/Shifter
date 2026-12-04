@@ -47,6 +47,9 @@
       "@/lib/import/ics": [
         "../shared/calendar/ics"
       ],
+      "@/lib/calendar/earned": [
+        "../shared/calendar/earned"
+      ],
       "@/lib/roster/rules": [
         "../shared/roster/roster-rules"
       ],

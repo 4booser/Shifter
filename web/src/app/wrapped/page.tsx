@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { earnedInRange } from '@/lib/calendar/earned';
 import { calendarApi } from '@/lib/api/calendar';
 import { api } from '@/lib/api/http';
 import { apiErrorMessage } from '@/lib/api/http';
@@ -147,8 +148,9 @@ function Wrapped() {
     const totals = new Array(12).fill(0) as number[];
     const beforeTotals = new Array(12).fill(0) as number[];
 
-    for (const day of days) totals[Number(day.date.slice(5, 7)) - 1] += day.earned;
-    for (const day of previous.days) beforeTotals[Number(day.date.slice(5, 7)) - 1] += day.earned;
+    // Each month as the calendar adds it up, overtime and wage in it.
+    for (const day of days) totals[Number(day.date.slice(5, 7)) - 1] += earnedInRange(day);
+    for (const day of previous.days) beforeTotals[Number(day.date.slice(5, 7)) - 1] += earnedInRange(day);
 
     const peak = Math.max(...totals, ...beforeTotals, 1);
     const initial = new Intl.DateTimeFormat(lang, { month: 'narrow' });

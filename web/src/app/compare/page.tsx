@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { earnedInRange } from '@/lib/calendar/earned';
 import { calendarApi } from '@/lib/api/calendar';
 import { apiErrorMessage } from '@/lib/api/http';
 import { addMonths, currentMonth, formatPeriod, monthBounds, monthLabel, todayKey } from '@/lib/calendar/calendar-date';
@@ -101,7 +102,7 @@ function Compare() {
     // A worked day, not a profitable one.
     return sorted
       .filter((day) => day.shifts.some((entry) => entry.worked))
-      .map((day, index) => ({ label: `${index + 1}`, value: (running += day.earned) }));
+      .map((day, index) => ({ label: `${index + 1}`, value: (running += earnedInRange(day)) }));
   };
 
   const seriesA = useMemo(() => cumulative(a), [a]);

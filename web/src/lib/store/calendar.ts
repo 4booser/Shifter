@@ -34,6 +34,7 @@ import {
   toSavePayload,
 } from '../calendar/models';
 import { Baseline, baselineOf, comparableUpTo, previousWindow } from '../calendar/comparison';
+import { withParts } from '@/lib/calendar/earned';
 import { replayEdits } from '../calendar/day-draft';
 import { schemeColourFor } from '../calendar/scheme';
 import { hoursOn, workedByDefault } from '../calendar/shift-hours';
@@ -359,9 +360,12 @@ async function readDay(key: string): Promise<{ day: CalendarDayData | undefined;
 }
 
 /** Lets a read into the store, unless the store already knows better. */
-function takeIn(day: CalendarDayData): void {
+function takeIn(read: CalendarDayData): void {
   set((state) => {
-    const held = state.days.get(day.date);
+    const held = state.days.get(read.date);
+    // A stroke's answer has no week around the day to know its overtime or
+    // its share of a wage by; the figures the range read had stay.
+    const day = withParts(read, held);
 
     if (lanes.has(day.date) || behind(day, held)) return state;
     if (JSON.stringify(day) === JSON.stringify(held)) return state;
@@ -1046,7 +1050,9 @@ async function drain(key: string, lane: Lane, quietConflict: boolean): Promise<S
       lane.rollback = day;
       if (lane.edit !== undefined) lane.edit.after = day.version;
       rememberEdit(lane);
-      set((state) => ({ days: new Map(state.days).set(key, day) }));
+      // The save's answer has no week around the day, so the overtime and
+      // the share of a wage the last read worked out stay until the next.
+      set((state) => ({ days: new Map(state.days).set(key, withParts(day, state.days.get(key))) }));
 
       // Written against the version this save has just replaced. One sent
       // without a version asked for last-write-wins and keeps it.

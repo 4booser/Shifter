@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
+import { earnedInRange } from '@/lib/calendar/earned';
 import { calendarApi } from '@/lib/api/calendar';
 import { apiErrorMessage } from '@/lib/api/http';
 import { addMonths, currentMonth, formatPeriod, fromKey, keysBetween, monthBounds, sentenceCase, shiftDays, todayKey } from '@/lib/calendar/calendar-date';
@@ -302,8 +303,10 @@ function Stats() {
   const dialTotal = dial.reduce((sum, value) => sum + value, 0);
   const pace = paceToGoal(forecast, active?.target ?? null);
 
+  // Each day with its overtime and its share of a wage, so the line ends on
+  // the range's earned and runs into the projection without a step.
   const cumulative = useMemo(() => {
-    const byDate = new Map(summary.days.map((day) => [day.date, day.earned]));
+    const byDate = new Map(summary.days.map((day) => [day.date, earnedInRange(day)]));
     const keys = keysBetween(range.from, range.to);
     let running = 0;
 
@@ -324,7 +327,7 @@ function Stats() {
 
     let running = 0;
 
-    return days.map((day) => ({ label: day.date.slice(5), value: (running += day.earned) }));
+    return days.map((day) => ({ label: day.date.slice(5), value: (running += earnedInRange(day)) }));
   }, [previous.days]);
 
   const projection = forecast.live ? projectionSeries(summary.days, range.from, range.to, forecast, awayDaysOf(summary)) : [];

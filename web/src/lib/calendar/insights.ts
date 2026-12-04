@@ -1,3 +1,4 @@
+import { earnedInRange } from '@/lib/calendar/earned';
 import { CalendarDayData, DaysResponse } from './models';
 import { keysBetween, shiftDays } from './calendar-date';
 
@@ -137,13 +138,14 @@ export function bestWeek(days: readonly CalendarDayData[]): WeekTotal | null {
   const totals = new Map<string, number>();
 
   for (const day of days) {
-    if (day.earned <= 0) continue;
+    if (earnedInRange(day) <= 0) continue;
 
     // Monday of that day's week, used as the bucket key.
     const weekday = (new Date(`${day.date}T00:00:00`).getDay() + 6) % 7;
     const monday = shiftDays(day.date, -weekday);
 
-    totals.set(monday, (totals.get(monday) ?? 0) + day.earned);
+    // The week as the calendar adds it up, overtime and wage in it.
+    totals.set(monday, (totals.get(monday) ?? 0) + earnedInRange(day));
   }
 
   let best: WeekTotal | null = null;

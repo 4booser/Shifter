@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { earnedInRange } from '@/lib/calendar/earned';
 import { api } from '@/lib/api/http';
 import { todayKey } from '@/lib/calendar/calendar-date';
 import { useCalendar } from '@/lib/store/calendar';
@@ -53,7 +54,9 @@ export function BriefChart() {
     const todayDay = Number(today.slice(8));
 
     // The fact: cumulative earned per day, read from the same store the
-    // calendar draws — which is the same source the brief's figures used.
+    // calendar draws. Each day with its overtime and its share of a wage, as
+    // the server adds a month up, so the line ends on the month's earned the
+    // heading quotes and not short of it by the salary.
     let running = 0;
     const fact: { day: string; value: number }[] = [];
 
@@ -61,7 +64,7 @@ export function BriefChart() {
       const key = `${monthKey}-${String(dayNo).padStart(2, '0')}`;
       const dayData = days.get(key);
 
-      running += dayData?.earned ?? 0;
+      running += earnedInRange(dayData);
       fact.push({ day: key, value: Math.round(running) });
     }
 

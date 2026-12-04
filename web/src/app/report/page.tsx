@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
+import { earnedInRange } from '@/lib/calendar/earned';
 import { calendarApi } from '@/lib/api/calendar';
 import { apiErrorMessage } from '@/lib/api/http';
 import {
@@ -118,7 +119,8 @@ function Report() {
       bucket.hours += day.hours;
       bucket.tips += (day.tips ?? 0) + (day.tips_cash ?? 0);
       bucket.units += day.sales.reduce((sum, sale) => sum + sale.quantity, 0);
-      bucket.earned += day.earned;
+      // The month as the calendar adds it up, its overtime and wage in it.
+      bucket.earned += earnedInRange(day);
       bucket.days += 1;
       buckets.set(key, bucket);
     }
@@ -220,7 +222,7 @@ function Report() {
       const weekday = (new Date(`${day.date}T00:00:00`).getDay() + 6) % 7;
       const monday = shiftDays(day.date, -weekday);
 
-      weekTotals.set(monday, (weekTotals.get(monday) ?? 0) + day.earned);
+      weekTotals.set(monday, (weekTotals.get(monday) ?? 0) + earnedInRange(day));
     }
 
     const weeks = [...weekTotals.entries()].sort(([a], [b]) => a.localeCompare(b));

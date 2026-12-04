@@ -3,6 +3,9 @@
 export interface WorkedDay {
   date: string;
   earned: number;
+  /** The day's part of the week's overtime and of a period wage, beside its own money. */
+  overtime?: number | null;
+  salary?: number | null;
   tips_cash: number | null;
   shifts: {
     hours: number;
@@ -15,6 +18,7 @@ export interface WorkedDay {
   }[];
 }
 import { MonoStatementItem, dayOf, kindForMcc, spent } from './mono';
+import { sumEarned } from '../calendar/earned';
 
 /** The questions only this app can answer. */
 
@@ -133,7 +137,8 @@ export const realHourly = (
   // A whole hour before an hourly figure: a shift closed inside a minute leaves a hundredth of one, and dividing…
   if (hours < 1) return null;
 
-  const earned = within.reduce((sum, day) => sum + day.earned, 0);
+  // The range as the calendar adds it up: a salaried month is not worth nothing an hour.
+  const earned = sumEarned(within);
 
   let costs = 0;
 

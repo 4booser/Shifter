@@ -350,6 +350,12 @@ public class MoneyIntegrityTests
     }
 
     [Fact]
+    public async Task AShiftWhollyOnAHolidayIsPaidItOnEveryPaidMinute()
+        // 7 h 20 min on Independence Day at double: the same 733.33 the whole
+        // shift earns at the plain rate, not a kopeck off it.
+        => Assert.Equal(733.33m, Math.Round(await PremiumOf(Kyiv(), "2025-08-24", "10:00", "17:20"), 2));
+
+    [Fact]
     public async Task AnUnpaidBreakShrinksTheHolidayHoursLikeTheNightOnes()
     {
         // 24.08 22:00–06:00 with an hour unpaid: seven paid hours of eight, so

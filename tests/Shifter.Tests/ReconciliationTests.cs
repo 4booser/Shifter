@@ -239,6 +239,42 @@ public class ReconciliationTests
     }
 
     [Fact]
+    public async Task APaymentRecordedLongBeforeTheRangeStillCountsAsThePlacePaying()
+    {
+        Location place = Monthly();
+
+        // Paid for last spring, months before anything this range reaches.
+        Worked(place, "2019-03-06");
+        Received(place, "2019-03-01", "2019-03-31", 800m);
+
+        Worked(place, "2019-11-06");
+        Worked(place, "2019-12-06");
+
+        ReconciliationDto result = await Reconcile("2019-11-01", "2020-01-31");
+
+        Assert.Empty(result.unrecorded);
+        Assert.Equal("unpaid", Assert.Single(result.shortfalls).kind);
+    }
+
+    [Fact]
+    public async Task AnAdvanceForALaterMonthIsNotAPlaceThatStoppedPaying()
+    {
+        Location place = Monthly();
+
+        // October and November never written down; an advance for December,
+        // which is still being worked. The place is paying.
+        Worked(place, "2019-10-07");
+        Worked(place, "2019-11-06");
+        Worked(place, "2019-12-02");
+        Received(place, "2019-12-01", "2019-12-31", 300m, kind: "advance");
+
+        ReconciliationDto result = await Reconcile("2019-10-01", "2019-11-30");
+
+        Assert.Empty(result.shortfalls);
+        Assert.Equal(2, Assert.Single(result.unrecorded).periods);
+    }
+
+    [Fact]
     public async Task OneShortMonthAloneIsNotAPattern()
     {
         Location place = Monthly();

@@ -381,19 +381,25 @@ public class ReconciliationHandler : IReconciliationHandler
             if (run.Count < 2) continue;
 
             bool nothingArrived = run.All(row => row.status == "overdue");
+            DateOnly since = run.Min(row => row.period_from);
 
-            // Periods with nothing recorded, from a place nothing has ever
-            // been recorded from, are not a place paying short: they are
+            // Periods with nothing recorded, from a place nothing was recorded
+            // from before them, are not a place paying short: they are
             // somebody who does not write the payments down. Accusing the
-            // employer there is wrong, so it is an invitation instead.
+            // employer there is wrong, so it is an invitation instead. Only
+            // what came before the run counts as a place having paid: an
+            // advance recorded for a later month says the place is paying,
+            // not that it stopped.
             if (nothingArrived && !history.Any(payout =>
-                    payout.LocationId == group.Key.location_id && Settles(payout, group.Key.stream)))
+                    payout.LocationId == group.Key.location_id
+                    && Settles(payout, group.Key.stream)
+                    && payout.PeriodTo < since))
             {
                 unrecorded.Add(new UnrecordedDto(
                     group.Key.location_id,
                     group.First().location_name,
                     run.Count,
-                    run.Min(row => row.period_from),
+                    since,
                     group.Key.stream));
 
                 continue;
@@ -404,7 +410,7 @@ public class ReconciliationHandler : IReconciliationHandler
                 group.First().location_name,
                 run.Count,
                 run.Sum(row => row.expected - row.paid),
-                run.Min(row => row.period_from),
+                since,
                 group.Key.stream,
                 // A place that has paid before and has now stopped is not
                 // paying less; it is not paying.

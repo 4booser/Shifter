@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
+using Shifter.Application.Common.Time;
 using Shifter.Application.Features.business.Services;
 using Shifter.Domain.Entities;
 
@@ -11,8 +12,13 @@ namespace Shifter.Application.Features.Papers;
 public sealed class ChronicleService
 {
     private readonly ShifterDbContext _db;
+    private readonly AppClock _clock;
 
-    public ChronicleService(ShifterDbContext db) => _db = db;
+    public ChronicleService(ShifterDbContext db, AppClock? clock = null)
+    {
+        _db = db;
+        _clock = clock ?? new AppClock();
+    }
 
     public sealed record Chapter(
         int LocationId,
@@ -47,7 +53,8 @@ public sealed class ChronicleService
             .OrderBy(day => day.Date)
             .ToArrayAsync(ct);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // The app's own day, as the calendar reads it, not the date in UTC.
+        var today = _clock.Today;
 
         // The running month shared over its worked and still-planned shifts,
         // as the calendar shares it.

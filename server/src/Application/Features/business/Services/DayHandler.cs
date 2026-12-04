@@ -808,7 +808,7 @@ public partial class DayHandler : IDayHandler
                 // A shift wholly on the holiday is paid it on every paid hour,
                 // exactly; a part of one shares the unpaid break like the night.
                 double holiday = holidayClock <= 0 ? 0
-                    : holidayClock >= clock ? paid
+                    : holidayClock >= Math.Round(clock, 4) ? paid
                     : Math.Min(holidayClock * paidShare, paid);
 
                 double nightOnHoliday = holiday > 0

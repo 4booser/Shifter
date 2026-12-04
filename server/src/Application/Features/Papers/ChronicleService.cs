@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.Services;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
 

@@ -9,7 +9,6 @@ using QuestPDF.Infrastructure;
 
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.Services;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;

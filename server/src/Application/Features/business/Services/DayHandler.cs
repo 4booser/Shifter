@@ -1,4 +1,3 @@
-using System.Globalization;
 using Shifter.Application.Common.Time;
 using System.Text.RegularExpressions;
 using Shifter.Application.Common.Exceptions;

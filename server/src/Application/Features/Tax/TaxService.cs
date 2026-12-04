@@ -1,9 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Exceptions;
-using Shifter.Application.Features.business.Services;
 using Shifter.Application.Features.Money;
-using Shifter.Application.Features.Papers;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;

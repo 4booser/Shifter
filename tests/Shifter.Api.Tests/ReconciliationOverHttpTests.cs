@@ -524,7 +524,9 @@ public sealed class ReconciliationOverHttpTests(Api api)
             pay_amount = 200m,
             pay_period = "hour",
             pay_percent = (decimal?)null,
-            city = "Одеса",
+            // Not Одеса: the market band of another suite counts every
+            // listing there, and one more would push it over its threshold.
+            city = "Ізмаїл",
             slots = 1,
             urgent = false,
         }))).GetProperty("id").GetInt32();

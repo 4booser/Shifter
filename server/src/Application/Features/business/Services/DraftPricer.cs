@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Exceptions;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Application.Features.business.Services;
@@ -70,9 +71,9 @@ public sealed class DraftPricer
         // The real week is priced twice: once as it stands, once with the
         // ghosts in it. The draft's worth is the difference — which is the
         // only way the fifth shift can come out dearer than the fourth.
-        var before = DayHandler.OvertimeByPlace(real, locations)
+        var before = OvertimeRule.ByPlace(real, locations)
             .Values.Sum(pair => pair.Extra);
-        var beforeHoursTotal = DayHandler.OvertimeByPlace(real, locations)
+        var beforeHoursTotal = OvertimeRule.ByPlace(real, locations)
             .Values.Sum(pair => pair.Hours);
 
         // On days that already exist the ghost joins the day rather than
@@ -88,9 +89,9 @@ public sealed class DraftPricer
         }
 
         var withGhosts = real.Concat(ghosts).ToArray();
-        var after = DayHandler.OvertimeByPlace(withGhosts, locations)
+        var after = OvertimeRule.ByPlace(withGhosts, locations)
             .Values.Sum(pair => pair.Extra);
-        var afterHours = DayHandler.OvertimeByPlace(withGhosts, locations)
+        var afterHours = OvertimeRule.ByPlace(withGhosts, locations)
             .Values.Sum(pair => pair.Hours);
 
         var ghostPlacements = withGhosts

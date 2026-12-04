@@ -129,7 +129,7 @@ public sealed class NbuRateClient
     ];
 
     /// <summary>A code as stored and compared: trimmed and upper case, but never replaced by another currency.</summary>
-    public static string Code(string? code) => (code ?? string.Empty).Trim().ToUpperInvariant();
+    public static string Code(string? code) => Shifter.Domain.Payroll.Currencies.Code(code);
 
     /// <summary>Whether the bank publishes a rate for this code, so it is worth asking.</summary>
     public static bool IsQuoted(string? code) => Known.Contains(Code(code));

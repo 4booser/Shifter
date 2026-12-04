@@ -30,6 +30,10 @@ public static class ExpenseRules
             .ThenBy(entry => entry.kind)
             .ToArray();
 
+    /// <summary>Everything the work cost across a range, to the kopeck.</summary>
+    public static decimal Total(IEnumerable<WorkExpense> expenses)
+        => Kopecks.Round(expenses.Sum(expense => expense.Amount));
+
     /// <summary>What share of the tips the travelling ate.</summary>
     public static decimal? TravelShareOfTips(IEnumerable<WorkExpense> expenses, decimal tips)
     {

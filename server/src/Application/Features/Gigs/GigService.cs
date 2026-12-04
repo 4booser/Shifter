@@ -1076,7 +1076,7 @@ public sealed class GigService
             .Where(place => place.UserId == userId)
             .ToArrayAsync(ct);
 
-        return DayHandler.ByLocation(days, places.ToDictionary(place => place.Id), around, today);
+        return LocationTotals.Of(days, places.ToDictionary(place => place.Id), around, today);
     }
 
     private static GigDto ToDto(

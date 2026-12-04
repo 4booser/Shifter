@@ -2,6 +2,7 @@ using Shifter.Application.Common.Time;
 using Shifter.Application.Features.business.DTOs;
 using Shifter.Application.Features.business.Services;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 
 using Xunit;
 
@@ -42,13 +43,13 @@ public class RunningMonthSalaryTests
 
         // On the 14th: five worked and fifteen still ahead. The three missed
         // on the 9th–11th are part of nobody's month any more.
-        decimal earned = DayHandler.PeriodSalary(march, workedOnly: true, today: DateOnly.Parse("2026-03-14"));
+        decimal earned = PeriodSalary.Total(march, workedOnly: true, today: DateOnly.Parse("2026-03-14"));
 
         Assert.Equal(5 * 20_000m / 20, earned);
 
         // The planned reading, over every shift, is the whole wage still, so
         // the whole wage less what is earned is what is still ahead.
-        decimal all = DayHandler.PeriodSalary(march, workedOnly: false, today: DateOnly.Parse("2026-03-14"));
+        decimal all = PeriodSalary.Total(march, workedOnly: false, today: DateOnly.Parse("2026-03-14"));
 
         Assert.Equal(20_000m, Kopecks.Round(all));
     }
@@ -58,8 +59,8 @@ public class RunningMonthSalaryTests
     {
         Day[] march = March(Monthly());
 
-        decimal closed = DayHandler.PeriodSalary(march, workedOnly: true, today: DateOnly.Parse("2026-04-10"));
-        decimal unchanged = DayHandler.PeriodSalary(march, workedOnly: true);
+        decimal closed = PeriodSalary.Total(march, workedOnly: true, today: DateOnly.Parse("2026-04-10"));
+        decimal unchanged = PeriodSalary.Total(march, workedOnly: true);
 
         Assert.Equal(20_000m, closed);
         Assert.Equal(unchanged, closed);
@@ -71,7 +72,7 @@ public class RunningMonthSalaryTests
         Day[] march = March(Monthly());
         DateOnly today = DateOnly.Parse("2026-03-14");
 
-        decimal firstTwo = DayHandler.PeriodSalary(march[..2], workedOnly: true, march, today);
+        decimal firstTwo = PeriodSalary.Total(march[..2], workedOnly: true, march, today);
 
         Assert.Equal(2 * 20_000m / 20, firstTwo);
     }

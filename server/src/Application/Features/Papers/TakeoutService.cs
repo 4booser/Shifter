@@ -9,6 +9,7 @@ using Shifter.Application.Features.business.Services;
 using Shifter.Application.Features.Import;
 using Shifter.Application.Features.Rosters;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Application.Features.Papers;
@@ -261,7 +262,7 @@ public sealed class TakeoutService
         foreach (var month in days.GroupBy(day => (day.Date.Year, day.Date.Month)))
         {
             var first = new DateOnly(month.Key.Year, month.Key.Month, 1);
-            var (contextFrom, contextTo) = DayHandler.ContextOf(first, first.AddMonths(1).AddDays(-1));
+            var (contextFrom, contextTo) = PeriodSalary.ContextOf(first, first.AddMonths(1).AddDays(-1));
             var around = days.Where(day => day.Date >= contextFrom && day.Date <= contextTo).ToArray();
 
             List<Row> rows = [];
@@ -269,7 +270,7 @@ public sealed class TakeoutService
             foreach (var day in month)
             {
                 var entries = day.Shifts ?? [];
-                var held = DayHandler.ByLocation([day], byId, around, today).ToDictionary(total => total.location_id);
+                var held = LocationTotals.Of([day], byId, around, today).ToDictionary(total => total.location_id);
                 HashSet<int> started = [];
 
                 var dayStart = rows.Count;
@@ -339,7 +340,7 @@ public sealed class TakeoutService
             // The month as the calendar shows it, and the odd kopeck its days
             // leave over on the last row of each place, and for tips, which
             // are written by currency rather than by place, of each currency.
-            var monthly = DayHandler.ByLocation([.. month], byId, around, today);
+            var monthly = LocationTotals.Of([.. month], byId, around, today);
 
             foreach (var total in monthly)
             {

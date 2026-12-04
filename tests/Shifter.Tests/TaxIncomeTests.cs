@@ -1,6 +1,6 @@
-using Shifter.Application.Features.Papers;
 using Shifter.Application.Features.Tax;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 
 using Xunit;
 

@@ -9,8 +9,8 @@ using QuestPDF.Infrastructure;
 
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.Services;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Application.Features.Papers;
@@ -54,7 +54,7 @@ public sealed class PapersService
         // statement from the 20th dividing September's wage between the days
         // it could see, and two statements that split a month between them
         // adding up to more than the wage.
-        var (contextFrom, contextTo) = DayHandler.ContextOf(from, to);
+        var (contextFrom, contextTo) = PeriodSalary.ContextOf(from, to);
 
         var days = await _db.Days
             .AsNoTracking()

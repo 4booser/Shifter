@@ -1,6 +1,5 @@
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 
 using Xunit;
 
@@ -21,26 +20,26 @@ public class DeductionReasonTests
     [Fact]
     public void FinesAreGroupedByCauseLargestFirst()
     {
-        DeductionReasonDto[] split = DayHandler.ByReason([
+        FineByReason[] split = DeductionRule.ByReason([
             Cost("2026-03-01", 100m, "breakage"),
             Cost("2026-03-04", 900m, "shortfall"),
             Cost("2026-03-09", 200m, "breakage"),
         ]);
 
         Assert.Equal(2, split.Length);
-        Assert.Equal("shortfall", split[0].reason);
-        Assert.Equal(900m, split[0].amount);
-        Assert.Equal(1, split[0].days);
-        Assert.Equal("breakage", split[1].reason);
-        Assert.Equal(300m, split[1].amount);
-        Assert.Equal(2, split[1].days);
+        Assert.Equal("shortfall", split[0].Reason);
+        Assert.Equal(900m, split[0].Amount);
+        Assert.Equal(1, split[0].Days);
+        Assert.Equal("breakage", split[1].Reason);
+        Assert.Equal(300m, split[1].Amount);
+        Assert.Equal(2, split[1].Days);
     }
 
     [Fact]
     public void ADayThatCostNothingIsNotAFine()
     {
         // Zero is an answer to "how much", not a fine worth naming.
-        Assert.Empty(DayHandler.ByReason([Cost("2026-03-01", 0m, null)]));
+        Assert.Empty(DeductionRule.ByReason([Cost("2026-03-01", 0m, null)]));
     }
 
     [Fact]
@@ -49,9 +48,9 @@ public class DeductionReasonTests
         // Everything recorded before the reason existed lands here, and so does
         // everyone who could not be bothered. Dropping it would make the split
         // add up to less than the total on the same page.
-        DeductionReasonDto[] split = DayHandler.ByReason([Cost("2026-03-01", 250m, null)]);
+        FineByReason[] split = DeductionRule.ByReason([Cost("2026-03-01", 250m, null)]);
 
-        Assert.Equal("unsaid", Assert.Single(split).reason);
-        Assert.Equal(250m, split[0].amount);
+        Assert.Equal("unsaid", Assert.Single(split).Reason);
+        Assert.Equal(250m, split[0].Amount);
     }
 }

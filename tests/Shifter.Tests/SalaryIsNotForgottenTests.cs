@@ -22,8 +22,8 @@ public class SalaryIsNotForgottenTests
     /// <summary>Files that sum shift pay and are known to handle the period wage separately, each read before being listed.</summary>
     private static readonly Dictionary<string, string> Handled = new()
     {
-        ["DayHandler.cs"] = "adds PeriodSalary alongside, which is where the rule lives",
-        ["MonthlyLetterService.cs"] = "EarnedOn is per-shift on purpose; Earned adds PeriodSalary",
+        // The monthly letter's figures, moved out of the letter as they were.
+        ["Earnings.cs"] = "TipsAndShiftsOn is per-shift on purpose; TipsShiftsAndWages adds PeriodSalary.Total",
         ["TaxService.cs"] = "its earned basis is EarnedByCurrency, read over the days ContextOf names",
         ["ReconciliationService.cs"] = "reconciles against the handler's own figures",
         // Not a figure anybody is shown as their income: it is one line of a
@@ -39,12 +39,12 @@ public class SalaryIsNotForgottenTests
         // their price in Pay, and overtime is added separately.
         ["DraftPricer.cs"] = "extra days on a fixed wage genuinely add nothing",
         // The months table is EarnedByCurrency, which adds each place's share
-        // from PeriodSalaryByPlace per month, the same rule as the tax figure.
+        // from PeriodSalary.ByPlace per month, the same rule as the tax figure.
         ["PapersService.cs"] = "its months are EarnedByCurrency, same rule as tax",
-        // Each chapter adds its place's share from PeriodSalaryByPlace; the
+        // Each chapter adds its place's share from PeriodSalary.ByPlace; the
         // per-placement sum deliberately zeroes period-salary entries so the
         // wage arrives exactly once.
-        ["ChronicleService.cs"] = "adds PeriodSalaryByPlace per chapter",
+        ["ChronicleService.cs"] = "adds PeriodSalary.ByPlace per chapter",
         // «Где мой час дороже» compares hourly rates and nothing else: the
         // query filters SalaryPeriod == Hour before the sum, so a weekly or
         // monthly wage is out of scope by design, not forgotten — a salary
@@ -80,9 +80,16 @@ public class SalaryIsNotForgottenTests
     {
         // A guard whose escape list points at a file that no longer contains
         // the rule is a guard that has quietly stopped guarding.
-        var handler = File.ReadAllText(Path.Combine(
-            Root(), "server", "src", "Application", "Features", "business", "Services", "DayHandler.cs"));
+        var rule = File.ReadAllText(Path.Combine(
+            Root(), "server", "src", "Domain", "Payroll", "PeriodSalary.cs"));
 
-        Assert.Contains("public static decimal PeriodSalary(", handler);
+        Assert.Contains("public static decimal Total(", rule);
+
+        // Earnings.cs is listed because its letter figure adds the period
+        // wage beside the shift pay; if it stops doing so, the listing lies.
+        var earnings = File.ReadAllText(Path.Combine(
+            Root(), "server", "src", "Domain", "Payroll", "Earnings.cs"));
+
+        Assert.Contains("PeriodSalary.Total(", earnings);
     }
 }

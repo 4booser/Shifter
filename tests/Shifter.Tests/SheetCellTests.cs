@@ -19,6 +19,7 @@ public class SheetCellTests
     [InlineData("-10% за бой посуды", "'-10% за бой посуды")]
     [InlineData("@olena закроет", "'@olena закроет")]
     [InlineData("\tс отступом", "'\tс отступом")]
+    [InlineData("'=1+1", "''=1+1")]
     public void WordsThatOpenLikeAFormulaAreMarkedAsText(string written, string cell)
     {
         Assert.Equal(cell, TakeoutService.TextCell(written));
@@ -62,6 +63,8 @@ public class SheetCellTests
     [InlineData("\rвторая строка")]
     [InlineData("=СУММ(A1:A9)\nи вторая строка")]
     [InlineData("обычный день; с точкой с запятой")]
+    [InlineData("'=1+1")]
+    [InlineData("'-5 со своим апострофом")]
     public void ANoteCarriedOutAndReadBackInIsTheNoteThatWasWritten(string note)
     {
         // The archive's own row, read by the reader the import uses.

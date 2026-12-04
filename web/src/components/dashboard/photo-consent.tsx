@@ -35,7 +35,7 @@ export function PhotoConsent({ onAgreed, onCancel }: { onAgreed: () => void; onC
     <div role="group" aria-label={t('Reading photos')} className="flex flex-col gap-2 rounded-(--radius) border border-(--accent)/40 bg-(--accent-soft) p-3">
       <p className="text-[0.88rem] font-semibold">{t('Reading the photo sends it to an outside service.')}</p>
       <p className="field-hint">
-        {t('It gets the picture alone, without where, when and on what it was taken, and sends back what it read. Shifter keeps no copy. A rota usually carries other people’s names.')}
+        {t('It gets the picture, without where, when and on what it was taken, and for a rota the name or initials that find your row. It sends back what it read. Shifter keeps no copy. A rota usually carries other people’s names.')}
       </p>
       <p className="field-hint">{t('Agreed once, it holds for your account until you take it back on the account page.')}</p>
       {/* The privacy policy's link goes here once its text is written. */}

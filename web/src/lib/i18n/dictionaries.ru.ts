@@ -2953,8 +2953,8 @@ const RU: Dictionary = {
     'Чтение фото',
   'Reading the photo sends it to an outside service.':
     'Чтобы прочитать фото, его нужно отправить внешнему сервису.',
-  'It gets the picture alone, without where, when and on what it was taken, and sends back what it read. Shifter keeps no copy. A rota usually carries other people’s names.':
-    'Он получит только саму картинку, без того, где, когда и на что она снята, и вернёт прочитанное. Shifter копию не хранит. На графике обычно есть чужие имена.',
+  'It gets the picture, without where, when and on what it was taken, and for a rota the name or initials that find your row. It sends back what it read. Shifter keeps no copy. A rota usually carries other people’s names.':
+    'Он получит картинку, без того, где, когда и на что она снята, а для графика ещё имя или инициалы, по которым ищется ваша строка. Вернёт прочитанное. Shifter копию не хранит. На графике обычно есть чужие имена.',
   'Agreed once, it holds for your account until you take it back on the account page.':
     'Согласие даётся один раз для аккаунта, отозвать его можно на странице аккаунта.',
   'Agree and read':
@@ -2983,8 +2983,8 @@ const RU: Dictionary = {
     'Слова пишет Google Gemini. Для сводки ему отправляются цифры месяца: заработок, смены и часы, цель и прогресс, прогноз, лучший день, доля чаевых, ближайшая выплата и время сегодняшней смены. Для помощника — ваш вопрос дословно и цифры периода: заработок, чистыми, налог, удержания, tip-out, часы и заработок по местам (места под метками), прошлый период и ожидаемая выплата. Имя, логин, почта и телефон не уходят никогда. Выключено — те же цифры Shifter пишет своими словами.',
   'Read photos of rotas and receipts':
     'Читать фото графиков и чеков',
-  'A photo is read by an outside service. It gets the picture alone, without where, when and on what it was taken. Without this, importing from a photo asks first.':
-    'Фото читает внешний сервис. Он получает только саму картинку, без того, где, когда и на что она снята. Без этого импорт с фото сначала спросит.',
+  'A photo is read by an outside service. It gets the picture, without where, when and on what it was taken, and for a rota the name or initials that find your row. Without this, importing from a photo asks first.':
+    'Фото читает внешний сервис. Он получает картинку, без того, где, когда и на что она снята, а для графика — имя или инициалы, по которым ищется ваша строка. Без этого импорт с фото сначала спросит.',
   'Reading a photo sends it to an outside service, and this account has not agreed to that yet. It is switched on in the account settings, under Outside services.':
     'Чтобы прочитать фото, его нужно отправить внешнему сервису, а этот аккаунт на это ещё не согласился. Включается в аккаунте, в разделе «Внешние сервисы».',
   'The file did not read as a JPEG, PNG, WebP or GIF picture.':

@@ -9,6 +9,15 @@ import { useI18n } from '@/lib/i18n';
 import { Alert } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
 
+/** How each state reads. Revoked and withdrawn are an approval taken back, by a planner or by the person. */
+const LEAVE_STATUS: Record<Leave['status'], string> = {
+  pending: 'Waiting',
+  approved: 'Approved',
+  declined: 'Declined',
+  revoked: 'Taken back',
+  withdrawn: 'Called off',
+};
+
 /** Asking for time off, and answering it. */
 export function LeavePanel({ teamId, onChanged }: { teamId: number; onChanged?: () => void }) {
   const { t, n, lang } = useI18n();
@@ -148,13 +157,7 @@ export function LeavePanel({ teamId, onChanged }: { teamId: number; onChanged?: 
                         : 'text-muted'
                   }`}
                 >
-                  {t(
-                    entry.status === 'pending'
-                      ? 'Waiting'
-                      : entry.status === 'approved'
-                        ? 'Approved'
-                        : 'Declined',
-                  )}
+                  {t(LEAVE_STATUS[entry.status] ?? 'Declined')}
                 </span>
               </span>
               <span className="field-hint tabular">
@@ -189,7 +192,26 @@ export function LeavePanel({ teamId, onChanged }: { teamId: number; onChanged?: 
               </span>
             )}
 
-            {entry.mine && (
+            {entry.can_revoke === true && (
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm"
+                onClick={() => {
+                  // The person is told why, so the reason is asked for here
+                  // rather than left for them to guess.
+                  const why = window.prompt(t('Why is the time off taken back? They will be told.'));
+
+                  if (why !== null && why.trim() !== '') run(plannerApi.revokeLeave(teamId, entry.id, why.trim()));
+                }}
+              >
+                {t('Take back')}
+              </button>
+            )}
+
+            {/* A server from before closed requests stayed closed says
+                nothing of it: then only the person's own waiting or approved
+                request, which is all it would take back anyway. */}
+            {(entry.can_withdraw ?? (entry.mine && (entry.status === 'pending' || entry.status === 'approved'))) && (
               <button
                 type="button"
                 className="btn btn-quiet btn-sm"

@@ -252,7 +252,7 @@ public sealed class TeamJoiningOverHttpTests(Api api)
             row => row.GetProperty("id").GetInt32() == door.Team);
 
         Assert.Equal(
-            "rota 404, planner 403, planner/availability 403, planner/pool 403, planner/handover 403, planner/leave 403, swaps 404",
+            "rota 404, planner 404, planner/availability 404, planner/pool 404, planner/handover 404, planner/leave 404, swaps 404",
             await InsideAsync(door.Newcomer, door.Team));
 
         // What they are told instead: which team they are waiting on.

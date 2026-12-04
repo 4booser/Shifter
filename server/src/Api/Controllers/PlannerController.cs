@@ -153,7 +153,13 @@ public class PlannerController : ControllerBase
         int teamId, int id, [FromBody] LeaveDecisionDto request, CancellationToken ct)
         => Ok(await _planner.DecideLeaveAsync(teamId, UserId(), id, request, ct));
 
-    /// <summary>Taking it back — plans change, and so do holidays.</summary>
+    /// <summary>Taking back time off already approved, with a reason. The request stays, marked revoked.</summary>
+    [HttpPost("leave/{id:int}/revoke")]
+    public async Task<ActionResult<LeaveDto[]>> RevokeLeave(
+        int teamId, int id, [FromBody] LeaveRevokeDto request, CancellationToken ct)
+        => Ok(await _planner.RevokeLeaveAsync(teamId, UserId(), id, request, ct));
+
+    /// <summary>Taking your own request back — plans change, and so do holidays. Deleted while it waits, marked withdrawn once approved.</summary>
     [HttpDelete("leave/{id:int}")]
     public async Task<ActionResult<LeaveDto[]>> WithdrawLeave(
         int teamId, int id, CancellationToken ct)

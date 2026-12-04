@@ -49,6 +49,16 @@ public sealed class TeamRolesOverHttpTests(Api api)
         ("DELETE teams/{id}/me", 404, 204, 204, 204),
         ("POST teams/{id}/code", 404, 403, 403, 200),
         ("PATCH teams/{id}/me", 404, 200, 200, 200),
+        ("PUT teams/{id}/me/location", 404, 200, 200, 200),
+        ("PUT teams/{id}", 404, 403, 403, 200),
+        ("DELETE teams/{id}", 404, 403, 403, 204),
+        ("POST teams/{id}/owner", 404, 403, 403, 200),
+
+        // Who is in it: the owner takes out anybody else, a manager the
+        // ordinary members, and nobody takes out the owner.
+        ("DELETE teams/{id}/members/{id}, an ordinary member", 404, 403, 200, 200),
+        ("DELETE teams/{id}/members/{id}, a manager", 404, 403, 403, 200),
+        ("DELETE teams/{id}/members/{id}, the owner", 404, 403, 403, 403),
         ("PUT teams/shifts/{id}/visibility, of a colleague's shift", 404, 404, 404, 404),
         ("POST teams/{id}/cover/{shift}", 404, 200, 200, 200),
         ("DELETE teams/{id}/cover/offers/{id}, a colleague's offer", 404, 403, 403, 403),
@@ -62,29 +72,33 @@ public sealed class TeamRolesOverHttpTests(Api api)
         ("DELETE teams/{id}/requests/{id}", 404, 403, 200, 200),
 
         // The board: planning is the owner's and the managers'.
-        ("POST planner/assignments", 403, 403, 200, 200),
-        ("PUT planner/assignments/{id}", 403, 403, 200, 200),
-        ("DELETE planner/assignments/{id}", 403, 403, 204, 204),
-        ("POST planner/publish", 403, 403, 200, 200),
-        ("POST planner/fill", 403, 403, 200, 200),
-        ("POST planner/copy-week", 403, 403, 200, 200),
-        ("POST planner/leave/{id}/decision, on a colleague's request", 403, 403, 200, 200),
-        ("POST planner/leave/{id}/decision, on their own request", 403, 403, 403, 403),
-        ("DELETE planner/leave/{id}, a colleague's request", 403, 403, 200, 200),
-        ("PUT planner/members/{id}/manager", 403, 403, 403, 204),
+        ("POST planner/assignments", 404, 403, 200, 200),
+        ("PUT planner/assignments/{id}", 404, 403, 200, 200),
+        ("DELETE planner/assignments/{id}", 404, 403, 204, 204),
+        ("POST planner/publish", 404, 403, 200, 200),
+        ("POST planner/fill", 404, 403, 200, 200),
+        ("POST planner/copy-week", 404, 403, 200, 200),
+        ("POST planner/leave/{id}/decision, on a colleague's request", 404, 403, 200, 200),
+        ("POST planner/leave/{id}/decision, on their own request", 404, 403, 403, 403),
+        // Nobody deletes somebody else's request: an approval is taken back
+        // by revoking it, with a reason, and the request stays.
+        ("DELETE planner/leave/{id}, a colleague's request", 404, 403, 403, 403),
+        ("POST planner/leave/{id}/revoke, a colleague's approved request", 404, 403, 200, 200),
+        ("POST planner/leave/{id}/revoke, their own approved request", 404, 403, 403, 403),
+        ("PUT planner/members/{id}/manager", 404, 403, 403, 204),
 
         // The board: what anybody on the crew does for themselves.
-        ("POST planner/availability", 403, 200, 200, 200),
-        ("POST planner/pool", 403, 200, 200, 200),
-        ("POST planner/handover", 403, 200, 200, 200),
-        ("POST planner/handover/stops", 403, 200, 200, 200),
-        ("DELETE planner/handover/stops/{id}", 403, 200, 200, 200),
-        ("POST planner/leave", 403, 200, 200, 200),
-        ("DELETE planner/leave/{id}, their own request", 403, 200, 200, 200),
-        ("POST planner/assignments/{id}/accept, a shift asked of a colleague", 403, 403, 403, 403),
-        ("POST planner/assignments/{id}/accept, a shift asked of them", 403, 200, 200, 200),
-        ("POST planner/assignments/{id}/decline, a shift asked of a colleague", 403, 403, 403, 403),
-        ("POST planner/assignments/{id}/decline, a shift asked of them", 403, 200, 200, 200),
+        ("POST planner/availability", 404, 200, 200, 200),
+        ("POST planner/pool", 404, 200, 200, 200),
+        ("POST planner/handover", 404, 200, 200, 200),
+        ("POST planner/handover/stops", 404, 200, 200, 200),
+        ("DELETE planner/handover/stops/{id}", 404, 200, 200, 200),
+        ("POST planner/leave", 404, 200, 200, 200),
+        ("DELETE planner/leave/{id}, their own request", 404, 200, 200, 200),
+        ("POST planner/assignments/{id}/accept, a shift asked of a colleague", 404, 403, 403, 403),
+        ("POST planner/assignments/{id}/accept, a shift asked of them", 404, 200, 200, 200),
+        ("POST planner/assignments/{id}/decline, a shift asked of a colleague", 404, 403, 403, 403),
+        ("POST planner/assignments/{id}/decline, a shift asked of them", 404, 200, 200, 200),
 
         // Swaps.
         ("POST swaps", 404, 200, 200, 200),
@@ -374,6 +388,54 @@ public sealed class TeamRolesOverHttpTests(Api api)
             .GetProperty("id").GetInt32();
     }
 
+    /// <summary>Somebody new let into the team for one row to act on, a manager where the row needs one.</summary>
+    private async Task<Person> RecruitAsync(Scene scene, bool manager = false)
+    {
+        var recruit = await PersonAsync("rolerecruit");
+        var team = $"/shifter/v1/teams/{scene.Team}";
+
+        // Read afresh: a row before this one may have issued a new code, and
+        // may have left the door asking for a yes.
+        var code = (await Read(await scene.Owner.Client.GetAsync("/shifter/v1/teams")))
+            .EnumerateArray()
+            .Single(row => row.GetProperty("id").GetInt32() == scene.Team)
+            .GetProperty("invite_code").GetString();
+
+        var name = $"Новий {Guid.NewGuid():N}"[..20];
+        var joined = await recruit.Client.PostAsJsonAsync(
+            "/shifter/v1/teams/join", new { invite_code = code, display_name = name });
+
+        if (joined.StatusCode == HttpStatusCode.Accepted)
+        {
+            var request = (await Read(await scene.Owner.Client.GetAsync($"{team}/requests")))
+                .EnumerateArray()
+                .Single(row => row.GetProperty("display_name").GetString() == name)
+                .GetProperty("id").GetInt32();
+
+            await Read(await scene.Owner.Client.PostAsync($"{team}/requests/{request}/approve", null));
+        }
+        else
+        {
+            await Read(joined);
+        }
+
+        if (manager) await GrantAsync(scene.Owner, scene.Team, recruit, manager: true);
+
+        return recruit;
+    }
+
+    /// <summary>A day off asked for by somebody and approved by somebody else who plans.</summary>
+    private static async Task<int> ApprovedLeaveAsync(Scene scene, Person of)
+    {
+        var id = await LeaveAsync(scene, of);
+        var planner = of == scene.Owner ? scene.Manager : scene.Owner;
+
+        await Read(await planner.Client.PostAsJsonAsync(
+            $"/shifter/v1/teams/{scene.Team}/planner/leave/{id}/decision", new { approve = true, note = (string?)null }));
+
+        return id;
+    }
+
     /// <summary>A second team of the same people, for the one route that ends a membership.</summary>
     private static async Task<int> SpareTeamAsync(Scene scene)
     {
@@ -423,6 +485,31 @@ public sealed class TeamRolesOverHttpTests(Api api)
 
             case "PATCH teams/{id}/me":
                 return await http.PatchAsJsonAsync($"{team}/me", new { colour = "#1F3A5F" });
+
+            case "PUT teams/{id}/me/location":
+                return await http.PutAsJsonAsync($"{team}/me/location", new { location_id = (int?)null });
+
+            case "PUT teams/{id}":
+                // The same name again: the answer is who may, and the scene keeps its name.
+                return await http.PutAsJsonAsync($"{team}", new { name = "Смена" });
+
+            case "DELETE teams/{id}":
+                return await http.DeleteAsync(
+                    $"/shifter/v1/teams/{(inside ? await SpareTeamAsync(scene) : scene.Team)}");
+
+            case "POST teams/{id}/owner":
+                return await http.PostAsJsonAsync(
+                    $"/shifter/v1/teams/{(inside ? await SpareTeamAsync(scene) : scene.Team)}/owner",
+                    new { user_id = scene.Member.Id });
+
+            case "DELETE teams/{id}/members/{id}, an ordinary member":
+                return await http.DeleteAsync($"{team}/members/{(await RecruitAsync(scene)).Id}");
+
+            case "DELETE teams/{id}/members/{id}, a manager":
+                return await http.DeleteAsync($"{team}/members/{(await RecruitAsync(scene, manager: true)).Id}");
+
+            case "DELETE teams/{id}/members/{id}, the owner":
+                return await http.DeleteAsync($"{team}/members/{scene.Owner.Id}");
 
             case "PUT teams/shifts/{id}/visibility, of a colleague's shift":
                 return await http.PutAsJsonAsync(
@@ -496,6 +583,16 @@ public sealed class TeamRolesOverHttpTests(Api api)
 
             case "DELETE planner/leave/{id}, a colleague's request":
                 return await http.DeleteAsync($"{planner}/leave/{await LeaveAsync(scene, scene.Mate)}");
+
+            case "POST planner/leave/{id}/revoke, a colleague's approved request":
+                return await http.PostAsJsonAsync(
+                    $"{planner}/leave/{await ApprovedLeaveAsync(scene, scene.Mate)}/revoke",
+                    new { note = "инвентаризация" });
+
+            case "POST planner/leave/{id}/revoke, their own approved request":
+                return await http.PostAsJsonAsync(
+                    $"{planner}/leave/{await ApprovedLeaveAsync(scene, holder)}/revoke",
+                    new { note = "инвентаризация" });
 
             case "DELETE planner/leave/{id}, their own request":
                 return await http.DeleteAsync($"{planner}/leave/{await LeaveAsync(scene, holder)}");
@@ -681,15 +778,21 @@ public sealed class TeamRolesOverHttpTests(Api api)
         {
             rows.Add("rota?from=2034-01-01&to=2034-01-31", role, 404);
             rows.Add("swaps", role, 404);
-            rows.Add("planner?from=2034-01-01&to=2034-01-31", role, 403);
-            rows.Add("planner/who?date=2034-01-05", role, 403);
-            rows.Add("planner/availability?from=2034-01-01&to=2034-01-31", role, 403);
-            rows.Add("planner/pool?date=2034-01-05", role, 403);
-            rows.Add("planner/handover?date=2034-01-05", role, 403);
-            rows.Add("planner/leave", role, 403);
-            rows.Add("planner/mine", role, 403);
+            rows.Add("planner?from=2034-01-01&to=2034-01-31", role, 404);
+            rows.Add("planner/who?date=2034-01-05", role, 404);
+            rows.Add("planner/availability?from=2034-01-01&to=2034-01-31", role, 404);
+            rows.Add("planner/pool?date=2034-01-05", role, 404);
+            rows.Add("planner/handover?date=2034-01-05", role, 404);
+            rows.Add("planner/leave", role, 404);
+            rows.Add("planner/mine", role, 404);
             rows.Add("requests", role, 404);
+            rows.Add("members", role, 404);
         }
+
+        // Who is in the team is for everybody in it.
+        rows.Add("members", Role.Member, 200);
+        rows.Add("members", Role.Manager, 200);
+        rows.Add("members", Role.Owner, 200);
 
         // Who is at the door is for whoever can open it.
         rows.Add("requests", Role.Member, 403);

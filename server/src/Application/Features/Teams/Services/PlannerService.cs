@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Application.Features.business.Services;
@@ -17,13 +18,16 @@ public sealed class PlannerService
     private readonly IShifterCommand _days;
     private readonly IPushNotifier _push;
     private readonly DayAuditWriter _audit;
+    private readonly AppClock _clock;
 
-    public PlannerService(ShifterDbContext db, IShifterCommand days, IPushNotifier push, DayAuditWriter audit)
+    public PlannerService(
+        ShifterDbContext db, IShifterCommand days, IPushNotifier push, DayAuditWriter audit, AppClock? clock = null)
     {
         _db = db;
         _days = days;
         _push = push;
         _audit = audit;
+        _clock = clock ?? new AppClock();
     }
 
     // ==== Access ====
@@ -35,8 +39,11 @@ public sealed class PlannerService
             .FirstOrDefaultAsync(entry => entry.Id == teamId, ct)
             ?? throw new NotFoundException("Team does not exist.");
 
+        // Somebody outside the team is told the team does not exist, the
+        // same as on the rota and the swaps: a different answer for a team
+        // that does would say which numbers are teams.
         var me = (team.Members ?? []).FirstOrDefault(member => member.UserId == userId)
-            ?? throw new ForbiddenException("You are not in this team.");
+            ?? throw new NotFoundException("Team does not exist.");
 
         return (team, me);
     }
@@ -82,7 +89,7 @@ public sealed class PlannerService
                 member.IsManager))
             .ToArray();
 
-        var names = members.ToDictionary(member => member.user_id, member => member.display_name);
+        var names = await TeamNames.OfAsync(_db, team, ct);
 
         return new PlannerBoardDto(
             members,
@@ -220,6 +227,13 @@ public sealed class PlannerService
 
         int[] members = [.. keepsPrivate.Keys];
 
+        // Somebody who bound the team to one of their places is in the pool
+        // for a shift there, and for nothing they worked anywhere else that
+        // night: the café's tips are not the bar's to divide.
+        TeamPlaces places = TeamPlaces.Of(team.Members ?? []);
+        int[] boundUsers = places.BoundUserIds;
+        int[] boundPlaces = places.LocationIds;
+
         // Only the share and who it belongs to. No rate, no earnings, nothing
         // the rota would not already show — the pool is not somebody's wage.
         var placed = await _db.DayShifts
@@ -229,12 +243,15 @@ public sealed class PlannerService
                 && members.Contains(entry.Day.UserId)
                 && entry.Day.Date == date
                 && entry.TipSource == TipSource.Pool
-                && entry.TipPoolPercent > 0m)
+                && entry.TipPoolPercent > 0m
+                && (!boundUsers.Contains(entry.Day.UserId)
+                    || (entry.Shift!.LocationId != null && boundPlaces.Contains(entry.Shift.LocationId.Value))))
             .Select(entry => new
             {
                 entry.Day!.UserId,
                 Percent = entry.TipPoolPercent ?? 0m,
                 entry.TeamVisible,
+                entry.Shift!.LocationId,
             })
             .ToArrayAsync(ct);
 
@@ -245,6 +262,8 @@ public sealed class PlannerService
         var onShift = placed
             .Where(row => row.UserId == userId
                 || RotaVisibility.Allows(row.TeamVisible, keepsPrivate[row.UserId]))
+            .Where(row => TeamPlaces.Allows(
+                (team.Members ?? []).FirstOrDefault(member => member.UserId == row.UserId), row.LocationId))
             .ToArray();
 
         decimal amount = pool?.Amount ?? 0m;
@@ -271,7 +290,7 @@ public sealed class PlannerService
             .ToArray();
 
         string? by = pool?.EnteredByUserId is int who
-            ? (team.Members ?? []).FirstOrDefault(member => member.UserId == who)?.DisplayName
+            ? (await TeamNames.OfAsync(_db, team, ct)).GetValueOrDefault(who)
             : null;
 
         return new PoolDto(
@@ -300,7 +319,9 @@ public sealed class PlannerService
             .OrderBy(item => item.RaisedAt)
             .ToArrayAsync(ct);
 
-        return (ToDto(note, date, team), stops.Select(item => ToDto(item, team)).ToArray());
+        var names = await TeamNames.OfAsync(_db, team, ct);
+
+        return (ToDto(note, date, names), stops.Select(item => ToDto(item, names)).ToArray());
     }
 
     /// <summary>Writing the note.</summary>
@@ -332,7 +353,7 @@ public sealed class PlannerService
 
         await _db.SaveChangesAsync(ct);
 
-        return ToDto(note, date, team);
+        return ToDto(note, date, await TeamNames.OfAsync(_db, team, ct));
     }
 
     /// <summary>Something ran out, or something broke.</summary>
@@ -401,15 +422,16 @@ public sealed class PlannerService
             .OrderBy(item => item.RaisedAt)
             .ToArrayAsync(ct);
 
-        return stops.Select(item => ToDto(item, team)).ToArray();
+        var names = await TeamNames.OfAsync(_db, team, ct);
+
+        return stops.Select(item => ToDto(item, names)).ToArray();
     }
 
-    private static HandoverDto ToDto(Handover? note, DateOnly date, Team team)
+    private static HandoverDto ToDto(Handover? note, DateOnly date, IReadOnlyDictionary<int, string> names)
     {
         if (note is null) return new HandoverDto(date.ToString("yyyy-MM-dd"), string.Empty, null, null);
 
-        string? by = (team.Members ?? [])
-            .FirstOrDefault(member => member.UserId == note.UpdatedByUserId)?.DisplayName;
+        string? by = note.UpdatedByUserId is int who ? names.GetValueOrDefault(who) : null;
 
         return new HandoverDto(
             note.Date.ToString("yyyy-MM-dd"),
@@ -418,12 +440,11 @@ public sealed class PlannerService
             note.UpdatedAt.ToString("O"));
     }
 
-    private static StopItemDto ToDto(StopItem item, Team team) => new StopItemDto(
+    private static StopItemDto ToDto(StopItem item, IReadOnlyDictionary<int, string> names) => new StopItemDto(
         item.Id,
         item.Kind,
         item.Name,
-        (team.Members ?? []).FirstOrDefault(member => member.UserId == item.RaisedByUserId)
-            ?.DisplayName ?? string.Empty,
+        item.RaisedByUserId is int who ? names.GetValueOrDefault(who, string.Empty) : string.Empty,
         DateOnly.FromDateTime(item.RaisedAt).ToString("yyyy-MM-dd"),
         (DateTime.UtcNow - item.RaisedAt).Days,
         item.ClearedAt is not null);
@@ -436,12 +457,23 @@ public sealed class PlannerService
         var (team, me) = await MemberAsync(teamId, userId, ct);
         bool plans = Plans(team, me);
 
+        // The day where the crew works, not the server's: just after midnight
+        // in Kyiv, leave that ended yesterday is over, though in UTC it is
+        // still the day before.
+        var today = _clock.Today;
+
         var requests = await _db.LeaveRequests
             .AsNoTracking()
             .Where(entry => entry.TeamId == teamId && (plans || entry.UserId == userId))
+            // Somebody who has left took their unanswered requests and the
+            // time off still ahead of them along: leaving deletes those. The
+            // ones left behind by people who went before it did are read the
+            // same way, as gone, and only leave that is over stays as history.
+            .Where(entry => _db.TeamMembers.Any(member => member.TeamId == teamId && member.UserId == entry.UserId)
+                || (entry.Status != LeaveStatus.Pending && entry.To < today))
             .ToArrayAsync(ct);
 
-        return Ordered(requests, team, userId, plans);
+        return Ordered(requests, team, await TeamNames.OfAsync(_db, team, ct), userId, plans, today);
     }
 
     /// <summary>Asking for time off.</summary>
@@ -461,10 +493,13 @@ public sealed class PlannerService
             throw new ValidationException(
                 $"Leave cannot be longer than {LeaveRequest.MaxDays} days.");
 
+        // Only what still stands: a request waiting for an answer, or time
+        // off that was given. A refused, taken back or given up one holds no
+        // days, and asking for them again is the ordinary next step.
         var mine = await _db.LeaveRequests
             .Where(entry => entry.TeamId == teamId
                 && entry.UserId == userId
-                && entry.Status != LeaveStatus.Declined)
+                && (entry.Status == LeaveStatus.Pending || entry.Status == LeaveStatus.Approved))
             .ToArrayAsync(ct);
 
         // Two rows asking for the same fortnight is not two requests — it is
@@ -487,32 +522,109 @@ public sealed class PlannerService
         return await LeaveAsync(teamId, userId, ct);
     }
 
-    /// <summary>Answering one. Only a planner may, and never their own.</summary>
+    /// <summary>Answering one. Only a planner may, never their own, and only once: an answer given is changed by taking it back, which leaves a trace, not by answering again.</summary>
     public async Task<LeaveDto[]> DecideLeaveAsync(
         int teamId, int userId, int id, LeaveDecisionDto decision, CancellationToken ct)
     {
         var (team, _) = await ManagerAsync(teamId, userId, ct);
 
-        var request = await _db.LeaveRequests
-            .FirstOrDefaultAsync(entry => entry.Id == id && entry.TeamId == teamId, ct)
-            ?? throw new NotFoundException("That request does not exist.");
+        var request = await CrewRequestAsync(team, id, ct);
 
         // Approving your own holiday is not a decision, it is a note to self —
         // and it would let one manager quietly empty a Saturday.
         if (request.UserId == userId)
             throw new ForbiddenException("Somebody else has to answer your own request.");
 
-        request.Status = decision.approve ? LeaveStatus.Approved : LeaveStatus.Declined;
-        request.DecidedByUserId = userId;
-        request.DecidedAt = DateTime.UtcNow;
-        request.DecisionNote = LeaveRules.CleanReason(decision.note);
+        if (request.Status != LeaveStatus.Pending)
+            throw new ConflictException("That request has already been answered.", LeaveRules.AnsweredCode);
 
-        await _db.SaveChangesAsync(ct);
+        var status = decision.approve ? LeaveStatus.Approved : LeaveStatus.Declined;
+        var now = DateTime.UtcNow;
+        var note = LeaveRules.CleanReason(decision.note);
+
+        // Only while it is still waiting: two planners answering at once do
+        // not both get to, and the second is told it has been answered.
+        int answered = await _db.LeaveRequests
+            .Where(entry => entry.Id == request.Id && entry.Status == LeaveStatus.Pending)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(entry => entry.Status, status)
+                    .SetProperty(entry => entry.DecidedByUserId, (int?)userId)
+                    .SetProperty(entry => entry.DecidedAt, (DateTime?)now)
+                    .SetProperty(entry => entry.DecisionNote, note),
+                ct);
+
+        if (answered == 0)
+            throw new ConflictException("That request has already been answered.", LeaveRules.AnsweredCode);
+
+        var span = LeaveRules.Span(request);
+
+        await _push.NotifyAsync(
+            request.UserId,
+            language => (decision.approve, language) switch
+            {
+                (true, "ru") => ("Отпуск одобрен", $"{span}: отдыхайте."),
+                (true, "uk") => ("Відпустку схвалено", $"{span}: відпочивайте."),
+                (true, _) => ("Time off approved", $"{span}: enjoy it."),
+                (false, "ru") => ("Отпуск не одобрили", note is null ? span : $"{span}: {note}"),
+                (false, "uk") => ("Відпустку не схвалили", note is null ? span : $"{span}: {note}"),
+                (false, _) => ("Time off declined", note is null ? span : $"{span}: {note}"),
+            },
+            "/schedule",
+            ct);
 
         return await LeaveAsync(teamId, userId, ct);
     }
 
-    /// <summary>Withdrawing a request.</summary>
+    /// <summary>Taking back time off already approved. Only a planner, never on their own, and always with a reason: the row stays, says who took it back and why, and the person is told.</summary>
+    public async Task<LeaveDto[]> RevokeLeaveAsync(
+        int teamId, int userId, int id, LeaveRevokeDto revoke, CancellationToken ct)
+    {
+        var (team, _) = await ManagerAsync(teamId, userId, ct);
+
+        var request = await CrewRequestAsync(team, id, ct);
+
+        if (request.UserId == userId)
+            throw new ForbiddenException("Somebody else has to answer your own request.");
+
+        var note = LeaveRules.CleanReason(revoke?.note)
+            ?? throw new ValidationException("Say why the time off is taken back.");
+
+        var now = _clock.UtcNow;
+
+        if (LeaveRules.Over(request, _clock.Today))
+            throw new ConflictException(LeaveRules.PastMessage, LeaveRules.PastCode);
+
+        int revoked = await _db.LeaveRequests
+            .Where(entry => entry.Id == request.Id && entry.Status == LeaveStatus.Approved)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(entry => entry.Status, LeaveStatus.Revoked)
+                    .SetProperty(entry => entry.DecidedByUserId, (int?)userId)
+                    .SetProperty(entry => entry.DecidedAt, (DateTime?)now)
+                    .SetProperty(entry => entry.DecisionNote, note),
+                ct);
+
+        if (revoked == 0)
+            throw new ConflictException("Only approved time off can be taken back.", LeaveRules.AnsweredCode);
+
+        var span = LeaveRules.Span(request);
+
+        await _push.NotifyAsync(
+            request.UserId,
+            language => language switch
+            {
+                "ru" => ("Отпуск отменили", $"{span}: {note}"),
+                "uk" => ("Відпустку скасували", $"{span}: {note}"),
+                _ => ("Time off taken back", $"{span}: {note}"),
+            },
+            "/schedule",
+            ct);
+
+        return await LeaveAsync(teamId, userId, ct);
+    }
+
+    /// <summary>Withdrawing your own request: gone while it waits, marked withdrawn once approved so the planner sees the holiday is off.</summary>
     public async Task<LeaveDto[]> WithdrawLeaveAsync(
         int teamId, int userId, int id, CancellationToken ct)
     {
@@ -522,21 +634,95 @@ public sealed class PlannerService
             .FirstOrDefaultAsync(entry => entry.Id == id && entry.TeamId == teamId, ct)
             ?? throw new NotFoundException("That request does not exist.");
 
-        if (request.UserId != userId && !Plans(team, me))
+        // Nobody takes back somebody else's request, however senior: an
+        // approval is undone by revoking it, with a reason, not by deleting
+        // the row and the decision with it.
+        if (request.UserId != userId)
             throw new ForbiddenException("That request is not yours.");
 
-        _db.LeaveRequests.Remove(request);
-        await _db.SaveChangesAsync(ct);
+        switch (request.Status)
+        {
+            case LeaveStatus.Pending:
+            {
+                // Nobody has answered it, so there is nothing to keep. Only
+                // while it is still waiting: an answer landing at this moment
+                // stands, and the person is told it did.
+                int gone = await _db.LeaveRequests
+                    .Where(entry => entry.Id == request.Id && entry.Status == LeaveStatus.Pending)
+                    .ExecuteDeleteAsync(ct);
+
+                if (gone == 0)
+                    throw new ConflictException("That request has already been answered.", LeaveRules.AnsweredCode);
+
+                break;
+            }
+
+            case LeaveStatus.Approved:
+            {
+                if (LeaveRules.Over(request, _clock.Today))
+                    throw new ConflictException(LeaveRules.PastMessage, LeaveRules.PastCode);
+
+                int given = await _db.LeaveRequests
+                    .Where(entry => entry.Id == request.Id && entry.Status == LeaveStatus.Approved)
+                    .ExecuteUpdateAsync(set => set.SetProperty(entry => entry.Status, LeaveStatus.Withdrawn), ct);
+
+                if (given == 0)
+                    throw new ConflictException("That request has already been answered.", LeaveRules.AnsweredCode);
+
+                // Whoever approved it planned around it, and hears it is off,
+                // while they are still in the team to plan.
+                if (request.DecidedByUserId is int planner
+                    && planner != userId
+                    && (team.Members ?? []).Any(member => member.UserId == planner))
+                {
+                    var span = LeaveRules.Span(request);
+                    var who = me.DisplayName;
+
+                    await _push.NotifyAsync(
+                        planner,
+                        language => language switch
+                        {
+                            "ru" => ("Отпуск отменён", $"{who} не берёт отпуск {span}."),
+                            "uk" => ("Відпустку скасовано", $"{who} не бере відпустку {span}."),
+                            _ => ("Time off called off", $"{who} is not taking {span} off after all."),
+                        },
+                        "/schedule",
+                        ct);
+                }
+
+                break;
+            }
+
+            default:
+                // Refused, taken back or already given up: it is history, and
+                // stays as it is.
+                throw new ConflictException("That request is already closed.", LeaveRules.AnsweredCode);
+        }
 
         return await LeaveAsync(teamId, userId, ct);
     }
 
-    private static LeaveDto[] Ordered(
-        LeaveRequest[] requests, Team team, int userId, bool plans)
+    /// <summary>A request in this team by somebody still in it. One left behind by somebody who has gone is not there to answer.</summary>
+    private async Task<LeaveRequest> CrewRequestAsync(Team team, int id, CancellationToken ct)
     {
-        var names = (team.Members ?? []).ToDictionary(
-            member => member.UserId,
-            member => member.DisplayName);
+        var request = await _db.LeaveRequests
+            .AsNoTracking()
+            .FirstOrDefaultAsync(entry => entry.Id == id && entry.TeamId == team.Id, ct)
+            ?? throw new NotFoundException("That request does not exist.");
+
+        if ((team.Members ?? []).All(member => member.UserId != request.UserId))
+            throw new ConflictException(TeamRules.LeftMessage, TeamRules.LeftCode);
+
+        return request;
+    }
+
+    private static LeaveDto[] Ordered(
+        LeaveRequest[] requests, Team team, IReadOnlyDictionary<int, string> names, int userId, bool plans, DateOnly today)
+    {
+        bool Here(int who) => (team.Members ?? []).Any(member => member.UserId == who);
+
+        // Approved time off can be taken back only while some of it is still ahead.
+        bool Open(LeaveRequest entry) => entry.Status == LeaveStatus.Approved && !LeaveRules.Over(entry, today);
 
         return requests
             // Waiting first: that is the list somebody has to act on. Then by
@@ -558,7 +744,9 @@ public sealed class PlannerService
                 entry.DecisionNote,
                 entry.UserId == userId,
                 // Nobody answers their own, however senior they are.
-                plans && entry.UserId != userId && entry.Status == LeaveStatus.Pending))
+                plans && entry.UserId != userId && entry.Status == LeaveStatus.Pending && Here(entry.UserId),
+                plans && entry.UserId != userId && Open(entry) && Here(entry.UserId),
+                entry.UserId == userId && (entry.Status == LeaveStatus.Pending || Open(entry))))
             .ToArray();
     }
 
@@ -786,7 +974,7 @@ public sealed class PlannerService
                 Title = title,
                 StartTime = start,
                 EndTime = end,
-                Note = request.note,
+                Note = PlannerRules.CleanNote(request.note),
                 Role = PlannerRules.ParseRole(request.role),
             };
             _db.PlannedAssignments.Add(entry);
@@ -928,7 +1116,10 @@ public sealed class PlannerService
                 Title = entry.Title,
                 StartTime = entry.StartTime,
                 EndTime = entry.EndTime,
-                Note = entry.Note,
+                // Through the same cleaning as a note typed today: one saved
+                // before the cleaning applied to new cells is not carried on
+                // into every week after it.
+                Note = PlannerRules.CleanNote(entry.Note),
                 Role = entry.Role,
             });
             copied++;

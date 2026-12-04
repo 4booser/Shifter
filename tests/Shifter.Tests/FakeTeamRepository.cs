@@ -96,8 +96,23 @@ public sealed class FakeTeamRepository : ITeamRepository
     public Task AddMemberAsync(TeamMember member, CancellationToken ct) => Task.CompletedTask;
 
     public Task<ShiftSwap[]> RemoveMemberAsync(
-        TeamMember member, DateTime now, DateOnly today, CancellationToken ct)
+        TeamMember member, DateTime now, DateOnly today, CancellationToken ct, int? heirUserId = null)
         => Task.FromResult(Array.Empty<ShiftSwap>());
+
+    public Task HandOverAsync(int teamId, int fromUserId, int toUserId, CancellationToken ct)
+    {
+        Team team = Teams.Single(row => row.Id == teamId);
+
+        team.OwnerUserId = toUserId;
+
+        foreach (TeamMember member in team.Members ?? [])
+        {
+            if (member.UserId == toUserId) member.IsManager = true;
+            if (member.UserId == fromUserId) member.IsManager = false;
+        }
+
+        return Task.CompletedTask;
+    }
 
     public Task RemoveTeamAsync(Team team, CancellationToken ct)
     {
@@ -127,7 +142,8 @@ public sealed class FakeTeamRepository : ITeamRepository
         int[] privateByDefaultUserIds,
         DateOnly from,
         DateOnly to,
-        CancellationToken ct)
+        CancellationToken ct,
+        TeamPlaces? places = null)
     {
         // Recorded rather than acted on: the filtering itself is SQL and is
         // verified against a real database, but which people the handler

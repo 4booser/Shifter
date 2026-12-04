@@ -61,7 +61,8 @@ export class ApiError extends Error {
 
 /**
  * The sentences in the reader's language, keyed by the server's codes: the
- * auth ones, and the reasons an answer to a swap is refused. Without a code a
+ * auth ones, and the reasons a swap, an offer to cover or an answer to time
+ * off is refused. Without a code a
  * refusal reaches the screen as the server wrote it, in English.
  */
 const CODED: Record<string, string> = {
@@ -74,7 +75,12 @@ const CODED: Record<string, string> = {
   'swap.past': 'Этот день уже прошёл — обменять смену нельзя.',
   'swap.gone': 'Этой смены уже нет в календаре — обмен не состоится.',
   'swap.answered': 'На этот обмен уже ответили.',
+  'swap.busy': 'Одна из этих смен уже участвует в обмене, который ждёт ответа.',
+  'cover.gone': 'Эту смену уже нельзя отдать: её отработали, сняли с календаря или отдали другому.',
   'team.left': 'Этот человек уже вышел из команды.',
+  'leave.answered': 'По этой заявке уже есть решение.',
+  'leave.past': 'Этот отпуск уже прошёл — его не отменить.',
+  'team.changed': 'Пока вы это делали, команда изменилась. Обновите экран и попробуйте ещё раз.',
   'consent.photo': 'Чтобы прочитать фото, его нужно отправить внешнему сервису, а этот аккаунт на это ещё не согласился. Включается в настройках, в разделе «Приватность».',
   'auth.password.short': PASSWORD_TOO_SHORT,
   'auth.password.long': PASSWORD_TOO_LONG,

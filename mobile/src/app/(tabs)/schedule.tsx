@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   Modal,
   Pressable,
   RefreshControl,
@@ -118,7 +119,8 @@ interface Leave {
   to: string;
   days: number;
   reason: string | null;
-  status: 'pending' | 'approved' | 'declined';
+  /** Revoked and withdrawn are approvals taken back, kept on the list rather than gone. */
+  status: 'pending' | 'approved' | 'declined' | 'revoked' | 'withdrawn';
   decided_by: string | null;
   decided_on: string | null;
   decision_note: string | null;
@@ -199,7 +201,10 @@ export default function ScheduleScreen() {
       const list = await api<Team[]>('/shifter/v1/teams');
 
       setTeams(list);
-      setTeamId((current) => current ?? list[0]?.id ?? null);
+      // A team left or deleted on the team screen is not one to keep asking for.
+      setTeamId((current) =>
+        current !== null && list.some((team) => team.id === current) ? current : (list[0]?.id ?? null),
+      );
     } catch {
       setTeams([]);
       setError(t('Не дотянулись до сервера.'));
@@ -210,9 +215,13 @@ export default function ScheduleScreen() {
     setWaiting(await api<Waiting[]>('/shifter/v1/teams/waiting').catch(() => []));
   }, []);
 
-  useEffect(() => {
-    void loadTeams();
-  }, [loadTeams]);
+  // Focus, not mount: the team screen opens over this one, and coming back
+  // from leaving, deleting or renaming a team must not keep the old one.
+  useFocusEffect(
+    useCallback(() => {
+      void loadTeams();
+    }, [loadTeams]),
+  );
 
   // Who is at the door, for whoever can let them in.
   const letsIn = (teams ?? []).find((team) => team.id === teamId)?.join_requests;
@@ -293,9 +302,12 @@ export default function ScheduleScreen() {
     }
   }, [teamId, span.from, span.to]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // On focus as well: a place bound on the team screen changes what the rota holds.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const decide = async (assignment: Assignment, templateId: number | null) => {
     if (teamId === null) return;
@@ -409,6 +421,15 @@ export default function ScheduleScreen() {
             >
               <Ionicons name="cash-outline" size={15} color={palette.accent} />
               <Text style={styles.boardButtonText}>{t('Смена')}</Text>
+            </Press>
+          )}
+          {teamId !== null && (
+            <Press
+              style={styles.boardButton}
+              onPress={() => router.push(`/team?teamId=${teamId}`)}
+            >
+              <Ionicons name="people-outline" size={15} color={palette.accent} />
+              <Text style={styles.boardButtonText}>{t('Команда')}</Text>
             </Press>
           )}
           {board?.can_plan === true && (
@@ -697,6 +718,17 @@ export default function ScheduleScreen() {
 
           setTeams((list) => [...(list ?? []), team]);
           setTeamId(team.id);
+
+          // Said once, at the door: a team with no place set sees every
+          // shift of yours, the second job's included.
+          Alert.alert(
+            t('Вы в команде'),
+            t('Команда видит ваши смены со всех мест. Если работаете не только здесь, выберите место этой команды.'),
+            [
+              { text: t('Позже'), style: 'cancel' },
+              { text: t('Выбрать место'), onPress: () => router.push(`/team?teamId=${team.id}`) },
+            ],
+          );
         }}
       />
 

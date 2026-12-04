@@ -23,8 +23,20 @@ public interface ITeamRepository
     /// they made or were made, and every swap of theirs still waiting for an
     /// answer, which is called off. All of it lands or none of it does.
     /// Returns the swaps it called off, for whoever is on the other side.
+    /// The name they went by is kept for the history they leave behind.
+    /// Where the person is the owner, <paramref name="heirUserId"/> takes the
+    /// team over in the same write.
     /// </summary>
-    Task<ShiftSwap[]> RemoveMemberAsync(TeamMember member, DateTime now, DateOnly today, CancellationToken ct);
+    Task<ShiftSwap[]> RemoveMemberAsync(
+        TeamMember member, DateTime now, DateOnly today, CancellationToken ct, int? heirUserId = null);
+
+    /// <summary>
+    /// Hands the team from <paramref name="fromUserId"/> to <paramref name="toUserId"/>
+    /// as one write, and only while it is still the first one's and the second
+    /// is still in it. Otherwise nothing is written and a
+    /// <see cref="Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException"/> says the team changed.
+    /// </summary>
+    Task HandOverAsync(int teamId, int fromUserId, int toUserId, CancellationToken ct);
 
     Task RemoveTeamAsync(Team team, CancellationToken ct);
     Task SaveAsync(CancellationToken ct);
@@ -37,7 +49,8 @@ public interface ITeamRepository
         int[] privateByDefaultUserIds,
         DateOnly from,
         DateOnly to,
-        CancellationToken ct);
+        CancellationToken ct,
+        TeamPlaces? places = null);
 
     /// <summary>One of the caller's own placements, for setting whether the crew sees it.</summary>
     Task<DayShift?> GetOwnShiftAsync(int dayShiftId, int userId, CancellationToken ct);
@@ -69,7 +82,9 @@ public sealed record CoverShift(
     bool NeedsCover,
     bool Worked,
     /// <summary>Whether the owner has said anything about showing this one.</summary>
-    bool? TeamVisible = null);
+    bool? TeamVisible = null,
+    /// <summary>The owner's place the shift is at, for a team bound to one of their places.</summary>
+    int? LocationId = null);
 
 /// <summary>What the rota query is allowed to know about someone's day.</summary>
 public sealed record RotaRow(
@@ -88,4 +103,29 @@ public sealed record RotaRow(
     /// <summary>Null for "follow my default", which is most shifts.</summary>
     bool? TeamVisible,
     /// <summary>Null for everyone who has not opted in — not blanked afterwards, never selected in the first place.</summary>
-    decimal? Pay);
+    decimal? Pay,
+    /// <summary>The owner's place the shift is at, for a team bound to one of their places. Never sent anywhere.</summary>
+    int? LocationId = null);
+
+/// <summary>
+/// Which shifts reach a team from people who bound it to one of their own
+/// places: only the ones at that place. Everybody else's reach it from
+/// wherever they are, as before there was such a thing as binding.
+/// </summary>
+public sealed record TeamPlaces(int[] BoundUserIds, int[] LocationIds)
+{
+    public static readonly TeamPlaces None = new([], []);
+
+    public static TeamPlaces Of(IEnumerable<TeamMember> members)
+    {
+        TeamMember[] bound = members.Where(member => member.LocationId is not null).ToArray();
+
+        return new TeamPlaces(
+            bound.Select(member => member.UserId).ToArray(),
+            bound.Select(member => member.LocationId!.Value).ToArray());
+    }
+
+    /// <summary>The same rule, for one shift already read: a team bound to a place sees nothing of the owner's from anywhere else, a shift with no place among them.</summary>
+    public static bool Allows(TeamMember? owner, int? locationId)
+        => owner?.LocationId is not int bound || bound == locationId;
+}

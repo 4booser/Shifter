@@ -4,6 +4,8 @@ using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
 
+using Shifter.Application.Common.Time;
+using Shifter.Application.Features.business.Services;
 using Shifter.Application.Features.Import;
 using Shifter.Application.Features.Rosters;
 using Shifter.Domain.Entities;
@@ -15,8 +17,13 @@ namespace Shifter.Application.Features.Papers;
 public sealed class TakeoutService
 {
     private readonly ShifterDbContext _db;
+    private readonly AppClock _clock;
 
-    public TakeoutService(ShifterDbContext db) => _db = db;
+    public TakeoutService(ShifterDbContext db, AppClock? clock = null)
+    {
+        _db = db;
+        _clock = clock ?? new AppClock();
+    }
 
     public async Task<byte[]> BuildAsync(int userId, CancellationToken ct)
     {
@@ -155,28 +162,7 @@ public sealed class TakeoutService
             // The human half: the days as a spreadsheet, semicolons for the
             // Excel this part of the world actually runs, and importable back
             // through the app's own CSV door — the circle closes.
-            var sheet = new StringBuilder("Дата;Смена;Часы;Заработано;Чаевые;Заметка\r\n");
-
-            foreach (var day in days)
-            {
-                foreach (var entry in day.Shifts ?? [])
-                {
-                    if (!entry.Worked) continue;
-
-                    var cells = new[]
-                    {
-                        day.Date.ToString("yyyy-MM-dd"),
-                        TextCell(entry.Shift?.Name ?? ""),
-                        Math.Round(entry.PaidDuration.TotalHours, 2)
-                            .ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        Kopecks.Round(entry.Pay).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        Kopecks.Round(day.Tips ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        TextCell(day.Note ?? ""),
-                    };
-
-                    sheet.Append(string.Join(';', cells)).Append("\r\n");
-                }
-            }
+            var sheet = new StringBuilder(DaysSheet(days, places, _clock.Today));
 
             await WriteAsync("goals.json", JsonSerializer.Serialize(goals.Select(goal => new
             {
@@ -241,6 +227,171 @@ public sealed class TakeoutService
         }
 
         return buffer.ToArray();
+    }
+
+    /// <summary>The days as a spreadsheet: a row for each shift worked, adding up to what the calendar shows for each month.</summary>
+    // Each row is its own shift's pay. The place's other money that day — its
+    // share of a weekly or monthly wage, overtime, premiums, sales, less
+    // tip-out and deductions — sits on the first row of that place for the
+    // day. The day's tips are written once, on one row of the day in the
+    // currency they were counted in, and that row comes first: repeated on
+    // every row of a two-shift day they added up to twice what was written
+    // down, and the import, which keeps the first row of a date, would read
+    // a day whose tips sat further down as a day without tips. The months
+    // are reckoned as the calendar reckons them, and the odd kopeck between a
+    // month and its days, from wages and overtime rounded once a month, goes
+    // on the last row of the place, or of the currency for tips, so
+    // "Заработано" and "Чаевые" over a month add up to what the calendar
+    // shows. "Заработано" leaves the tips out: the import reads the two
+    // columns as the day's pay and the day's tips.
+    internal static string DaysSheet(Day[] days, Location[] places, DateOnly today)
+    {
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        var byId = places.ToDictionary(place => place.Id);
+
+        string CurrencyOf(int place)
+        {
+            var code = byId.TryGetValue(place, out var rules) ? Money.NbuRateClient.Code(rules.Currency) : string.Empty;
+
+            return code.Length == 0 ? "UAH" : code;
+        }
+
+        var sheet = new StringBuilder("Дата;Смена;Часы;Заработано;Чаевые;Валюта;Заметка\r\n");
+
+        foreach (var month in days.GroupBy(day => (day.Date.Year, day.Date.Month)))
+        {
+            var first = new DateOnly(month.Key.Year, month.Key.Month, 1);
+            var (contextFrom, contextTo) = DayHandler.ContextOf(first, first.AddMonths(1).AddDays(-1));
+            var around = days.Where(day => day.Date >= contextFrom && day.Date <= contextTo).ToArray();
+
+            List<Row> rows = [];
+
+            foreach (var day in month)
+            {
+                var entries = day.Shifts ?? [];
+                var held = DayHandler.ByLocation([day], byId, around, today).ToDictionary(total => total.location_id);
+                HashSet<int> started = [];
+
+                var dayStart = rows.Count;
+
+                Row Open(int place, string name, double hours)
+                {
+                    var row = new Row(day, place, name, hours);
+
+                    if (started.Add(place) && held.TryGetValue(place, out var total))
+                    {
+                        // The first row of the place carries the place's day
+                        // less the shifts that have rows of their own.
+                        var own = entries
+                            .Where(entry => entry.Worked && (entry.Shift?.LocationId ?? 0) == place)
+                            .Sum(entry => Kopecks.Round(entry.Pay));
+
+                        row.Earned += total.earned - total.tips - own;
+                    }
+
+                    rows.Add(row);
+
+                    return row;
+                }
+
+                foreach (var entry in entries.Where(entry => entry.Worked))
+                {
+                    Open(entry.Shift?.LocationId ?? 0, entry.Shift?.Name ?? "", Math.Round(entry.PaidDuration.TotalHours, 2))
+                        .Earned += Kopecks.Round(entry.Pay);
+                }
+
+                // Money on a place with no shift worked there that day — tips
+                // on a day whose shift is still marked planned — still gets
+                // a row, or it would be missing from the month.
+                foreach (var place in held.Keys.Where(place => !started.Contains(place)))
+                {
+                    var name = entries.FirstOrDefault(entry => (entry.Shift?.LocationId ?? 0) == place)?.Shift?.Name ?? "";
+
+                    if (held[place].earned != 0m || held[place].tips != 0m) Open(place, name, 0);
+                }
+
+                // The tips of each currency on the first row of the day in it.
+                // Places in one currency share the day's tips by hours, which
+                // a sheet with one tips cell per day has no need to show.
+                var ofDay = rows.GetRange(dayStart, rows.Count - dayStart);
+
+                foreach (var currency in ofDay.GroupBy(row => CurrencyOf(row.Place)))
+                {
+                    currency.First().Tips = currency
+                        .Select(row => row.Place)
+                        .Distinct()
+                        .Sum(place => held.TryGetValue(place, out var total) ? total.tips : 0m);
+                }
+
+                // The row with the tips first: in one currency they are on the
+                // first row already; across two they all belong to one place.
+                var tipped = ofDay.FindIndex(row => row.Tips != 0m);
+
+                if (tipped > 0)
+                {
+                    var row = rows[dayStart + tipped];
+
+                    rows.RemoveAt(dayStart + tipped);
+                    rows.Insert(dayStart, row);
+                }
+            }
+
+            // The month as the calendar shows it, and the odd kopeck its days
+            // leave over on the last row of each place, and for tips, which
+            // are written by currency rather than by place, of each currency.
+            var monthly = DayHandler.ByLocation([.. month], byId, around, today);
+
+            foreach (var total in monthly)
+            {
+                var last = rows.LastOrDefault(row => row.Place == total.location_id);
+
+                if (last is null)
+                {
+                    last = new Row(month.Last(), total.location_id, "", 0);
+                    rows.Add(last);
+                }
+
+                var mine = rows.Where(row => row.Place == total.location_id).ToArray();
+
+                last.Earned += total.earned - total.tips - mine.Sum(row => row.Earned);
+            }
+
+            foreach (var currency in monthly.GroupBy(total => CurrencyOf(total.location_id)))
+            {
+                var mine = rows.Where(row => CurrencyOf(row.Place) == currency.Key).ToArray();
+
+                mine[^1].Tips += currency.Sum(total => total.tips) - mine.Sum(row => row.Tips);
+            }
+
+            foreach (var row in rows)
+            {
+                var cells = new[]
+                {
+                    row.Day.Date.ToString("yyyy-MM-dd"),
+                    TextCell(row.Name),
+                    row.Hours.ToString(invariant),
+                    row.Earned.ToString("0.##", invariant),
+                    row.Tips.ToString("0.##", invariant),
+                    CurrencyOf(row.Place),
+                    TextCell(row.Day.Note ?? ""),
+                };
+
+                sheet.Append(string.Join(';', cells)).Append("\r\n");
+            }
+        }
+
+        return sheet.ToString();
+    }
+
+    /// <summary>One line of the days sheet, filled in as the day and then the month are counted.</summary>
+    private sealed class Row(Day day, int place, string name, double hours)
+    {
+        public Day Day { get; } = day;
+        public int Place { get; } = place;
+        public string Name { get; } = name;
+        public double Hours { get; } = hours;
+        public decimal Earned { get; set; }
+        public decimal Tips { get; set; }
     }
 
     /// <summary>Weekdays and their hours with the archive's own keys. A row the release before this one wrote can hold no list at all.</summary>

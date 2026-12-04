@@ -456,7 +456,9 @@ public sealed class MoneyOverHttpTests(Api api)
 
         var row = (await sheet.ReadToEndAsync()).Split("\r\n")[1].Split(';');
 
-        Assert.Equal(800m, decimal.Parse(row[3], System.Globalization.CultureInfo.InvariantCulture));
+        // The day's pay less the fine, as the calendar counts it; the tips
+        // in a column of their own.
+        Assert.Equal(798m, decimal.Parse(row[3], System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal("1.67", row[4]);
     }
 }

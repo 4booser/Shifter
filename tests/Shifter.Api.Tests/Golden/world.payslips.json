@@ -226,28 +226,28 @@
     },
     {
       "kind": "tips",
-      "amount": 34.40,
+      "amount": 40.85,
       "formula": "чаевые, как их записали",
       "hours": 0,
       "deducted": false
     },
     {
       "kind": "tip_out",
-      "amount": 1.72,
+      "amount": 2.05,
       "formula": "5% с чаевых",
       "hours": 0,
       "deducted": true
     },
     {
       "kind": "tax",
-      "amount": 116.96,
+      "amount": 117.70,
       "formula": "12% удержания",
       "hours": 0,
       "deducted": true
     }
   ],
-  "gross": 976.40,
-  "net": 857.72,
+  "gross": 982.85,
+  "net": 863.10,
   "holiday_accrued": 0.00
 }
 {
@@ -275,27 +275,27 @@
     },
     {
       "kind": "tips",
-      "amount": 68.51,
+      "amount": 80.15,
       "formula": "чаевые, как их записали",
       "hours": 0,
       "deducted": false
     },
     {
       "kind": "tip_out",
-      "amount": 3.43,
+      "amount": 4.01,
       "formula": "5% с чаевых",
       "hours": 0,
       "deducted": true
     },
     {
       "kind": "tax",
-      "amount": 149.11,
+      "amount": 150.44,
       "formula": "12% удержания",
       "hours": 0,
       "deducted": true
     }
   ],
-  "gross": 1246.01,
-  "net": 1093.47,
+  "gross": 1257.65,
+  "net": 1103.20,
   "holiday_accrued": 0.00
 }

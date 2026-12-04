@@ -876,7 +876,7 @@ public partial class DayHandler : IDayHandler
 
         foreach (Day day in days)
         {
-            DaySplit split = SplitOf(day);
+            DaySplit split = SplitOf(day, locations);
             DayShift[] worked = (day.Shifts ?? []).Where(entry => entry.Worked).ToArray();
 
             // The day's tips and sales as the day shows them, shared out to
@@ -887,7 +887,7 @@ public partial class DayHandler : IDayHandler
             decimal tipsOfDay = Kopecks.Round(split.Tips);
             Dictionary<int, decimal> tipsHere = Kopecks.Apportion(
                 tipsOfDay,
-                split.Weight.Keys.ToDictionary(key => key, key => tipsOfDay * split.Share(key)));
+                split.Weight.Keys.ToDictionary(key => key, key => tipsOfDay * split.TipsShare(key)));
             decimal salesOfDay = (day.Sales ?? []).Sum(entry => Kopecks.Round(entry.Earned));
             Dictionary<int, decimal> salesHere = Kopecks.Apportion(
                 salesOfDay,
@@ -1082,7 +1082,7 @@ public partial class DayHandler : IDayHandler
             .ToArray();
 
     private static decimal DeductionsFor(Day day, Dictionary<int, Location> locations)
-        => SplitOf(day).DeductionsByPlace(locations).Values.Sum();
+        => SplitOf(day, locations).DeductionsByPlace(locations).Values.Sum();
 
     /// <summary>How one day divides between the places worked on it.</summary>
     private sealed record DaySplit(
@@ -1093,12 +1093,19 @@ public partial class DayHandler : IDayHandler
         decimal GrossSales,
         decimal Fine,
         /// <summary>The places actually worked today, which is not the same as the places on today.</summary>
-        HashSet<int> Worked)
+        HashSet<int> Worked,
+        /// <summary>The one place that takes all of the day's tips, where the places of the day are paid in different
+        /// currencies; null where they share them by the hours.</summary>
+        int? TipsTo)
     {
         public double Total => Weight.Values.Sum();
 
         public decimal Share(int place)
             => Total <= 0 ? 0m : (decimal)(Weight.GetValueOrDefault(place) / Total);
+
+        /// <summary>The place's share of the day's tips: by the hours, or all or nothing where one place takes them.</summary>
+        public decimal TipsShare(int place)
+            => TipsTo is int owner ? (place == owner ? 1m : 0m) : Share(place);
 
         /// <summary>Each place's own rule, on its own share of the day.</summary>
         public decimal TipOut(int place, Dictionary<int, Location> locations)
@@ -1107,7 +1114,7 @@ public partial class DayHandler : IDayHandler
 
             decimal share = Share(place);
 
-            return Tips * share * rules.TipOutOfTipsPercent / 100m
+            return Tips * TipsShare(place) * rules.TipOutOfTipsPercent / 100m
                 + GrossSales * share * rules.TipOutOfSalesPercent / 100m;
         }
 
@@ -1160,7 +1167,7 @@ public partial class DayHandler : IDayHandler
         _ => ShiftZone.Unset,
     };
 
-    private static DaySplit SplitOf(Day day)
+    private static DaySplit SplitOf(Day day, Dictionary<int, Location> locations)
     {
         DayShift[] worked = (day.Shifts ?? []).Where(entry => entry.Worked).ToArray();
 
@@ -1172,19 +1179,21 @@ public partial class DayHandler : IDayHandler
         // disappears from every per-place figure, and the parts stop summing
         // to the whole.
         Dictionary<int, double> weight;
+        DayShift[] weighed;
 
         if (hours > 0)
         {
+            weighed = worked;
             weight = worked
                 .GroupBy(entry => entry.Shift?.LocationId ?? 0)
                 .ToDictionary(group => group.Key, group => group.Sum(e => e.PaidDuration.TotalHours));
         }
         else
         {
-            DayShift[] present = worked.Length > 0 ? worked : (day.Shifts ?? []).ToArray();
+            weighed = worked.Length > 0 ? worked : (day.Shifts ?? []).ToArray();
 
-            weight = present.Length > 0
-                ? present
+            weight = weighed.Length > 0
+                ? weighed
                     .GroupBy(entry => entry.Shift?.LocationId ?? 0)
                     .ToDictionary(group => group.Key, group => (double)group.Count())
                 : new Dictionary<int, double> { [0] = 1 };
@@ -1197,11 +1206,62 @@ public partial class DayHandler : IDayHandler
             (day.Sales ?? []).Sum(entry => entry.Earned),
             (day.Sales ?? []).Sum(entry => entry.Quantity * entry.UnitPrice),
             day.Deductions ?? 0m,
-            worked.Select(entry => entry.Shift?.LocationId ?? 0).ToHashSet());
+            worked.Select(entry => entry.Shift?.LocationId ?? 0).ToHashSet(),
+            TipsTo(weighed, weight, locations));
+    }
+
+    /// <summary>The place that takes all of the day's tips where its places are paid in different currencies, or null…</summary>
+    // The day's tips are one figure with no currency on it. Shared out by the
+    // hours between a place paid in euros and one paid in hryvnia, part of
+    // the euros would be counted as hryvnia, one to one. So on such a day
+    // they go whole to the place of the shift that ended last: tips are
+    // written down when the day is closed, and the late shift is the one
+    // that takes them. A day whose places share a currency shares its tips
+    // by the hours, as it always has.
+    private static int? TipsTo(
+        DayShift[] weighed, Dictionary<int, double> weight, Dictionary<int, Location> locations)
+    {
+        if (weight.Count < 2) return null;
+
+        // No currency is the app's own, the hryvnia.
+        string CurrencyOf(int place)
+        {
+            string code = locations.TryGetValue(place, out Location? rules)
+                ? Money.NbuRateClient.Code(rules.Currency)
+                : string.Empty;
+
+            return code.Length == 0 ? "UAH" : code;
+        }
+
+        if (weight.Keys.Select(CurrencyOf).Distinct().Count() < 2) return null;
+
+        // Ended last; on a tie, started last; on that too, the one entered
+        // last, by its row rather than by where it came back in a list read
+        // without an order. A shift past midnight ends the next day.
+        return weighed
+            .Select((entry, index) =>
+            {
+                TimeOnly start = entry.ActualStart is TimeOnly begin && entry.ActualEnd is TimeOnly
+                    ? begin
+                    : entry.StartTime;
+
+                return (
+                    Place: entry.Shift?.LocationId ?? 0,
+                    End: start.ToTimeSpan() + entry.Duration,
+                    Start: start,
+                    Id: entry.Id,
+                    Index: index);
+            })
+            .OrderBy(shift => shift.End)
+            .ThenBy(shift => shift.Start)
+            .ThenBy(shift => shift.Id)
+            .ThenBy(shift => shift.Index)
+            .Last()
+            .Place;
     }
 
     private static decimal TipOutFor(Day day, Dictionary<int, Location> locations)
-        => SplitOf(day).TipOutByPlace(locations).Values.Sum();
+        => SplitOf(day, locations).TipOutByPlace(locations).Values.Sum();
 
     /// <summary>A weekly or monthly wage is earned once per period, however many shifts fall inside it.</summary>
     private static (int ShiftId, int Year, int Slot) SlotOf(DayShift entry, DateOnly date)

@@ -405,9 +405,9 @@ public sealed class PapersOverHttpTests(Api api)
 
         var rows = (await SheetOfDaysAsync(client)).TrimStart('\uFEFF').Trim().Split("\r\n");
 
-        Assert.Equal("Дата;Смена;Часы;Заработано;Чаевые;Заметка", rows[0]);
+        Assert.Equal("Дата;Смена;Часы;Заработано;Чаевые;Валюта;Заметка", rows[0]);
         Assert.Equal(
-            $"{Day(3)};'=Вечер;8;1600;600;\"'=HYPERLINK(\"\"http://example.test/?\"\"&A2;\"\"открыть\"\")\"",
+            $"{Day(3)};'=Вечер;8;1600;600;UAH;\"'=HYPERLINK(\"\"http://example.test/?\"\"&A2;\"\"открыть\"\")\"",
             rows[1]);
     }
 

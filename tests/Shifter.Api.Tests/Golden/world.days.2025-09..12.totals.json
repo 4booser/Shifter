@@ -5,13 +5,13 @@
   "sales_earned": 1885.5,
   "tips_earned": 76143.28,
   "period_earned": 246000,
-  "total_earned": 432952.19,
+  "total_earned": 432951.28,
   "planned_earned": 0,
   "days_worked": 98,
   "days_planned": 0,
   "paid": 69050,
-  "difference": -336033.85,
-  "tip_out": 7873.96,
+  "difference": -336030.88,
+  "tip_out": 7874.87,
   "deductions": 1980.50,
   "deductions_by_reason": [
     {
@@ -29,8 +29,8 @@
   "expenses_by_kind": [],
   "expenses": 0,
   "travel_share_of_tips": null,
-  "tax": 27868.34,
-  "net_earned": 405083.85,
+  "tax": 27870.40,
+  "net_earned": 405080.88,
   "holiday_accrued": 9257.31,
   "currencies": [
     "EUR",
@@ -60,15 +60,15 @@
       "name": "Кафе",
       "colour": "#1F3A5F",
       "hours": 280,
-      "earned": 127214.18,
+      "earned": 127196.09,
       "days_worked": 35,
-      "tips": 1248.96,
+      "tips": 1230.87,
       "sales": 0,
-      "tip_out": 0,
+      "tip_out": 0.00,
       "deductions": 34.78,
-      "per_hour": 454.34,
+      "per_hour": 454.27,
       "tax": 0,
-      "net": 127214.18,
+      "net": 127196.09,
       "holiday": 0,
       "currency": "UAH",
       "commute": null
@@ -96,15 +96,15 @@
       "name": "Варшава",
       "colour": "#1F3A5F",
       "hours": 82.5,
-      "earned": 3235.39,
+      "earned": 3252.57,
       "days_worked": 11,
-      "tips": 183.06,
+      "tips": 201.15,
       "sales": 0,
-      "tip_out": 9.17,
+      "tip_out": 10.08,
       "deductions": 0,
-      "per_hour": 39.22,
-      "tax": 388.25,
-      "net": 2847.14,
+      "per_hour": 39.43,
+      "tax": 390.31,
+      "net": 2862.26,
       "holiday": 0.00,
       "currency": "EUR",
       "commute": null
@@ -144,8 +144,8 @@
   "events": [],
   "conversion": {
     "base_currency": "UAH",
-    "total_earned": 577505.86,
-    "net_earned": 532290.93,
+    "total_earned": 578272.53,
+    "net_earned": 532963.51,
     "by_location": [
       {
         "location_id": "Бар",
@@ -158,8 +158,8 @@
         "location_id": "Кафе",
         "name": "Кафе",
         "currency": "UAH",
-        "earned": 127214.18,
-        "converted": 127214.18
+        "earned": 127196.09,
+        "converted": 127196.09
       },
       {
         "location_id": "Офис",
@@ -172,8 +172,8 @@
         "location_id": "Варшава",
         "name": "Варшава",
         "currency": "EUR",
-        "earned": 3235.39,
-        "converted": 147789.06
+        "earned": 3252.57,
+        "converted": 148573.82
       }
     ],
     "rates": [

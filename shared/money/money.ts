@@ -15,7 +15,9 @@
  *   a figure never breaks across a line, and with a comma in English.
  * - The minus stands in front of everything, «−₴458», never «₴-458».
  *
- * No Intl: the phone formats on the animation thread too, where there is none.
+ * No Intl: the phone formats on the animation thread too, where there is none,
+ * and every function here is marked 'worklet' so it can run there. On the web
+ * the mark is a plain string and does nothing.
  */
 
 /** The way a person asked for money to be written. */
@@ -46,6 +48,8 @@ const NO_BREAK = ' ';
 
 /** The sum rounded to the places asked for, in whole units of the last place. Read off its shortest decimal form, so 1.005 is a kopeck up the way the server's decimal has it. */
 const unitsOf = (value: number, decimals: number): number => {
+  'worklet';
+
   const places = Math.max(0, Math.min(6, Math.trunc(decimals)));
   const shifted = Number(`${Math.abs(value)}e${places}`);
 
@@ -54,12 +58,16 @@ const unitsOf = (value: number, decimals: number): number => {
 
 /** How many places a sum shows: all of them where it has kopecks, none where it is whole. */
 export function fractionDigits(value: number, decimals: number): number {
+  'worklet';
+
   const places = Math.max(0, Math.min(6, Math.trunc(decimals)));
 
   return places > 0 && unitsOf(value, places) % 10 ** places !== 0 ? places : 0;
 }
 
 const grouped = (digits: string, separator: string): string => {
+  'worklet';
+
   let out = '';
 
   for (let index = 0; index < digits.length; index++) {
@@ -73,6 +81,8 @@ const grouped = (digits: string, separator: string): string => {
 
 /** The figure alone, with no sign and no mark: «1 495», «842,80», «1,495.50» in English. */
 export function amountText(value: number, style: Pick<MoneyStyle, 'decimals' | 'group' | 'language'>): string {
+  'worklet';
+
   const places = Math.max(0, Math.min(6, Math.trunc(style.decimals)));
   const units = unitsOf(value, places);
   const shown = fractionDigits(value, places);
@@ -89,6 +99,8 @@ export function amountText(value: number, style: Pick<MoneyStyle, 'decimals' | '
 
 /** A sum with its sign and its mark: «₴842,80», «−₴458», «640 PLN». */
 export function moneyText(value: number, style: MoneyStyle): string {
+  'worklet';
+
   const text = amountText(value, style);
   // Nought is nought whichever side of it the sum was rounded from.
   const sign = value < 0 && unitsOf(value, style.decimals) !== 0 ? MINUS : '';
@@ -100,6 +112,8 @@ export function moneyText(value: number, style: MoneyStyle): string {
 
 /** The style for a sum in a currency of its own: the person's mark for their own currency, else the ISO code behind the figure. */
 export function styleIn(code: string | null | undefined, style: MoneyStyle, base = 'UAH'): MoneyStyle {
+  'worklet';
+
   if (code == null || code === '' || code === base) return style;
 
   return { ...style, mark: code, before: false };

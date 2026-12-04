@@ -43,3 +43,15 @@ describe('the shared money cases', () => {
     expect(moneyIn('PLN', -640)).toBe('−640 PLN');
   });
 });
+
+describe('the shared rule on the animation thread', () => {
+  it('marks every function a counter would call as a worklet', async () => {
+    // Reanimated moves only functions marked 'worklet' to the UI thread; an
+    // unmarked one called from an animated counter crashes the app there.
+    const rule = await import('@/lib/money');
+
+    for (const fn of [rule.moneyText, rule.amountText, rule.fractionDigits, rule.styleIn]) {
+      expect(fn.toString()).toContain('worklet');
+    }
+  });
+});

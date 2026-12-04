@@ -54,6 +54,7 @@ import { useWidgetMoney } from '@/lib/use-widget';
 import { t } from '@/lib/i18n';
 import { LockKind, bankLock, lockKind, lockNameBy } from '@/lib/lock';
 import { buzz } from '@/lib/haptics';
+import { sumEarned } from '@/lib/earned';
 
 /** What the reconciliation endpoint says is still owed. */
 interface PayPeriodRow {
@@ -158,11 +159,7 @@ function Bank() {
 
       const month = monthBounds(currentMonth());
 
-      setEarned(
-        year.days
-          .filter((day) => day.date >= month.from && day.date <= month.to)
-          .reduce((sum, day) => sum + day.earned, 0),
-      );
+      setEarned(sumEarned(year.days.filter((day) => day.date >= month.from && day.date <= month.to)));
     } catch {
       setPeriods([]);
     }

@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { todayKey } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { CalendarDayData, money } from '@/lib/types';
+import { earnedInRange } from '@/lib/earned';
 
 /** The brief's month, redrawn on the GPU: Victory Native XL over Skia, 60fps pan instead of a tap-only answer. */
 interface BriefFacts {
@@ -48,7 +49,8 @@ export function SkiaBriefChart({ palette, days }: { palette: Palette; days: Cale
     const todayDay = Number(today.slice(8));
     const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
     const daysInMonth = new Date(year, month, 0).getDate();
-    const earnedBy = new Map(days.map((day) => [Number(day.date.slice(8)), day.earned]));
+    // The month as its total adds up: overtime and wage are on the days too.
+    const earnedBy = new Map(days.map((day) => [Number(day.date.slice(8)), earnedInRange(day)]));
 
     const out: Row[] = [];
     let sum = 0;

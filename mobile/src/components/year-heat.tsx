@@ -9,6 +9,7 @@ import { todayKey } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { DaysResponse, money } from '@/lib/types';
 import { HeatCell, heatGrid } from '@/lib/year-heat';
+import { earnedInRange } from '@/lib/earned';
 
 /** The web's year heat strip, in the pocket. */
 export function YearHeatCard({ palette }: { palette: Palette }) {
@@ -26,7 +27,7 @@ export function YearHeatCard({ palette }: { palette: Palette }) {
     const from = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
 
     void api<DaysResponse>(`/shifter/v1/days?from=${from}&to=${today}`)
-      .then((summary) => setDays(summary.days.map((day) => ({ date: day.date, earned: day.earned }))))
+      .then((summary) => setDays(summary.days.map((day) => ({ date: day.date, earned: earnedInRange(day) }))))
       .catch(() => setDays([]));
   }, []);
 

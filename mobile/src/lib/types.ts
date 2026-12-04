@@ -165,7 +165,16 @@ export interface CalendarDayData {
   note: string | null;
   colour: string | null;
   hours: number;
+  /** The day's own money, its night and holiday premium in it. */
   earned: number;
+  /** The part of it that is premium; already inside earned. */
+  premium?: number;
+  /**
+   * The day's part of its week's overtime and of a period wage, beside earned.
+   * Null on a save's answer, which has no week or period around it to say.
+   */
+  overtime?: number | null;
+  salary?: number | null;
   planned: number;
   /** Bumped by the server on every save; echoed back in DaySave. */
   version?: number;

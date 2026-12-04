@@ -170,6 +170,14 @@ describe('what an hour is really worth', () => {
     expect(realHourly(items, days, '2026-08-01', '2026-08-31')!.costs).toBe(0);
   });
 
+  it('counts the wage and the overtime the days carry beside their own money', () => {
+    // A salaried day has nothing of its own; without its share of the wage
+    // the hour would come out at nothing.
+    const days = [{ ...day('2026-08-03', { start: '09:00', hours: 10 }), earned: 0, overtime: 150, salary: 1_350 }];
+
+    expect(realHourly([], days, '2026-08-01', '2026-08-31')!.headline).toBe(150);
+  });
+
   it('has nothing to say about a month with no hours in it', () => {
     expect(realHourly([], [day('2026-08-02')], '2026-08-01', '2026-08-31')).toBeNull();
   });

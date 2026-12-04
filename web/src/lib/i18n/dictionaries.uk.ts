@@ -2808,6 +2808,7 @@ const UK: Dictionary = {
   'Closed by itself on schedule. Check the times.': 'Закрилася сама за графіком. Перевірте час.',
   'the schedule': 'графік',
   'Not saved': 'Не збережено',
+  '{date}: not saved — {reason}': '{date}: не збережено — {reason}',
   'Try again': 'Повторити',
   'Other hours on some days': 'Інші години за днями тижня',
   'Add hours': 'Додати години',

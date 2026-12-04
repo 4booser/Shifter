@@ -7,7 +7,7 @@ import { calendarApi } from '@/lib/api/calendar';
 import { apiErrorMessage } from '@/lib/api/http';
 import { addMonths, currentMonth, formatPeriod, fromKey, keysBetween, monthBounds, sentenceCase, shiftDays, todayKey } from '@/lib/calendar/calendar-date';
 import { seasonalIndex, yearShape } from '@/lib/calendar/seasonality';
-import { forecastOfRange, paceToGoal, projectionSeries } from '@/lib/calendar/forecast';
+import { awayDaysOf, forecastOfRange, paceToGoal, projectionSeries } from '@/lib/calendar/forecast';
 import { averagesFor } from '@/lib/calendar/insights';
 import {
   CalendarDayData,
@@ -327,7 +327,7 @@ function Stats() {
     return days.map((day) => ({ label: day.date.slice(5), value: (running += day.earned) }));
   }, [previous.days]);
 
-  const projection = forecast.live ? projectionSeries(summary.days, range.from, range.to, forecast) : [];
+  const projection = forecast.live ? projectionSeries(summary.days, range.from, range.to, forecast, awayDaysOf(summary)) : [];
 
   const weekdays = weekdayTotals(summary.days);
 

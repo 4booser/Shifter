@@ -438,6 +438,8 @@ export const calendarActions = {
     void loadSummary();
   },
   clearError: () => set({ error: null }),
+  /** A panel closed on a figure it would not send: said in the page's alert, which outlives the panel. */
+  notKept: (message: string) => set({ error: message }),
   dismissUndo: () => set({ undoVisible: false }),
 
   /** Cmd-click: a day joins or leaves the selection. */

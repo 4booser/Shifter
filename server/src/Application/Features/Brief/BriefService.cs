@@ -62,6 +62,10 @@ public sealed class BriefService
         // shown again, today's included.
         if (existing is not null
             && existing.EarnedAtWriting == facts.MonthEarned
+            // The forecast moves with a shift booked or a week of leave while
+            // the earnings stand still; words quoting the old one beside a
+            // chart and a tile showing the new one are stale too.
+            && existing.ProjectedAtWriting == facts.ProjectedMonth
             && (consented || existing.Source != ModelSource))
         {
             return existing;
@@ -104,6 +108,7 @@ public sealed class BriefService
             Source = written is null ? "local" : ModelSource,
             Language = language,
             EarnedAtWriting = facts.MonthEarned,
+            ProjectedAtWriting = facts.ProjectedMonth,
         };
 
         _db.DailyBriefs.Add(brief);
@@ -151,6 +156,7 @@ public sealed class BriefService
             Source = "local",
             Language = language,
             EarnedAtWriting = facts.MonthEarned,
+            ProjectedAtWriting = facts.ProjectedMonth,
         };
     }
 

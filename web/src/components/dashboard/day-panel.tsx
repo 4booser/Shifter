@@ -303,6 +303,17 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
     if (sent.current !== null && fingerprint(draftOf()) !== sent.current) save();
   };
 
+  // What a box holds that will not be sent, read afresh when the panel goes.
+  const unsent = useRef<() => string | null>(() => null);
+
+  unsent.current = () => {
+    const reason = Object.values(dayAmountProblems(draftOf())).find((problem) => problem !== null);
+
+    return reason === undefined
+      ? null
+      : t('{date}: not saved — {reason}').replace('{date}', formatDayLabel(key, lang)).replace('{reason}', t(reason));
+  };
+
   useEffect(() => {
     if (!dirty) return;
 
@@ -324,6 +335,13 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', onHide);
       flush.current();
+
+      // Another day picked or the panel closed with a figure the server would
+      // refuse: it is not sent, and the reason under its box goes with the
+      // panel. The page's alert says what was left behind.
+      const left = unsent.current();
+
+      if (left !== null) calendarActions.notKept(left);
     };
   }, []);
 

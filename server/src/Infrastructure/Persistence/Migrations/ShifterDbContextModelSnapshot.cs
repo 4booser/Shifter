@@ -202,6 +202,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<string>("Mood")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("ProjectedAtWriting")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasColumnType("text");

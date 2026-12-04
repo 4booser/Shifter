@@ -481,6 +481,15 @@ export default function DayScreen() {
 
   /** Goes back once the day is in, and stays with the reason if it is not. */
   const finish = async () => {
+    // A figure past the bound was never handed to the saver, so the queue
+    // reads clean and going back would drop it without a word. It stays,
+    // with the reason already under the box.
+    if (amountProblem !== null) {
+      buzz.lost();
+
+      return;
+    }
+
     await saver.flush();
 
     if (saver.clean()) router.back();
@@ -507,6 +516,18 @@ export default function DayScreen() {
               // Started here rather than on unmount, so it is in before the
               // calendar underneath reads the day back.
               void saver.flush();
+
+              // Closing is still allowed with a figure that cannot be kept,
+              // but not without being told it goes.
+              if (amountProblem !== null) {
+                Alert.alert(t(amountProblem), t('Если уйти, эта сумма не сохранится.'), [
+                  { text: t('Исправить'), style: 'cancel' },
+                  { text: t('Уйти без неё'), style: 'destructive', onPress: () => router.back() },
+                ]);
+
+                return;
+              }
+
               router.back();
             }}
             hitSlop={10}

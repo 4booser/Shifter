@@ -2,7 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
 using Shifter.Application.Common.Time;
+using Shifter.Application.Features.Brief;
+using Shifter.Infrastructure.Persistence.DbContexts;
 
 using Xunit;
 
@@ -163,6 +168,54 @@ public sealed class PromisesOverHttpTests(Api api)
 
         Assert.Equal(1_600m, facts.GetProperty("monthEarned").GetDecimal());
         Assert.Equal(6_080m, facts.GetProperty("projectedMonth").GetDecimal());
+    }
+
+    [Fact]
+    public async Task A_kept_brief_is_written_again_when_a_booked_shift_moves_the_forecast()
+    {
+        // The day's words were kept while the month's earnings stood still. A
+        // shift booked for the 25th earns nothing yet, but it moves the
+        // forecast from 6 080 to 6 720, and the tile beside the words shows
+        // 6 720 at once. The words must not go on quoting 6 080 all day.
+        var (client, login) = await api.SignInAsync("forecastkept");
+
+        var place = await PlaceAsync(client, "Бар");
+        var shift = await ShiftAsync(client, "Вечер", place, 100m, "10:00", "18:00");
+
+        foreach (var day in new[] { 2, 5 })
+            (await WorkAsync(client, Day(day), shift)).EnsureSuccessStatusCode();
+
+        foreach (var day in new[] { 20, 21 })
+            (await WorkAsync(client, Day(day), shift, worked: false)).EnsureSuccessStatusCode();
+
+        // The route keeps words only for a date within a day of the server's,
+        // so the 10th of April is asked of the service that keeps them.
+        async Task<string> Body()
+        {
+            using var scope = api.Services.CreateScope();
+
+            var userId = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().Users
+                .Where(user => user.Login == login)
+                .Select(user => user.Id)
+                .SingleAsync(TestContext.Current.CancellationToken);
+
+            var brief = await scope.ServiceProvider.GetRequiredService<BriefService>()
+                .ForTodayAsync(userId, DateOnly.Parse(Day(10)), TestContext.Current.CancellationToken, "ru");
+
+            return brief.Body;
+        }
+
+        var before = await Body();
+
+        Assert.Matches(@"6\s080", before);
+        Assert.Equal(before, await Body());
+
+        (await WorkAsync(client, Day(25), shift, worked: false)).EnsureSuccessStatusCode();
+
+        var after = await Body();
+
+        Assert.Matches(@"6\s720", after);
+        Assert.DoesNotMatch(@"6\s080", after);
     }
 
     [Fact]

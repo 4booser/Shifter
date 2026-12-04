@@ -74,6 +74,15 @@ describe('the window a summary is set against', () => {
     expect(comparableUpTo('month', may, previousWindow('month', may.from, may.to), '2026-05-30')).toBe('2026-04-30');
   });
 
+  it('cuts «last month» the same way when it is the month still running', () => {
+    // The calendar turned to January on the 3rd of December: «Last month» is
+    // December, three days old, and is set against the 1st to the 3rd of November.
+    const december = monthBounds('2026-12-01');
+    const november = previousWindow('previous', december.from, december.to);
+
+    expect(comparableUpTo('previous', december, november, '2026-12-03')).toBe('2026-11-03');
+  });
+
   it('compares a finished period whole with whole', () => {
     const november = monthBounds('2026-11-01');
     const october = previousWindow('month', november.from, november.to);

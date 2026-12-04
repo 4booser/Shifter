@@ -188,6 +188,12 @@ public sealed class CsvImportService
             var place = Words(row, Get(mapping, "place"));
             var note = Words(row, Get(mapping, "note"));
 
+            // The same one bound as every other way in: a wage or tips past it
+            // is a column read wrong or a broken export, and taken it would
+            // swell every month and year the day is part of. Skipped and
+            // counted, like a row without a date.
+            if (MoneyLimits.Exceeds(earned) || MoneyLimits.Exceeds(tips)) { skipped += 1; continue; }
+
             var name = place.Length > 0 ? place : "Импорт";
             var key = name.ToLowerInvariant();
 

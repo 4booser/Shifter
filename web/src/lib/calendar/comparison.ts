@@ -56,7 +56,9 @@ export function comparableUpTo(
 
   if (period === 'week') return shiftDays(today, -7);
 
-  if (period === 'month') {
+  // «Last month» is a running one too while the calendar is turned to the
+  // month after this: the same month, the same cut.
+  if (period === 'month' || period === 'previous') {
     const day = Number(today.slice(8, 10));
     const last = Number(previous.to.slice(8, 10));
 

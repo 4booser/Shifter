@@ -2827,6 +2827,7 @@ const RU: Dictionary = {
   'Closed by itself on schedule. Check the times.': 'Закрылась сама по графику. Проверьте время.',
   'the schedule': 'график',
   'Not saved': 'Не сохранено',
+  '{date}: not saved — {reason}': '{date}: не сохранено — {reason}',
   'Try again': 'Повторить',
   'Other hours on some days': 'Другие часы по дням недели',
   'Add hours': 'Добавить часы',

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   TaxProfile,
@@ -36,13 +36,22 @@ export function TaxCard({ year }: { year: number }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<TaxProfile>(() => emptyTaxDraft(year));
 
+  // The year and currency on screen now. A save's reload answers after the
+  // report may have moved to another year; it is dropped rather than shown
+  // under that year's heading.
+  const onScreen = useRef('');
+
+  onScreen.current = `${year}:${base}`;
+
   const load = () => {
-    let live = true;
+    let shut = false;
+    const asked = `${year}:${base}`;
+    const live = () => !shut && onScreen.current === asked;
 
     void taxApi
       .read(year, base)
       .then((response) => {
-        if (!live) return;
+        if (!live()) return;
 
         setReading(response);
         // A year without its own arrangement starts blank, never on the
@@ -58,16 +67,16 @@ export function TaxCard({ year }: { year: number }) {
         void taxApi
           .read(year - 1, base)
           .then((previous) => {
-            if (live) setBefore(previous.profile);
+            if (live()) setBefore(previous.profile);
           })
           .catch(() => undefined);
       })
       .catch(() => {
-        if (live) setReading({ profile: null });
+        if (live()) setReading({ profile: null });
       });
 
     return () => {
-      live = false;
+      shut = true;
     };
   };
 

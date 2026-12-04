@@ -95,6 +95,32 @@ public sealed class ImportOverHttpTests(Api api)
     }
 
     [Fact]
+    public async Task A_row_past_the_one_bound_is_skipped_like_a_row_without_a_date()
+    {
+        // A wage column read from the till's running total: one row says a
+        // day paid three hundred million. Taken, it would be the whole year.
+        var (client, _) = await api.SignInAsync("importbound");
+
+        const string file =
+            "Дата;Часы;Сумма чаевых;Сумма;Заведение;Заметка\r\n"
+            + "01.03.2019;8;200;800;Bar;\r\n"
+            + "02.03.2019;8;0;300 000 000;Bar;\r\n"
+            + "03.03.2019;8;100 000 001;800;Bar;\r\n";
+
+        var written = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            File(file, ("mapping", Mapping), ("start", "18:00"))));
+
+        Assert.Equal(1, written.GetProperty("days").GetInt32());
+        Assert.Equal(2, written.GetProperty("skipped").GetInt32());
+
+        var range = await Read(await client.GetAsync(
+            "/shifter/v1/days?from=2019-03-01&to=2019-03-31"));
+
+        Assert.Equal(1_000m, range.GetProperty("total_earned").GetDecimal());
+    }
+
+    [Fact]
     public async Task A_day_that_is_already_there_survives_the_import()
     {
         // Somebody importing a year on top of three months of real work must

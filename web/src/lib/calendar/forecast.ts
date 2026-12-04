@@ -188,10 +188,13 @@ export function projectionSeries(
   from: string,
   to: string,
   forecast: Forecast,
+  awayDays: ReadonlySet<string> = new Set(),
 ): { label: string; value: number }[] {
   const today = todayKey();
   const byDate = new Map(days.map((day) => [day.date, day]));
-  const all = keysBetween(from, to);
+  // The days the forecast itself counts, so the line ends on its figure: a
+  // week of leave ahead gets no pace, and the chart drew it a week of pay.
+  const all = keysBetween(from, to).filter((key) => !awayDays.has(key) || (byDate.get(key)?.earned ?? 0) > 0);
 
   // The wage still to come lands with today's point: it belongs to no one day,
   // and the line has to end where the forecast does.
@@ -213,7 +216,7 @@ export function projectionSeries(
     }
 
     // A booked shift contributes its own amount; an empty day gets the pace.
-    running += day?.planned ? day.planned : forecast.perDay;
+    running += day === undefined || (day.planned === 0 && day.earned === 0) ? forecast.perDay : day.planned;
 
     points.push({ label: key.slice(8), value: running });
   }

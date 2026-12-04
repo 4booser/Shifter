@@ -242,12 +242,12 @@ public sealed class BriefService
         // tile on one screen with a sum half as large again.
         var projected = MonthForecast.Of(month, monthFrom, monthTo, today).Rounded;
 
-        var goal = await _db.Goals
-            .AsNoTracking()
-            .Where(row => row.UserId == userId && row.Period == GoalPeriod.Month)
-            .OrderByDescending(row => row.Anchor)
-            .Select(row => (decimal?)row.Amount)
-            .FirstOrDefaultAsync(ct);
+        // The month's goal by the rule the dashboard tile, the statistics page
+        // and the goal reached push read: a goal pinned to this month, else the
+        // standing one. The latest pin of any month stood in for it before, so
+        // a goal set for next month already showed in this one's summary.
+        var goals = await _db.Goals.AsNoTracking().Where(row => row.UserId == userId).ToArrayAsync(ct);
+        var goal = GoalCalculator.ActiveOver(goals, monthFrom, monthTo)?.Target;
 
         var best = month.days.OrderByDescending(day => day.earned).FirstOrDefault();
 

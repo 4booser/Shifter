@@ -20,7 +20,8 @@ import {
   Raise,
   placeName,
 } from '@/lib/calendar/models';
-import { activeGoalFor, delta, median, weekdayTotals } from '@/lib/calendar/stats-math';
+import { delta, median, weekdayTotals } from '@/lib/calendar/stats-math';
+import { goalOver } from '@/lib/goals/goal-target';
 import { niceCeiling } from '@/lib/charts/math';
 import { Sheet, buildXlsx, downloadBlob } from '@/lib/export/xlsx';
 import { currentCardTheme, drawShareCard } from '@/lib/export/share-card';
@@ -264,13 +265,13 @@ function Stats() {
   const averages = averagesFor(summary);
   const beforeAverages = averagesFor(previous);
 
-  const active = preset === 'all' ? null : activeGoalFor(goals, range.from, range.to);
+  const active = preset === 'all' ? null : goalOver(goals, range.from, range.to);
   const goalProgress =
     active === null
       ? null
       : {
           target: active.target,
-          note: active.goal.note,
+          note: active.goal?.note ?? null,
           percent: Math.min(100, (summary.total_earned / active.target) * 100),
           remaining: Math.max(0, active.target - summary.total_earned),
           reached: summary.total_earned >= active.target,

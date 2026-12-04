@@ -39,6 +39,9 @@
       "@/lib/own-path": [
         "../shared/navigation/own-path"
       ],
+      "@/lib/goal-target": [
+        "../shared/goals/goal-target"
+      ],
       "@/lib/shift-window-rule": [
         "../shared/time/shift-window"
       ],

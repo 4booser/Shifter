@@ -23,26 +23,27 @@ public sealed class GoalCelebrator
     }
 
     /// <summary>The goals that could still earn a cheer around this date — pure, so testable.</summary>
-    public static IEnumerable<(Goal Goal, DateOnly From, DateOnly To)> Candidates(
+    // The target is the one the statistics page and the dashboard tile read
+    // over the same period (GoalCalculator.TargetOver, the shared goal rule),
+    // so the push and the meter cannot call one month differently.
+    public static IEnumerable<(Goal Goal, DateOnly From, DateOnly To, decimal Target)> Candidates(
         IEnumerable<Goal> goals, DateOnly date)
     {
         var list = goals.ToArray();
 
         foreach (var period in Watched)
         {
-            var goal = GoalCalculator.ResolveFor(list, period, date);
-
-            if (goal is null) continue;
-
             var (from, to) = GoalCalculator.PeriodFor(period, date);
+
+            if (GoalCalculator.TargetOver(list, period, from, to) is not { Goal: Goal goal } found) continue;
 
             if (goal.CelebratedOn == from) continue;
 
-            yield return (goal, from, to);
+            yield return (goal, from, to, found.Target);
         }
     }
 
-    public static bool Crossed(Goal goal, decimal earned) => earned >= goal.Amount;
+    public static bool Crossed(decimal target, decimal earned) => earned >= target;
 
     /// Supplied by the caller because the day handler it borrows is the one who knows how to price a stretch of…
     public async Task CheckAsync(
@@ -53,11 +54,11 @@ public sealed class GoalCelebrator
     {
         var goals = await _query.GetGoalsAsync(userId, ct);
 
-        foreach (var (goal, from, to) in Candidates(goals, date))
+        foreach (var (goal, from, to, target) in Candidates(goals, date))
         {
             var earned = await earnedOver(from, to);
 
-            if (!Crossed(goal, earned)) continue;
+            if (!Crossed(target, earned)) continue;
 
             // The list above is a no-tracking read; stamping it would satisfy
             // nobody but this stack frame. Re-read tracked, re-check the stamp
@@ -76,7 +77,7 @@ public sealed class GoalCelebrator
                 UserId = userId,
                 Period = goal.Period,
                 PeriodFrom = from,
-                Amount = goal.Amount,
+                Amount = target,
             }, ct);
 
             var label = GoalHandler.PeriodName(goal.Period);

@@ -356,6 +356,8 @@ export default function StatsScreen() {
         palette={palette}
         earned={summary?.total_earned ?? 0}
         visible={span === 'month' && summary !== null}
+        from={bounds.from}
+        to={bounds.to}
       />
 
       {before !== null && earnedBefore !== null && earnedBefore > 0 && (

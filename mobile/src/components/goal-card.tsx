@@ -6,38 +6,40 @@ import { buzz } from '@/lib/haptics';
 import { Palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { Goal, monthGoal } from '@/lib/goals';
 import { money } from '@/lib/types';
 
 /** The month's goal, finally on the phone — the site had the meter for a season while the pocket could only look… */
-interface Goal {
-  id: number;
-  period: string;
-  amount: number;
-}
-
 export function GoalCard({
   palette,
   earned,
   visible,
+  from,
+  to,
 }: {
   palette: Palette;
   earned: number;
   /** Only the month span gets the meter, like the site. */
   visible: boolean;
+  /** The month on screen. */
+  from: string;
+  to: string;
 }) {
   const styles = makeStyles(palette);
-  const [goal, setGoal] = useState<Goal | null | undefined>(undefined);
+  const [rows, setRows] = useState<Goal[] | undefined>(undefined);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     void api<Goal[]>('/shifter/v1/goals')
-      .then((rows) => setGoal(rows.find((row) => row.period === 'month') ?? null))
-      .catch(() => setGoal(null));
+      .then(setRows)
+      .catch(() => setRows([]));
   }, []);
 
-  if (!visible || goal === undefined) return null;
+  if (!visible || rows === undefined) return null;
+
+  const goal = monthGoal(rows, from, to);
 
   const save = async () => {
     const amount = Number(draft.replace(',', '.'));
@@ -47,12 +49,14 @@ export function GoalCard({
     setBusy(true);
 
     try {
+      // A pinned goal is edited where it is pinned; the standing one, or a
+      // first goal, stays standing.
       const saved = await api<Goal>('/shifter/v1/goals', {
         method: 'PUT',
-        body: { period: 'month', amount, anchor: null, note: null },
+        body: { period: 'month', amount, anchor: goal?.anchor ?? null, note: null },
       });
 
-      setGoal(saved);
+      setRows([...rows.filter((row) => row.id !== saved.id), saved]);
       setEditing(false);
       buzz.won();
     } catch {
@@ -69,7 +73,7 @@ export function GoalCard({
 
     try {
       await api<void>(`/shifter/v1/goals/${goal.id}`, { method: 'DELETE' });
-      setGoal(null);
+      setRows(rows.filter((row) => row.id !== goal.id));
       setEditing(false);
       buzz.commit();
     } catch {

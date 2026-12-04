@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.Json;
+
 using Shifter.Domain.Entities;
 
 using Xunit;
@@ -77,21 +80,8 @@ public class GoalCalculatorTests
 
     [Fact]
     public void ADailyGoalOverAMonthIsThatManyDays()
-    {
-        decimal? target = GoalCalculator.TargetOver(
-            Standing(GoalPeriod.Day, 2_000), new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 30));
-
-        Assert.Equal(60_000, target);
-    }
-
-    [Fact]
-    public void AMonthlyGoalOverAQuarterIsThreeMonths()
-    {
-        decimal? target = GoalCalculator.TargetOver(
-            Standing(GoalPeriod.Month, 30_000), new DateOnly(2026, 1, 1), new DateOnly(2026, 3, 31));
-
-        Assert.Equal(90_000, target);
-    }
+        => Assert.Equal(60_000, GoalCalculator.TargetOver(
+            [Standing(GoalPeriod.Day, 2_000)], GoalPeriod.Day, new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 30))?.Target);
 
     [Fact]
     public void APartialMonthHasNoComparableTarget()
@@ -99,19 +89,92 @@ public class GoalCalculatorTests
         // Half a month is not half a monthly target in any sense a reader would
         // accept, so there is no figure rather than a prorated fiction.
         Assert.Null(GoalCalculator.TargetOver(
-            Standing(GoalPeriod.Month, 30_000), new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 20)));
+            [Standing(GoalPeriod.Month, 30_000)], GoalPeriod.Month, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 20)));
 
         Assert.Null(GoalCalculator.TargetOver(
-            Standing(GoalPeriod.Week, 8_000), new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 4)));
+            [Standing(GoalPeriod.Week, 8_000)], GoalPeriod.Week, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 4)));
+    }
+
+    // ==== The cases the web and the phone run too ====
+
+    private const string Fixture = "shared/goals/goal-target.cases.json";
+
+    private static readonly Lazy<JsonElement> Cases = new(() =>
+        JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), Fixture))).RootElement.Clone());
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Shifter.sln")))
+            directory = directory.Parent;
+
+        Assert.NotNull(directory);
+
+        return directory!.FullName;
+    }
+
+    public static IEnumerable<object[]> SharedCases()
+        => Cases.Value.GetProperty("cases").EnumerateArray()
+            .Select(entry => new object[] { entry.GetProperty("name").GetString()! });
+
+    private static DateOnly Day(JsonElement element)
+        => DateOnly.ParseExact(element.GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static GoalPeriod PeriodOf(string name) => name switch
+    {
+        "day" => GoalPeriod.Day,
+        "week" => GoalPeriod.Week,
+        "month" => GoalPeriod.Month,
+        _ => GoalPeriod.Year,
+    };
+
+    [Theory]
+    [MemberData(nameof(SharedCases))]
+    public void TheSharedCasesHold(string name)
+    {
+        JsonElement entry = Cases.Value.GetProperty("cases").EnumerateArray()
+            .Single(item => item.GetProperty("name").GetString() == name);
+
+        Goal[] goals = entry.GetProperty("goals").EnumerateArray()
+            .Select((goal, index) => new Goal
+            {
+                Id = index + 1,
+                Period = PeriodOf(goal.GetProperty("period").GetString()!),
+                Amount = goal.GetProperty("amount").GetDecimal(),
+                Anchor = goal.GetProperty("anchor").ValueKind == JsonValueKind.Null ? null : Day(goal.GetProperty("anchor")),
+            })
+            .ToArray();
+
+        DateOnly from = Day(entry.GetProperty("from"));
+        DateOnly to = Day(entry.GetProperty("to"));
+        JsonElement active = entry.GetProperty("active");
+        GoalTarget? found = GoalCalculator.ActiveOver(goals, from, to);
+
+        if (active.ValueKind == JsonValueKind.Null)
+        {
+            Assert.Null(found);
+        }
+        else
+        {
+            Assert.NotNull(found);
+            Assert.Equal(PeriodOf(active.GetProperty("period").GetString()!), found!.Period);
+            Assert.Equal(active.GetProperty("target").GetDecimal(), found.Target);
+
+            JsonElement goal = active.GetProperty("goal");
+
+            Assert.Equal(goal.ValueKind == JsonValueKind.Null ? null : goals[goal.GetInt32()], found.Goal);
+        }
+
+        foreach (JsonProperty target in entry.GetProperty("targets").EnumerateObject())
+        {
+            decimal? expected = target.Value.ValueKind == JsonValueKind.Null ? null : target.Value.GetDecimal();
+
+            Assert.Equal(expected, GoalCalculator.TargetOver(goals, PeriodOf(target.Name), from, to)?.Target);
+        }
     }
 
     [Fact]
-    public void AYearlyGoalNeedsWholeYears()
-    {
-        Assert.Equal(500_000, GoalCalculator.TargetOver(
-            Standing(GoalPeriod.Year, 500_000), new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)));
-
-        Assert.Null(GoalCalculator.TargetOver(
-            Standing(GoalPeriod.Year, 500_000), new DateOnly(2026, 1, 1), new DateOnly(2026, 6, 30)));
-    }
+    public void ThereAreEnoughSharedCases()
+        => Assert.True(Cases.Value.GetProperty("cases").GetArrayLength() >= 15);
 }

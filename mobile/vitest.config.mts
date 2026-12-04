@@ -28,6 +28,7 @@ export default defineConfig({
       { find: /^@\/lib\/auth-session$/, replacement: shared('auth', 'session') },
       { find: /^@\/lib\/password-rules$/, replacement: shared('auth', 'password-rules') },
       { find: /^@\/lib\/own-path$/, replacement: shared('navigation', 'own-path') },
+      { find: /^@\/lib\/goal-target$/, replacement: shared('goals', 'goal-target') },
       { find: /^@\/lib\/shift-window-rule$/, replacement: shared('time', 'shift-window') },
       // The language is read out of the keychain at module load; in node that
       // would pull React Native's Flow source into a parser that cannot read it.

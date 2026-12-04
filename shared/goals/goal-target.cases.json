@@ -1,0 +1,173 @@
+{
+  "note": "Which goal governs a range and what it asks for: GoalCalculator.cs, shared/goals/goal-target.ts and their suites run these. active is the goal over the range, the largest kind it divides into that has a target; targets is each kind on its own, the figure the goal reached push checks a day, a week or a month against. goal is the index of the one goal covering every block, or null.",
+  "cases": [
+    {
+      "name": "a standing monthly goal over its month",
+      "goals": [{ "period": "month", "amount": 30000, "anchor": null }],
+      "from": "2026-12-01", "to": "2026-12-31",
+      "active": { "period": "month", "target": 30000, "goal": 0 },
+      "targets": { "year": null, "month": 30000, "week": null, "day": null }
+    },
+    {
+      "name": "a goal pinned to the month wins over the standing one",
+      "goals": [{ "period": "month", "amount": 30000, "anchor": null }, { "period": "month", "amount": 45000, "anchor": "2026-12-01" }],
+      "from": "2026-12-01", "to": "2026-12-31",
+      "active": { "period": "month", "target": 45000, "goal": 1 },
+      "targets": { "year": null, "month": 45000, "week": null, "day": null }
+    },
+    {
+      "name": "the order the server lists goals in does not move the pick",
+      "goals": [{ "period": "month", "amount": 45000, "anchor": "2026-12-01" }, { "period": "month", "amount": 30000, "anchor": null }],
+      "from": "2026-12-01", "to": "2026-12-31",
+      "active": { "period": "month", "target": 45000, "goal": 0 },
+      "targets": { "year": null, "month": 45000, "week": null, "day": null }
+    },
+    {
+      "name": "a month with no pin of its own reads the standing goal",
+      "goals": [{ "period": "month", "amount": 45000, "anchor": "2026-12-01" }, { "period": "month", "amount": 30000, "anchor": null }],
+      "from": "2026-11-01", "to": "2026-11-30",
+      "active": { "period": "month", "target": 30000, "goal": 1 },
+      "targets": { "year": null, "month": 30000, "week": null, "day": null }
+    },
+    {
+      "name": "a pin inside three months counts for its own month only",
+      "goals": [{ "period": "month", "amount": 30000, "anchor": null }, { "period": "month", "amount": 45000, "anchor": "2026-12-01" }],
+      "from": "2026-10-01", "to": "2026-12-31",
+      "active": { "period": "month", "target": 105000, "goal": null },
+      "targets": { "year": null, "month": 105000, "week": null, "day": null }
+    },
+    {
+      "name": "a pin alone covers only its month, so three months have no target",
+      "goals": [{ "period": "month", "amount": 45000, "anchor": "2026-12-01" }],
+      "from": "2026-10-01", "to": "2026-12-31",
+      "active": null,
+      "targets": { "year": null, "month": null, "week": null, "day": null }
+    },
+    {
+      "name": "a pin alone over its own month",
+      "goals": [{ "period": "month", "amount": 45000, "anchor": "2026-12-01" }],
+      "from": "2026-12-01", "to": "2026-12-31",
+      "active": { "period": "month", "target": 45000, "goal": 0 },
+      "targets": { "year": null, "month": 45000, "week": null, "day": null }
+    },
+    {
+      "name": "half a month is not a month",
+      "goals": [{ "period": "month", "amount": 30000, "anchor": null }],
+      "from": "2026-12-01", "to": "2026-12-15",
+      "active": null,
+      "targets": { "year": null, "month": null, "week": null, "day": null }
+    },
+    {
+      "name": "half a month reads a daily goal day by day",
+      "goals": [{ "period": "month", "amount": 30000, "anchor": null }, { "period": "day", "amount": 1000, "anchor": null }],
+      "from": "2026-12-01", "to": "2026-12-15",
+      "active": { "period": "day", "target": 15000, "goal": 1 },
+      "targets": { "year": null, "month": null, "week": null, "day": 15000 }
+    },
+    {
+      "name": "a week from Monday",
+      "goals": [{ "period": "week", "amount": 5000, "anchor": null }],
+      "from": "2026-11-30", "to": "2026-12-06",
+      "active": { "period": "week", "target": 5000, "goal": 0 },
+      "targets": { "year": null, "month": null, "week": 5000, "day": null }
+    },
+    {
+      "name": "a week not from Monday takes the pin whose Monday is inside it",
+      "goals": [{ "period": "week", "amount": 5000, "anchor": null }, { "period": "week", "amount": 8000, "anchor": "2026-12-07" }],
+      "from": "2026-12-02", "to": "2026-12-08",
+      "active": { "period": "week", "target": 8000, "goal": 1 },
+      "targets": { "year": null, "month": null, "week": 8000, "day": null }
+    },
+    {
+      "name": "two weeks not from Monday, one of them pinned",
+      "goals": [{ "period": "week", "amount": 5000, "anchor": null }, { "period": "week", "amount": 8000, "anchor": "2026-12-07" }],
+      "from": "2026-12-02", "to": "2026-12-15",
+      "active": { "period": "week", "target": 13000, "goal": null },
+      "targets": { "year": null, "month": null, "week": 13000, "day": null }
+    },
+    {
+      "name": "the 53rd ISO week runs over the new year",
+      "goals": [{ "period": "week", "amount": 5000, "anchor": null }, { "period": "week", "amount": 6000, "anchor": "2026-12-28" }, { "period": "month", "amount": 30000, "anchor": null }],
+      "from": "2026-12-28", "to": "2027-01-03",
+      "active": { "period": "week", "target": 6000, "goal": 1 },
+      "targets": { "year": null, "month": null, "week": 6000, "day": null }
+    },
+    {
+      "name": "a leap February is a month, not four weeks",
+      "goals": [{ "period": "month", "amount": 30000, "anchor": null }, { "period": "day", "amount": 1000, "anchor": null }],
+      "from": "2028-02-01", "to": "2028-02-29",
+      "active": { "period": "month", "target": 30000, "goal": 0 },
+      "targets": { "year": null, "month": 30000, "week": null, "day": 29000 }
+    },
+    {
+      "name": "a February of four whole weeks still reads the month first",
+      "goals": [{ "period": "month", "amount": 30000, "anchor": null }, { "period": "week", "amount": 7000, "anchor": null }],
+      "from": "2027-02-01", "to": "2027-02-28",
+      "active": { "period": "month", "target": 30000, "goal": 0 },
+      "targets": { "year": null, "month": 30000, "week": 28000, "day": null }
+    },
+    {
+      "name": "a year reads the yearly goal before twelve months",
+      "goals": [{ "period": "year", "amount": 400000, "anchor": null }, { "period": "month", "amount": 30000, "anchor": null }],
+      "from": "2026-01-01", "to": "2026-12-31",
+      "active": { "period": "year", "target": 400000, "goal": 0 },
+      "targets": { "year": 400000, "month": 360000, "week": null, "day": null }
+    },
+    {
+      "name": "a year pinned to another year leaves this one to its months",
+      "goals": [{ "period": "year", "amount": 500000, "anchor": "2027-01-01" }, { "period": "month", "amount": 30000, "anchor": null }],
+      "from": "2026-01-01", "to": "2026-12-31",
+      "active": { "period": "month", "target": 360000, "goal": 1 },
+      "targets": { "year": null, "month": 360000, "week": null, "day": null }
+    },
+    {
+      "name": "two years, longer than four hundred days",
+      "goals": [{ "period": "year", "amount": 400000, "anchor": null }],
+      "from": "2025-01-01", "to": "2026-12-31",
+      "active": { "period": "year", "target": 800000, "goal": 0 },
+      "targets": { "year": 800000, "month": null, "week": null, "day": null }
+    },
+    {
+      "name": "twenty-four months with one of them pinned",
+      "goals": [{ "period": "month", "amount": 30000, "anchor": null }, { "period": "month", "amount": 45000, "anchor": "2026-12-01" }],
+      "from": "2025-01-01", "to": "2026-12-31",
+      "active": { "period": "month", "target": 735000, "goal": null },
+      "targets": { "year": null, "month": 735000, "week": null, "day": null }
+    },
+    {
+      "name": "a daily goal pinned to one date",
+      "goals": [{ "period": "day", "amount": 1000, "anchor": null }, { "period": "day", "amount": 3000, "anchor": "2026-12-31" }],
+      "from": "2026-12-29", "to": "2026-12-31",
+      "active": { "period": "day", "target": 5000, "goal": null },
+      "targets": { "year": null, "month": null, "week": null, "day": 5000 }
+    },
+    {
+      "name": "a day with only a monthly goal has none",
+      "goals": [{ "period": "month", "amount": 30000, "anchor": null }],
+      "from": "2026-12-05", "to": "2026-12-05",
+      "active": null,
+      "targets": { "year": null, "month": null, "week": null, "day": null }
+    },
+    {
+      "name": "kopecks add up the way the server adds them",
+      "goals": [{ "period": "day", "amount": 100.1, "anchor": null }, { "period": "day", "amount": 0.2, "anchor": "2026-12-02" }],
+      "from": "2026-12-01", "to": "2026-12-03",
+      "active": { "period": "day", "target": 200.4, "goal": null },
+      "targets": { "year": null, "month": null, "week": null, "day": 200.4 }
+    },
+    {
+      "name": "no goals at all",
+      "goals": [],
+      "from": "2026-12-01", "to": "2026-12-31",
+      "active": null,
+      "targets": { "year": null, "month": null, "week": null, "day": null }
+    },
+    {
+      "name": "a range that ends before it starts",
+      "goals": [{ "period": "day", "amount": 1000, "anchor": null }],
+      "from": "2026-12-31", "to": "2026-12-01",
+      "active": null,
+      "targets": { "year": null, "month": null, "week": null, "day": null }
+    }
+  ]
+}

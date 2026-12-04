@@ -10,7 +10,7 @@ import { forecastFor, forecastOfRange } from '@/lib/calendar/forecast';
 import { bestDay } from '@/lib/calendar/insights';
 import { CalendarDayData, DaysResponse, Goal, Reconciliation, ShiftTemplate } from '@/lib/calendar/models';
 import { earnedInRange, sumEarned } from '@/lib/calendar/earned';
-import { activeGoalFor } from '@/lib/calendar/stats-math';
+import { goalOver } from '@/lib/goals/goal-target';
 import { stagger } from '@/lib/fx';
 import { useEscape } from '@/lib/a11y';
 import { useI18n } from '@/lib/i18n';
@@ -842,7 +842,7 @@ function PaceTile({ monthDays, monthRange }: { monthDays: CalendarDayData[]; mon
 function GoalTile({ monthDays, goals }: { monthDays: CalendarDayData[]; goals: Goal[] }) {
   const { t } = useI18n();
   const bounds = monthBounds(todayKey());
-  const active = activeGoalFor(goals, bounds.from, bounds.to);
+  const active = goalOver(goals, bounds.from, bounds.to);
   // The month's total as the server reckons it, the figure the «goal
   // reached» push is sent on: the days with their overtime and their share of
   // a wage, not the days' own money alone.

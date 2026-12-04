@@ -119,6 +119,7 @@ public sealed class RequestLimitsOverHttpTests(Api api)
             "POST shifter/v1/status/client-error → client-error",
             "POST shifter/v1/status/seen → seen",
             "POST shifter/v1/teams/join → team-join",
+            "PUT shifter/v1/account/avatar/email → email",
             "PUT shifter/v1/account/password → auth",
         ];
 
@@ -939,6 +940,55 @@ public sealed class RequestLimitsOverHttpTests(Api api)
             Assert.Equal(HttpStatusCode.NotFound, (await caller.GetAsync($"/feed/short{attempt}.ics")).StatusCode);
 
         await AssertRefusedAsync(await caller.GetAsync("/feed/short11.ics"), Minute, "the eleventh");
+    }
+
+    // ==== Attaching an address ====
+
+    /// <summary>An address another account holds is refused in so many words, so how often an account may try one is how many addresses it can ask about.</summary>
+    [Fact]
+    public async Task The_eleventh_address_tried_in_an_hour_is_refused()
+    {
+        await using var host = api.WithShippedLimits();
+
+        var (client, login) = await api.SignInAsync("limit-email", host, Api.SomeAddress());
+
+        Task<HttpResponseMessage> TryAsync(HttpClient who, int attempt) => who.PutAsJsonAsync(
+            "/shifter/v1/account/avatar/email", new { email = $"{login}.{attempt}.{who.GetHashCode()}@example.test" });
+
+        for (var attempt = 1; attempt <= 10; attempt++)
+            Assert.Equal(HttpStatusCode.OK, (await TryAsync(client, attempt)).StatusCode);
+
+        await AssertRefusedAsync(await TryAsync(client, 11), Hour, "the eleventh address");
+
+        // Counted per account: somebody else's first is their first.
+        var (other, _) = await api.SignInAsync("limit-email2", host, Api.SomeAddress());
+
+        Assert.Equal(HttpStatusCode.OK, (await TryAsync(other, 1)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Addresses_tried_from_one_address_are_counted_whatever_account_tries_them()
+    {
+        await using var host = api.WithShippedLimits();
+
+        string address = Api.SomeAddress();
+        int tried = 0;
+
+        Task<HttpResponseMessage> TryAsync(HttpClient who, string login) => who.PutAsJsonAsync(
+            "/shifter/v1/account/avatar/email", new { email = $"{login}.{++tried}@example.test" });
+
+        // Three accounts, each inside its own ten, thirty in all.
+        for (var account = 0; account < 3; account++)
+        {
+            var (client, login) = await api.SignInAsync($"limit-mail{account}", host, address);
+
+            for (var attempt = 1; attempt <= 10; attempt++)
+                Assert.Equal(HttpStatusCode.OK, (await TryAsync(client, login)).StatusCode);
+        }
+
+        var (fourth, fourthLogin) = await api.SignInAsync("limit-mail3", host, address);
+
+        await AssertRefusedAsync(await TryAsync(fourth, fourthLogin), Hour, "the thirty-first address from one address");
     }
 
     // ==== Joining a team ====

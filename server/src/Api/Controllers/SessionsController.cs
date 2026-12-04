@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Infrastructure.Persistence.DbContexts;
+using Shifter.Infrastructure.Repositories.Interfaces;
 
 namespace Shifter.Api.Controllers;
 
@@ -13,8 +14,13 @@ namespace Shifter.Api.Controllers;
 public class SessionsController : ControllerBase
 {
     private readonly TokensDbContext _tokens;
+    private readonly ITokenCommand _command;
 
-    public SessionsController(TokensDbContext tokens) => _tokens = tokens;
+    public SessionsController(TokensDbContext tokens, ITokenCommand command)
+    {
+        _tokens = tokens;
+        _command = command;
+    }
 
     [HttpGet]
     public async Task<ActionResult> List(CancellationToken ct)
@@ -40,12 +46,17 @@ public class SessionsController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<ActionResult> Revoke(int id, CancellationToken ct)
     {
-        var token = await _tokens.Tokens
-            .FirstOrDefaultAsync(entry => entry.Id == id && entry.UserId == UserId(), ct)
+        var sessionId = await _tokens.Tokens
+            .Where(entry => entry.Id == id && entry.UserId == UserId())
+            .Select(entry => (Guid?)entry.SessionId)
+            .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Session does not exist.");
 
-        token.Revoke(DateTime.UtcNow);
-        await _tokens.SaveChangesAsync(ct);
+        // The whole sign-in, not the one row: the device may have renewed
+        // since the list was read, and the row the list showed is then
+        // already spent while its successor carries on. Its access tokens
+        // stop with it.
+        await _command.RevokeSessionAsync(UserId(), sessionId, ct);
 
         return NoContent();
     }

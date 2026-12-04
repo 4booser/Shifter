@@ -12,6 +12,19 @@ namespace Shifter.Application.Features.Auth.Services;
 
 public class AuthTokenIssuer : IAuthTokenIssuer
 {
+    /// <summary>The claim naming the sign-in an access token belongs to.</summary>
+    public const string SessionClaim = "sid";
+
+    /// <summary>The sign-in an access token belongs to; null for one issued before tokens named it.</summary>
+    public static Guid? SessionOf(ClaimsPrincipal principal)
+    {
+        // The bearer handler may have renamed the claim on the way in, so
+        // both spellings are asked.
+        string? value = principal.FindFirstValue(SessionClaim) ?? principal.FindFirstValue(ClaimTypes.Sid);
+
+        return Guid.TryParse(value, out Guid id) ? id : null;
+    }
+
     private readonly IJwtService _jwtService;
     private readonly ITokenCommand _tokenCommand;
     private readonly IHasher _hasher;
@@ -32,17 +45,27 @@ public class AuthTokenIssuer : IAuthTokenIssuer
         _httpContext = httpContext;
     }
 
+    public Task<AuthResponseDto> IssueAsync(int userId, string login, CancellationToken ct)
+        => IssueAsync(userId, login, replacing: null, ct);
+
     public async Task<AuthResponseDto> IssueAsync(
         int userId,
         string login,
+        JwtToken? replacing,
         CancellationToken ct)
     {
         DateTime now = DateTime.UtcNow;
 
+        // A rotation continues the sign-in it renews; anything else starts one.
+        Guid sessionId = replacing?.SessionId ?? Guid.NewGuid();
+
         Claim[] claims =
         {
             new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
-            new Claim(ClaimTypes.Name, login)
+            new Claim(ClaimTypes.Name, login),
+            // Which sign-in this token speaks for, so that ending the sign-in
+            // ends the token with it rather than when it expires.
+            new Claim(SessionClaim, sessionId.ToString())
         };
 
         string accessToken = _jwtService.GenerateAccessToken(claims);
@@ -63,12 +86,17 @@ public class AuthTokenIssuer : IAuthTokenIssuer
         JwtToken stored = new JwtToken()
         {
             UserId = userId,
+            SessionId = sessionId,
             Token = _hasher.Hash(refreshToken),
             ExpiresAt = refreshExpires,
             UserAgent = string.IsNullOrWhiteSpace(userAgent) ? null : userAgent[..Math.Min(300, userAgent.Length)]
         };
 
-        if (! await _tokenCommand.AddAsync(stored, ct))
+        bool saved = replacing is null
+            ? await _tokenCommand.AddAsync(stored, ct)
+            : await _tokenCommand.RotateAsync(replacing, stored, ct);
+
+        if (!saved)
             throw new ForbiddenException("Can`t add token.");
 
         // Expired rows for this user are dropped on the way through, so the

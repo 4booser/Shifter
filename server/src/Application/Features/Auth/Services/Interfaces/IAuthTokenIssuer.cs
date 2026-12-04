@@ -6,4 +6,7 @@ namespace Shifter.Application.Features.Auth.Services.Interfaces;
 public interface IAuthTokenIssuer
 {
     Task<AuthResponseDto> IssueAsync(int userId, string login, CancellationToken ct);
+
+    /// <summary>A renewal: spends the token presented and continues its sign-in.</summary>
+    Task<AuthResponseDto> IssueAsync(int userId, string login, Domain.Entities.JwtToken? replacing, CancellationToken ct);
 }

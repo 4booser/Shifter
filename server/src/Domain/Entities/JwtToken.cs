@@ -8,6 +8,9 @@ public sealed class JwtToken
     public int Id { get; set; }
     public required int UserId { get; set; }
 
+    /// <summary>The sign-in this row belongs to. Every rotation hands it on to the next row, so it names one device for as long as that device stays signed in, and access tokens carry it so that ending this sign-in ends them too.</summary>
+    public Guid SessionId { get; set; } = Guid.NewGuid();
+
     /// <summary>Hash of the value handed to the client; the raw token is never stored.</summary>
     public required string Token { get; set; }
 

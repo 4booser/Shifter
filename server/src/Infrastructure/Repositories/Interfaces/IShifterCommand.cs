@@ -75,8 +75,8 @@ public interface IShifterCommand
         MergeTerms terms,
         CancellationToken ct);
 
-    /// <summary>Adds or removes one template across many dates, creating the missing days, in a single save. The time is the wall clock where the work happens.</summary>
-    Task<Day[]> ApplyShiftAsync(
+    /// <summary>Adds or removes one template across many dates, creating the missing days, in a single save. The time is the wall clock where the work happens. Every day it reached comes back, each with whether the stroke changed it.</summary>
+    Task<StruckDay[]> ApplyShiftAsync(
         int userId,
         DateOnly[] dates,
         Shift shift,
@@ -87,6 +87,9 @@ public interface IShifterCommand
     /// <summary>Brings the placements still waiting on a template onto its new hours. Written by the save that follows, so the template and its days land together.</summary>
     Task RetimePlannedAsync(Shift before, Shift after, DateOnly today, CancellationToken ct);
 }
+
+/// <summary>A day a stroke reached, and whether it is any different for it: a shift put where it already stood, or taken off where there was none, leaves the day as it was.</summary>
+public readonly record struct StruckDay(Day Day, bool Changed);
 
 /// <summary>One day's worth of an incoming delivery.</summary>
 /// <summary>How far a route's word goes over a shift already on the day. Left at the defaults, the break is the template's usual and Worked is the route's own answer.</summary>

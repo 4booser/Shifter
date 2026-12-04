@@ -72,6 +72,15 @@ public record DayDto(
     /// <summary>The fine alone, as stored. This is what a save echoes: deductions has the place's meal money in it, and sent back it would be stored as a fine and charged again.</summary>
     decimal fine = 0m);
 
+/// <summary>A day a stroke reached, as it stands afterwards. The same shape a day has anywhere else, with one thing more, so a client that reads days out of this answer keeps working.</summary>
+public record StruckDayDto : DayDto
+{
+    public StruckDayDto(DayDto day, bool changed) : base(day) => this.changed = changed;
+
+    /// <summary>Whether this stroke is what put the shift there or took it off. False for a day that already stood that way, which is how a client taking the stroke back knows to leave it alone: the shift there is somebody else's, or was there before.</summary>
+    public bool changed { get; init; }
+}
+
 /// <summary>A range of days plus its totals.</summary>
 public record DaysDto(
     DayDto[] days,

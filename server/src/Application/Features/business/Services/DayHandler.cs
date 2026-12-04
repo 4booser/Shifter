@@ -315,7 +315,7 @@ public partial class DayHandler : IDayHandler
         return ToDto(saved, places);
     }
 
-    public async Task<DayDto[]> BulkAsync(
+    public async Task<StruckDayDto[]> BulkAsync(
         BulkShiftDto request,
         int userId,
         CancellationToken ct)
@@ -340,13 +340,13 @@ public partial class DayHandler : IDayHandler
         if (shifts.Length == 0)
             throw new NotFoundException("Shift does not exist.");
 
-        Day[] touched = await _shifterCommand.ApplyShiftAsync(
+        StruckDay[] touched = await _shifterCommand.ApplyShiftAsync(
             userId, request.dates, shifts[0], add, _clock.Now, ct);
 
         Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
         Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
 
-        return touched.Select(day => ToDto(day, byId)).ToArray();
+        return touched.Select(struck => new StruckDayDto(ToDto(struck.Day, byId), struck.Changed)).ToArray();
     }
 
     /// <summary>The range in one currency, or null where there is nothing to convert.</summary>

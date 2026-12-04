@@ -89,7 +89,7 @@ export function OutsideSection() {
           <span>
             <span className="block text-[0.9rem] font-semibold">{t('Read photos of rotas and receipts')}</span>
             <span className="field-hint block">
-              {t('A photo is read by an outside service. It gets the picture alone, without where, when and on what it was taken. Without this, importing from a photo asks first.')}
+              {t('A photo is read by an outside service. It gets the picture, without where, when and on what it was taken, and for a rota the name or initials that find your row. Without this, importing from a photo asks first.')}
             </span>
           </span>
         </label>

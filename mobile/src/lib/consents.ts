@@ -36,14 +36,27 @@ export const needsPhotoConsent = (caught: unknown): boolean =>
  */
 export const askPhotoConsent = (): Promise<boolean> =>
   new Promise((resolve) => {
+    // On Android the alert is dismissed after either button too, and the save
+    // behind «Согласен» is still on its way then: the dismissal must not answer
+    // for it, or the photo is dropped although consent was given.
+    let answered = false;
+
     Alert.alert(
       t('Фото прочитает внешний сервис'),
-      t('Он получит только саму картинку, без того, где, когда и на что она снята, и вернёт прочитанное. Shifter копию не хранит. Согласие даётся один раз для аккаунта, отозвать его можно в настройках.'),
+      t('Он получит картинку, без того, где, когда и на что она снята, а для графика ещё имя или инициалы, по которым ищется ваша строка. Вернёт прочитанное. Shifter копию не хранит. Согласие даётся один раз для аккаунта, отозвать его можно в настройках.'),
       [
-        { text: t('Не сейчас'), style: 'cancel', onPress: () => resolve(false) },
+        {
+          text: t('Не сейчас'),
+          style: 'cancel',
+          onPress: () => {
+            answered = true;
+            resolve(false);
+          },
+        },
         {
           text: t('Согласен'),
           onPress: () => {
+            answered = true;
             void consents
               .set({ photo_reading: true })
               .then(() => resolve(true))
@@ -55,6 +68,11 @@ export const askPhotoConsent = (): Promise<boolean> =>
           },
         },
       ],
-      { cancelable: true, onDismiss: () => resolve(false) },
+      {
+        cancelable: true,
+        onDismiss: () => {
+          if (!answered) resolve(false);
+        },
+      },
     );
   });

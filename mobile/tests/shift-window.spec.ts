@@ -1,10 +1,14 @@
 /// <reference types="node" />
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { afterAll, describe, expect, it } from 'vitest';
 
 import {
   clockDue,
   clockWindow,
   closesItself,
+  FORGOTTEN_AFTER,
   flipNeedsAnswer,
   placedWorked,
   shiftWindow,
@@ -18,164 +22,66 @@ const shown = (at: Date) =>
   `${`${at.getMonth() + 1}`.padStart(2, '0')}-${`${at.getDate()}`.padStart(2, '0')} `
   + `${`${at.getHours()}`.padStart(2, '0')}:${`${at.getMinutes()}`.padStart(2, '0')}`;
 
-/** The same vectors the server and the web are held to: a phone and a server closing one shift have to agree. */
-describe('around a change of the clocks', () => {
-  const zone = process.env.TZ;
+interface WindowCase {
+  name: string;
+  date: string;
+  zone: string;
+  start: string;
+  end: string;
+  actual_start: string | null;
+  actual_end: string | null;
+  opens_utc: string;
+  closes_utc: string;
+  started_after_plan: string | null;
+  limit_utc: string | null;
+}
 
-  beforeAll(() => {
-    process.env.TZ = 'Europe/Kyiv';
-  });
+const cases = JSON.parse(
+  readFileSync(path.resolve(import.meta.dirname, '../../shared/time/shift-window.cases.json'), 'utf8'),
+) as { forgotten_after_hours: number; windows: WindowCase[]; parse: WindowCase[] };
+
+const instant = (text: string): number => Date.parse(text.replace('Z', ':00Z'));
+
+// The cases ShiftWindowTests.cs and the web's suite run too: a phone and a
+// server closing one shift have to agree to the minute.
+describe('the shared shift window cases', () => {
+  const zone = process.env.TZ;
 
   afterAll(() => {
     if (zone === undefined) delete process.env.TZ;
     else process.env.TZ = zone;
   });
 
-  it('lands a time the clocks skip past the jump, without throwing', () => {
-    expect(shiftWindow('2026-03-28', '22:00', '03:30').closes.getTime()).toBe(
-      Date.UTC(2026, 2, 29, 1, 30),
-    );
-  });
+  it.each([...cases.windows, ...cases.parse].map((entry) => [entry.name, entry] as const))('%s', (_, entry) => {
+    process.env.TZ = entry.zone;
 
-  it('takes the later of a time the clocks repeat, as the server and the web do', () => {
-    // 22:00–03:30 closing an hour early on the phone is a clock stopped while
-    // the server still calls the shift open.
-    expect(shiftWindow('2026-10-24', '22:00', '03:30').closes.getTime()).toBe(
-      Date.UTC(2026, 9, 25, 1, 30),
-    );
-  });
-
-  it('leaves the hours either side of the repeat alone', () => {
-    expect(shiftWindow('2026-10-24', '22:00', '02:30').closes.getTime()).toBe(
-      Date.UTC(2026, 9, 24, 23, 30),
-    );
-    expect(shiftWindow('2026-10-24', '22:00', '04:30').closes.getTime()).toBe(
-      Date.UTC(2026, 9, 25, 2, 30),
-    );
-  });
-
-  it('holds the repeat to an opening as well', () => {
-    expect(shiftWindow('2026-10-25', '03:30', '11:00').opens.getTime()).toBe(
-      Date.UTC(2026, 9, 25, 1, 30),
-    );
-  });
-});
-
-// As ShiftWindowTests.cs and the web's suite draw it.
-describe('a start past the plan', () => {
-  const monday = '2026-11-02';
-  const started = (start: string, end: string, actualStart: string | null, actualEnd: string | null = null) => {
-    const late = startedAfterPlan(monday, start, end, actualStart, actualEnd);
-
-    return late === null ? null : shown(late);
-  };
-
-  it('sits on its own day', () => {
-    expect(started('09:00', '17:00', '18:00')).toBe('11-02 18:00');
-    expect(started('09:00', '17:00', '22:00')).toBe('11-02 22:00');
-    expect(started('09:00', '17:00', '17:00')).toBe('11-02 17:00');
-    expect(started('22:00', '02:00', '05:00')).toBe('11-03 05:00');
-  });
-
-  it('has nothing to do with a start early or inside the plan', () => {
-    expect(started('09:00', '17:00', '08:30')).toBeNull();
-    expect(started('09:00', '17:00', '12:00')).toBeNull();
-    expect(started('11:00', '22:00', '10:40')).toBeNull();
-    expect(started('22:00', '02:00', '00:30')).toBeNull();
-    expect(started('22:00', '02:00', '21:30')).toBeNull();
-  });
-
-  it('leaves an end said beside it to the shared rule', () => {
-    expect(started('09:00', '17:00', '22:00', '23:30')).toBeNull();
-  });
-
-  it('has nothing to go on with no start', () => {
-    expect(started('09:00', '17:00', null)).toBeNull();
-  });
-
-  it('runs a clock from there to the limit, where the server stops it', () => {
-    const { opens, closes } = clockWindow(monday, {
-      start_time: '09:00',
-      end_time: '17:00',
-      actual_start: '22:00',
-      actual_end: null,
+    const { opens, closes } = shiftWindow(entry.date, entry.start, entry.end, entry.actual_start, entry.actual_end);
+    const late = startedAfterPlan(entry.date, entry.start, entry.end, entry.actual_start, entry.actual_end);
+    const clock = clockWindow(entry.date, {
+      start_time: entry.start,
+      end_time: entry.end,
+      actual_start: entry.actual_start,
+      actual_end: entry.actual_end,
     });
 
-    expect(shown(opens)).toBe('11-02 22:00');
-    expect(shown(closes)).toBe('11-03 14:00');
+    expect(opens.getTime()).toBe(instant(entry.opens_utc));
+    expect(closes.getTime()).toBe(instant(entry.closes_utc));
+    expect(late === null ? null : shown(late)).toBe(
+      entry.started_after_plan === null ? null : shown(new Date(entry.started_after_plan)),
+    );
+
+    // A late start runs a clock to the limit, where the server stops it; any
+    // other is the window itself.
+    expect(clock.closes.getTime()).toBe(entry.limit_utc === null ? closes.getTime() : instant(entry.limit_utc));
   });
 
-  it('leaves any other window to the shared rule', () => {
-    const { opens, closes } = clockWindow(monday, {
-      start_time: '11:00',
-      end_time: '22:00',
-      actual_start: '10:40',
-      actual_end: null,
-    });
-
-    expect(shown(opens)).toBe('11-02 10:40');
-    expect(shown(closes)).toBe('11-02 22:00');
-  });
-});
-
-describe('when a shift opens and closes', () => {
-  const monday = '2026-11-02';
-
-  it('a) runs by the plan with nothing else said', () => {
-    const { opens, closes } = shiftWindow(monday, '11:00', '22:00');
-
-    expect(shown(opens)).toBe('11-02 11:00');
-    expect(shown(closes)).toBe('11-02 22:00');
-  });
-
-  it('b) carries a night shift over midnight', () => {
-    expect(shown(shiftWindow(monday, '22:00', '02:00').closes)).toBe('11-03 02:00');
-  });
-
-  it('c) reads a start after midnight as inside that night', () => {
-    const { opens, closes } = shiftWindow(monday, '22:00', '02:00', '00:30');
-
-    expect(shown(opens)).toBe('11-03 00:30');
-    expect(shown(closes)).toBe('11-03 02:00');
-  });
-
-  it('d) brings an early finish back before midnight', () => {
-    expect(shown(shiftWindow(monday, '18:00', '02:00', null, '23:30').closes)).toBe('11-02 23:30');
-  });
-
-  it('e) takes both edges a little off the plan', () => {
-    const { opens, closes } = shiftWindow(monday, '11:00', '22:00', '10:40', '23:10');
-
-    expect(shown(opens)).toBe('11-02 10:40');
-    expect(shown(closes)).toBe('11-02 23:10');
-  });
-
-  it('f) lets a late finish run past midnight', () => {
-    expect(shown(shiftWindow(monday, '13:00', '23:00', null, '00:20').closes)).toBe('11-03 00:20');
-  });
-
-  it('gives a tie at exactly twelve hours to the later occurrence', () => {
-    expect(shown(shiftWindow(monday, '12:00', '13:00', '00:00').opens)).toBe('11-03 00:00');
-    expect(shown(shiftWindow(monday, '00:00', '01:00', '12:00').opens)).toBe('11-02 12:00');
-  });
-
-  it('pushes a close that lands before the open to the next day', () => {
-    const { opens, closes } = shiftWindow(monday, '11:00', '22:00', '21:00', '20:00');
-
-    expect(shown(opens)).toBe('11-02 21:00');
-    expect(shown(closes)).toBe('11-03 20:00');
-  });
-
-  it('treats a day-long shift as ending at the same time tomorrow', () => {
-    expect(shown(shiftWindow(monday, '11:00', '11:00').closes)).toBe('11-03 11:00');
-  });
-
-  it('ignores an edge that is not a time', () => {
-    expect(shown(shiftWindow(monday, '11:00', '22:00', 'вечером', '2').closes)).toBe('11-02 22:00');
+  it('holds a clock to the same sixteen hours the server closes a forgotten shift at', () => {
+    expect(FORGOTTEN_AFTER).toBe(cases.forgotten_after_hours * 3600_000);
   });
 
   it('survives the night the clocks skip', () => {
-    expect(() => shiftWindow('2026-03-29', '03:30', '04:30').opens.getTime()).not.toThrow();
+    process.env.TZ = 'Europe/Kyiv';
+
     expect(Number.isNaN(shiftWindow('2026-03-29', '03:30', '04:30').opens.getTime())).toBe(false);
   });
 });

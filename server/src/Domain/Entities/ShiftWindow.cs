@@ -1,9 +1,10 @@
 namespace Shifter.Domain.Entities;
 
 /// <summary>When one placed shift opens and closes on the wall clock.</summary>
-// The web and the phone carry this same rule, with the same vectors in their
-// tests: the server closing a shift and a client watching it close have to
-// agree to the minute, so a change here is a change in all three.
+// The web and the phone carry this same rule in shared/time/shift-window.ts,
+// and all three run the cases in shared/time/shift-window.cases.json: the
+// server closing a shift and a client watching it close have to agree to the
+// minute, so a change here is a change to those cases first.
 public readonly record struct ShiftWindow(DateTime Opens, DateTime Closes)
 {
     private static readonly TimeSpan HalfDay = TimeSpan.FromHours(12);

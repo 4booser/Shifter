@@ -62,6 +62,9 @@
       "@/lib/navigation/own-path": [
         "../shared/navigation/own-path"
       ],
+      "@/lib/time/shift-window": [
+        "../shared/time/shift-window"
+      ],
       "@/*": [
         "./src/*"
       ]

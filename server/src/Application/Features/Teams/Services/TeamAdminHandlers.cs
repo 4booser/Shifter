@@ -177,27 +177,19 @@ public class TransferOwnershipHandler : IRequestHandler<TransferOwnershipDto, Te
         TeamMember heir = (team.Members ?? []).FirstOrDefault(member => member.UserId == request.NewOwnerUserId)
             ?? throw new NotFoundException("That person is not in the team.");
 
-        TeamMember previous = (team.Members ?? []).First(member => member.UserId == request.UserId);
-
-        team.OwnerUserId = heir.UserId;
-
-        // The new owner plans already as owner; marked a manager as well, the
-        // way an heir is, so that should the team pass on again they are
-        // first in line. The person handing it on is one of the crew now,
-        // and the new owner decides whether they plan.
-        heir.IsManager = true;
-        previous.IsManager = false;
-
         try
         {
-            await _teams.SaveAsync(ct);
+            await _teams.HandOverAsync(team.Id, request.UserId, heir.UserId, ct);
         }
         catch (DbUpdateConcurrencyException)
         {
-            // The heir left, or the team changed hands, in between: nothing
-            // was written, and reading the team again shows how it stands.
+            // Handed on already by another request of the owner's, or the
+            // heir left, in between: nothing was written, and reading the
+            // team again shows how it stands.
             throw new ConflictException(TeamRules.ChangedMessage, TeamRules.ChangedCode);
         }
+
+        team.OwnerUserId = heir.UserId;
 
         string name = team.Name;
 

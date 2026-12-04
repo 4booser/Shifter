@@ -93,6 +93,21 @@ public class TeamRepository : ITeamRepository
 
                 if (kept == 0) throw new DbUpdateConcurrencyException("The heir left while the team was being left.");
             }
+            else
+            {
+                // Anybody else goes only while the team is not theirs. The
+                // caller read the team before this, and an owner leaving in
+                // between may have handed it to exactly this person: deleting
+                // them then would leave a team owned by somebody not in it.
+                // The team's row is claimed here, so an owner's hand-over that
+                // has not landed yet waits for this write and then finds its
+                // heir gone, and one that has landed is seen.
+                int stays = await _db.Teams
+                    .Where(row => row.Id == team && row.OwnerUserId != user)
+                    .ExecuteUpdateAsync(set => set.SetProperty(row => row.OwnerUserId, row => row.OwnerUserId), ct);
+
+                if (stays == 0) throw new DbUpdateConcurrencyException("The team became theirs while they were leaving it.");
+            }
 
             await _db.TeamMembers
                 .Where(row => row.Id == member.Id)
@@ -172,6 +187,43 @@ public class TeamRepository : ITeamRepository
             await transaction.CommitAsync(ct);
 
             return calledOff.ToArray();
+        });
+
+    public Task HandOverAsync(int teamId, int fromUserId, int toUserId, CancellationToken ct)
+        => _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            // The team the caller read is let go of: it says who owned it
+            // then, and anything written later on this context, a push's
+            // bookkeeping say, must not save that over what lands here.
+            _db.ChangeTracker.Clear();
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+            // Claimed only while it is still the caller's: two hand-overs
+            // started together both read the caller as owner, and without
+            // this the later one would quietly undo the first.
+            int handed = await _db.Teams
+                .Where(row => row.Id == teamId && row.OwnerUserId == fromUserId)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.OwnerUserId, toUserId), ct);
+
+            if (handed == 0) throw new DbUpdateConcurrencyException("The team changed hands while it was being handed on.");
+
+            // The new owner has to be in the team still. Marked a manager, the
+            // way an heir is, so that should the team pass on again they are
+            // first in line.
+            int kept = await _db.TeamMembers
+                .Where(row => row.TeamId == teamId && row.UserId == toUserId)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.IsManager, true), ct);
+
+            if (kept == 0) throw new DbUpdateConcurrencyException("The new owner left while the team was being handed on.");
+
+            // The person handing it on is one of the crew now, and the new
+            // owner decides whether they plan.
+            await _db.TeamMembers
+                .Where(row => row.TeamId == teamId && row.UserId == fromUserId)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.IsManager, false), ct);
+
+            await transaction.CommitAsync(ct);
         });
 
     public async Task RemoveTeamAsync(Team team, CancellationToken ct)

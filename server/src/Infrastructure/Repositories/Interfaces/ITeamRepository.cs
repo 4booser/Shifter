@@ -30,6 +30,14 @@ public interface ITeamRepository
     Task<ShiftSwap[]> RemoveMemberAsync(
         TeamMember member, DateTime now, DateOnly today, CancellationToken ct, int? heirUserId = null);
 
+    /// <summary>
+    /// Hands the team from <paramref name="fromUserId"/> to <paramref name="toUserId"/>
+    /// as one write, and only while it is still the first one's and the second
+    /// is still in it. Otherwise nothing is written and a
+    /// <see cref="Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException"/> says the team changed.
+    /// </summary>
+    Task HandOverAsync(int teamId, int fromUserId, int toUserId, CancellationToken ct);
+
     Task RemoveTeamAsync(Team team, CancellationToken ct);
     Task SaveAsync(CancellationToken ct);
 

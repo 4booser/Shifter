@@ -55,18 +55,53 @@ public sealed class TeamManagementOverHttpTests(Api api)
         }
 
         public string[] To(int user) => _sent.Where(push => push.User == user).Select(push => push.Title).ToArray();
+
+        /// <summary>Once, after the next push is written down, something else happens: the time a push takes to reach a phone, which is where another request lands.</summary>
+        public Func<Task>? Meanwhile;
+
+        public Func<Task>? TakeMeanwhile() => Interlocked.Exchange(ref Meanwhile, null);
     }
 
-    private (WebApplicationFactory<Program> Host, Pushes Pushes) HostOn(DateOnly today)
+    /// <summary>Writes pushes down the way <see cref="Pushes"/> does, then saves the request's own context, as the real notifier does when it sweeps out dead devices.</summary>
+    private sealed class SavingPushes(Pushes pushes, ShifterDbContext db) : IPushNotifier
+    {
+        public async Task NotifyAsync(
+            int userId,
+            Func<string, (string Title, string Body)> text,
+            string url,
+            CancellationToken ct,
+            string? category = null)
+        {
+            await pushes.NotifyAsync(userId, text, url, ct, category);
+
+            if (pushes.TakeMeanwhile() is { } meanwhile) await meanwhile();
+
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    private (WebApplicationFactory<Program> Host, Pushes Pushes) HostOn(DateOnly today, Breaker? breaker = null)
+        => HostAt(Noon(today), breaker);
+
+    /// <summary>The application at an instant the test names, with the pushes it would have sent kept instead.</summary>
+    private (WebApplicationFactory<Program> Host, Pushes Pushes) HostAt(DateTime utc, Breaker? breaker = null, bool saving = false)
     {
         var pushes = new Pushes();
 
-        return (
-            api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            {
-                services.AddSingleton(new AppClock(time: new Hands(Noon(today))));
+        void Arrange(IServiceCollection services)
+        {
+            services.AddSingleton(new AppClock(time: new Hands(utc)));
+
+            if (saving)
+                services.AddScoped<IPushNotifier>(provider => new SavingPushes(pushes, provider.GetRequiredService<ShifterDbContext>()));
+            else
                 services.AddSingleton<IPushNotifier>(pushes);
-            })),
+        }
+
+        return (
+            breaker is null
+                ? api.WithWebHostBuilder(builder => builder.ConfigureTestServices(Arrange))
+                : breaker.On(api, Arrange),
             pushes);
     }
 
@@ -456,6 +491,115 @@ public sealed class TeamManagementOverHttpTests(Api api)
 
         Assert.Equal(2, people.Length);
         Assert.True(people.Single(row => row.GetProperty("user_id").GetInt32() == first.Id).GetProperty("is_manager").GetBoolean());
+    }
+
+    [Fact]
+    public async Task The_heir_leaving_while_the_owner_leaves_does_not_take_the_new_owner_out_of_the_team()
+    {
+        var today = Monday.AddDays(210);
+        var breaker = new Breaker();
+        var (host, _) = HostOn(today, breaker);
+
+        await using var _ = host;
+
+        var owner = await PersonAsync("raceowner", host);
+        var heir = await PersonAsync("raceheir", host);
+        var mate = await PersonAsync("racemate", host);
+
+        var team = await TeamAsync(owner);
+        var id = IdOf(team);
+
+        await JoinAsync(heir, team, "Леся");
+        await JoinAsync(mate, team, "Устим");
+        await GrantAsync(owner, id, heir);
+
+        // The heir's leaving has read the team, with somebody else owning it,
+        // and is on its way to the write when the owner leaves and hands the
+        // team to them.
+        breaker.Before("\"DeviceTokens\"", async () =>
+            Assert.Equal(HttpStatusCode.NoContent, (await owner.Client.DeleteAsync($"/shifter/v1/teams/{id}/me")).StatusCode));
+
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "team.changed"),
+            await RefusalAsync(await heir.Client.DeleteAsync($"/shifter/v1/teams/{id}/me")));
+
+        // The team is theirs, and they are in it to run it.
+        Assert.Equal(heir.Id, await WithDbAsync(db => db.Teams.Where(row => row.Id == id).Select(row => row.OwnerUserId).SingleAsync(Ct)));
+
+        var people = (await MembersAsync(heir, id)).EnumerateArray().Select(row => row.GetProperty("user_id").GetInt32()).Order().ToArray();
+
+        Assert.Equal(new[] { heir.Id, mate.Id }.Order().ToArray(), people);
+    }
+
+    [Fact]
+    public async Task Two_hand_overs_started_together_land_once_and_the_second_is_told_the_team_changed()
+    {
+        var today = Monday.AddDays(224);
+        var breaker = new Breaker();
+        var (host, pushes) = HostOn(today, breaker);
+
+        await using var _ = host;
+
+        var owner = await PersonAsync("twiceowner", host);
+        var first = await PersonAsync("twicefirst", host);
+        var second = await PersonAsync("twicesecond", host);
+
+        var team = await TeamAsync(owner);
+        var id = IdOf(team);
+
+        await JoinAsync(first, team, "Ольга");
+        await JoinAsync(second, team, "Ніна");
+
+        var url = $"/shifter/v1/teams/{id}/owner";
+
+        // Both read the caller as the owner; the other lands in between.
+        breaker.Before("UPDATE \"Teams\"", async () =>
+            await Read(await owner.Client.PostAsJsonAsync(url, new { user_id = second.Id })));
+
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "team.changed"),
+            await RefusalAsync(await owner.Client.PostAsJsonAsync(url, new { user_id = first.Id })));
+
+        Assert.Equal(second.Id, await WithDbAsync(db => db.Teams.Where(row => row.Id == id).Select(row => row.OwnerUserId).SingleAsync(Ct)));
+        Assert.Contains("Команда теперь ваша", pushes.To(second.Id));
+        Assert.DoesNotContain("Команда теперь ваша", pushes.To(first.Id));
+
+        var managers = (await MembersAsync(second, id)).EnumerateArray()
+            .Where(row => row.GetProperty("is_manager").GetBoolean())
+            .Select(row => row.GetProperty("user_id").GetInt32())
+            .ToArray();
+
+        Assert.Equal([second.Id], managers);
+    }
+
+    [Fact]
+    public async Task A_hand_over_does_not_put_the_team_back_once_the_new_owner_has_handed_it_on()
+    {
+        var today = Monday.AddDays(252);
+        var (host, pushes) = HostAt(Noon(today), saving: true);
+
+        await using var _ = host;
+
+        var owner = await PersonAsync("onwardowner", host);
+        var heir = await PersonAsync("onwardheir", host);
+        var next = await PersonAsync("onwardnext", host);
+
+        var team = await TeamAsync(owner);
+        var id = IdOf(team);
+
+        await JoinAsync(heir, team, "Леся");
+        await JoinAsync(next, team, "Устим");
+
+        var url = $"/shifter/v1/teams/{id}/owner";
+
+        // The new owner hands it on while the push telling them it is theirs
+        // is still on its way.
+        pushes.Meanwhile = async () => await Read(await heir.Client.PostAsJsonAsync(url, new { user_id = next.Id }));
+
+        var handed = await Read(await owner.Client.PostAsJsonAsync(url, new { user_id = heir.Id }));
+
+        Assert.False(handed.GetProperty("is_owner").GetBoolean());
+        Assert.Equal(next.Id, await WithDbAsync(db => db.Teams.Where(row => row.Id == id).Select(row => row.OwnerUserId).SingleAsync(Ct)));
     }
 
     [Fact]
@@ -969,6 +1113,39 @@ public sealed class TeamManagementOverHttpTests(Api api)
         Assert.False(Row(own, taken).GetProperty("can_withdraw").GetBoolean());
         Assert.True(Row(planner, lastDay).GetProperty("can_revoke").GetBoolean());
         Assert.True(Row(own, lastDay).GetProperty("can_withdraw").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Time_off_that_ended_yesterday_in_Kyiv_is_over_though_the_server_is_still_on_that_day()
+    {
+        var day = Monday.AddDays(238);
+
+        // Half past midnight in Kyiv, still the evening before in UTC.
+        var (host, _) = HostAt(AppClock.ToUtc(day.ToDateTime(new TimeOnly(0, 30)), KyivZone));
+
+        await using var _ = host;
+
+        var (team, owner, asker, _) = await TrioAsync("leavemidnight", host);
+
+        var ended = await AskLeaveAsync(asker, team, day.AddDays(5), day.AddDays(6));
+
+        await Read(await DecideAsync(owner, team, ended, approve: true));
+
+        await WithDbAsync(db => db.LeaveRequests
+            .Where(row => row.Id == ended)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.From, day.AddDays(-2)).SetProperty(row => row.To, day.AddDays(-1)), Ct));
+
+        var url = $"/shifter/v1/teams/{team}/planner/leave";
+
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "leave.past"),
+            await RefusalAsync(await owner.Client.PostAsJsonAsync($"{url}/{ended}/revoke", new { note = "ревизия" })));
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "leave.past"),
+            await RefusalAsync(await asker.Client.DeleteAsync($"{url}/{ended}")));
+
+        Assert.False(Row(await LeaveListAsync(owner, team), ended).GetProperty("can_revoke").GetBoolean());
+        Assert.False(Row(await LeaveListAsync(asker, team), ended).GetProperty("can_withdraw").GetBoolean());
     }
 
     [Fact]

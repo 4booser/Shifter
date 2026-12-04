@@ -456,7 +456,11 @@ public sealed class PlannerService
     {
         var (team, me) = await MemberAsync(teamId, userId, ct);
         bool plans = Plans(team, me);
-        var today = DateOnly.FromDateTime(_clock.UtcNow);
+
+        // The day where the crew works, not the server's: just after midnight
+        // in Kyiv, leave that ended yesterday is over, though in UTC it is
+        // still the day before.
+        var today = _clock.Today;
 
         var requests = await _db.LeaveRequests
             .AsNoTracking()
@@ -588,7 +592,7 @@ public sealed class PlannerService
 
         var now = _clock.UtcNow;
 
-        if (LeaveRules.Over(request, DateOnly.FromDateTime(now)))
+        if (LeaveRules.Over(request, _clock.Today))
             throw new ConflictException(LeaveRules.PastMessage, LeaveRules.PastCode);
 
         int revoked = await _db.LeaveRequests
@@ -655,7 +659,7 @@ public sealed class PlannerService
 
             case LeaveStatus.Approved:
             {
-                if (LeaveRules.Over(request, DateOnly.FromDateTime(_clock.UtcNow)))
+                if (LeaveRules.Over(request, _clock.Today))
                     throw new ConflictException(LeaveRules.PastMessage, LeaveRules.PastCode);
 
                 int given = await _db.LeaveRequests

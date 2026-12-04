@@ -237,6 +237,8 @@ export function MonthGrid({
   const onPointerUp = () => {
     const { brush, eventBrush, patternBrush, colourBrush } = state;
     const keys = [...dragging];
+    // The day the press began on: the brush puts on or takes off by what that day shows.
+    const pressed = anchor ?? keys[0];
 
     setAnchor(null);
     setDragging(new Set());
@@ -262,8 +264,8 @@ export function MonthGrid({
     // removes colour" stay different states; the store only knows null.
     if (colourBrush !== null) void paintColour(keys, colourBrush === '' ? null : colourBrush);
     else if (eventBrush !== null) void catalogueActions.paintEvent(keys, eventBrush);
-    else if (brush === null) paintPattern(keys);
-    else void applyToDates(keys, brush);
+    else if (brush === null) void paintPattern(keys, pressed);
+    else void applyToDates(keys, brush, pressed);
   };
 
   // The carry gesture lives on the window: a shift picked up in one cell is
@@ -429,7 +431,7 @@ export function MonthGrid({
 
         const targets = state.multiSelected.size > 1 ? [...state.multiSelected] : [key];
 
-        void applyToDates(targets, template);
+        void applyToDates(targets, template, key);
       }
     }
   };

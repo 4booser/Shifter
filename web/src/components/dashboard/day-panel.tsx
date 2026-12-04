@@ -990,8 +990,11 @@ function BulkPanel({ keys }: { keys: string[] }) {
   const templates = useCalendar((state) => state.templates);
   const days = useCalendar((state) => state.days);
   const saving = useCalendar((state) => state.saving);
+  const selected = useCalendar((state) => state.selectedDate);
 
   const active = templates.filter((item) => !item.archived);
+  // The day the selection grew from: a shift on it means the button takes that shift off.
+  const pressed = selected !== null && keys.includes(selected) ? selected : keys[0];
   const earned = keys.reduce((total, key) => total + (days.get(key)?.earned ?? 0), 0);
   const hours = keys.reduce((total, key) => total + (days.get(key)?.hours ?? 0), 0);
   const withShifts = keys.filter((key) => (days.get(key)?.shifts.length ?? 0) > 0).length;
@@ -1021,7 +1024,7 @@ function BulkPanel({ keys }: { keys: string[] }) {
               type="button"
               className="btn justify-start"
               disabled={saving}
-              onClick={() => void applyToDates(keys, template)}
+              onClick={() => void applyToDates(keys, template, pressed)}
             >
               <span>{template.symbol ?? '•'}</span>
               <span className="min-w-0 truncate" title={template.name}>{template.name}</span>

@@ -238,3 +238,19 @@ export const weekOf = (key: string): string[] => {
 
   return keys;
 };
+
+/**
+ * The dates a stroke of the shift brush actually changed, out of its answer:
+ * the days it reached, each saying whether the stroke is what put the shift
+ * there. Taking the stroke back takes it off those alone. A date where the
+ * shift already stood, from before or from another device, keeps it and
+ * everything written on it. An answer without the word, from an older server,
+ * leaves every date it names.
+ */
+export const struckDates = (answer: unknown, sent: string[]): string[] => {
+  if (!Array.isArray(answer)) return sent;
+
+  return answer.flatMap((day: { date?: unknown; changed?: unknown } | null) =>
+    typeof day?.date === 'string' && day.changed !== false ? [day.date] : [],
+  );
+};

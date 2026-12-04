@@ -430,4 +430,118 @@ public sealed class ReconciliationOverHttpTests(Api api)
             Math.Round(earned / (10m * inside.Length), 2),
             worth.GetProperty("your_per_hour").GetDecimal());
     }
+
+    // ==== The payslip check ====
+
+    [Fact]
+    public async Task The_payslip_check_takes_a_period_apart_and_keeps_to_its_owner()
+    {
+        var (client, _) = await api.SignInAsync("payslip");
+        var (stranger, _) = await api.SignInAsync("payslipother");
+
+        var place = await PlaceAsync(client, "Бар", payDay: 1, tax: 10m, tipOut: 10m, meal: 30m);
+        var shift = await ShiftAsync(client, place, "hour", 200m);
+
+        await WorkAsync(client, shift, new DateOnly(2025, 5, 5), tips: 400m);
+        await WorkAsync(client, shift, new DateOnly(2025, 5, 6));
+
+        var check = await Read(await client.GetAsync($"/shifter/v1/payouts/check?location_id={place}&on=2025-05-20"));
+
+        Assert.Equal("2025-05-01", check.GetProperty("period_from").GetString());
+        Assert.Equal("2025-05-31", check.GetProperty("period_to").GetString());
+
+        var lines = check.GetProperty("lines").EnumerateArray()
+            .ToDictionary(line => line.GetProperty("kind").GetString()!, line => line.GetProperty("amount").GetDecimal());
+
+        // Sixteen hours at 200; 400 of tips less the 40 handed on; two meals;
+        // a tenth of the 3 200 wage withheld.
+        Assert.Equal(3_200m, lines["base"]);
+        Assert.Equal(400m, lines["tips"]);
+        Assert.Equal(40m, lines["tip_out"]);
+        Assert.Equal(60m, lines["meals"]);
+        Assert.Equal(320m, lines["tax"]);
+        Assert.Equal(3_180m, check.GetProperty("net").GetDecimal());
+
+        // Somebody else's place is not there to be checked.
+        var foreign = await stranger.GetAsync($"/shifter/v1/payouts/check?location_id={place}&on=2025-05-20");
+
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, foreign.StatusCode);
+    }
+
+    // ==== Half a kopeck, added up the same way everywhere ====
+
+    [Fact]
+    public async Task A_payslip_band_of_shifts_on_half_a_kopeck_matches_the_place()
+    {
+        var (client, _) = await api.SignInAsync("payslipband");
+
+        var place = await PlaceAsync(client, "Бар", payDay: 1);
+        var shift = await ShiftAsync(client, place, "hour", 100.35m, "09:00", "09:30");
+
+        // Half an hour at 100.35 is 50.175: a shift of 50.18 each day.
+        await WorkAsync(client, shift, new DateOnly(2025, 5, 5));
+        await WorkAsync(client, shift, new DateOnly(2025, 5, 6));
+
+        var check = await Read(await client.GetAsync($"/shifter/v1/payouts/check?location_id={place}&on=2025-05-20"));
+        var range = await Read(await client.GetAsync("/shifter/v1/days?from=2025-05-01&to=2025-05-31"));
+
+        var band = Assert.Single(check.GetProperty("lines").EnumerateArray(), line => line.GetProperty("kind").GetString() == "base");
+
+        Assert.Equal(100.36m, band.GetProperty("amount").GetDecimal());
+        Assert.Equal(100.36m, check.GetProperty("gross").GetDecimal());
+        Assert.Equal(100.36m, check.GetProperty("net").GetDecimal());
+        Assert.Equal(100.36m, range.GetProperty("by_location")[0].GetProperty("earned").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Tips_too_small_to_share_leave_no_place_below_nothing()
+    {
+        var (client, _) = await api.SignInAsync("tipsfour");
+
+        int[] shifts = new int[4];
+
+        for (int index = 0; index < 4; index++)
+        {
+            var place = await PlaceAsync(client, $"Место {index + 1}", payDay: 1);
+
+            shifts[index] = await ShiftAsync(
+                client, place, "hour", 100m, $"{8 + index * 2:00}:00", $"{10 + index * 2:00}:00");
+        }
+
+        // Two hours at each of four places: half a kopeck of the tips apiece.
+        await WorkAsync(client, shifts, new DateOnly(2025, 5, 5), tips: 0.02m);
+
+        var range = await Read(await client.GetAsync("/shifter/v1/days?from=2025-05-01&to=2025-05-31"));
+        var tips = range.GetProperty("by_location").EnumerateArray()
+            .Select(total => total.GetProperty("tips").GetDecimal())
+            .ToArray();
+
+        Assert.Equal(4, tips.Length);
+        Assert.All(tips, share => Assert.True(share >= 0m, string.Join(", ", tips)));
+        Assert.Equal(0.02m, tips.Sum());
+        Assert.Equal(0.02m, range.GetProperty("tips_earned").GetDecimal());
+    }
+
+    [Fact]
+    public async Task A_range_tips_out_the_sum_of_what_its_days_tip_out()
+    {
+        var (client, _) = await api.SignInAsync("tipoutdays");
+
+        var place = await PlaceAsync(client, "Бар", payDay: 1, tipOut: 5m);
+        var shift = await ShiftAsync(client, place, "hour", 100m);
+
+        // Five percent of ten kopecks: half a kopeck, a kopeck on each day.
+        await WorkAsync(client, shift, new DateOnly(2025, 5, 5), tips: 0.10m);
+        await WorkAsync(client, shift, new DateOnly(2025, 5, 6), tips: 0.10m);
+
+        var range = await Read(await client.GetAsync("/shifter/v1/days?from=2025-05-01&to=2025-05-31"));
+        var days = range.GetProperty("days").EnumerateArray().ToArray();
+
+        Assert.Equal([0.01m, 0.01m], days.Select(day => day.GetProperty("tip_out").GetDecimal()));
+        Assert.Equal(0.02m, range.GetProperty("tip_out").GetDecimal());
+        Assert.Equal(0.02m, range.GetProperty("by_location")[0].GetProperty("tip_out").GetDecimal());
+        Assert.Equal(
+            days.Sum(day => day.GetProperty("earned").GetDecimal()),
+            range.GetProperty("total_earned").GetDecimal());
+    }
 }

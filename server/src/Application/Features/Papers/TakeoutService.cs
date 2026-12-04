@@ -169,8 +169,8 @@ public sealed class TakeoutService
                         TextCell(entry.Shift?.Name ?? ""),
                         Math.Round(entry.PaidDuration.TotalHours, 2)
                             .ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        entry.Pay.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        (day.Tips ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        Kopecks.Round(entry.Pay).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        Kopecks.Round(day.Tips ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture),
                         TextCell(day.Note ?? ""),
                     };
 

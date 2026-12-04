@@ -21,6 +21,9 @@ public static class TaxYear
 
     public static Reading Read(TaxProfile profile, decimal income, DateOnly today)
     {
+        // The income is shown, and the tax is a share of the income shown.
+        income = Kopecks.Round(income);
+
         // Months already begun, because a flat charge for March is owed in
         // March and not at the end of it.
         var months = profile.Year < today.Year ? 12
@@ -28,15 +31,15 @@ public static class TaxYear
             : today.Month;
 
         var onIncome = profile.Percent is decimal percent
-            ? Math.Round(income * percent / 100m, 2)
+            ? Kopecks.Round(income * percent / 100m)
             : (decimal?)null;
 
         var flat = profile.FixedMonthly is decimal fixedMonthly
-            ? Math.Round(fixedMonthly * months, 2)
+            ? Kopecks.Round(fixedMonthly * months)
             : (decimal?)null;
 
         var social = profile.SocialMonthly is decimal socialMonthly
-            ? Math.Round(socialMonthly * months, 2)
+            ? Kopecks.Round(socialMonthly * months)
             : (decimal?)null;
 
         var used = profile.AnnualLimit is decimal limit && limit > 0m

@@ -227,7 +227,7 @@ public sealed class CsvImportService
                 // so a screen that still holds this date as empty would save
                 // over a day left at zero and be told nothing.
                 Version = 1,
-                Tips = tips,
+                Tips = Kopecks.Round(tips),
                 Note = note.Length > 0 ? note : null,
                 Shifts =
                 [

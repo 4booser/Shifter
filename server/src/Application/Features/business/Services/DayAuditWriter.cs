@@ -89,7 +89,8 @@ public sealed class DayAuditWriter
             ShiftCount = shifts.Count,
             WorkedCount = shifts.Count(entry => entry.Worked),
             Hours = Math.Round(shifts.Where(entry => entry.Worked).Sum(entry => entry.PaidDuration.TotalHours), 2),
-            Earned = shifts.Where(entry => entry.Worked).Sum(entry => entry.Pay),
+            // The same rounded lines the day shows, so the history agrees with it.
+            Earned = shifts.Where(entry => entry.Worked).Sum(entry => Kopecks.Round(entry.Pay)),
             Tips = day.Tips ?? 0m,
             SalesUnits = (day.Sales ?? []).Sum(sale => sale.Quantity),
         };

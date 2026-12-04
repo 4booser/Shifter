@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using Shifter.Domain.Entities;
+
 namespace Shifter.Application.Features.Import;
 
 /// <summary>What a receipt was read as. Every field optional, on purpose.</summary>
@@ -83,7 +85,7 @@ public static class ReceiptParse
         // Zero is not a receipt, and a million-hryvnia coffee is a decimal
         // point the model put in the wrong place. Both go back as nothing,
         // which leaves the field for the person rather than filling it wrong.
-        return amount is > 0m and < 1_000_000m ? Math.Round(amount, 2) : null;
+        return amount is > 0m and < 1_000_000m ? Kopecks.Round(amount) : null;
     }
 
     private static DateOnly? Date(string? value, DateOnly today)

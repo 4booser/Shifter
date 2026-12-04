@@ -30,7 +30,7 @@ public static class TipJar
         return new TipJarState(
             percent,
             tipsSince,
-            Math.Round(tipsSince * percent / 100m, 2),
+            Kopecks.Round(tipsSince * percent / 100m),
             goal,
             days);
     }

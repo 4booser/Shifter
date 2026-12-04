@@ -73,7 +73,7 @@ public sealed class MarketService
         // divided by zero into something enormous.
         var hours = (end - start).TotalHours;
 
-        return hours <= 0 ? 0m : Math.Round(amount / (decimal)hours, 2);
+        return hours <= 0 ? 0m : Kopecks.Round(amount / (decimal)hours);
     }
 
     /// <summary>The caller's own hourly rate, averaged over what they actually worked.</summary>
@@ -91,6 +91,6 @@ public sealed class MarketService
             .Select(entry => entry.SalaryAmount!.Value)
             .ToArrayAsync(ct);
 
-        return rates.Length == 0 ? null : Math.Round(rates.Average(), 2);
+        return rates.Length == 0 ? null : Kopecks.Round(rates.Average());
     }
 }

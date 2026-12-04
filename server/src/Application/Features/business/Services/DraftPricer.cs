@@ -107,11 +107,11 @@ public sealed class DraftPricer
         var overtimeExtra = Math.Max(0m, after - before);
 
         return new Priced(
-            Math.Round(basePay, 2),
+            Kopecks.Round(basePay),
             Math.Round(hours, 2),
-            Math.Round(overtimeExtra, 2),
+            Kopecks.Round(overtimeExtra),
             Math.Round(Math.Max(0, afterHours - beforeHoursTotal), 2),
-            Math.Round(basePay + overtimeExtra, 2));
+            Kopecks.Round(basePay + overtimeExtra));
     }
 
     private static DayShift Ghost(Shift template, DateOnly date)

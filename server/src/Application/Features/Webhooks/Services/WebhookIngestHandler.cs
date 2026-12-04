@@ -331,9 +331,10 @@ public class WebhookIngestHandler : IWebhookIngestHandler
                 payload.Date,
                 entries,
                 payload.Replace,
-                payload.Tips,
-                payload.TipsCash,
-                payload.Deductions,
+                // To the kopeck, as a day saved by hand is.
+                Kopecks.Round(payload.Tips),
+                Kopecks.Round(payload.TipsCash),
+                Kopecks.Round(payload.Deductions),
                 note),
             lines.ToArray(),
             note,

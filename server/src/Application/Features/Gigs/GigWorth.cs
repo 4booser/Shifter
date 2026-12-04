@@ -43,8 +43,8 @@ public static class GigWorth
         decimal difference = Math.Round((offered - usual) * 100m / usual, 0);
 
         return new GigWorthDto(
-            Math.Round(offered, 2),
-            Math.Round(usual, 2),
+            Kopecks.Round(offered),
+            Kopecks.Round(usual),
             difference);
     }
 }

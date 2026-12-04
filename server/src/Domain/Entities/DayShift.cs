@@ -83,7 +83,10 @@ public sealed class DayShift
     [NotMapped]
     public decimal BasePay => SalaryPeriod switch
     {
-        SalaryPeriod.Hour => (SalaryAmount ?? 0m) * (decimal)PaidDuration.TotalHours,
+        // From the minutes rather than the hours: an hour is not a finite
+        // binary fraction of most durations, and 9 h 22 min at 210 came out as
+        // 1 967.00000000000070 by way of a double.
+        SalaryPeriod.Hour => (SalaryAmount ?? 0m) * (decimal)PaidDuration.TotalMinutes / 60m,
         SalaryPeriod.Day => SalaryAmount ?? 0m,
         _ => 0m
     };

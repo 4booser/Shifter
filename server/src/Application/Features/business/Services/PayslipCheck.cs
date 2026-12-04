@@ -33,7 +33,11 @@ public static class PayslipCheck
 
             lines.Add(new PayslipLineDto(
                 "base",
-                Math.Round((decimal)hours * band.Key, 2),
+                // Each shift rounded on its own and then added up, the way the
+                // place's total holds them. Rounding the band's sum instead put
+                // two shifts on half a kopeck each at a kopeck less than the
+                // total, and gross a kopeck away from net.
+                band.Sum(entry => Kopecks.Round(entry.BasePay)),
                 $"{Hours(hours)} × {Money(band.Key)}",
                 Math.Round(hours, 2),
                 false));
@@ -44,7 +48,8 @@ public static class PayslipCheck
 
         if (daily.Length > 0)
         {
-            decimal amount = daily.Sum(entry => entry.SalaryAmount ?? 0m);
+            // Each day rounded and then added up, as the place's total holds them.
+            decimal amount = daily.Sum(entry => Kopecks.Round(entry.BasePay));
 
             lines.Add(new PayslipLineDto(
                 "base",
@@ -79,7 +84,7 @@ public static class PayslipCheck
         {
             lines.Add(new PayslipLineDto(
                 "extras",
-                Math.Round(rest, 2),
+                Kopecks.Round(rest),
                 "оклад, переработки и надбавки",
                 0,
                 false));
@@ -108,7 +113,7 @@ public static class PayslipCheck
         // Meals and fines are separated here even though the totals pool them:
         // a payslip lists them apart, and half the point of this screen is
         // reading the two documents line against line.
-        decimal meals = place.MealDeduction * total.days_worked;
+        decimal meals = Kopecks.Round(place.MealDeduction) * total.days_worked;
         decimal fines = Math.Max(0m, total.deductions - meals);
 
         if (meals > 0m)
@@ -140,7 +145,7 @@ public static class PayslipCheck
         // unrounded tail beside it reads as a different number rather than the
         // same one.
         PayslipLineDto[] rounded = lines
-            .Select(line => line with { amount = Math.Round(line.amount, 2) })
+            .Select(line => line with { amount = Kopecks.Round(line.amount) })
             .ToArray();
 
         decimal gross = rounded.Where(line => !line.deducted).Sum(line => line.amount);
@@ -154,9 +159,9 @@ public static class PayslipCheck
             Math.Round(hours, 2),
             total.days_worked,
             rounded,
-            Math.Round(gross, 2),
-            Math.Round(total.net, 2),
-            Math.Round(total.holiday, 2));
+            Kopecks.Round(gross),
+            Kopecks.Round(total.net),
+            Kopecks.Round(total.holiday));
     }
 
     private static string Percent(decimal ofTips, decimal ofSales)

@@ -513,7 +513,7 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
                     // What you are keeping back is your business; what somebody
                     // else is keeping back is theirs, and they are not sent it.
                     mine ? Visibility(row.TeamVisible) : null,
-                    row.Pay is null ? null : Math.Round(row.Pay.Value, 2),
+                    row.Pay is null ? null : Kopecks.Round(row.Pay.Value),
                     raised
                         .Select(offer => CoverRules.ToDto(
                             offer,
@@ -547,7 +547,7 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
                     // Null and zero are different answers: null is "not shared",
                     // zero is "shared, and it was a quiet month".
                     theirs.Any(entry => entry.pay is not null)
-                        ? Math.Round(theirs.Sum(entry => entry.pay ?? 0m), 2)
+                        ? Kopecks.Round(theirs.Sum(entry => entry.pay ?? 0m))
                         : null,
                     you
                         ? theirs.Count(entry => Hidden(entry.visibility, member.PrivateByDefault))
@@ -609,7 +609,7 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
                 Math.Round(onDate.Sum(entry => entry.hours), 2),
                 onDate.Count(entry => entry.needs_cover),
                 onDate.Any(entry => entry.pay is not null)
-                    ? Math.Round(onDate.Sum(entry => entry.pay ?? 0m), 2)
+                    ? Kopecks.Round(onDate.Sum(entry => entry.pay ?? 0m))
                     : null));
         }
 

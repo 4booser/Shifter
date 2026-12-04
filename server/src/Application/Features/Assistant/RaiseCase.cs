@@ -81,7 +81,7 @@ public static class RaiseCase
             place.Name,
             monthsHere,
             monthsSince,
-            Math.Round(here.per_hour, 2),
+            Kopecks.Round(here.per_hour),
             [.. points],
             worthAsking,
             worthAsking ? Message(place, points) : null,

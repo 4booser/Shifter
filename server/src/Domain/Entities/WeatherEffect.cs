@@ -48,8 +48,8 @@ public static class WeatherEffect
         return new Verdict(
             wet.Length,
             dry.Length,
-            Math.Round(wetRate, 2),
-            Math.Round(dryRate, 2),
+            Kopecks.Round(wetRate),
+            Kopecks.Round(dryRate),
             (int)Math.Round(change * 100),
             Math.Abs(change) >= Noticeable);
     }

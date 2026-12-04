@@ -96,7 +96,7 @@ function notifySession(): void {
  *
  * `ended` is everything else: the server saying the token is no good, and
  * every answer that leaves it unknown whether the token was spent on the
- * way, which is no answer at all, a 500 and a 504. A refresh token works
+ * way, which is no answer at all, a 500, a 502 and a 504. A refresh token works
  * once, and the server reads a spent one offered again as a stolen one and
  * signs the account out everywhere. Signing out here alone is the smaller
  * loss.
@@ -104,7 +104,10 @@ function notifySession(): void {
 type Renewal = { outcome: 'renewed' } | { outcome: 'ended' } | { outcome: 'later'; error: unknown };
 
 /** Answered before the request reached anything that could spend the token. */
-const NEVER_READ = new Set([408, 429, 502, 503]);
+// Not 502: the proxy says that as well when the request did reach the
+// server and the answer was lost on the way back, by which time the token
+// may have been spent.
+const NEVER_READ = new Set([408, 429, 503]);
 
 /** Shares one refresh between everything that hits a 401 at the same time. */
 let inFlightRefresh: Promise<Renewal> | null = null;

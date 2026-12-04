@@ -118,7 +118,7 @@ describe('a session that needs renewing', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
-  it.each([502, 503, 408])('stays when the renewal is answered %i before it reached the server', async (status) => {
+  it.each([503, 408])('stays when the renewal is answered %i before it reached the server', async (status) => {
     server(() => json(status, { status, error: 'Error', message: 'Not now.' }));
     const { api, readSession } = await client();
 
@@ -130,7 +130,7 @@ describe('a session that needs renewing', () => {
 
   // The refresh token may have been spent before the answer went wrong, and
   // nothing here can tell. Kept, it would be offered a second time.
-  it.each([500, 504])('ends when the server answers %i to the renewal', async (status) => {
+  it.each([500, 502, 504])('ends when the server answers %i to the renewal', async (status) => {
     const { renewals } = server(() => json(status, { status, error: 'Error', message: 'Broken.' }));
     const { api, readSession } = await client();
 

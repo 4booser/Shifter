@@ -107,7 +107,7 @@ public sealed class RateService
 
         if (fromRate is null || toRate is null or 0m) return null;
 
-        return Math.Round(amount * fromRate.Value / toRate.Value, 2);
+        return Kopecks.Round(amount * fromRate.Value / toRate.Value);
     }
 
     private static decimal? Look(

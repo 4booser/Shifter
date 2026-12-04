@@ -83,7 +83,7 @@ public sealed class CityCompareService
                 group.Key,
                 Math.Round(hours, 1),
                 group.Select(entry => entry.Date).Distinct().Count(),
-                Math.Round(group.Sum(entry => entry.Pay) / (decimal)hours, 2),
+                Kopecks.Round(group.Sum(entry => entry.Pay) / (decimal)hours),
                 market));
         }
 

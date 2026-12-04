@@ -441,7 +441,7 @@ public sealed class MoneyGoldenTests(Api api)
     private static string Json(JsonElement element, Ids ids)
         => ids.Scrub(JsonNode.Parse(element.GetRawText()))!.ToJsonString(Pretty);
 
-    /// <summary>The words of a PDF, a line at a time, without the footer that carries the day it was made.</summary>
+    /// <summary>The words of a PDF, a line at a time, down to its total and without the footer that carries the day it was made.</summary>
     private static string PdfText(byte[] bytes)
     {
         using var document = PdfDocument.Open(bytes);
@@ -464,11 +464,36 @@ public sealed class MoneyGoldenTests(Api api)
 
             lines.AddRange(rows
                 .Select(row => string.Join(' ', row.OrderBy(word => word.BoundingBox.Left).Select(word => word.Text)))
-                .Select(line => line.Replace(' ', ' ').Replace(' ', ' '))
-                .Where(line => !line.Contains("shifter.ink")));
+                .Select(line => line.Replace('\u00A0', ' ').Replace('\u202F', ' ')));
         }
 
-        return string.Join('\n', lines);
+        // The statement ends at its total. The footer below it carries the day
+        // it was made and wraps however the fonts on the machine let it.
+        var total = lines.FindIndex(line => line.StartsWith("Итого", StringComparison.Ordinal));
+
+        Assert.True(total >= 0, string.Join('\n', lines));
+
+        return string.Join('\n', lines.Take(total + 1));
+    }
+
+    /// <summary>The headline is its parts and the sum of its places, to the kopeck.</summary>
+    internal static void AddsUp(JsonElement range)
+    {
+        decimal Of(string name) => range.GetProperty(name).GetDecimal();
+
+        var places = range.GetProperty("by_location").EnumerateArray().ToArray();
+        decimal Places(string name) => places.Sum(place => place.GetProperty(name).GetDecimal());
+
+        Assert.Equal(
+            Of("total_earned"),
+            Of("shifts_earned") + Of("sales_earned") + Of("tips_earned") + Of("period_earned")
+            + Of("overtime_earned") + Of("premium_earned") - Of("tip_out") - Of("deductions"));
+
+        foreach (var name in new[] { "tips", "sales", "tip_out", "deductions", "tax" })
+            Assert.Equal(Of(name == "tips" ? "tips_earned" : name == "sales" ? "sales_earned" : name), Places(name));
+
+        Assert.Equal(Of("total_earned"), Places("earned"));
+        Assert.Equal(Of("total_earned") - Of("tax"), Of("net_earned"));
     }
 
     private static string Csv(string text) => text.TrimStart('﻿').Replace("\r\n", "\n");
@@ -534,10 +559,13 @@ public sealed class MoneyGoldenTests(Api api)
         {
             var month = await Read(await client.GetAsync($"/shifter/v1/days?from={from}&to={to}&base=UAH"));
 
+            AddsUp(month);
             Golden($"world.days.{from[..7]}.json", Json(month, ids));
         }
 
         var whole = await Read(await client.GetAsync("/shifter/v1/days?from=2025-09-01&to=2025-12-31&base=UAH"));
+
+        AddsUp(whole);
 
         // The days are in the monthly files already; the whole range keeps its totals.
         var totals = JsonNode.Parse(whole.GetRawText())!.AsObject();
@@ -607,6 +635,7 @@ public sealed class MoneyGoldenTests(Api api)
         {
             var month = await Read(await client.GetAsync($"/shifter/v1/days?from={from}&to={to}"));
 
+            AddsUp(month);
             Golden($"demo.days.{from[..7]}.json", Json(month, ids));
         }
 

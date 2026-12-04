@@ -264,7 +264,7 @@ public sealed class PlannerService
                 (team.Members ?? []).FirstOrDefault(member => member.UserId == row.UserId)
                     ?.DisplayName ?? string.Empty,
                 row.Percent,
-                Math.Round(amount * row.Percent / 100m, 2),
+                Kopecks.Round(amount * row.Percent / 100m),
                 row.UserId == userId))
             .OrderByDescending(share => share.amount)
             .ThenBy(share => share.name, StringComparer.Ordinal)
@@ -279,7 +279,7 @@ public sealed class PlannerService
             amount,
             by,
             shares,
-            Math.Round(amount - shares.Sum(share => share.amount), 2));
+            Kopecks.Round(amount - shares.Sum(share => share.amount)));
     }
 
     // ==== The handover: what the shift going home knows ====

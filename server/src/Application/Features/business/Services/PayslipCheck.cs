@@ -33,7 +33,9 @@ public static class PayslipCheck
 
             lines.Add(new PayslipLineDto(
                 "base",
-                Math.Round((decimal)hours * band.Key, 2),
+                // From the minutes, as a shift's own pay is, not from hours
+                // that have been through a double.
+                Kopecks.Round(band.Sum(entry => (decimal)entry.PaidDuration.TotalMinutes) * band.Key / 60m),
                 $"{Hours(hours)} × {Money(band.Key)}",
                 Math.Round(hours, 2),
                 false));
@@ -79,7 +81,7 @@ public static class PayslipCheck
         {
             lines.Add(new PayslipLineDto(
                 "extras",
-                Math.Round(rest, 2),
+                Kopecks.Round(rest),
                 "оклад, переработки и надбавки",
                 0,
                 false));
@@ -140,7 +142,7 @@ public static class PayslipCheck
         // unrounded tail beside it reads as a different number rather than the
         // same one.
         PayslipLineDto[] rounded = lines
-            .Select(line => line with { amount = Math.Round(line.amount, 2) })
+            .Select(line => line with { amount = Kopecks.Round(line.amount) })
             .ToArray();
 
         decimal gross = rounded.Where(line => !line.deducted).Sum(line => line.amount);
@@ -154,9 +156,9 @@ public static class PayslipCheck
             Math.Round(hours, 2),
             total.days_worked,
             rounded,
-            Math.Round(gross, 2),
-            Math.Round(total.net, 2),
-            Math.Round(total.holiday, 2));
+            Kopecks.Round(gross),
+            Kopecks.Round(total.net),
+            Kopecks.Round(total.holiday));
     }
 
     private static string Percent(decimal ofTips, decimal ofSales)

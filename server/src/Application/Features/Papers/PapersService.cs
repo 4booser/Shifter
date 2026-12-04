@@ -74,7 +74,7 @@ public sealed class PapersService
                     Math.Round(worked.Sum(day =>
                         (day.Shifts ?? []).Where(entry => entry.Worked)
                             .Sum(entry => entry.PaidDuration.TotalHours)), 1),
-                    Math.Round(earned, 2),
+                    Kopecks.Round(earned),
                     worked.Sum(day => day.Tips ?? 0m));
             })
             .Where(row => row.Days > 0)

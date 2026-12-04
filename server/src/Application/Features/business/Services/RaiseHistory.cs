@@ -71,7 +71,7 @@ public static class RaiseHistory
 
         return after.SalaryPeriod switch
         {
-            SalaryPeriod.Hour => step * (decimal)hoursSince,
+            SalaryPeriod.Hour => Kopecks.Round(step * (decimal)hoursSince),
             SalaryPeriod.Day => step * shiftsSince,
             // Weekly and monthly wages are counted once per period they cover,
             // and this class does not know where those periods fall. Reporting

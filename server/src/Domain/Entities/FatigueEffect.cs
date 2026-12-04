@@ -51,8 +51,8 @@ public static class FatigueEffect
         return new Verdict(
             fresh.Length,
             deep.Length,
-            Math.Round(freshPerHour, 2),
-            Math.Round(deepPerHour, 2),
+            Kopecks.Round(freshPerHour),
+            Kopecks.Round(deepPerHour),
             (int)Math.Round(change * 100),
             Math.Abs(change) >= Noticeable);
     }

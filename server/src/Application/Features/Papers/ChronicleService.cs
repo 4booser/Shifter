@@ -89,8 +89,8 @@ public sealed class ChronicleService
                     theirs.LastOrDefault()?.Date.ToString("yyyy-MM-dd"),
                     theirs.Select(entry => entry.Date).Distinct().Count(),
                     Math.Round(theirs.Sum(entry => entry.Hours.TotalHours), 1),
-                    Math.Round(theirs.Sum(entry => entry.Pay)
-                        + periodWage.GetValueOrDefault(place.Id), 2),
+                    Kopecks.Round(theirs.Sum(entry => entry.Pay)
+                        + periodWage.GetValueOrDefault(place.Id)),
                     hourly.FirstOrDefault()?.SalaryAmount,
                     hourly.LastOrDefault()?.SalaryAmount,
                     // Current means worked within the last five weeks — a gap

@@ -164,4 +164,115 @@ public sealed class DemoOverHttpTests(Api api)
             mine.GetProperty("id").GetInt32(),
             theirs.GetProperty("id").GetInt32());
     }
+
+    /// <summary>Not money: hours, percentages and shares, which keep their own precision.</summary>
+    private static readonly HashSet<string> NotMoney =
+    [
+        "hours", "planned_hours", "overtime_hours", "night_hours", "travel_hours", "hours_with_travel",
+        "percentage", "revenue_percent", "travel_share_of_tips",
+    ];
+
+    /// <summary>Every amount the server hands out is written to the kopeck.</summary>
+    private static IEnumerable<string> LongerThanKopecks(JsonElement element, string path = "")
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var property in element.EnumerateObject())
+                {
+                    if (property.Value.ValueKind == JsonValueKind.Number && NotMoney.Contains(property.Name))
+                        continue;
+
+                    foreach (var found in LongerThanKopecks(property.Value, $"{path}.{property.Name}"))
+                        yield return found;
+                }
+
+                break;
+
+            case JsonValueKind.Array:
+                var index = 0;
+
+                foreach (var item in element.EnumerateArray())
+                {
+                    foreach (var found in LongerThanKopecks(item, $"{path}[{index++}]"))
+                        yield return found;
+                }
+
+                break;
+
+            case JsonValueKind.Number:
+                var value = element.GetDecimal();
+
+                if (value != Math.Round(value, 2)) yield return $"{path} = {element.GetRawText()}";
+
+                break;
+        }
+    }
+
+    [Fact]
+    public async Task The_example_months_are_written_to_the_kopeck_and_add_up()
+    {
+        var client = api.CreateClient();
+
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", "10.31.7.40");
+
+        var started = await Read(await client.PostAsync("/shifter/v1/demo", null));
+
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer", started.GetProperty("access_token").GetString());
+
+        var today = new AppClock().Today;
+        var first = new DateOnly(today.Year, today.Month, 1);
+
+        // Three months back and the one being worked, and the whole stretch.
+        foreach (var (from, to) in new[]
+        {
+            (first.AddMonths(-3), first.AddMonths(-2).AddDays(-1)),
+            (first.AddMonths(-2), first.AddMonths(-1).AddDays(-1)),
+            (first.AddMonths(-1), first.AddDays(-1)),
+            (first, first.AddMonths(1).AddDays(-1)),
+            (first.AddMonths(-6), first.AddMonths(1).AddDays(-1)),
+        })
+        {
+            var range = await Read(await client.GetAsync(
+                $"/shifter/v1/days?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}"));
+
+            Assert.Empty(LongerThanKopecks(range));
+
+            // The headline is the sum of the places, to the kopeck, and so is
+            // what they withhold.
+            var places = range.GetProperty("by_location").EnumerateArray().ToArray();
+
+            Assert.Equal(
+                range.GetProperty("total_earned").GetDecimal(),
+                places.Sum(place => place.GetProperty("earned").GetDecimal()));
+            Assert.Equal(
+                range.GetProperty("tax").GetDecimal(),
+                places.Sum(place => place.GetProperty("tax").GetDecimal()));
+            Assert.Equal(
+                range.GetProperty("net_earned").GetDecimal(),
+                range.GetProperty("total_earned").GetDecimal() - range.GetProperty("tax").GetDecimal());
+        }
+
+        // The takeout's spreadsheet of days says the same to the kopeck.
+        var export = await client.GetAsync("/shifter/v1/account/export");
+
+        export.EnsureSuccessStatusCode();
+
+        using var zip = new System.IO.Compression.ZipArchive(
+            new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
+        using var sheet = new StreamReader(zip.GetEntry("days.csv")!.Open());
+
+        var rows = (await sheet.ReadToEndAsync()).Trim().Split("\r\n").Skip(1).ToArray();
+
+        Assert.NotEmpty(rows);
+
+        foreach (var row in rows)
+        {
+            var earned = decimal.Parse(row.Split(';')[3], System.Globalization.CultureInfo.InvariantCulture);
+
+            Assert.True(earned == Math.Round(earned, 2), row);
+        }
+    }
 }

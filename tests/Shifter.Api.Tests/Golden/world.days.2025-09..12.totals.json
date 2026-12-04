@@ -1,18 +1,18 @@
 {
   "hours": 869.93,
   "planned_hours": 0,
-  "shifts_earned": 94383.96010000002660,
+  "shifts_earned": 94383.96,
   "sales_earned": 1885.5,
-  "tips_earned": 76143.27,
+  "tips_earned": 76143.28,
   "period_earned": 246000,
-  "total_earned": 432952.19588941456736216,
+  "total_earned": 432952.21,
   "planned_earned": 0,
   "days_worked": 98,
   "days_planned": 0,
   "paid": 69050,
-  "difference": -363902.19588941456736216,
-  "tip_out": 7873.94425450436518784,
-  "deductions": 1980.5000000000000000,
+  "difference": -363902.21,
+  "tip_out": 7873.94,
+  "deductions": 1980.50,
   "deductions_by_reason": [
     {
       "reason": "breakage",
@@ -29,9 +29,9 @@
   "expenses_by_kind": [],
   "expenses": 0,
   "travel_share_of_tips": null,
-  "tax": 27868.3423104217530811752,
-  "net_earned": 405083.8535789928142809848,
-  "holiday_accrued": 9257.309611513514604,
+  "tax": 27868.34,
+  "net_earned": 405083.87,
+  "holiday_accrued": 9257.31,
   "currencies": [
     "EUR",
     "UAH"
@@ -42,16 +42,16 @@
       "name": "Бар",
       "colour": "#1F3A5F",
       "hours": 363.43,
-      "earned": 181921.2708502529068425,
+      "earned": 181921.28,
       "days_worked": 39,
-      "tips": 74129.912706333974450,
+      "tips": 74129.92,
       "sales": 1885.5,
-      "tip_out": 7864.7912706333974450,
-      "deductions": 1945.7207293666027125,
-      "per_hour": 500.56297583303468715174569745,
-      "tax": 5880.0935071959466275,
-      "net": 176041.1773430569602150,
-      "holiday": 9257.309611513514604,
+      "tip_out": 7864.79,
+      "deductions": 1945.72,
+      "per_hour": 500.56,
+      "tax": 5880.09,
+      "net": 176041.19,
+      "holiday": 9257.31,
       "currency": "UAH",
       "commute": null
     },
@@ -60,15 +60,15 @@
       "name": "Кафе",
       "colour": "#1F3A5F",
       "hours": 280,
-      "earned": 127214.17477555569225570,
+      "earned": 127214.18,
       "days_worked": 35,
-      "tips": 1248.95404618908954320,
+      "tips": 1248.96,
       "sales": 0,
       "tip_out": 0,
-      "deductions": 34.7792706333972875,
-      "per_hour": 454.33633848412747234178571429,
+      "deductions": 34.78,
+      "per_hour": 454.34,
       "tax": 0,
-      "net": 127214.17477555569225570,
+      "net": 127214.18,
       "holiday": 0,
       "currency": "UAH",
       "commute": null
@@ -78,15 +78,15 @@
       "name": "Офис",
       "colour": "#1F3A5F",
       "hours": 144,
-      "earned": 120581.343570057581150,
+      "earned": 120581.34,
       "days_worked": 18,
-      "tips": 581.343570057581150,
+      "tips": 581.34,
       "sales": 0,
       "tip_out": 0,
       "deductions": 0,
-      "per_hour": 837.3704414587332024305555556,
+      "per_hour": 837.37,
       "tax": 21600,
-      "net": 98981.343570057581150,
+      "net": 98981.34,
       "holiday": 0,
       "currency": "UAH",
       "commute": null
@@ -96,25 +96,25 @@
       "name": "Варшава",
       "colour": "#1F3A5F",
       "hours": 82.5,
-      "earned": 3235.40669354838711396,
+      "earned": 3235.41,
       "days_worked": 11,
-      "tips": 183.05967741935485680,
+      "tips": 183.06,
       "sales": 0,
-      "tip_out": 9.15298387096774284,
+      "tip_out": 9.15,
       "deductions": 0,
-      "per_hour": 39.217050830889540775272727273,
-      "tax": 388.2488032258064536752,
-      "net": 2847.1578903225806602848,
+      "per_hour": 39.22,
+      "tax": 388.25,
+      "net": 2847.16,
       "holiday": 0.00,
       "currency": "EUR",
       "commute": null
     }
   ],
   "overtime_hours": 16.2,
-  "overtime_earned": 1701.000000000001050,
+  "overtime_earned": 1701.00,
   "night_hours": 211.64,
-  "premium_earned": 22692.910043918904900,
-  "revenue_earned": 16294.8351,
+  "premium_earned": 22692.91,
+  "revenue_earned": 16294.84,
   "revenue_counted": 543161.17,
   "guests_counted": 1352,
   "average_cheque": 401.75,
@@ -129,7 +129,7 @@
     {
       "zone": "hall",
       "hours": 7.5,
-      "tips": 125.12,
+      "tips": 125.13,
       "tips_per_hour": 16.68,
       "shifts": 1
     },
@@ -144,36 +144,36 @@
   "events": [],
   "conversion": {
     "base_currency": "UAH",
-    "total_earned": 577506.61,
-    "net_earned": 532291.74,
+    "total_earned": 577506.77,
+    "net_earned": 532291.85,
     "by_location": [
       {
         "location_id": "Бар",
         "name": "Бар",
         "currency": "UAH",
-        "earned": 181921.2708502529068425,
-        "converted": 181921.2708502529068425
+        "earned": 181921.28,
+        "converted": 181921.28
       },
       {
         "location_id": "Кафе",
         "name": "Кафе",
         "currency": "UAH",
-        "earned": 127214.17477555569225570,
-        "converted": 127214.17477555569225570
+        "earned": 127214.18,
+        "converted": 127214.18
       },
       {
         "location_id": "Офис",
         "name": "Офис",
         "currency": "UAH",
-        "earned": 120581.343570057581150,
-        "converted": 120581.343570057581150
+        "earned": 120581.34,
+        "converted": 120581.34
       },
       {
         "location_id": "Варшава",
         "name": "Варшава",
         "currency": "EUR",
-        "earned": 3235.40669354838711396,
-        "converted": 147789.82
+        "earned": 3235.41,
+        "converted": 147789.97
       }
     ],
     "rates": [
@@ -186,6 +186,6 @@
       }
     ],
     "unconverted": [],
-    "paid": 89155.50
+    "paid": 89155.51
   }
 }

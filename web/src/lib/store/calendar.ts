@@ -855,12 +855,42 @@ async function colour({ days, was }: ColourAction): Promise<Done> {
 
 const isConflict = (error: unknown): boolean => error instanceof HttpError && error.status === 409;
 
+/** Turned away before anybody looked at it: over a limit, or timed out on the way in. Nothing was decided about the day. */
+const askedToWait = (error: unknown): error is HttpError =>
+  error instanceof HttpError && (error.status === 429 || error.status === 408);
+
 function isOffline(error: unknown): boolean {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
 
   // A TypeError from fetch is a request that never reached anyone, as opposed
-  // to a server that considered it and refused.
-  return error instanceof TypeError;
+  // to a server that considered it and refused. One told to wait was not
+  // considered either, and is held the same way.
+  return error instanceof TypeError || askedToWait(error);
+}
+
+/** How long the queue is left alone where the server asked for a pause and did not say how long. */
+const PAUSE_SECONDS = 10;
+
+/** No pause is honoured for longer than this, whatever the header says. */
+const LONGEST_PAUSE_SECONDS = 300;
+
+let resend: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Sends the queue again once a pause the server asked for is over. A network
+ * that went away says when it is back; a limit says nothing when it lifts,
+ * and without this a day held for one would wait until the person noticed.
+ * One timer however many were turned away: they wait in the one queue.
+ */
+function resendAfter(seconds: number | null): void {
+  if (resend !== null) return;
+
+  const wait = Math.min(Math.max(seconds ?? PAUSE_SECONDS, 1), LONGEST_PAUSE_SECONDS);
+
+  resend = setTimeout(() => {
+    resend = null;
+    void flushOffline();
+  }, wait * 1000);
 }
 
 export interface SaveOptions {
@@ -1130,6 +1160,8 @@ async function refused(
       // times a date was saved into it.
       set({ pendingOffline: (await offlineQueue.all()).length });
 
+      if (askedToWait(error)) resendAfter(error.retryAfter);
+
       return 'queued';
     }
 
@@ -1186,6 +1218,9 @@ export async function rewriteDay(
       day = get().days.get(key);
       pending = undefined;
 
+      // What waits in the queue for this read goes again by itself.
+      if (askedToWait(error)) resendAfter(error.retryAfter);
+
       if (freshOnly) return 'unread';
 
       // Nothing to build on, and a blank day sent whole wipes the real one.
@@ -1221,7 +1256,7 @@ export async function rewriteDay(
   }
 }
 
-/** Sends everything waiting, oldest first. A date that cannot go holds up no other; only a dead network ends the run. */
+/** Sends everything waiting, oldest first. A date that cannot go holds up no other; only a dead network or a server asking for a pause ends the run. */
 export async function flushOffline(): Promise<void> {
   const pending = await offlineQueue.all();
   let sent = 0;
@@ -1272,7 +1307,9 @@ async function replayQueuedDay(date: string): Promise<RewriteOutcome> {
 
   try {
     read = await readDay(date);
-  } catch {
+  } catch (error) {
+    if (askedToWait(error)) resendAfter(error.retryAfter);
+
     return 'unread';
   }
 

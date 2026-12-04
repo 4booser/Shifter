@@ -3,7 +3,16 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { apiErrorMessage } from '@/lib/api/http';
-import { GIG_CATEGORIES, GigCategory, Seeker, SeekerSave, categoryOf, seekerApi } from '@/lib/api/gigs';
+import {
+  GIG_CATEGORIES,
+  GigCategory,
+  Seeker,
+  SeekerContact,
+  SeekerSave,
+  categoryOf,
+  contactOn,
+  seekerApi,
+} from '@/lib/api/gigs';
 import { useI18n } from '@/lib/i18n';
 import { useMoney } from '@/lib/settings/money';
 import { pushToast } from '@/lib/toast';
@@ -81,9 +90,29 @@ export function SeekersBoard({ city, category }: { city: string; category: GigCa
   );
 }
 
-function SeekerCard({ seeker }: { seeker: Seeker }) {
+/** One person on the board. Exported for its test. */
+export function SeekerCard({ seeker }: { seeker: Seeker }) {
   const { t } = useI18n();
   const { format } = useMoney();
+  const [asked, setAsked] = useState<SeekerContact | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+
+  // The reader's own card arrives with its contacts on it and follows every
+  // edit; anybody else's arrives without, and has them once they were asked
+  // for here.
+  const contact = contactOn(seeker) ?? asked;
+
+  const ask = () => {
+    setAsking(true);
+    setRefusal(null);
+
+    void seekerApi
+      .contact(seeker.id)
+      .then(setAsked)
+      .catch((caught) => setRefusal(apiErrorMessage(caught)))
+      .finally(() => setAsking(false));
+  };
 
   return (
     <article className={`card lift flex flex-col gap-2 p-3 ${seeker.is_me ? 'border-(--accent)/45' : ''}`}>
@@ -125,13 +154,21 @@ function SeekerCard({ seeker }: { seeker: Seeker }) {
           </span>
         )}
       </p>
-      <footer className="mt-auto flex items-center gap-2 pt-1 text-[0.85rem] tabular">
-        {seeker.phone !== null && <a className="text-(--accent-read)" href={`tel:${seeker.phone}`}>{seeker.phone}</a>}
-        {seeker.telegram !== null && (
-          <a className="text-(--accent-read)" href={`https://t.me/${seeker.telegram.replace(/^@/, '')}`} target="_blank" rel="noreferrer">
-            {seeker.telegram}
+      <footer className="mt-auto flex flex-wrap items-center gap-2 pt-1 text-[0.85rem] tabular">
+        {contact === null && (
+          <button type="button" className="btn btn-quiet btn-sm" disabled={asking} onClick={ask}>
+            {t('Show contact')}
+          </button>
+        )}
+        {contact !== null && contact.phone !== null && (
+          <a className="text-(--accent-read)" href={`tel:${contact.phone}`}>{contact.phone}</a>
+        )}
+        {contact !== null && contact.telegram !== null && (
+          <a className="text-(--accent-read)" href={`https://t.me/${contact.telegram.replace(/^@/, '')}`} target="_blank" rel="noreferrer">
+            {contact.telegram}
           </a>
         )}
+        {refusal !== null && <span className="text-danger-read" role="alert">{refusal}</span>}
       </footer>
     </article>
   );
@@ -246,7 +283,7 @@ function SeekerModal({ mine, onClose, onDone }: { mine: Seeker | null; onClose: 
           <input type="checkbox" checked={form.is_active} onChange={(event) => setForm((current) => ({ ...current, is_active: event.target.checked }))} />
           {t('Show my card to venues')}
         </label>
-        <p className="field-hint">{t('Contacts on the card are public to signed-in venues. Untick above to hide the whole card.')}</p>
+        <p className="field-hint">{t('The board shows your card without contacts. A venue is given them when it asks, one card at a time, and each time is recorded. Untick above to hide the whole card.')}</p>
 
         <button
           type="button"

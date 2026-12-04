@@ -1104,7 +1104,9 @@ public sealed class PlannerService
         // rota grid shows, read in the same place: one this panel may not see
         // leaves its person among the free, where a name missing from every
         // pile would have told the planner as much as the outing itself.
-        GigOuting[] outings = await GigOutings.ForCrewAsync(_db, members, date, date, ct);
+        // The planner's own outing counts for the planner, shown to the crew
+        // or not: they are not free while they are working elsewhere.
+        GigOuting[] outings = await GigOutings.ForCrewAsync(_db, members, date, date, ct, userId);
 
         var busyIds = standing.Select(row => row.UserId).ToHashSet();
         var awayIds = away.Select(row => row.UserId).ToHashSet();

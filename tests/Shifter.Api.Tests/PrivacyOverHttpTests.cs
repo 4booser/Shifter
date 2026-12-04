@@ -496,6 +496,32 @@ public sealed class PrivacyOverHttpTests(Api api)
     }
 
     [Fact]
+    public async Task A_planner_working_elsewhere_is_not_free_on_their_own_board()
+    {
+        var crew = await OutfitAsync("gigplanner");
+
+        // The manager took a night elsewhere and keeps it from the crew.
+        await ShareGigsAsync(crew.Manager, crew.Team, share: false);
+
+        var night = await ListingAsync(crew.Venue, "freelance", Day(19), "18:00", "02:00");
+
+        await ReplyAsync(crew.Manager, night, quiet: false);
+        await PickAsync(crew.Venue, night);
+
+        // Their own board knows they are busy that evening.
+        var own = await WhoAsync(crew.Manager, crew.Team, Day(19));
+
+        Assert.Contains("Марта", own.Out);
+        Assert.DoesNotContain("Марта", own.Free);
+
+        // The owner is not told: to them the manager is simply free.
+        var owner = await WhoAsync(crew.Owner, crew.Team, Day(19));
+
+        Assert.Contains("Марта", owner.Free);
+        Assert.DoesNotContain("Марта", owner.Out);
+    }
+
+    [Fact]
     public async Task Gigs_shown_to_the_crew_go_again_when_the_switch_is_turned_off()
     {
         var crew = await TookGigsAsync("gigoff", keepsShifts: false, sharesGigs: true);

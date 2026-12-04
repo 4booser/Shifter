@@ -87,6 +87,17 @@ public sealed class PapersService
             .GroupBy(payout => payout.ReceivedOn.ToString("yyyy-MM"))
             .ToDictionary(group => group.Key, group => group.Sum(payout => payout.Amount));
 
+        // Money often arrives in a month with no work in it: the last
+        // settlement after leaving a place, December's wage paid in January.
+        // Such a month is a row of its own with nothing earned, or what came
+        // in would vanish from the paper that is meant to show it.
+        months = months
+            .Concat(paid.Keys
+                .Where(month => months.All(row => row.Month != month))
+                .Select(month => new MonthRow(month, 0, 0, 0m, 0m)))
+            .OrderBy(row => row.Month, StringComparer.Ordinal)
+            .ToArray();
+
         return (who, months, paid);
     }
 
@@ -128,6 +139,7 @@ public sealed class PapersService
     {
         var (who, months, paid) = await GatherAsync(userId, from, to, ct);
 
+        // Only a period with neither work nor money in it has nothing to show.
         if (months.Length == 0)
             throw new ValidationException("Nothing recorded in that period.");
 
@@ -136,6 +148,7 @@ public sealed class PapersService
         string T(string ru, string ua) => uk ? ua : ru;
 
         var total = months.Sum(row => row.Earned);
+        var received = paid.Values.Sum();
         var culture = CultureInfo.GetCultureInfo(uk ? "uk-UA" : "ru-RU");
 
         string Money(decimal value) => value.ToString("#,##0.00", culture);
@@ -216,6 +229,13 @@ public sealed class PapersService
                         text.Span(T("Итого начислено: ", "Разом нараховано: "))
                             .FontSize(11);
                         text.Span(Money(total)).FontSize(13).Bold();
+                    });
+
+                    column.Item().PaddingTop(4).AlignRight().Text(text =>
+                    {
+                        text.Span(T("Итого поступило: ", "Разом надійшло: "))
+                            .FontSize(11);
+                        text.Span(Money(received)).FontSize(13).Bold();
                     });
                 });
 

@@ -232,7 +232,9 @@ public class CoverHandlerTests
 
         _teams.Teams[0].Members!.RemoveAll(member => member.UserId == Claimant);
 
-        await Assert.ThrowsAsync<ValidationException>(() => Accept(Owner));
+        var refusal = await Assert.ThrowsAsync<ConflictException>(() => Accept(Owner));
+
+        Assert.Equal("team.left", refusal.Code);
         Assert.Empty(_teams.Offers);
     }
 

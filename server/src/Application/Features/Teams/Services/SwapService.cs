@@ -25,7 +25,7 @@ public sealed class SwapService
 
     public async Task<SwapDto[]> MineAsync(int userId, int teamId, CancellationToken ct)
     {
-        await MemberAsync(teamId, userId, ct);
+        var team = await MemberAsync(teamId, userId, ct);
 
         var swaps = await _db.ShiftSwaps
             .AsNoTracking()
@@ -35,7 +35,7 @@ public sealed class SwapService
             .Take(50)
             .ToArrayAsync(ct);
 
-        await CallOffAsync(swaps, ct);
+        await CallOffAsync(swaps, team, ct);
 
         var names = await NamesAsync(teamId, ct);
 
@@ -49,26 +49,50 @@ public sealed class SwapService
 
         var team = await MemberAsync(teamId, userId, ct);
 
-        var (mine, mineDay) = await PlacementAsync(request.my_day_shift_id, ct);
-        var (theirs, theirDay) = await PlacementAsync(request.their_day_shift_id, ct);
+        // Each shift is looked for only among the ones the caller may name,
+        // and anything else is one and the same "does not exist": somebody
+        // else's shift, a shift outside the team, one a colleague keeps from
+        // the crew, and a number nothing was ever given. Checked after the
+        // shift was found, each of those had an answer of its own, and the
+        // difference between them said what was behind the number.
+        var mine = await _db.DayShifts
+            .AsNoTracking()
+            .Include(entry => entry.Shift)
+            .Include(entry => entry.Day)
+            .FirstOrDefaultAsync(entry => entry.Id == request.my_day_shift_id && entry.Day!.UserId == userId, ct)
+            ?? throw Missing();
 
-        if (mineDay.UserId != userId)
-            throw new ForbiddenException("That shift is not yours to trade.");
-
-        var targetUserId = theirDay.UserId;
-
-        if (targetUserId == userId)
+        // The caller's own shifts they know already, so this one may say what it is.
+        if (await _db.DayShifts.AnyAsync(
+                entry => entry.Id == request.their_day_shift_id && entry.Day!.UserId == userId, ct))
             throw new ValidationException("Both shifts are yours — that is a move, not a swap.");
 
-        if ((team.Members ?? []).All(member => member.UserId != targetUserId))
-            throw new ValidationException("That person is not in the team.");
+        int[] crew = (team.Members ?? [])
+            .Select(member => member.UserId)
+            .Where(member => member != userId)
+            .ToArray();
+
+        var theirs = await _db.DayShifts
+            .AsNoTracking()
+            .Include(entry => entry.Shift)
+            .Include(entry => entry.Day)
+            .FirstOrDefaultAsync(
+                entry => entry.Id == request.their_day_shift_id && crew.Contains(entry.Day!.UserId), ct)
+            ?? throw Missing();
+
+        var mineDay = mine.Day!;
+        var theirDay = theirs.Day!;
+        var targetUserId = theirDay.UserId;
 
         // The shift being asked for has to be one the caller can actually see
         // on the rota. Without this, hiding a shift from the crew stops
         // working the moment somebody walks the ids: the proposal succeeds and
-        // hands its name and hours straight back in the reply.
+        // hands its name and hours straight back in the reply. It comes
+        // before anything is said about the shift's state, so whether it was
+        // worked or its day has gone is told only about a shift the caller
+        // is shown anyway.
         if (!Visible(theirs, team, targetUserId))
-            throw new NotFoundException("That shift does not exist.");
+            throw Missing();
 
         // Only what is still ahead can change hands. A swap ends with both
         // placements deleted, and a shift already worked is hours, pay and
@@ -97,7 +121,7 @@ public sealed class SwapService
                     || swap.TargetDayShiftId == theirs.Id))
             .ToArrayAsync(ct);
 
-        await CallOffAsync(promised, ct);
+        await CallOffAsync(promised, team, ct);
 
         if (promised.Any(swap => swap.Status == SwapStatus.Pending))
             throw new ConflictException("One of those shifts is already in a pending swap.", "swap.busy");
@@ -142,7 +166,7 @@ public sealed class SwapService
     /// <summary>The target's yes: both placements go, both people are asked to place the other's.</summary>
     public async Task<SwapDto> AcceptAsync(int userId, int teamId, int swapId, CancellationToken ct)
     {
-        await MemberAsync(teamId, userId, ct);
+        var team = await MemberAsync(teamId, userId, ct);
 
         var swap = await Pending(teamId, swapId, ct);
 
@@ -150,6 +174,26 @@ public sealed class SwapService
             throw new ForbiddenException("Only the person asked can accept a swap.");
 
         DateTime now = _clock.UtcNow;
+
+        // A shift offered inside the team is the team's to agree to only
+        // while the person who offered it is in it. Somebody who has left
+        // cannot take the offer back or even see it any more, and a yes now
+        // would take a shift off the calendar of a person the team no longer
+        // has. Leaving calls such offers off; this answers one that is still
+        // waiting all the same, the way an offer to cover from somebody who
+        // has left is answered.
+        if ((team.Members ?? []).All(member => member.UserId != swap.ProposerUserId))
+        {
+            await _db.ShiftSwaps
+                .Where(row => row.Id == swapId && row.Status == SwapStatus.Pending)
+                .ExecuteUpdateAsync(
+                    set => set
+                        .SetProperty(row => row.Status, SwapStatus.Cancelled)
+                        .SetProperty(row => row.RespondedAt, now),
+                    ct);
+
+            throw new ConflictException(TeamRules.LeftMessage, TeamRules.LeftCode);
+        }
         var today = await TodayOfAsync([swap.ProposerUserId, swap.TargetUserId], now, ct);
 
         // The yes, both days moving and both placements leaving are one
@@ -280,7 +324,7 @@ public sealed class SwapService
     /// <summary>The target says no, or the proposer takes it back — same row, different word.</summary>
     public async Task<SwapDto> WithdrawAsync(int userId, int teamId, int swapId, CancellationToken ct)
     {
-        await MemberAsync(teamId, userId, ct);
+        var team = await MemberAsync(teamId, userId, ct);
 
         var swap = await Pending(teamId, swapId, ct);
 
@@ -306,7 +350,9 @@ public sealed class SwapService
         swap.Status = answer;
         swap.RespondedAt = now;
 
-        if (swap.Status == SwapStatus.Declined)
+        // Told to the one who offered it, while they are still in the team.
+        if (swap.Status == SwapStatus.Declined
+            && (team.Members ?? []).Any(member => member.UserId == swap.ProposerUserId))
         {
             await _push.NotifyAsync(
                 swap.ProposerUserId,
@@ -362,8 +408,8 @@ public sealed class SwapService
         return null;
     }
 
-    /// <summary>Calls off the offers that can no longer be agreed to: a day in them went by, or a shift was worked or taken off the calendar.</summary>
-    private async Task CallOffAsync(ShiftSwap[] swaps, CancellationToken ct)
+    /// <summary>Calls off the offers that can no longer be agreed to: one of the two people has left the team, a day in them went by, or a shift was worked or taken off the calendar.</summary>
+    private async Task CallOffAsync(ShiftSwap[] swaps, Team team, CancellationToken ct)
     {
         ShiftSwap[] waiting = swaps.Where(swap => swap.Status == SwapStatus.Pending).ToArray();
 
@@ -387,7 +433,17 @@ public sealed class SwapService
 
         // The question a yes is asked, asked ahead of it: a list that still
         // held such an offer would be showing a button that can only refuse.
-        ShiftSwap[] over = waiting.Where(swap => Unfit(swap, standing, today) is not null).ToArray();
+        HashSet<int> crew = (team.Members ?? []).Select(member => member.UserId).ToHashSet();
+
+        // Who is in the team is only known for this one: a shift asked for
+        // here can also be promised in a swap of another team the same two
+        // people share.
+        bool Left(ShiftSwap swap) => swap.TeamId == team.Id
+            && (!crew.Contains(swap.ProposerUserId) || !crew.Contains(swap.TargetUserId));
+
+        ShiftSwap[] over = waiting
+            .Where(swap => Left(swap) || Unfit(swap, standing, today) is not null)
+            .ToArray();
 
         if (over.Length == 0) return;
 
@@ -463,18 +519,8 @@ public sealed class SwapService
             && RotaVisibility.Allows(placement.TeamVisible, owner.PrivateByDefault);
     }
 
-    private async Task<(DayShift Placement, Day Day)> PlacementAsync(int dayShiftId, CancellationToken ct)
-    {
-        var placement = await _db.DayShifts
-            .Include(entry => entry.Shift)
-            .FirstOrDefaultAsync(entry => entry.Id == dayShiftId, ct)
-            ?? throw new NotFoundException("That shift does not exist.");
-
-        var day = await _db.Days.FirstOrDefaultAsync(row => row.Id == placement.DayId, ct)
-            ?? throw new NotFoundException("That shift does not exist.");
-
-        return (placement, day);
-    }
+    /// <summary>The one answer for a shift the caller may not name, whatever the reason.</summary>
+    private static NotFoundException Missing() => new("That shift does not exist.");
 
     private static string? CleanNote(string? note)
     {

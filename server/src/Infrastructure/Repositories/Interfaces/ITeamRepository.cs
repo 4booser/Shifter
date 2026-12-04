@@ -15,7 +15,17 @@ public interface ITeamRepository
 
     Task AddAsync(Team team, CancellationToken ct);
     Task AddMemberAsync(TeamMember member, CancellationToken ct);
-    Task RemoveMemberAsync(TeamMember member, CancellationToken ct);
+
+    /// <summary>
+    /// Takes somebody out of a team as one write: their membership, what the
+    /// board still holds for them from <paramref name="today"/> on, the days
+    /// they blocked, the time off they had not yet taken, the offers to cover
+    /// they made or were made, and every swap of theirs still waiting for an
+    /// answer, which is called off. All of it lands or none of it does.
+    /// Returns the swaps it called off, for whoever is on the other side.
+    /// </summary>
+    Task<ShiftSwap[]> RemoveMemberAsync(TeamMember member, DateTime now, DateOnly today, CancellationToken ct);
+
     Task RemoveTeamAsync(Team team, CancellationToken ct);
     Task SaveAsync(CancellationToken ct);
 

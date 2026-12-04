@@ -1,4 +1,39 @@
+using System.Text.Json;
+
 namespace Shifter.Application.Features.Telegram;
+
+/// <summary>One message the bot is to answer: the chat it came from and what was typed.</summary>
+public sealed record TelegramMessage(long ChatId, string Text);
+
+/// <summary>Reads what the bot is to answer out of one update from getUpdates.</summary>
+public static class TelegramUpdates
+{
+    /// <summary>
+    /// The message in this update, or null when there is nothing for the bot
+    /// to answer. Only a chat with one person is answered. A link binds a
+    /// chat to an account, and everything the bot says after that — the
+    /// month's money, the shifts, the hours — goes to whoever is in that
+    /// chat; in a group that is everybody in it, and anybody there could
+    /// clock the account's owner in. Telegram says which kind of chat a
+    /// message came from, and a private one is the only kind where the
+    /// person writing is the only person reading.
+    /// </summary>
+    public static TelegramMessage? Read(JsonElement update)
+    {
+        if (!update.TryGetProperty("message", out var message)) return null;
+        if (!message.TryGetProperty("text", out var text) || text.ValueKind != JsonValueKind.String) return null;
+        if (!message.TryGetProperty("chat", out var chat)) return null;
+
+        if (!chat.TryGetProperty("type", out var type)
+            || type.ValueKind != JsonValueKind.String
+            || type.GetString() != "private")
+            return null;
+
+        if (!chat.TryGetProperty("id", out var id) || !id.TryGetInt64(out var chatId)) return null;
+
+        return new TelegramMessage(chatId, text.GetString() ?? "");
+    }
+}
 
 public enum TelegramCommand
 {

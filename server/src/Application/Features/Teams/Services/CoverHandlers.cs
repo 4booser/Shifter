@@ -179,12 +179,14 @@ public class AcceptCoverHandler : IRequestHandler<AcceptCoverDto, AcceptedCoverD
             .FirstOrDefault(member => member.UserId == offer.ClaimantUserId);
 
         // Someone who left the team between offering and being accepted is no
-        // longer party to the rota, and their offer goes with them.
+        // longer party to the rota, and their offer goes with them. Refused
+        // the way a swap offered by somebody who has left is: the request was
+        // right, the person on the other end of it is gone.
         if (claimant is null)
         {
             await _teams.RemoveOfferAsync(offer, ct);
 
-            throw new ValidationException("That person has left the team.");
+            throw new ConflictException(TeamRules.LeftMessage, TeamRules.LeftCode);
         }
 
         // Nothing left to hand over: another answer took it at the same

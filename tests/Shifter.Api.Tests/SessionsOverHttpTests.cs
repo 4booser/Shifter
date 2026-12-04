@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
+using Shifter.Infrastructure.Repositories.Interfaces;
 
 using Xunit;
 
@@ -42,6 +43,17 @@ public sealed class SessionsOverHttpTests(Api api)
 
         return await pick(scope.ServiceProvider.GetRequiredService<TokensDbContext>(), user.Id);
     }
+
+    /// <summary>Moves every spent row of the login back past the grace a just-renewed token gets, as if the replay came later.</summary>
+    private Task AgeSpentAsync(string login)
+        => RowAsync(login, async (tokens, userId) =>
+        {
+            await tokens.Tokens
+                .Where(row => row.UserId == userId && row.RevokedAt != null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.RevokedAt, row => row.RevokedAt!.Value.AddMinutes(-1)), Ct);
+
+            return null!;
+        });
 
     // ==== Renewing ====
 
@@ -101,6 +113,8 @@ public sealed class SessionsOverHttpTests(Api api)
 
         var renewed = await PairAsync(await api.RefreshAsync(phone.Refresh));
 
+        await AgeSpentAsync(login);
+
         var again = await api.RefreshAsync(phone.Refresh);
 
         Assert.Equal(HttpStatusCode.Unauthorized, again.StatusCode);
@@ -112,6 +126,123 @@ public sealed class SessionsOverHttpTests(Api api)
         // Their access tokens with them, not a quarter of an hour later.
         Assert.Equal(HttpStatusCode.Unauthorized, await api.ProfileAsync(renewed.Access));
         Assert.Equal(HttpStatusCode.Unauthorized, await api.ProfileAsync(laptop.Access));
+    }
+
+    /// <summary>One token is one renewal, however many requests carry it at once; the ones that lose are told no and nothing else ends.</summary>
+    [Fact]
+    public async Task Simultaneous_renewals_with_one_token_give_one_pair_and_end_nothing()
+    {
+        var login = await RegisterAsync(api, "volley");
+        var phone = await EnterAsync(api, login);
+        var laptop = await EnterAsync(api, login);
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => api.RefreshAsync(phone.Refresh)));
+
+        var won = answers.Where(answer => answer.StatusCode == HttpStatusCode.OK).ToArray();
+
+        Assert.Single(won);
+        Assert.All(
+            answers.Where(answer => answer.StatusCode != HttpStatusCode.OK),
+            answer => Assert.Equal(HttpStatusCode.Unauthorized, answer.StatusCode));
+
+        var renewed = await PairAsync(won[0]);
+
+        // One live row per device: the laptop's, and the winner's successor
+        // for the phone. A volley that forked would leave several.
+        var live = new List<JwtToken>();
+
+        await RowAsync(login, async (tokens, userId) =>
+        {
+            live.AddRange(await tokens.Tokens.Where(row => row.UserId == userId && row.RevokedAt == null).ToListAsync(Ct));
+
+            return null!;
+        });
+
+        Assert.Equal(2, live.Count);
+        Assert.Equal(2, live.Select(row => row.SessionId).Distinct().Count());
+
+        // The losers ended nothing: the renewed phone, the laptop and the
+        // devices list are as they would be after one renewal.
+        Assert.Equal(2, (await SessionsAsync(renewed.Access)).Length);
+        Assert.Equal(HttpStatusCode.OK, (await api.RefreshAsync(laptop.Refresh)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.RefreshAsync(renewed.Refresh)).StatusCode);
+    }
+
+    /// <summary>Two renewals that both read the token while it was live: the database lets one of them spend it.</summary>
+    [Fact]
+    public async Task Of_two_renewals_that_both_read_the_token_live_only_one_spends_it()
+    {
+        var login = await RegisterAsync(api, "twoleft");
+        await EnterAsync(api, login);
+
+        using var first = api.Services.CreateScope();
+        using var second = api.Services.CreateScope();
+
+        var userId = (await first.ServiceProvider.GetRequiredService<ShifterDbContext>().Users
+            .SingleAsync(row => row.Login == login, Ct)).Id;
+
+        async Task<(ITokenCommand Command, JwtToken Row)> ReadLiveAsync(IServiceScope scope)
+        {
+            var row = await scope.ServiceProvider.GetRequiredService<TokensDbContext>().Tokens
+                .SingleAsync(token => token.UserId == userId && token.RevokedAt == null, Ct);
+
+            return (scope.ServiceProvider.GetRequiredService<ITokenCommand>(), row);
+        }
+
+        var one = await ReadLiveAsync(first);
+        var other = await ReadLiveAsync(second);
+
+        JwtToken Next() => new() { UserId = userId, Token = Guid.NewGuid().ToString("N") };
+
+        var successor = Next();
+
+        Assert.True(await one.Command.RotateAsync(one.Row, successor, Ct));
+        Assert.False(await other.Command.RotateAsync(other.Row, Next(), Ct));
+
+        // The winner tried again, as a retry does when the commit went through
+        // and its answer did not: still its own renewal, and no second pair.
+        Assert.True(await one.Command.RotateAsync(one.Row, successor, Ct));
+
+        using var check = api.Services.CreateScope();
+
+        Assert.Equal(1, await check.ServiceProvider.GetRequiredService<TokensDbContext>().Tokens
+            .CountAsync(token => token.UserId == userId && token.RevokedAt == null, Ct));
+    }
+
+    /// <summary>The same token a moment after it was renewed: a request that left with the renewal and came second, told no and nothing more.</summary>
+    [Fact]
+    public async Task A_token_presented_just_after_its_renewal_is_refused_and_ends_nothing()
+    {
+        var login = await RegisterAsync(api, "second");
+        var phone = await EnterAsync(api, login);
+        var laptop = await EnterAsync(api, login);
+
+        var renewed = await PairAsync(await api.RefreshAsync(phone.Refresh));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.RefreshAsync(phone.Refresh)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, await api.ProfileAsync(renewed.Access));
+        Assert.Equal(HttpStatusCode.OK, (await api.RefreshAsync(renewed.Refresh)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.RefreshAsync(laptop.Refresh)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_token_presented_again_after_a_volley_still_ends_every_session()
+    {
+        var login = await RegisterAsync(api, "volleyagain");
+        var phone = await EnterAsync(api, login);
+        var laptop = await EnterAsync(api, login);
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => api.RefreshAsync(phone.Refresh)));
+        var renewed = await PairAsync(answers.Single(answer => answer.StatusCode == HttpStatusCode.OK));
+
+        await AgeSpentAsync(login);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.RefreshAsync(phone.Refresh)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.RefreshAsync(renewed.Refresh)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.RefreshAsync(laptop.Refresh)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, await api.ProfileAsync(renewed.Access));
     }
 
     [Fact]

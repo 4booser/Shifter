@@ -9,6 +9,9 @@ namespace Shifter.Application.Features.Auth.Services;
 
 public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
 {
+    /// <summary>How long after a rotation the spent token may still turn up without being taken for a stolen one.</summary>
+    public static readonly TimeSpan ReplayGrace = TimeSpan.FromSeconds(10);
+
     private readonly IAuthTokenIssuer _issuer;
     private readonly ITokenQuery _tokenQuery;
     private readonly ITokenCommand _tokenCommand;
@@ -61,7 +64,24 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
             // signed out and has not caught up yet; that is no theft, and
             // answering it by ending every other sign-in would throw out the
             // very device that just changed the password.
-            if (await _tokenQuery.WasRotatedAsync(stored, ct))
+            //
+            // A token turning up within a few seconds of its own rotation is
+            // most likely a request that left together with the one that
+            // spent it, from another tab or a retry, and arrived second. It
+            // gets 401 and ends nothing, so the pair the first one got stays
+            // good. Presented later than that it is a replay as before.
+            bool rotated = await _tokenQuery.WasRotatedAsync(stored, ct);
+
+            if (rotated && stored.RevokedAt > DateTime.UtcNow - ReplayGrace)
+            {
+                // A warning all the same: the same answer would be given to
+                // a stolen copy that got there first, and then the one shut
+                // out is the owner.
+                _logger.LogWarning(
+                    "Refresh for user {UserId} came in just after the same token was renewed.",
+                    stored.UserId);
+            }
+            else if (rotated)
             {
                 int killed = await _tokenCommand.RevokeAllAsync(stored.UserId, ct);
 
@@ -94,7 +114,22 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
         // a stolen copy stops working the moment the real client refreshes.
         // The sign-in carries on under the same id, and access tokens issued
         // before this renewal keep working until their own expiry.
-        AuthResponseDto renewed = await _issuer.IssueAsync(user.Id, user.Login, stored, ct);
+        //
+        // Requests that arrive together with one token can all read it as
+        // live, and only one of them spends it. The others get 401 and nothing
+        // more, like those that read it just after it was spent.
+        AuthResponseDto renewed;
+
+        try
+        {
+            renewed = await _issuer.IssueAsync(user.Id, user.Login, stored, ct);
+        }
+        catch (UnauthorizedException)
+        {
+            _logger.LogInformation("Refresh for user {UserId} lost to a simultaneous one with the same token.", user.Id);
+
+            throw;
+        }
 
         _logger.LogInformation("User {UserId} refreshed their session.", user.Id);
 

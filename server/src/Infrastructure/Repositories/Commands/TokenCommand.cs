@@ -25,20 +25,51 @@ public class TokenCommand : ITokenCommand
         return await _db.SaveChangesAsync(ct) > 0;
     }
 
-    public async Task<bool> RotateAsync(JwtToken spent, JwtToken next, CancellationToken ct)
-    {
-        if (_db.Entry(spent).State == EntityState.Detached) _db.Attach(spent);
+    public Task<bool> RotateAsync(JwtToken spent, JwtToken next, CancellationToken ct)
+        => _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            DateTime now = DateTime.UtcNow;
 
-        spent.Revoke(DateTime.UtcNow);
-        next.SessionId = spent.SessionId;
+            // A retry starts over with the successor not yet stored.
+            _db.Entry(next).State = EntityState.Detached;
+            next.Id = 0;
+            next.SessionId = spent.SessionId;
 
-        await _db.AddAsync(next, ct);
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
 
-        // One SaveChanges is one transaction: the spent row and its successor
-        // land together, and a request checking the sign-in in between finds
-        // either the old row live or the new one, never neither.
-        return await _db.SaveChangesAsync(ct) > 0;
-    }
+            // The token is spent only if nobody spent it first. Two requests
+            // carrying the same token can both have read it as live; the
+            // second of these updates waits on the first one's row lock, reads
+            // the row again once that commits, and finds nothing left to
+            // spend. Only the request that spent the token gets a successor.
+            int spentNow = await _db.Tokens
+                .Where(token => token.Id == spent.Id && token.RevokedAt == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(token => token.RevokedAt, now), ct);
+
+            if (spentNow == 0)
+            {
+                await transaction.RollbackAsync(ct);
+
+                // A retry after a commit whose answer was lost finds the token
+                // spent by its own first attempt, and the successor stored.
+                return await _db.Tokens.AnyAsync(token => token.Token == next.Token, ct);
+            }
+
+            await _db.AddAsync(next, ct);
+            await _db.SaveChangesAsync(ct);
+
+            // One transaction: the spent row and its successor land together,
+            // and a request checking the sign-in in between finds either the
+            // old row live or the new one, never neither.
+            await transaction.CommitAsync(ct);
+
+            // The loaded copy is brought in line with the row without being
+            // marked for another write.
+            if (_db.Entry(spent).State != EntityState.Detached) _db.Entry(spent).State = EntityState.Detached;
+            spent.Revoke(now);
+
+            return true;
+        });
 
     public async Task RevokeAsync(JwtToken token, CancellationToken ct)
     {

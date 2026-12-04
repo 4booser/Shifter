@@ -1,8 +1,11 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Shifter.Application.Common.Options;
+using Shifter.Application.Features.Auth.Services;
+using Shifter.Infrastructure;
 
 namespace Shifter.Api.Extensions;
 
@@ -52,9 +55,48 @@ public static class AuthenticationExtensions
                 // other error GlobalExceptionMiddleware produces.
                 options.Events = new JwtBearerEvents
                 {
+                    // A signature and an expiry say the token was issued and
+                    // is young enough; they do not say the account is still
+                    // there or that its sign-in was not ended since. Asked
+                    // here, once, rather than in every handler that writes.
+                    OnTokenValidated = async context =>
+                    {
+                        if (context.Principal is not { } principal
+                            || !int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out int userId))
+                            return;
+
+                        SessionState state = await context.HttpContext.RequestServices
+                            .GetRequiredService<SessionGate>()
+                            .CheckAsync(
+                                userId,
+                                AuthTokenIssuer.SessionOf(principal),
+                                context.HttpContext.RequestServices,
+                                // Two lookups by key: not worth abandoning
+                                // halfway, and a caller who hung up mid-check
+                                // is not an error worth a log line.
+                                CancellationToken.None);
+
+                        if (state == SessionState.Live) return;
+
+                        context.Fail(new SessionRefusedException(state));
+                    },
                     OnChallenge = async context =>
                     {
                         context.HandleResponse();
+
+                        // The same words and code GET /account gives for an
+                        // account that is gone, so a client already reading
+                        // that answer reads this one too.
+                        if (context.AuthenticateFailure is SessionRefusedException { State: SessionState.AccountGone })
+                        {
+                            await WriteProblemAsync(
+                                context.HttpContext,
+                                StatusCodes.Status401Unauthorized,
+                                "Unauthorized",
+                                "This account no longer exists.");
+
+                            return;
+                        }
 
                         await WriteProblemAsync(
                             context.HttpContext,
@@ -73,6 +115,13 @@ public static class AuthenticationExtensions
         services.AddAuthorization();
 
         return services;
+    }
+
+    /// <summary>Why a well-signed token was turned away.</summary>
+    private sealed class SessionRefusedException(SessionState state)
+        : Exception(state == SessionState.AccountGone ? "The account is gone." : "The session was ended.")
+    {
+        public SessionState State { get; } = state;
     }
 
     private static Task WriteProblemAsync(

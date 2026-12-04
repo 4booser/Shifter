@@ -14,7 +14,8 @@ public class GoogleSignInHandler : IRequestHandler<GoogleSignInDto, AuthResponse
     /// <summary>Checks a credential and hands back what Google says about the person.</summary>
     public static async Task<GoogleJsonWebSignature.Payload> VerifyAsync(
         string? credential,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IGoogleCredentials google)
     {
         if (string.IsNullOrWhiteSpace(credential))
             throw new ValidationException("Google credential is empty.");
@@ -23,9 +24,10 @@ public class GoogleSignInHandler : IRequestHandler<GoogleSignInDto, AuthResponse
 
         try
         {
-            return await GoogleJsonWebSignature.ValidateAsync(
-                credential,
-                new GoogleJsonWebSignature.ValidationSettings { Audience = audiences });
+            // Verifies the signature, the issuer, the expiry and that the
+            // token was minted for this application rather than someone
+            // else's.
+            return await google.ValidateAsync(credential, audiences);
         }
         catch (InvalidJwtException)
         {
@@ -37,6 +39,7 @@ public class GoogleSignInHandler : IRequestHandler<GoogleSignInDto, AuthResponse
     private readonly IUserQuery _userQuery;
     private readonly IUserCommand _userCommand;
     private readonly IConfiguration _configuration;
+    private readonly IGoogleCredentials _google;
     private readonly ILogger<GoogleSignInHandler> _logger;
 
     public GoogleSignInHandler(
@@ -44,40 +47,30 @@ public class GoogleSignInHandler : IRequestHandler<GoogleSignInDto, AuthResponse
         IUserQuery userQuery,
         IUserCommand userCommand,
         IConfiguration configuration,
+        IGoogleCredentials google,
         ILogger<GoogleSignInHandler> logger)
     {
         _issuer = issuer;
         _userQuery = userQuery;
         _userCommand = userCommand;
         _configuration = configuration;
+        _google = google;
         _logger = logger;
     }
 
     public async Task<AuthResponseDto> Handle(GoogleSignInDto request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.credential))
-            throw new ValidationException("Google credential is empty.");
-
-        string[] audiences = Audiences(_configuration);
-
         GoogleJsonWebSignature.Payload payload;
 
         try
         {
-            // Verifies the signature, the issuer, the expiry and that the token
-            // was minted for this application rather than someone else's.
-            payload = await GoogleJsonWebSignature.ValidateAsync(
-                request.credential,
-                new GoogleJsonWebSignature.ValidationSettings
-                {
-                    Audience = audiences,
-                });
+            payload = await VerifyAsync(request.credential, _configuration, _google);
         }
-        catch (InvalidJwtException exception)
+        catch (UnauthorizedException exception)
         {
             _logger.LogWarning(exception, "Rejected a Google credential.");
 
-            throw new UnauthorizedException("Google sign-in could not be verified.");
+            throw;
         }
 
         User? user = await _userQuery.GetByGoogleSubjectAsync(payload.Subject, ct);

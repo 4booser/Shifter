@@ -157,8 +157,18 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordDto, ProfileD
         await _command.SaveAsync(ct);
 
         // Changing a password is what people do when they think someone else
-        // is in the account, so every other session goes with it.
-        int revoked = await _tokens.RevokeAllAsync(user.Id, ct);
+        // is in the account, so every other session goes with it, access
+        // tokens included. The one making the change stays: it has just
+        // proved the password, and the page that did it says the other
+        // devices were signed out, not this one. A token too old to name its
+        // sign-in cannot be told apart from the rest and goes with them.
+        int revoked = request.SessionId is Guid current
+            ? await _tokens.RevokeAllExceptAsync(user.Id, current, ct)
+            : await _tokens.RevokeAllAsync(user.Id, ct);
+
+        // The marks devices earned with the old password stop counting by
+        // themselves; the addresses it was typed at are forgotten here.
+        _throttle.ForgetAddresses(user.Login);
 
         _logger.LogInformation(
             "User {UserId} changed their password; {Count} sessions revoked.",
@@ -205,17 +215,20 @@ public class LinkGoogleHandler : IRequestHandler<LinkGoogleDto, ProfileDto>
     private readonly IUserQuery _users;
     private readonly IUserCommand _command;
     private readonly IConfiguration _configuration;
+    private readonly IGoogleCredentials _google;
     private readonly ILogger<LinkGoogleHandler> _logger;
 
     public LinkGoogleHandler(
         IUserQuery users,
         IUserCommand command,
         IConfiguration configuration,
+        IGoogleCredentials google,
         ILogger<LinkGoogleHandler> logger)
     {
         _users = users;
         _command = command;
         _configuration = configuration;
+        _google = google;
         _logger = logger;
     }
 
@@ -225,7 +238,7 @@ public class LinkGoogleHandler : IRequestHandler<LinkGoogleDto, ProfileDto>
             ?? throw new UnauthorizedException("This account no longer exists.");
 
         GoogleJsonWebSignature.Payload payload =
-            await GoogleSignInHandler.VerifyAsync(request.credential, _configuration);
+            await GoogleSignInHandler.VerifyAsync(request.credential, _configuration, _google);
 
         // Already linked to this very account: saying so is friendlier than an
         // error about a conflict with itself.
@@ -258,6 +271,7 @@ public class DeleteAccountHandler : IRequestHandler<DeleteAccountDto, Unit>
     private readonly IUserCommand _command;
     private readonly ITokenCommand _tokens;
     private readonly Auth.Services.LoginThrottle _throttle;
+    private readonly Shifter.Infrastructure.SessionGate _gate;
     private readonly ILogger<DeleteAccountHandler> _logger;
 
     public DeleteAccountHandler(
@@ -265,12 +279,14 @@ public class DeleteAccountHandler : IRequestHandler<DeleteAccountDto, Unit>
         IUserCommand command,
         ITokenCommand tokens,
         Auth.Services.LoginThrottle throttle,
+        Shifter.Infrastructure.SessionGate gate,
         ILogger<DeleteAccountHandler> logger)
     {
         _users = users;
         _command = command;
         _tokens = tokens;
         _throttle = throttle;
+        _gate = gate;
         _logger = logger;
     }
 
@@ -300,8 +316,14 @@ public class DeleteAccountHandler : IRequestHandler<DeleteAccountDto, Unit>
 
         // Sessions first: if the delete fails the account is at least locked,
         // and if it succeeds there is nothing left for a token to reach.
-        await _tokens.RevokeAllAsync(user.Id, ct);
+        // Deleted rather than revoked: a spent row still says which device
+        // signed in when, and the account is meant to leave nothing behind.
+        await _tokens.DeleteAllAsync(user.Id, ct);
         await _command.DeleteAsync(user, ct);
+
+        // Told once more now the row is gone: a request that asked about
+        // this account between the two steps could have been told it exists.
+        _gate.ForgetUser(user.Id);
 
         _logger.LogInformation("User {UserId} deleted their account.", user.Id);
 

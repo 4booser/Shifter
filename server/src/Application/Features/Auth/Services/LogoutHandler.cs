@@ -36,14 +36,16 @@ public class LogoutHandler : IRequestHandler<LogoutDto, LogoutResultDto>
 
         // An unknown or already-spent token is not an error: signing out twice,
         // or after the session lapsed, should still leave the client signed out.
-        if (stored is null || stored.RevokedAt is not null)
+        if (stored is null)
             return new LogoutResultDto(0);
 
-        await _tokenCommand.RevokeAsync(stored, ct);
+        // The whole sign-in, whichever of its tokens was presented: a client
+        // holding a copy from before its last renewal still means this one.
+        int revoked = await _tokenCommand.RevokeSessionAsync(stored.UserId, stored.SessionId, ct);
 
-        _logger.LogInformation("User {UserId} signed out.", stored.UserId);
+        if (revoked > 0) _logger.LogInformation("User {UserId} signed out.", stored.UserId);
 
-        return new LogoutResultDto(1);
+        return new LogoutResultDto(revoked > 0 ? 1 : 0);
     }
 }
 

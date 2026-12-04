@@ -24,6 +24,22 @@ public class TokensDbContext : DbContext
         modelBuilder.Entity<JwtToken>()
             .HasIndex(token => new { token.UserId, token.ExpiresAt });
 
+        // Rows written by a release that does not know the column yet still
+        // get a sign-in of their own.
+        modelBuilder.Entity<JwtToken>()
+            .Property(token => token.SessionId)
+            .HasDefaultValueSql("gen_random_uuid()");
+
+        // Whether a sign-in is still live is asked by this column, once every
+        // few seconds per device.
+        modelBuilder.Entity<JwtToken>()
+            .HasIndex(token => token.SessionId);
+
+        // The daily sweep drops rows long past their expiry for everybody at
+        // once, which the pair above cannot serve.
+        modelBuilder.Entity<JwtToken>()
+            .HasIndex(token => token.ExpiresAt);
+
         base.OnModelCreating(modelBuilder);
     }
 }

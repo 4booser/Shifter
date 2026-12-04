@@ -138,13 +138,21 @@ public static class DependencyInjection
         services.Configure<Shifter.Application.Features.Mail.MailOptions>(
             configuration.GetSection(Shifter.Application.Features.Mail.MailOptions.Section));
         services.AddScoped<Shifter.Application.Features.Mail.MailSender>();
+        services.AddSingleton<Shifter.Application.Features.Mail.MailQueue>();
+        services.AddHostedService(provider =>
+            provider.GetRequiredService<Shifter.Application.Features.Mail.MailQueue>());
         services.AddScoped<Shifter.Application.Features.Auth.Services.PasswordResetService>();
         services.AddHostedService<PushScheduler>();
         services.AddHostedService<ShiftCloser>();
         services.AddHostedService<Shifter.Application.Features.Mail.MonthlyLetterService>();
+        services.AddHostedService<Shifter.Application.Features.Auth.Services.SignInSweeper>();
         services.AddSingleton<IHasher, Hasher>();
         services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
         services.AddSingleton<Shifter.Application.Features.Auth.Services.LoginThrottle>();
+        services.AddSingleton<Shifter.Application.Features.Auth.Services.IGoogleCredentials, Shifter.Application.Features.Auth.Services.GoogleCredentials>();
+        services.AddSingleton<Shifter.Application.Features.Auth.Services.IPasswordCheck, Shifter.Application.Features.Auth.Services.PasswordCheck>();
+        services.AddSingleton(provider => new Shifter.Application.Features.Auth.Services.TrustedDevice(
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Shifter.Application.Common.Options.TokenOptions>>()));
 
         // One clock for the whole app, so "today" means the same thing in the
         // reconciliation, the rate history and a place's current pay period.

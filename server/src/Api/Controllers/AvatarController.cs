@@ -2,8 +2,10 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
+using Shifter.Api.Extensions;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
@@ -71,6 +73,7 @@ public class AvatarController : ControllerBase
 
     /// <summary>The recovery address.</summary>
     [HttpPut("email")]
+    [EnableRateLimiting(HardeningExtensions.EmailPolicy)]
     public async Task<IActionResult> Email([FromBody] EmailDto request, CancellationToken ct)
     {
         var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == UserId(), ct)

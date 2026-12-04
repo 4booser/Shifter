@@ -49,18 +49,31 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
             throw new UnauthorizedException("Refresh token is invalid or expired.");
         }
 
-        // A second use of a token that was already spent means the value
-        // reached someone it should not have: the legitimate client has one
-        // rotation ahead of it, so every session for this user is dropped and
-        // both parties are made to sign in again.
         if (stored.RevokedAt is not null)
         {
-            int killed = await _tokenCommand.RevokeAllAsync(stored.UserId, ct);
+            // A second use of a token a rotation already spent means the
+            // value reached someone it should not have: the legitimate
+            // client has one rotation ahead of it, so every session for this
+            // user is dropped and both parties are made to sign in again.
+            //
+            // A token spent by signing out, by "sign out everywhere" or by a
+            // new password has no successor. The device presenting it was
+            // signed out and has not caught up yet; that is no theft, and
+            // answering it by ending every other sign-in would throw out the
+            // very device that just changed the password.
+            if (await _tokenQuery.WasRotatedAsync(stored, ct))
+            {
+                int killed = await _tokenCommand.RevokeAllAsync(stored.UserId, ct);
 
-            _logger.LogWarning(
-                "Refresh token replayed for user {UserId}; revoked {Count} sessions.",
-                stored.UserId,
-                killed);
+                _logger.LogWarning(
+                    "Refresh token replayed for user {UserId}; revoked {Count} sessions.",
+                    stored.UserId,
+                    killed);
+            }
+            else
+            {
+                _logger.LogInformation("Refresh attempted with a token of an ended session.");
+            }
 
             throw new UnauthorizedException("Refresh token is invalid or expired.");
         }
@@ -77,12 +90,14 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
         if (user is null)
             throw new UnauthorizedException("Refresh token is invalid or expired.");
 
-        // Rotation: the presented token is spent before a new one is minted, so
+        // Rotation: the presented token is spent as the new one is stored, so
         // a stolen copy stops working the moment the real client refreshes.
-        await _tokenCommand.RevokeAsync(stored, ct);
+        // The sign-in carries on under the same id, and access tokens issued
+        // before this renewal keep working until their own expiry.
+        AuthResponseDto renewed = await _issuer.IssueAsync(user.Id, user.Login, stored, ct);
 
         _logger.LogInformation("User {UserId} refreshed their session.", user.Id);
 
-        return await _issuer.IssueAsync(user.Id, user.Login, ct);
+        return renewed;
     }
 }

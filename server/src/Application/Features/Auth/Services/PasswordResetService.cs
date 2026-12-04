@@ -17,12 +17,21 @@ public sealed class PasswordResetService
     private readonly ShifterDbContext _db;
     private readonly MailSender _mail;
     private readonly ITokenCommand _tokens;
+    private readonly MailQueue _letters;
+    private readonly LoginThrottle? _throttle;
 
-    public PasswordResetService(ShifterDbContext db, MailSender mail, ITokenCommand tokens)
+    public PasswordResetService(
+        ShifterDbContext db,
+        MailSender mail,
+        MailQueue letters,
+        ITokenCommand tokens,
+        LoginThrottle? throttle = null)
     {
         _db = db;
         _mail = mail;
+        _letters = letters;
         _tokens = tokens;
+        _throttle = throttle;
     }
 
     /// <summary>Hex SHA-256 — the same shape the backup codes use.</summary>
@@ -67,15 +76,17 @@ public sealed class PasswordResetService
 
         var link = $"{_mail.Origin}/reset?token={token}";
 
-        await _mail.SendAsync(
+        // Sent after the answer, not before it: waiting here for the mail
+        // provider would make a known address answer slower than an unknown
+        // one, which is the very thing the same answer for both is hiding.
+        _letters.Enqueue(new Letter(
             address,
             "Shifter: восстановление пароля",
             $"""
              <p>Кто-то — надеемся, вы — попросил сбросить пароль в Shifter.</p>
              <p><a href="{link}">Задать новый пароль</a></p>
              <p>Ссылка живёт час и срабатывает один раз. Если это были не вы, просто удалите письмо: пароль останется прежним.</p>
-             """,
-            ct);
+             """));
 
         return revealToken ? token : null;
     }
@@ -113,5 +124,9 @@ public sealed class PasswordResetService
         // so whoever had the old password kept refreshing their way back in
         // for the full life of their refresh token.
         await _tokens.RevokeAllAsync(reset.User.Id, ct);
+
+        // Whoever opened the letter holds the mailbox the account trusts, so
+        // a door that wrong passwords shut on this login opens for them.
+        _throttle?.Release(reset.User.Login);
     }
 }

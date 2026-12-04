@@ -47,7 +47,12 @@ public class AccountController : Controller
         [FromBody] ChangePasswordBody request,
         CancellationToken ct)
         => Ok(await _mediator.Send(
-            new ChangePasswordDto(UserId(), request.current_password, request.new_password), ct));
+            new ChangePasswordDto(
+                UserId(),
+                request.current_password,
+                request.new_password,
+                Shifter.Application.Features.Auth.Services.AuthTokenIssuer.SessionOf(User)),
+            ct));
 
     /// <summary>Attaches a Google account to this one.</summary>
     [HttpPost]

@@ -52,19 +52,26 @@ public class LogoutHandler : IRequestHandler<LogoutDto, LogoutResultDto>
 public class LogoutEverywhereHandler : IRequestHandler<LogoutEverywhereDto, LogoutResultDto>
 {
     private readonly ITokenCommand _tokenCommand;
+    private readonly Telegram.TelegramAccess _telegram;
     private readonly ILogger<LogoutEverywhereHandler> _logger;
 
     public LogoutEverywhereHandler(
         ITokenCommand tokenCommand,
+        Telegram.TelegramAccess telegram,
         ILogger<LogoutEverywhereHandler> logger)
     {
         _tokenCommand = tokenCommand;
+        _telegram = telegram;
         _logger = logger;
     }
 
     public async Task<LogoutResultDto> Handle(LogoutEverywhereDto request, CancellationToken ct)
     {
         int revoked = await _tokenCommand.RevokeAllAsync(request.UserId, ct);
+
+        // Everywhere includes the bot's chat, which reads the account and
+        // writes shifts into it like any signed-in device.
+        await _telegram.EndAsync(request.UserId, ct);
 
         _logger.LogInformation(
             "User {UserId} signed out everywhere; {Count} sessions revoked.",

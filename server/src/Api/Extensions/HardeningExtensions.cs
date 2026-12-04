@@ -44,6 +44,9 @@ public static class HardeningExtensions
     /// <summary>Attaching an address to the account, which says whether another account already has it.</summary>
     public const string EmailPolicy = "email";
 
+    /// <summary>Bot link codes for an account.</summary>
+    public const string TelegramPolicy = "telegram";
+
     public const string CorsPolicy = "spa";
 
     /// <summary>The most a request may carry where its route does not name a size of its own. Everything the clients send as JSON is a small fraction of this; the routes that take a file or photographs say how much they take.</summary>
@@ -101,6 +104,16 @@ public static class HardeningExtensions
             Setting(configuration, "JoinFailuresPerHour", 10),
             Setting(configuration, "JoinFailuresPerAddressPerHour", 10),
             TimeSpan.FromHours(1)));
+
+        // Codes sent to the bot that bound nothing: five for one chat in a
+        // quarter of an hour, twenty a minute for the whole bot. The bot reads
+        // Telegram rather than taking requests, so none of the limits below
+        // reach it, and a chat costs one Telegram account to make: the count
+        // for the whole bot is what holds when many chats guess together.
+        services.AddSingleton(provider => new Shifter.Application.Features.Telegram.TelegramLinkMisses(
+            Setting(configuration, "TelegramLinkMissesPerChat", 5),
+            Setting(configuration, "TelegramLinkMissesPerMinute", 20),
+            provider.GetRequiredService<Shifter.Application.Common.Time.AppClock>()));
 
         services.AddRateLimiter(options =>
         {
@@ -226,6 +239,11 @@ public static class HardeningExtensions
             // an account can ask about. Counted per address as well, for all
             // the accounts behind it: an account costs one request to make.
             Window(EmailPolicy, "EmailPerHour", 10, TimeSpan.FromHours(1));
+
+            // Ten bot codes an hour for one account. Each new one ends the one
+            // before it, so a person needs one or two; past that it is
+            // somebody collecting them.
+            Window(TelegramPolicy, "TelegramCodesPerHour", 10, TimeSpan.FromHours(1));
         });
 
         string[] origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];

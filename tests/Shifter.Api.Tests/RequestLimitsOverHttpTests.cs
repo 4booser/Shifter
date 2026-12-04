@@ -120,6 +120,7 @@ public sealed class RequestLimitsOverHttpTests(Api api)
             "POST shifter/v1/status/csp → csp",
             "POST shifter/v1/status/seen → seen",
             "POST shifter/v1/teams/join → team-join",
+            "POST shifter/v1/telegram/link-code → telegram",
             "PUT shifter/v1/account/avatar/email → email",
             "PUT shifter/v1/account/password → auth",
         ];

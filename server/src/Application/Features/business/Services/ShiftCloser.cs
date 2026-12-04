@@ -16,8 +16,8 @@ public sealed class ShiftCloser : BackgroundService
     /// <summary>Further back than this is history, and history is left as it was written.</summary>
     private const int LookBackDays = 3;
 
-    /// <summary>Sixteen hours on the clock is a forgotten shift, not a worked one: the line both clients draw.</summary>
-    private static readonly TimeSpan ForgottenAfter = TimeSpan.FromHours(16);
+    /// <summary>Sixteen hours on the clock is a forgotten shift, not a worked one: the line both clients and the bot draw.</summary>
+    public static readonly TimeSpan ForgottenAfter = TimeSpan.FromHours(16);
 
     private readonly IServiceScopeFactory _scopes;
     private readonly AppClock _clock;

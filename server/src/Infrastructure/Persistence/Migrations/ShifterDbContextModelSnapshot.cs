@@ -2154,6 +2154,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<long>("ChatId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("ChatName")
+                        .HasColumnType("text");
+
                     b.Property<DateTime?>("ClockInAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2163,6 +2166,9 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.Property<DateTime>("LinkedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ShiftId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("TimeZone")
                         .IsRequired()

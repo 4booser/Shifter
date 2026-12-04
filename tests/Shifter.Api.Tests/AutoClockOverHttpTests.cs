@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -1076,6 +1077,47 @@ public sealed class AutoClockOverHttpTests(Api api)
         Assert.True(shift.GetProperty("worked").GetBoolean());
     }
 
+    /// <summary>A clock a test sets by hand.</summary>
+    private sealed class Hands(DateTime now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(now, TimeSpan.Zero);
+    }
+
+    /// <summary>What the bot answers to one message at the moment given.</summary>
+    private async Task<string?> BotAtAsync(DateTime utcNow, long chat, string text)
+    {
+        await using var host = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.AddSingleton(new AppClock(time: new Hands(utcNow)))));
+
+        return await host.Services.GetRequiredService<TelegramBotService>()
+            .HandleAsync(chat, text, TestContext.Current.CancellationToken);
+    }
+
+    private async Task LinkAsync(int user, long chat, DateTime clockedIn)
+        => await WithDbAsync(async db =>
+        {
+            db.TelegramLinks.Add(new TelegramLink
+            {
+                UserId = user,
+                ChatId = chat,
+                TimeZone = "Europe/Kyiv",
+                ClockInAtUtc = clockedIn,
+            });
+
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+    private async Task<TelegramLink> ChatLinkAsync(long chat)
+    {
+        TelegramLink? link = null;
+
+        await WithDbAsync(async db => link = await db.TelegramLinks
+            .AsNoTracking()
+            .SingleAsync(row => row.ChatId == chat, TestContext.Current.CancellationToken));
+
+        return link!;
+    }
+
     [Fact]
     public async Task A_finish_through_the_bot_is_filed_on_the_day_the_shift_started()
     {
@@ -1087,37 +1129,101 @@ public sealed class AutoClockOverHttpTests(Api api)
 
         await SaveAsync(client, sunday, Entry(id));
         await PassAsync(Kyiv(sunday, 23, 0));
+        await LinkAsync(user, chat, Kyiv(sunday, 13, 2));
 
-        await WithDbAsync(async db =>
-        {
-            db.TelegramLinks.Add(new TelegramLink
-            {
-                UserId = user,
-                ChatId = chat,
-                TimeZone = "Europe/Kyiv",
-                ClockInAtUtc = Kyiv(sunday, 13, 2),
-            });
+        // «Закончил» at twenty past midnight: the next day on the clock, the
+        // same shift for the person who worked it.
+        var reply = await BotAtAsync(Kyiv(sunday.AddDays(1), 0, 20), chat, "закончил");
 
-            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        });
-
-        // «Закончил» always arrives on the real clock, which here is years
-        // from that Sunday rather than one midnight: the same gap, easier to tell apart.
-        var reply = await api.Services.GetRequiredService<TelegramBotService>()
-            .HandleAsync(chat, "закончил", TestContext.Current.CancellationToken);
-
-        Assert.StartsWith("Записал", reply);
+        Assert.Equal("Записал: Вечер · 13:02–00:20 ✅", reply);
 
         var day = await DayAsync(client, sunday);
 
         Assert.Equal(1, day.GetProperty("shifts").GetArrayLength());
         Assert.Equal("13:02", day.GetProperty("shifts")[0].GetProperty("actual_start").GetString());
+        Assert.Equal("00:20", day.GetProperty("shifts")[0].GetProperty("actual_end").GetString());
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var around = await Read(await client.GetAsync(
-            $"/shifter/v1/days?from={Iso(today.AddDays(-1))}&to={Iso(today.AddDays(1))}"));
+        var next = await Read(await client.GetAsync(
+            $"/shifter/v1/days?from={Iso(sunday.AddDays(1))}&to={Iso(sunday.AddDays(1))}"));
 
-        Assert.Equal(0, around.GetProperty("days").GetArrayLength());
+        Assert.Equal(0, next.GetProperty("days").GetArrayLength());
+        Assert.Null((await ChatLinkAsync(chat)).ClockInAtUtc);
+    }
+
+    [Theory]
+    [InlineData(47)]
+    [InlineData(17)]
+    public async Task A_finish_long_past_the_limit_writes_nothing_over_the_close(int hoursLater)
+    {
+        var (client, login) = await api.SignInAsync("tglate");
+        var id = await TemplateAsync(client, "13:00", "23:00");
+        var sunday = Monday.AddDays(6);
+        var user = await UserIdAsync(login);
+        var chat = 7_150_000_000L + user;
+        var started = Kyiv(sunday, 17, 56).AddSeconds(32.95);
+
+        await SaveAsync(client, sunday, Entry(id));
+        await PassAsync(Kyiv(sunday, 23, 0));
+
+        var before = await DayAsync(client, sunday);
+
+        await LinkAsync(user, chat, started);
+
+        var reply = await BotAtAsync(started.AddHours(hoursLater), chat, "закончил");
+
+        Assert.Contains("больше 16 часов", reply);
+        Assert.Contains("в приложении", reply);
+
+        var after = await DayAsync(client, sunday);
+
+        Assert.Equal(before.GetProperty("version").GetInt32(), after.GetProperty("version").GetInt32());
+        Assert.Equal(before.GetProperty("earned").GetDecimal(), after.GetProperty("earned").GetDecimal());
+        Assert.Equal("13:00", after.GetProperty("shifts")[0].GetProperty("actual_start").GetString());
+        Assert.Equal("23:00", after.GetProperty("shifts")[0].GetProperty("actual_end").GetString());
+        Assert.Null((await ChatLinkAsync(chat)).ClockInAtUtc);
+    }
+
+    [Fact]
+    public async Task A_start_ahead_of_the_clock_writes_nothing()
+    {
+        var (client, login) = await api.SignInAsync("tgahead");
+        var id = await TemplateAsync(client, "13:00", "23:00");
+        var sunday = Monday.AddDays(6);
+        var user = await UserIdAsync(login);
+        var chat = 7_170_000_000L + user;
+
+        await SaveAsync(client, sunday, Entry(id));
+        await LinkAsync(user, chat, Kyiv(sunday, 13, 0));
+
+        Assert.StartsWith("Я не видел «начал»", await BotAtAsync(Kyiv(sunday, 12, 0), chat, "закончил"));
+        Assert.False((await ShiftOnAsync(client, sunday)).GetProperty("worked").GetBoolean());
+        Assert.Null((await ChatLinkAsync(chat)).ClockInAtUtc);
+    }
+
+    [Fact]
+    public async Task A_finish_inside_the_limit_is_written_to_the_minute()
+    {
+        var (client, login) = await api.SignInAsync("tgeight");
+        var id = await TemplateAsync(client, "13:00", "23:00");
+        var sunday = Monday.AddDays(6);
+        var user = await UserIdAsync(login);
+        var chat = 7_160_000_000L + user;
+
+        // Seconds on both ends, which are not part of a shift's edges.
+        var started = Kyiv(sunday, 13, 2).AddSeconds(33.27);
+
+        await SaveAsync(client, sunday, Entry(id));
+        await LinkAsync(user, chat, started);
+
+        Assert.Equal(
+            "Записал: Вечер · 13:02–21:02 ✅",
+            await BotAtAsync(started.AddHours(8), chat, "закончил"));
+
+        var day = await DayAsync(client, sunday);
+
+        Assert.Equal("13:02", day.GetProperty("shifts")[0].GetProperty("actual_start").GetString());
+        Assert.Equal("21:02", day.GetProperty("shifts")[0].GetProperty("actual_end").GetString());
+        Assert.Equal(800m, day.GetProperty("earned").GetDecimal());
     }
 
     [Fact]
@@ -1340,8 +1446,7 @@ public sealed class AutoClockOverHttpTests(Api api)
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         });
 
-        var reply = await api.Services.GetRequiredService<TelegramBotService>()
-            .HandleAsync(chat, "закончил", TestContext.Current.CancellationToken);
+        var reply = await BotAtAsync(Kyiv(Monday, 19, 0), chat, "закончил");
 
         Assert.StartsWith("Записал", reply);
 

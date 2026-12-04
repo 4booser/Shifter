@@ -2930,6 +2930,46 @@ const UK: Dictionary = {
   'start_time and end_time come together.': 'Вкажіть і початок, і кінець — або ні те, ні інше.',
   'venue_hours is required.': 'Години роботи не передано.',
   'That month is over.': 'Цей місяць уже минув.',
+  'Reading photos':
+    'Читання фото',
+  'Reading the photo sends it to an outside service.':
+    'Щоб прочитати фото, його треба надіслати зовнішньому сервісу.',
+  'It gets the picture, without where, when and on what it was taken, and for a rota the name or initials that find your row. It sends back what it read. Shifter keeps no copy. A rota usually carries other people’s names.':
+    'Він отримає картинку, без того, де, коли і на що її знято, а для графіка ще ім’я або ініціали, за якими шукається ваш рядок. Поверне прочитане. Shifter копії не зберігає. На графіку зазвичай є чужі імена.',
+  'Agreed once, it holds for your account until you take it back on the account page.':
+    'Згода дається один раз для акаунта, відкликати її можна на сторінці акаунта.',
+  'Agree and read':
+    'Згоден, прочитати',
+  'This file does not open as a picture. Try a JPEG or a PNG.':
+    'Цей файл не відкривається як картинка. Спробуйте JPEG або PNG.',
+  'The summary is hidden while amounts are: the model may write a sum in any shape.':
+    'Текст зведення приховано разом із сумами: модель може написати суму в будь-якому вигляді.',
+  'Worded by Google Gemini, an outside model. It was sent this month’s figures: earnings, shifts and hours, the goal and how far along, the forecast, the best day, the share of tips, the next payout, and when today’s shift is. Not the shift’s name, and not who you are.':
+    'Сформульовано зовнішньою моделлю Google Gemini. Їй надіслано цифри місяця: заробіток, зміни й години, ціль і прогрес до неї, прогноз, найкращий день, частку чайових, найближчу виплату і час сьогоднішньої зміни. Без назви зміни і без того, хто ви.',
+  'Counted and written by Shifter. Nothing in this summary was sent to an outside service.':
+    'Пораховано й написано самим Shifter. Нічого з цього зведення зовнішнім сервісам не надсилалося.',
+  'Outside services':
+    'Зовнішні сервіси',
+  'Answers and written-out periods are worded by Google Gemini, an outside model. It is sent your question exactly as typed, so leave out what you would not tell a stranger, and the period’s figures: earned, net, tax, deductions, tip-out, hours and earnings by place, the period before and the payout due. Places go under stand-ins, not by name.':
+    'Відповіді й розбори періоду формулює зовнішня модель Google Gemini. Їй іде ваше запитання дослівно, тому не пишіть у ньому того, чого не сказали б сторонній людині, і цифри періоду: заробіток, чистими, податок, утримання, tip-out, години й заробіток за місцями, попередній період і очікувана виплата. Місця йдуть під мітками, без назв.',
+  'Answers are counted and worded by Shifter. Neither your questions nor your figures are sent to an outside service.':
+    'Відповіді рахує й пише сам Shifter. Ні запитання, ні цифри зовнішнім сервісам не надсилаються.',
+  'Everything is counted on Shifter’s own server. These are the only things that can go further, and only once you switch them on.':
+    'Усе рахується на власному сервері Shifter. Далі може піти тільки це, і тільки після того, як ви це ввімкнете.',
+  'This server sends nothing to outside services.':
+    'Цей сервер нічого не надсилає зовнішнім сервісам.',
+  'Word the summary and the assistant’s answers with a model':
+    'Формулювати зведення і відповіді помічника моделлю',
+  'The words come from Google Gemini. For the summary it is sent the month’s figures: earnings, shifts and hours, the goal and progress, the forecast, the best day, the share of tips, the next payout and when today’s shift is. For the assistant, your question exactly as typed and the period’s earned, net, tax, deductions, tip-out, the hours and earnings by place (places under stand-ins), the period before and the payout due. Never your name, login, e-mail or phone. Off, Shifter writes the same figures in its own words.':
+    'Слова пише Google Gemini. Для зведення йому надсилаються цифри місяця: заробіток, зміни й години, ціль і прогрес, прогноз, найкращий день, частка чайових, найближча виплата і час сьогоднішньої зміни. Для помічника — ваше запитання дослівно і цифри періоду: заробіток, чистими, податок, утримання, tip-out, години й заробіток за місцями (місця під мітками), попередній період і очікувана виплата. Ім’я, логін, пошта й телефон не йдуть ніколи. Вимкнено — ті самі цифри Shifter пише своїми словами.',
+  'Read photos of rotas and receipts':
+    'Читати фото графіків і чеків',
+  'A photo is read by an outside service. It gets the picture, without where, when and on what it was taken, and for a rota the name or initials that find your row. Without this, importing from a photo asks first.':
+    'Фото читає зовнішній сервіс. Він отримує картинку, без того, де, коли і на що її знято, а для графіка — ім’я або ініціали, за якими шукається ваш рядок. Без цього імпорт із фото спершу запитає.',
+  'Reading a photo sends it to an outside service, and this account has not agreed to that yet. It is switched on in the account settings, under Outside services.':
+    'Щоб прочитати фото, його треба надіслати зовнішньому сервісу, а цей акаунт на це ще не погодився. Вмикається в акаунті, у розділі «Зовнішні сервіси».',
+  'The file did not read as a JPEG, PNG, WebP or GIF picture.':
+    'Файл не читається як картинка JPEG, PNG, WebP або GIF.',
 };
 
 

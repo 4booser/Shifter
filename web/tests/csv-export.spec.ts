@@ -32,6 +32,13 @@ describe('daysToCsv', () => {
     expect(rows[1].at(-1)).toBe("'=1+1");
   });
 
+  it('keeps an apostrophe the person wrote in front of a formula: the way back in takes one off', () => {
+    const csv = daysToCsv([day("'=1+1")]);
+    const rows = parseCsv(csv);
+
+    expect(rows[1].at(-1)).toBe("''=1+1");
+  });
+
   it('leaves an ordinary note exactly as it was written', () => {
     const csv = daysToCsv([day('Двойная смена, устал')]);
     const rows = parseCsv(csv);

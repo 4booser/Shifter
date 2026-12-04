@@ -13,6 +13,7 @@ import { Shell } from '@/components/layout/shell';
 import { DocumentsPanel } from '@/components/dashboard/documents-panel';
 import { AvatarSection } from '@/components/account/avatar-section';
 import { CardSection } from '@/components/account/card-section';
+import { OutsideSection } from '@/components/account/outside-section';
 import { ReferralSection } from '@/components/account/referral-section';
 import { GoogleButton } from '@/components/auth/google-button';
 import { Alert } from '@/components/ui/bits';
@@ -261,6 +262,8 @@ function Account() {
           />
 
           <LetterSection email={profile.email} on={profile.monthly_letter} />
+
+          <OutsideSection />
 
           <ReferralSection />
 

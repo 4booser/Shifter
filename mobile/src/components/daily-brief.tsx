@@ -5,11 +5,16 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Palette } from '@/constants/theme';
 import { Brief, BriefBlock, assistant } from '@/lib/assistant';
 import { todayKey } from '@/lib/calendar';
+import { useEye } from '@/lib/eye';
 import { t } from '@/lib/i18n';
+import { briefWordsShown, maskIf } from '@/lib/mask-money';
 
 /** The day in words, under the month where the screen used to trail off. */
 export function DailyBrief({ palette, onOpen }: { palette: Palette; onOpen: () => void }) {
   const styles = makeStyles(palette);
+  // The sums arrive inside the server's sentences, out of money()'s reach,
+  // so «Скрыть суммы» is applied to the words here.
+  const shut = useEye((state) => state.shut);
   const [brief, setBrief] = useState<Brief | null>(null);
   const [blocks, setBlocks] = useState<BriefBlock[]>([]);
   const [failed, setFailed] = useState(false);
@@ -41,9 +46,15 @@ export function DailyBrief({ palette, onOpen }: { palette: Palette; onOpen: () =
         </Text>
       </View>
 
-      <Text style={styles.body}>{brief.body}</Text>
+      {briefWordsShown(shut, brief.source) ? (
+        <>
+          <Text style={styles.body}>{maskIf(shut, brief.body)}</Text>
 
-      {brief.tip !== null && brief.tip !== '' && <Text style={styles.tip}>{brief.tip}</Text>}
+          {brief.tip !== null && brief.tip !== '' && <Text style={styles.tip}>{maskIf(shut, brief.tip)}</Text>}
+        </>
+      ) : (
+        <Text style={styles.body}>{t('Текст сводки скрыт вместе с суммами: модель может написать сумму в любом виде.')}</Text>
+      )}
 
       {blocks.map((block) => (
         <View key={block.kind} style={styles.block}>
@@ -58,7 +69,7 @@ export function DailyBrief({ palette, onOpen }: { palette: Palette; onOpen: () =
                   line.tone === 'warn' && { color: palette.danger },
                 ]}
               >
-                {line.text}
+                {maskIf(shut, line.text)}
               </Text>
               {line.value !== null && (
                 <Text
@@ -68,13 +79,20 @@ export function DailyBrief({ palette, onOpen }: { palette: Palette; onOpen: () =
                     line.tone === 'warn' && { color: palette.danger },
                   ]}
                 >
-                  {line.value}
+                  {maskIf(shut, line.value)}
                 </Text>
               )}
             </View>
           ))}
         </View>
       ))}
+
+      {/* Who wrote the words and what they were written from, under them every time. */}
+      <Text style={styles.stamp}>
+        {brief.source === 'model'
+          ? t('Сформулировано внешней моделью Google Gemini. Ей отправлены цифры месяца: заработок, смены и часы, цель и прогресс к ней, прогноз, лучший день, доля чаевых, ближайшая выплата и время сегодняшней смены. Без названия смены и без того, кто вы. Выключается в настройках.')
+          : t('Посчитано и написано самим Shifter. Ничего из этой сводки внешним сервисам не отправлялось.')}
+      </Text>
 
       <View style={styles.foot}>
         <Text style={styles.stamp}>

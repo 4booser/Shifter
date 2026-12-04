@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Features.Account;
 using Shifter.Application.Features.Import;
+using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Api.Controllers;
 
@@ -29,11 +31,13 @@ public class ImportController : ControllerBase
 
     private readonly PhotoImportService _service;
     private readonly CsvImportService _csv;
+    private readonly ShifterDbContext _db;
 
-    public ImportController(PhotoImportService service, CsvImportService csv)
+    public ImportController(PhotoImportService service, CsvImportService csv, ShifterDbContext db)
     {
         _service = service;
         _csv = csv;
+        _db = db;
     }
 
     /// <summary>Reads a file and writes nothing.</summary>
@@ -104,10 +108,12 @@ public class ImportController : ControllerBase
     {
         if (!_service.Enabled) return NotFound();
 
+        await RequirePhotoConsentAsync(ct);
+
         if (photo.Length is 0 or > MaxBytes)
             throw new ValidationException("The photo must be under 8 MB.");
 
-        if (!MediaTypes.TryGetValue(Path.GetExtension(photo.FileName), out var mediaType))
+        if (!MediaTypes.ContainsKey(Path.GetExtension(photo.FileName)))
             throw new ValidationException("JPEG, PNG, WebP or GIF — HEIC needs converting first.");
 
         using var stream = new MemoryStream();
@@ -117,7 +123,6 @@ public class ImportController : ControllerBase
         var read = await _service.ReadReceiptAsync(
             CurrentUserId(),
             stream.ToArray(),
-            mediaType,
             // The client's own date: a receipt read at 01:00 in Kyiv is not
             // from yesterday, whatever the server's clock says.
             today ?? DateOnly.FromDateTime(DateTime.UtcNow),
@@ -155,12 +160,14 @@ public class ImportController : ControllerBase
     {
         if (!_service.Enabled) return NotFound();
 
+        await RequirePhotoConsentAsync(ct);
+
         if (photo.Length is 0 or > MaxBytes)
             throw new ValidationException("The photo must be under 8 MB.");
 
         var extension = Path.GetExtension(photo.FileName);
 
-        if (!MediaTypes.TryGetValue(extension, out var mediaType))
+        if (!MediaTypes.ContainsKey(extension))
             throw new ValidationException("JPEG, PNG, WebP or GIF — HEIC needs converting first.");
 
         if (employee.Trim().Length is < 1 or > 80)
@@ -174,9 +181,24 @@ public class ImportController : ControllerBase
         await photo.CopyToAsync(stream, ct);
 
         var days = await _service.ReadAsync(
-            CurrentUserId(), stream.ToArray(), mediaType, employee.Trim(), year, month, ct);
+            CurrentUserId(), stream.ToArray(), employee.Trim(), year, month, ct);
 
         return Ok(new { days });
+    }
+
+    /// <summary>
+    /// A photo is read by an outside service, so it is read only for an account
+    /// that has agreed to that. Refused here, before the service is called,
+    /// with a code the client answers by asking, in the very action that
+    /// needed the answer.
+    /// </summary>
+    private async Task RequirePhotoConsentAsync(CancellationToken ct)
+    {
+        if (await OutsideConsent.PhotoReadingAsync(_db, CurrentUserId(), ct)) return;
+
+        throw new ConflictException(
+            "Reading a photo sends it to an outside service, and this account has not agreed to that yet. It is switched on in the account settings, under Outside services.",
+            OutsideConsent.PhotoCode);
     }
 
     private int CurrentUserId()

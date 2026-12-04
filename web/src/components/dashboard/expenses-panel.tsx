@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { calendarApi } from '@/lib/api/calendar';
-import { apiErrorMessage, readSession } from '@/lib/api/http';
+import { apiErrorMessage } from '@/lib/api/http';
 import { todayKey } from '@/lib/calendar/calendar-date';
 import { Expense, ExpenseKind, ExpenseRule } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
+import { PhotoConsentNeeded, postPhoto } from '@/lib/import/photo';
 import { useCalendar } from '@/lib/store/calendar';
+import { PhotoConsent } from '@/components/dashboard/photo-consent';
 import { Alert, Money } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
 
@@ -48,6 +50,8 @@ export function ExpensesPanel({
   // key, no button — and the form beside it is unaffected either way.
   const [canRead, setCanRead] = useState<boolean | null>(null);
   const [reading, setReading] = useState(false);
+  /** A receipt held while the account is asked whether it may be read outside. */
+  const [held, setHeld] = useState<File | null>(null);
 
   const refresh = useCallback(() => {
     void calendarApi
@@ -100,6 +104,45 @@ export function ExpensesPanel({
   const total = rows.reduce((sum, row) => (row.expected ? sum : sum + row.amount), 0);
   const coming = rows.reduce((sum, row) => (row.expected ? sum + row.amount : sum), 0);
 
+  const readReceipt = (file: File) => {
+    setReading(true);
+    setError(null);
+
+    void postPhoto(`/shifter/v1/import/receipt?today=${todayKey()}`, file)
+      .then(async (response) => {
+        if (response.status === 404) {
+          setCanRead(false);
+
+          return;
+        }
+
+        if (!response.ok) {
+          // The form keeps whatever is in it.
+          setError(t('Could not read the receipt. Type it in instead.'));
+
+          return;
+        }
+
+        const read = (await response.json()) as {
+          amount: number | null;
+          date: string | null;
+          merchant: string | null;
+        };
+
+        // Only what was actually read. A blank left blank is a
+        // question; a blank filled with a guess is an answer.
+        if (read.amount !== null) setAmount(read.amount);
+        if (read.date !== null) setDate(read.date);
+        if (read.merchant !== null && note.trim() === '') setNote(read.merchant);
+      })
+      .catch((caught: unknown) => {
+        // Asked rather than refused: the photo waits while the account says whether it may go.
+        if (caught instanceof PhotoConsentNeeded) setHeld(file);
+        else setError(t('Could not read the receipt. Type it in instead.'));
+      })
+      .finally(() => setReading(false));
+  };
+
   return (
     <section className="card reveal p-4">
       <header className="mb-2 flex items-center justify-between gap-2">
@@ -120,7 +163,17 @@ export function ExpensesPanel({
         <div className="mb-3 flex flex-col gap-2.5 rounded-(--radius) border border-border p-3">
           {/* The receipt is in a pocket exactly when the expense is worth
               asking about. Two days later nobody remembers it at all. */}
-          {canRead !== false && (
+          {held !== null && (
+            <PhotoConsent
+              onAgreed={() => {
+                setHeld(null);
+                readReceipt(held);
+              }}
+              onCancel={() => setHeld(null)}
+            />
+          )}
+
+          {canRead !== false && held === null && (
             <label className="btn btn-sm w-full cursor-pointer justify-center">
               {reading ? (
                 t('Reading…')
@@ -141,48 +194,7 @@ export function ExpensesPanel({
 
                   event.target.value = '';
 
-                  if (file === undefined) return;
-
-                  setReading(true);
-                  setError(null);
-
-                  const body = new FormData();
-
-                  body.append('photo', file);
-
-                  void fetch(`/shifter/v1/import/receipt?today=${todayKey()}`, {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${readSession()?.access_token ?? ''}` },
-                    body,
-                  })
-                    .then(async (response) => {
-                      if (response.status === 404) {
-                        setCanRead(false);
-
-                        return;
-                      }
-
-                      if (!response.ok) {
-                        // The form keeps whatever is in it.
-                        setError(t('Could not read the receipt. Type it in instead.'));
-
-                        return;
-                      }
-
-                      const read = (await response.json()) as {
-                        amount: number | null;
-                        date: string | null;
-                        merchant: string | null;
-                      };
-
-                      // Only what was actually read. A blank left blank is a
-                      // question; a blank filled with a guess is an answer.
-                      if (read.amount !== null) setAmount(read.amount);
-                      if (read.date !== null) setDate(read.date);
-                      if (read.merchant !== null && note.trim() === '') setNote(read.merchant);
-                    })
-                    .catch(() => setError(t('Could not read the receipt. Type it in instead.')))
-                    .finally(() => setReading(false));
+                  if (file !== undefined) readReceipt(file);
                 }}
               />
             </label>

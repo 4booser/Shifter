@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Features.Account;
 using Shifter.Application.Features.business.DTOs;
 using Shifter.Application.Features.business.Services.Interfaces;
 using Shifter.Domain.Entities;
@@ -68,7 +69,13 @@ public sealed class AssistantService
         var (asked, until) = AssistantPeriod.Of(trimmed, today, from, to);
         var facts = await FactsAsync(userId, asked, until, ct, today);
         var local = AssistantWriter.Answer(trimmed, facts);
-        var dressed = await _model.AnswerAsync(trimmed, facts, local, ct);
+
+        // The question and the period's money go to the outside model only for
+        // an account that asked for its wording; otherwise the answer is the
+        // one counted and worded here, and nothing leaves.
+        var dressed = await OutsideConsent.ModelWordingAsync(_db, userId, ct)
+            ? await _model.AnswerAsync(trimmed, facts, ct)
+            : null;
 
         var answer = new AssistantMessage
         {
@@ -101,7 +108,12 @@ public sealed class AssistantService
 
         var facts = await FactsAsync(userId, from, to, ct);
         var (summary, paragraphs) = AssistantWriter.Report(facts);
-        var dressed = await _model.ReportAsync(facts, string.Join("\n\n", paragraphs), ct);
+
+        // Under the same consent as an answer: without it the period is
+        // written out here.
+        var dressed = await OutsideConsent.ModelWordingAsync(_db, userId, ct)
+            ? await _model.ReportAsync(facts, ct)
+            : null;
 
         var prose = dressed is null
             ? paragraphs
@@ -254,7 +266,7 @@ public sealed class AssistantService
                 // name in English; the assistant writes Russian prose and
                 // must not read "No location" out loud.
                 .Select(place => new AssistantPlace(
-                    place.location_id == 0 ? "без места" : place.name,
+                    place.location_id == 0 ? PlaceAliases.NoPlace : place.name,
                     place.hours,
                     place.earned,
                     // An empty code means the place pays in whatever the app

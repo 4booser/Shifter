@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AssistantGap, AssistantMessage, AssistantReport, assistantApi } from '@/lib/api/assistant';
+import { Consents, consentsApi } from '@/lib/api/consents';
 import { apiErrorMessage } from '@/lib/api/http';
 import {
   YearMonth,
@@ -80,6 +82,7 @@ function Assistant() {
   const [span, setSpan] = useState<Span>('month');
   const [report, setReport] = useState<AssistantReport | null>(null);
   const [writing, setWriting] = useState(false);
+  const [consents, setConsents] = useState<Consents | null>(null);
 
   const bottom = useRef<HTMLDivElement>(null);
 
@@ -87,6 +90,10 @@ function Assistant() {
     void assistantApi.messages().then(setThread).catch(() => undefined);
     void assistantApi.gaps(todayKey(), lang).then(setGaps).catch(() => undefined);
   }, [lang]);
+
+  useEffect(() => {
+    void consentsApi.get().then(setConsents).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -245,6 +252,8 @@ function Assistant() {
             {t('Ask')}
           </button>
         </form>
+
+        <ModelNote consents={consents} />
       </section>
 
       <div className="flex flex-col gap-4">
@@ -400,5 +409,30 @@ function GapCards({ gaps, onAnswered }: { gaps: AssistantGap[]; onAnswered: (id:
         </div>
       ))}
     </section>
+  );
+}
+
+/**
+ * Who words the answers, and what goes to them, said where the question is
+ * typed: the question itself is the one thing here written freely, and it
+ * goes out exactly as it was typed.
+ */
+function ModelNote({ consents }: { consents: Consents | null }) {
+  const { t } = useI18n();
+
+  if (consents === null) return null;
+
+  const outside = consents.model_wording && consents.model_available;
+
+  return (
+    <p className="text-[0.74rem] leading-snug text-faint">
+      {outside
+        ? t('Answers and written-out periods are worded by Google Gemini, an outside model. It is sent your question exactly as typed, so leave out what you would not tell a stranger, and the period’s figures: earned, net, tax, deductions, tip-out, hours and earnings by place, the period before and the payout due. Places go under stand-ins, not by name.')
+        : t('Answers are counted and worded by Shifter. Neither your questions nor your figures are sent to an outside service.')}{' '}
+      {/* The privacy policy's link goes here once its text is written. */}
+      <Link href="/account#outside" className="font-semibold text-(--accent-read) hover:underline">
+        {t('Outside services')}
+      </Link>
+    </p>
   );
 }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
+using Shifter.Application.Features.Account;
 using Shifter.Application.Features.business.DTOs;
 using Shifter.Application.Features.business.Services.Interfaces;
 using Shifter.Domain.Entities;
@@ -12,6 +13,9 @@ namespace Shifter.Application.Features.Brief;
 /// <summary>The daily brief: our numbers, said in words.</summary>
 public sealed class BriefService
 {
+    /// <summary>How a brief the outside model worded is marked, as against "local".</summary>
+    public const string ModelSource = "model";
+
     private readonly ShifterDbContext _db;
     private readonly IDayHandler _days;
     private readonly GeminiBriefClient _model;
@@ -45,11 +49,23 @@ public sealed class BriefService
 
         var facts = await GatherAsync(userId, today, ct);
 
+        // The month's money goes to the outside model only for an account that
+        // asked for its wording. Everybody else gets the words this
+        // application writes itself, and nothing leaves.
+        var consented = await OutsideConsent.ModelWordingAsync(_db, userId, ct);
+
         // Same day, same money: the words still describe the situation, so
         // they stand. Once the month has moved they do not, and a paragraph
         // quoting yesterday's total beside a table showing today's reads as a
-        // bug rather than as a cache.
-        if (existing is not null && existing.EarnedAtWriting == facts.MonthEarned) return existing;
+        // bug rather than as a cache. Words the model wrote stand only while
+        // the consent they were written under does: taken back, they are not
+        // shown again, today's included.
+        if (existing is not null
+            && existing.EarnedAtWriting == facts.MonthEarned
+            && (consented || existing.Source != ModelSource))
+        {
+            return existing;
+        }
 
         if (existing is not null)
         {
@@ -57,8 +73,25 @@ public sealed class BriefService
                 .Where(brief => brief.Id == existing.Id)
                 .ExecuteDeleteAsync(ct);
         }
-        var written = await _model.WriteAsync(facts, ct, language);
-        var (headline, body, tip, mood) = written ?? BriefWriter.Compose(facts, language);
+
+        // A day keeps one brief whatever its language, so the model's words
+        // kept in the other one would win the insert below and be shown in
+        // place of ours. Without the consent they go first.
+        if (!consented)
+        {
+            await _db.DailyBriefs
+                .Where(brief => brief.UserId == userId && brief.Date == today && brief.Source == ModelSource)
+                .ExecuteDeleteAsync(ct);
+        }
+
+        var written = consented ? await _model.WriteAsync(facts, ct, language) : null;
+        var local = BriefWriter.Compose(facts, language);
+
+        // The headline is ours either way: it names today's shift, and the
+        // model is never told what a shift is called.
+        var (headline, body, tip, mood) = written is { } worded
+            ? (local.Headline, worded.Body, worded.Tip, worded.Mood)
+            : local;
 
         var brief = new DailyBrief
         {
@@ -68,7 +101,7 @@ public sealed class BriefService
             Body = body,
             Tip = string.IsNullOrWhiteSpace(tip) ? null : tip,
             Mood = mood,
-            Source = written is null ? "local" : "model",
+            Source = written is null ? "local" : ModelSource,
             Language = language,
             EarnedAtWriting = facts.MonthEarned,
         };
@@ -84,9 +117,13 @@ public sealed class BriefService
             // Two tabs opened the dashboard at once; the first one wins.
             _db.Entry(brief).State = EntityState.Detached;
 
-            return await _db.DailyBriefs
+            var winner = await _db.DailyBriefs
                 .AsNoTracking()
                 .FirstAsync(row => row.UserId == userId && row.Date == today, ct);
+
+            // Unless the winner is the model's and the consent has just been
+            // taken back: then ours is shown, and not kept.
+            return consented || winner.Source != ModelSource ? winner : brief;
         }
 
         return brief;

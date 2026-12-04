@@ -105,15 +105,15 @@ public sealed class PapersOverHttpTests(Api api)
 
         // The header follows the reader. It was Ukrainian for everybody, in an
         // app that asks which language you read.
-        Assert.Equal("Месяц;Дней;Часов;Начислено;Из них чаевые;Поступило", lines[0]);
+        Assert.Equal("Месяц;Валюта;Дней;Часов;Начислено;Из них чаевые;Поступило", lines[0]);
         // Four eight-hour shifts at 200 plus four days of 600 in tips.
-        Assert.Equal("2026-07;4;32;8800;2400;0", lines[1]);
+        Assert.Equal("2026-07;UAH;4;32;8800;2400;0", lines[1]);
 
         var ua = await client.GetStringAsync(
             $"/shifter/v1/papers/accountant.csv?from={Day(1)}&to={Day(31)}&lang=uk");
 
         Assert.StartsWith(
-            "Місяць;Днів;Годин;Нараховано;З них чайові;Надійшло", ua.TrimStart('﻿'));
+            "Місяць;Валюта;Днів;Годин;Нараховано;З них чайові;Надійшло", ua.TrimStart('﻿'));
     }
 
     private static async Task ReceivedAsync(HttpClient client, decimal amount, string receivedOn)
@@ -141,13 +141,13 @@ public sealed class PapersOverHttpTests(Api api)
 
         var both = await SheetAsync(client, Day(1), "2026-08-31");
 
-        Assert.Equal(["2026-07;4;32;8800;2400;8000", "2026-08;0;0;0;0;800"], both);
+        Assert.Equal(["2026-07;UAH;4;32;8800;2400;8000", "2026-08;UAH;0;0;0;0;800"], both);
 
         // Everything received in the range, whatever month it came in.
         Assert.Equal(8_800m, both.Sum(line => decimal.Parse(
             line.Split(';')[^1], System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))));
 
-        Assert.Equal(["2026-08;0;0;0;0;800"], await SheetAsync(client, "2026-08-01", "2026-08-31"));
+        Assert.Equal(["2026-08;UAH;0;0;0;0;800"], await SheetAsync(client, "2026-08-01", "2026-08-31"));
 
         // A statement over a month of money and no work is still a statement.
         var response = await client.GetAsync("/shifter/v1/papers/income.pdf?from=2026-08-01&to=2026-08-31");
@@ -162,6 +162,122 @@ public sealed class PapersOverHttpTests(Api api)
 
         Assert.Contains("800,00", text);
         Assert.Contains("Итого поступило", text);
+    }
+
+    /// <summary>A place paid in its own currency.</summary>
+    private static async Task<int> PlaceInAsync(HttpClient client, string currency)
+    {
+        var place = await client.PostAsJsonAsync("/shifter/v1/locations", new
+        {
+            name = $"В {currency}",
+            colour = "#1F3A5F",
+            pay_period = "monthly",
+            pay_day = 1,
+            overtime_weekly_hours = 40d,
+            overtime_multiplier = 1.5m,
+            night_multiplier = 1m,
+            night_from = "22:00",
+            night_to = "06:00",
+            public_holiday_multiplier = 1m,
+            holiday_country = "",
+            currency,
+        });
+
+        place.EnsureSuccessStatusCode();
+
+        return (await place.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+    }
+
+    /// <summary>An hourly shift at a place, at the hours given.</summary>
+    private static async Task<int> HourlyAtAsync(HttpClient client, int place, decimal hourly, string start, string end)
+    {
+        var shift = await client.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = $"{place} {start}",
+            location_id = place,
+            start_time = start,
+            end_time = end,
+            salary_period = "hour",
+            salary_amount = hourly,
+            break_minutes = 0,
+        });
+
+        shift.EnsureSuccessStatusCode();
+
+        return (await shift.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+    }
+
+    private static async Task WorkAsync(HttpClient client, string date, decimal? tips, params int[] shifts)
+        => (await client.PutAsJsonAsync($"/shifter/v1/days/{date}", new
+        {
+            shifts = shifts.Select(shift => new { shift_id = shift, worked = true, needs_cover = false }),
+            sales = Array.Empty<object>(),
+            tips,
+            deductions = 0m,
+        })).EnsureSuccessStatusCode();
+
+    [Fact]
+    public async Task Money_in_two_currencies_is_written_down_currency_by_currency_and_never_added_up()
+    {
+        var (client, _) = await api.SignInAsync("twomoneys");
+
+        // Almaty in tenge, Kraków in złoty: 2 000 ₸ and 30 zł an hour.
+        var tenge = await PlaceInAsync(client, "KZT");
+        var zloty = await PlaceInAsync(client, "PLN");
+
+        var almaty = await HourlyAtAsync(client, tenge, 2_000m, "09:00", "17:00");
+        var morning = await HourlyAtAsync(client, tenge, 2_000m, "09:00", "13:00");
+        var krakow = await HourlyAtAsync(client, zloty, 30m, "10:00", "18:00");
+        var evening = await HourlyAtAsync(client, zloty, 30m, "18:00", "22:00");
+
+        await WorkAsync(client, "2026-11-03", null, almaty);
+        await WorkAsync(client, "2026-11-04", null, krakow);
+
+        // A day of both, with 50 in tips: they go whole to Kraków, the shift
+        // that ended last, and none of them becomes tenge.
+        await WorkAsync(client, "2026-11-05", 50m, morning, evening);
+
+        foreach (var (place, amount, on) in new[] { (tenge, 16_000m, "2026-11-25"), (zloty, 240m, "2026-11-20") })
+        {
+            (await client.PostAsJsonAsync("/shifter/v1/payouts", new
+            {
+                period_from = "2026-11-01",
+                period_to = "2026-11-30",
+                amount,
+                received_on = on,
+                location_id = place,
+            })).EnsureSuccessStatusCode();
+        }
+
+        Assert.Equal(
+            ["2026-11;KZT;2;12;24000;0;16000", "2026-11;PLN;2;12;410;50;240"],
+            await SheetAsync(client, "2026-11-01", "2026-11-30"));
+
+        var response = await client.GetAsync("/shifter/v1/papers/income.pdf?from=2026-11-01&to=2026-11-30");
+
+        response.EnsureSuccessStatusCode();
+
+        using var document = UglyToad.PdfPig.PdfDocument.Open(await response.Content.ReadAsByteArrayAsync());
+
+        var text = System.Text.RegularExpressions.Regex.Replace(
+            string.Join(' ', document.GetPages().SelectMany(page => page.GetWords()).Select(word => word.Text))
+                .Replace('\u00A0', ' ')
+                .Replace('\u202F', ' '),
+            @"\s+",
+            " ");
+
+        Assert.Contains("24 000,00 KZT", text);
+        Assert.Contains("410,00 PLN", text);
+        Assert.Contains("Итого начислено: 24 000,00 KZT", text);
+        Assert.Contains("Итого начислено: 410,00 PLN", text);
+        Assert.Contains("Итого поступило: 16 000,00 KZT", text);
+        Assert.Contains("Итого поступило: 240,00 PLN", text);
+        Assert.Contains("до удержания налога, включая чаевые", text);
+        Assert.Contains("не складываются", text);
+
+        // Nowhere is the tenge and the złoty one number.
+        Assert.DoesNotContain("24 410", text);
+        Assert.DoesNotContain("16 240", text);
     }
 
     /// <summary>One monthly wage and the September days it was worked on.</summary>
@@ -231,7 +347,7 @@ public sealed class PapersOverHttpTests(Api api)
 
         await WagedSeptemberAsync(client, 30_000m, 1, 2, 3, 4, 14, 15, 21, 22);
 
-        Assert.Equal(["2026-09;8;64;30000;0;0"], await SheetAsync(client, "2026-09-01", "2026-09-30"));
+        Assert.Equal(["2026-09;UAH;8;64;30000;0;0"], await SheetAsync(client, "2026-09-01", "2026-09-30"));
     }
 
     [Fact]
@@ -247,8 +363,8 @@ public sealed class PapersOverHttpTests(Api api)
 
         await WagedSeptemberAsync(client, 30_000m, 1, 2, 3, 4, 14, 15, 21, 22);
 
-        Assert.Equal(["2026-09;4;32;15000;0;0"], await SheetAsync(client, "2026-09-01", "2026-09-10"));
-        Assert.Equal(["2026-09;4;32;15000;0;0"], await SheetAsync(client, "2026-09-11", "2026-09-30"));
+        Assert.Equal(["2026-09;UAH;4;32;15000;0;0"], await SheetAsync(client, "2026-09-01", "2026-09-10"));
+        Assert.Equal(["2026-09;UAH;4;32;15000;0;0"], await SheetAsync(client, "2026-09-11", "2026-09-30"));
 
         // The calendar has always said so, and the two have to agree: it is
         // the same money for the same days.
@@ -265,7 +381,7 @@ public sealed class PapersOverHttpTests(Api api)
 
         await WagedSeptemberAsync(client, 30_000m, 1, 2, 3, 4, 14, 15, 21, 22);
 
-        Assert.Equal(["2026-09;2;16;7500;0;0"], await SheetAsync(client, "2026-09-20", "2026-11-30"));
+        Assert.Equal(["2026-09;UAH;2;16;7500;0;0"], await SheetAsync(client, "2026-09-20", "2026-11-30"));
         Assert.Equal(7_500m, await CalendarWageAsync(client, "2026-09-20", "2026-11-30"));
     }
 

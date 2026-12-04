@@ -4,6 +4,7 @@ using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
 
+using Shifter.Application.Features.Import;
 using Shifter.Application.Features.Rosters;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
@@ -165,15 +166,15 @@ public sealed class TakeoutService
                     var cells = new[]
                     {
                         day.Date.ToString("yyyy-MM-dd"),
-                        entry.Shift?.Name ?? "",
+                        TextCell(entry.Shift?.Name ?? ""),
                         Math.Round(entry.PaidDuration.TotalHours, 2)
                             .ToString(System.Globalization.CultureInfo.InvariantCulture),
                         entry.Pay.ToString(System.Globalization.CultureInfo.InvariantCulture),
                         (day.Tips ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        day.Note ?? "",
+                        TextCell(day.Note ?? ""),
                     };
 
-                    sheet.Append(string.Join(';', cells.Select(Quote))).Append("\r\n");
+                    sheet.Append(string.Join(';', cells)).Append("\r\n");
                 }
             }
 
@@ -258,8 +259,18 @@ public sealed class TakeoutService
     private static RosterPatternDto? Pattern(RosterPerson person)
         => RosterRules.PatternDto(person) is { kind: not "none" } pattern ? pattern : null;
 
+    /// <summary>
+    /// A cell that holds somebody's words: the name of a shift, a note. Guarded
+    /// first and wrapped after, so the apostrophe sits inside the quotes where
+    /// a spreadsheet looks for it. The cells of figures beside it are written
+    /// as they are: nothing in a number needs either.
+    /// </summary>
+    public static string TextCell(string value) => Quote(Csv.Guarded(value));
+
+    // A carriage return on its own ends a row as surely as a line feed does,
+    // for the spreadsheet and for this application reading the file back.
     private static string Quote(string value)
-        => value.Contains(';') || value.Contains('"') || value.Contains('\n')
+        => value.Contains(';') || value.Contains('"') || value.Contains('\n') || value.Contains('\r')
             ? $"\"{value.Replace("\"", "\"\"")}\""
             : value;
 }

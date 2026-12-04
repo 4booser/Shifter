@@ -132,8 +132,8 @@ public sealed class CsvImportService
                 At(row, mapping["hours"]),
                 At(row, mapping["earned"]),
                 At(row, mapping["tips"]),
-                At(row, mapping["place"]),
-                At(row, mapping["note"]))).ToArray(),
+                Words(row, mapping["place"]),
+                Words(row, mapping["note"]))).ToArray(),
             body.Length,
             [.. problems]);
     }
@@ -185,8 +185,8 @@ public sealed class CsvImportService
             var hours = CsvGuess.Number(At(row, Get(mapping, "hours"))) ?? 0m;
             var earned = CsvGuess.Number(At(row, Get(mapping, "earned")));
             var tips = CsvGuess.Number(At(row, Get(mapping, "tips")));
-            var place = At(row, Get(mapping, "place"));
-            var note = At(row, Get(mapping, "note"));
+            var place = Words(row, Get(mapping, "place"));
+            var note = Words(row, Get(mapping, "note"));
 
             var name = place.Length > 0 ? place : "Импорт";
             var key = name.ToLowerInvariant();
@@ -265,4 +265,7 @@ public sealed class CsvImportService
 
     private static string At(string[] row, int index)
         => index >= 0 && index < row.Length ? row[index] : string.Empty;
+
+    /// <summary>A cell of words, without the apostrophe an export put in front of it to keep a spreadsheet from working it out.</summary>
+    private static string Words(string[] row, int index) => Csv.Unguarded(At(row, index));
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { drain, failureOf, heldDays, Pending, rebaseDay, SendResult, stamp } from '@/lib/outbox';
+import { drain, failureOf, heldDays, Pending, rebaseDay, SendResult, sendInOrder, stamp } from '@/lib/outbox';
 import { DaySave } from '@/lib/types';
 
 const write = (id: string, days: string[] = ['2026-08-01']): Pending => ({
@@ -98,6 +98,28 @@ describe('what a failed attempt means', () => {
 
   it('gives up on what the server said no to', () => {
     expect(failureOf({ status: 400 })).toBe('refused');
+  });
+
+  it('keeps what the server asked to be sent later', () => {
+    // Refused by a limit, or timed out waiting for the body: the write was
+    // never looked at, so nothing has been said against it.
+    expect(failureOf({ status: 429 })).toBe('offline');
+    expect(failureOf({ status: 408 })).toBe('offline');
+  });
+
+  it('stops emptying the queue at a write the server asked to wait for, and loses none', async () => {
+    const tried: string[] = [];
+    const send = async (entry: Pending): Promise<SendResult> => {
+      tried.push(entry.id);
+
+      return entry.id === 'a' ? 'sent' : failureOf({ status: 429 });
+    };
+
+    const result = await drain([write('a'), write('b'), write('c')], send);
+
+    // One refusal is enough to know the rest would meet the same answer.
+    expect(tried).toEqual(['a', 'b']);
+    expect(result).toEqual({ sent: 1, refused: 0, left: [write('b'), write('c')] });
   });
 });
 
@@ -320,5 +342,48 @@ describe('stamping held writes', () => {
 
     expect(new Set(stamped.map((entry) => entry.id)).size).toBe(3);
     expect(stamped.every((entry) => entry.at === 1000)).toBe(true);
+  });
+});
+
+describe('a stroke of writes sent from the calendar', () => {
+  const refusal = (status: number) => Object.assign(new Error('no'), { status });
+
+  it('holds the write the server asked to wait with, and every one after it, in order', async () => {
+    const sent: string[] = [];
+    const send = async (id: string) => {
+      if (id === 'b') throw refusal(429);
+      sent.push(id);
+
+      return id;
+    };
+
+    const result = await sendInOrder(['a', 'b', 'c'], send);
+
+    expect(sent).toEqual(['a']);
+    expect(result).toEqual({ answers: ['a'], left: ['b', 'c'] });
+  });
+
+  it('holds what timed out on the way in, and what never reached anybody', async () => {
+    expect((await sendInOrder(['a', 'b'], async (id) => {
+      if (id === 'a') throw refusal(408);
+
+      return id;
+    })).left).toEqual(['a', 'b']);
+
+    expect((await sendInOrder(['a', 'b'], async (id) => {
+      if (id === 'b') throw new TypeError('Network request failed');
+
+      return id;
+    })).left).toEqual(['b']);
+  });
+
+  it('throws what the server considered and turned down, which waiting would not change', async () => {
+    await expect(sendInOrder(['a', 'b'], async () => {
+      throw refusal(400);
+    })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('sends the whole stroke when nothing stands in the way', async () => {
+    expect(await sendInOrder(['a', 'b'], async (id) => id)).toEqual({ answers: ['a', 'b'], left: [] });
   });
 });

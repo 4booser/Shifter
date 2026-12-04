@@ -156,6 +156,12 @@ describe('the dictionaries', () => {
   // Out of reach of the scan above: these arrive as the server's own words
   // through apiErrorMessage, or through a `t` held in a ref.
   it.each([
+    // What a limit says when it refuses, worded in http.ts outside any t().
+    'Too many attempts. Wait a moment and try again.',
+    'Too many requests. Try again in',
+    // The board's refusals to hand over a contact.
+    'A demo account cannot open contacts. Sign up to see them.',
+    'Card does not exist.',
     'Start and end time must differ.',
     'Break must be shorter than the shift.',
     'Break must be shorter than the shift on every weekday.',

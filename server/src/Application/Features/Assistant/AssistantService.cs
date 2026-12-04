@@ -74,7 +74,7 @@ public sealed class AssistantService
         // an account that asked for its wording; otherwise the answer is the
         // one counted and worded here, and nothing leaves.
         var dressed = await OutsideConsent.ModelWordingAsync(_db, userId, ct)
-            ? await _model.AnswerAsync(trimmed, facts, ct)
+            ? await _model.AnswerAsync(userId, trimmed, facts, ct)
             : null;
 
         var answer = new AssistantMessage
@@ -112,7 +112,7 @@ public sealed class AssistantService
         // Under the same consent as an answer: without it the period is
         // written out here.
         var dressed = await OutsideConsent.ModelWordingAsync(_db, userId, ct)
-            ? await _model.ReportAsync(facts, ct)
+            ? await _model.ReportAsync(userId, facts, ct)
             : null;
 
         var prose = dressed is null

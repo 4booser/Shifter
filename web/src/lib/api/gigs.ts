@@ -245,6 +245,7 @@ export interface Seeker {
   availability: string | null;
   pay_amount: number | null;
   pay_period: 'hour' | 'shift' | 'month' | null;
+  /** On the reader's own card only. Anybody else's are asked for, one card at a time. */
   phone: string | null;
   telegram: string | null;
   is_active: boolean;
@@ -253,6 +254,18 @@ export interface Seeker {
   worker_count: number;
   updated_at: string;
 }
+
+/** How to reach the person on a card. */
+export interface SeekerContact {
+  phone: string | null;
+  telegram: string | null;
+}
+
+/** The contacts a card arrived with, if it arrived with any. */
+export const contactOn = (seeker: Pick<Seeker, 'phone' | 'telegram'>): SeekerContact | null =>
+  seeker.phone !== null || seeker.telegram !== null
+    ? { phone: seeker.phone, telegram: seeker.telegram }
+    : null;
 
 export interface SeekerSave {
   categories: string[];
@@ -276,6 +289,11 @@ export const seekerApi = {
     ),
   mine: () => api<Seeker | Record<string, never>>(`${GIGS}/seeker`),
   save: (body: SeekerSave) => api<Seeker>(`${GIGS}/seeker`, { method: 'PUT', body }),
+  /** Asked for by a person pressing a button: each one is counted and written down on the other side. */
+  // Asked of the server each time and kept nowhere: the offline copy of the
+  // app's data is no place for somebody else's phone number, and each showing
+  // is something the server keeps a note of.
+  contact: (id: number) => api<SeekerContact>(`${GIGS}/seekers/${id}/contact`, { fresh: true }),
 };
 
 // ==== Reviews ====

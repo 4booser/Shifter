@@ -907,7 +907,45 @@ public sealed class GigService
         var workerRatings = await RatingsAsync(
             rows.Select(seeker => seeker.UserId).Distinct().ToArray(), byEmployer: true, ct);
 
-        return rows.Select(seeker => ToSeekerDto(seeker, userId, workerRatings)).ToArray();
+        // Everybody's card, and nobody's contacts but the reader's own.
+        return rows
+            .Select(seeker => ToSeekerDto(seeker, userId, workerRatings, contacts: seeker.UserId == userId))
+            .ToArray();
+    }
+
+    /// <summary>How to reach the person on one card. Asked for card by card, and written down each time: the person on the card agreed to be reached by venues, not to be on a list somebody took away.</summary>
+    public async Task<SeekerContactDto> SeekerContactAsync(int userId, int seekerId, CancellationToken ct)
+    {
+        var seeker = await _db.GigSeekers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(row => row.Id == seekerId, ct);
+
+        // A hidden card answers as one that is not there, to everybody but
+        // the person it belongs to.
+        if (seeker is null || (!seeker.IsActive && seeker.UserId != userId))
+            throw new NotFoundException("Card does not exist.");
+
+        if (seeker.UserId == userId) return new SeekerContactDto(seeker.Phone, seeker.Telegram);
+
+        // A demonstration account is made with one press and no name, and is
+        // gone within the day. It can see who is on the board; there is
+        // nobody behind it to hand a phone number to.
+        bool demo = await _db.Users.AnyAsync(user => user.Id == userId && user.DemoUntil != null, ct);
+
+        if (demo) throw new ForbiddenException("A demo account cannot open contacts. Sign up to see them.");
+
+        _db.GigContactViews.Add(new GigContactView
+        {
+            SeekerId = seeker.Id,
+            ViewerUserId = userId,
+            ViewedAt = DateTime.UtcNow,
+        });
+
+        // Written before the answer goes out: a contact that was shown and
+        // not recorded is the one thing this must not produce.
+        await _db.SaveChangesAsync(ct);
+
+        return new SeekerContactDto(seeker.Phone, seeker.Telegram);
     }
 
     public async Task<SeekerDto?> MySeekerAsync(int userId, CancellationToken ct)
@@ -921,7 +959,7 @@ public sealed class GigService
 
         var ratings = await RatingsAsync([mine.UserId], byEmployer: true, ct);
 
-        return ToSeekerDto(mine, userId, ratings);
+        return ToSeekerDto(mine, userId, ratings, contacts: true);
     }
 
     public async Task<SeekerDto> SaveSeekerAsync(int userId, SeekerSaveDto request, CancellationToken ct)
@@ -973,10 +1011,12 @@ public sealed class GigService
 
         var savedRatings = await RatingsAsync([loaded.UserId], byEmployer: true, ct);
 
-        return ToSeekerDto(loaded, userId, savedRatings);
+        return ToSeekerDto(loaded, userId, savedRatings, contacts: true);
     }
 
-    private static SeekerDto ToSeekerDto(GigSeeker seeker, int userId, Dictionary<int, (double Avg, int Count)>? ratings = null) => new(
+    /// <summary>A card as the board shows it. Whether the contacts go with it is said by every caller and has no default: the answer for a list of strangers is no, and that is not something to arrive at by leaving an argument out.</summary>
+    private static SeekerDto ToSeekerDto(
+        GigSeeker seeker, int userId, Dictionary<int, (double Avg, int Count)>? ratings, bool contacts) => new(
         seeker.Id,
         seeker.UserId,
         $"{seeker.User?.FirstName} {seeker.User?.LastName}".Trim(),
@@ -989,8 +1029,8 @@ public sealed class GigService
         seeker.Availability,
         seeker.PayAmount,
         seeker.PayPeriod,
-        seeker.Phone,
-        seeker.Telegram,
+        contacts ? seeker.Phone : null,
+        contacts ? seeker.Telegram : null,
         seeker.IsActive,
         seeker.UserId == userId,
         ratings?.GetValueOrDefault(seeker.UserId).Count > 0 ? ratings[seeker.UserId].Avg : null,

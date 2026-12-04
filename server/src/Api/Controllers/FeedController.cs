@@ -34,7 +34,7 @@ public class FeedController : ControllerBase
 
     [HttpGet("feed/{token}.ics")]
     [AllowAnonymous]
-    [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
+    [EnableRateLimiting(HardeningExtensions.FeedPolicy)]
     public async Task<IActionResult> Calendar(string token, CancellationToken ct)
     {
         if (token.Length is < 24 or > 64) return NotFound();

@@ -62,11 +62,13 @@ export function remember(key: string, value: string): void {
 
 export function saveSession(response: AuthResponse): void {
   remember(SESSION_KEY, JSON.stringify(response));
+  forgetPause();
   notifySession();
 }
 
 export function clearSession(): void {
   localStorage.removeItem(SESSION_KEY);
+  forgetPause();
   notifySession();
 }
 
@@ -83,14 +85,52 @@ function notifySession(): void {
   for (const listener of sessionListeners) listener();
 }
 
-/** Shares one refresh between everything that hits a 401 at the same time. */
-let inFlightRefresh: Promise<boolean> | null = null;
+/**
+ * How an attempt to renew the session ended.
+ *
+ * `later` is an answer that cannot have come from the code that spends the
+ * refresh token: a limit asking for a pause, or a proxy or a server that
+ * never got as far as reading the request. The token is as good as it was a
+ * second ago, so the session stays, and whoever was waiting hears what went
+ * wrong instead of being shown the door.
+ *
+ * `ended` is everything else: the server saying the token is no good, and
+ * every answer that leaves it unknown whether the token was spent on the
+ * way, which is no answer at all, a 500, a 502 and a 504. A refresh token works
+ * once, and the server reads a spent one offered again as a stolen one and
+ * signs the account out everywhere. Signing out here alone is the smaller
+ * loss.
+ */
+type Renewal = { outcome: 'renewed' } | { outcome: 'ended' } | { outcome: 'later'; error: unknown };
 
-async function refreshOnce(): Promise<boolean> {
-  inFlightRefresh ??= (async () => {
+/** Answered before the request reached anything that could spend the token. */
+// Not 502: the proxy says that as well when the request did reach the
+// server and the answer was lost on the way back, by which time the token
+// may have been spent.
+const NEVER_READ = new Set([408, 429, 503]);
+
+/** Shares one refresh between everything that hits a 401 at the same time. */
+let inFlightRefresh: Promise<Renewal> | null = null;
+
+/** Until when the server asked not to be asked again, and what it said then. */
+let pause: { until: number; error: unknown } | null = null;
+
+/** No pause is honoured for longer than this, whatever the header says. */
+const LONGEST_PAUSE_SECONDS = 300;
+
+async function refreshOnce(): Promise<Renewal> {
+  // Told to wait, and still waiting: asking again now only gets the same
+  // answer and counts against whoever shares this address.
+  if (pause !== null) {
+    if (Date.now() < pause.until) return { outcome: 'later', error: pause.error };
+
+    pause = null;
+  }
+
+  inFlightRefresh ??= (async (): Promise<Renewal> => {
     const session = readSession();
 
-    if (session === null) return false;
+    if (session === null) return { outcome: 'ended' };
 
     try {
       const response = await fetch('/shifter/v1/auth/refresh', {
@@ -99,13 +139,30 @@ async function refreshOnce(): Promise<boolean> {
         body: JSON.stringify({ refresh_token: session.refresh_token }),
       });
 
-      if (!response.ok) return false;
+      if (response.ok) {
+        saveSession((await response.json()) as AuthResponse);
 
-      saveSession((await response.json()) as AuthResponse);
+        return { outcome: 'renewed' };
+      }
 
-      return true;
+      if (NEVER_READ.has(response.status)) {
+        const error = await errorFrom(response);
+
+        if (error.retryAfter !== null) {
+          pause = {
+            until: Date.now() + Math.min(error.retryAfter, LONGEST_PAUSE_SECONDS) * 1000,
+            error,
+          };
+        }
+
+        return { outcome: 'later', error };
+      }
+
+      return { outcome: 'ended' };
     } catch {
-      return false;
+      // Nothing came back, or nothing that could be read. The request may
+      // have been answered all the same, and the token with it.
+      return { outcome: 'ended' };
     } finally {
       // Cleared on the next tick so the callers sharing this promise all read
       // it before a new refresh can start.
@@ -114,6 +171,11 @@ async function refreshOnce(): Promise<boolean> {
   })();
 
   return inFlightRefresh;
+}
+
+/** Signing in afresh makes any pause on renewing beside the point. */
+function forgetPause(): void {
+  pause = null;
 }
 
 async function errorFrom(response: Response): Promise<HttpError> {
@@ -151,6 +213,14 @@ export function apiErrorMessage(error: unknown): string {
     }
 
     if (error.code in CODED) return say(CODED[error.code]);
+  }
+
+  // Refused by a limit. Some of them count by the hour, and "a moment" is
+  // not what to tell somebody who has fifty minutes to wait.
+  if (error instanceof HttpError && error.status === 429) {
+    return error.retryAfter !== null && error.retryAfter >= 60
+      ? `${say('Too many requests. Try again in')} ${Math.ceil(error.retryAfter / 60)} ${say('min')}.`
+      : say('Too many attempts. Wait a moment and try again.');
   }
 
   /* The server's own words for everything not yet coded — through the dictionary, which is the same shape it… */
@@ -193,7 +263,12 @@ export async function apiBlob(path: string): Promise<Blob> {
 
   let response = await call();
 
-  if (response.status === 401 && (await refreshOnce())) response = await call();
+  if (response.status === 401) {
+    const renewal = await refreshOnce();
+
+    if (renewal.outcome === 'renewed') response = await call();
+    else if (renewal.outcome === 'later') throw renewal.error;
+  }
 
   if (!response.ok) throw await errorFrom(response);
 
@@ -228,8 +303,14 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const isAuthCall = path.startsWith('/shifter/v1/auth/user/') || path === '/shifter/v1/auth/refresh';
 
   if (response.status === 401 && !isAuthCall) {
-    if (await refreshOnce()) {
+    const renewal = await refreshOnce();
+
+    if (renewal.outcome === 'renewed') {
       response = await call();
+    } else if (renewal.outcome === 'later') {
+      // Thrown as it came, so a refusal keeps the wait the server named and
+      // a save that ran into it is held for that long instead of dropped.
+      throw renewal.error;
     } else {
       clearSession();
 

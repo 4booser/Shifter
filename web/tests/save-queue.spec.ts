@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpError } from '@/lib/api/http';
 import { calendarApi } from '@/lib/api/calendar';
@@ -1220,5 +1220,176 @@ describe('flushOffline', () => {
     await Promise.all([flushOffline(), flushOffline()]);
 
     expect(api.saveDay).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a save the server would not look at yet', () => {
+    const wait = (seconds: number | null = 10, status = 429) =>
+      new HttpError(status, 'Too many attempts. Wait a moment and try again.', null, seconds);
+
+    /** Lets everything a timer set going run to its end. */
+    const settle = async () => {
+      for (let index = 0; index < 20; index += 1) await flush();
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(async () => {
+      // The pause is one timer for the whole store: left unfired here it
+      // would stand in the way of the next test's.
+      api.saveDay.mockResolvedValue(answer(9));
+      await vi.runOnlyPendingTimersAsync();
+      await settle();
+      vi.useRealTimers();
+    });
+
+    it.each([429, 408])('holds the day on a %i, with what was typed still in the cell', async (status) => {
+      const earlier = answer(4, 50);
+
+      holding();
+      useCalendar.setState({ days: new Map([[DATE, earlier]]) });
+      api.saveDay.mockRejectedValue(wait(10, status));
+
+      expect(await saveDay(DATE, save({ tips: 100 }))).toBe('queued');
+
+      expect(queue.put.mock.calls[0][0]).toMatchObject({ date: DATE, body: { tips: 100 } });
+      expect(useCalendar.getState().dayStatus.get(DATE)).toBe('queued');
+      expect(useCalendar.getState().days.get(DATE)?.tips).toBe(100);
+      expect(useCalendar.getState().pendingOffline).toBe(1);
+
+      // Nothing to tell the person off for: the day is waiting, not refused.
+      expect(useCalendar.getState().error).toBeNull();
+    });
+
+    it('does not send the newer save behind it straight into the same refusal', async () => {
+      const first = held();
+
+      holding();
+      api.saveDay.mockReturnValueOnce(first.promise);
+
+      void saveDay(DATE, save({ tips: 100 }));
+      void saveDay(DATE, save({ tips: 200 }));
+      await flush();
+
+      first.reject(wait());
+      await daySettled(DATE);
+
+      expect(api.saveDay).toHaveBeenCalledTimes(1);
+      expect(queue.put.mock.calls[0][0]).toMatchObject({ date: DATE, body: { tips: 200 } });
+    });
+
+    it('ends the run there, with the rest kept', async () => {
+      holding(edit({ tips: 100 }), edit({ tips: 200 }, OTHER, 2));
+      api.saveDay.mockRejectedValue(wait());
+
+      await flushOffline();
+
+      expect(api.saveDay).toHaveBeenCalledTimes(1);
+      expect(useCalendar.getState().pendingOffline).toBe(2);
+      expect(useCalendar.getState().dayStatus.get(DATE)).toBe('queued');
+      expect(useCalendar.getState().dayStatus.get(OTHER)).toBe('queued');
+    });
+
+    it('sends the queue again by itself when the wait the server named is over, and not before', async () => {
+      holding(edit({ tips: 100 }), edit({ tips: 200 }, OTHER, 2));
+      api.saveDay
+        .mockRejectedValueOnce(wait(7))
+        .mockResolvedValueOnce(answer(4, 100))
+        .mockResolvedValueOnce(moved(OTHER, { tips: 200 }));
+
+      await flushOffline();
+
+      await vi.advanceTimersByTimeAsync(6_999);
+      await settle();
+      expect(api.saveDay).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await settle();
+
+      expect(api.saveDay).toHaveBeenCalledTimes(3);
+      expect(useCalendar.getState().pendingOffline).toBe(0);
+      expect(useCalendar.getState().dayStatus.has(DATE)).toBe(false);
+    });
+
+    it('goes on asking at the pace it is given for as long as it is told to wait', async () => {
+      holding(edit({ tips: 100 }));
+      api.saveDay
+        .mockRejectedValueOnce(wait(5))
+        .mockRejectedValueOnce(wait(5))
+        .mockResolvedValueOnce(answer(4, 100));
+
+      await flushOffline();
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      await settle();
+      expect(api.saveDay).toHaveBeenCalledTimes(2);
+      expect(useCalendar.getState().pendingOffline).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      await settle();
+      expect(api.saveDay).toHaveBeenCalledTimes(3);
+      expect(useCalendar.getState().pendingOffline).toBe(0);
+    });
+
+    it('waits ten seconds where no wait was named, and never longer than five minutes', async () => {
+      holding(edit({ tips: 100 }));
+      api.saveDay.mockRejectedValueOnce(wait(null)).mockRejectedValueOnce(wait(3_600)).mockResolvedValue(answer(4, 100));
+
+      await flushOffline();
+
+      await vi.advanceTimersByTimeAsync(9_999);
+      await settle();
+      expect(api.saveDay).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await settle();
+      expect(api.saveDay).toHaveBeenCalledTimes(2);
+
+      // An hour was named. The queue is small and the person is looking at it.
+      await vi.advanceTimersByTimeAsync(299_999);
+      await settle();
+      expect(api.saveDay).toHaveBeenCalledTimes(2);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await settle();
+      expect(api.saveDay).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps to one pause however many days were turned away', async () => {
+      holding();
+      api.saveDay.mockRejectedValue(wait());
+
+      await saveDay(DATE, save({ tips: 100 }));
+      await saveDay(OTHER, save({ tips: 200 }));
+
+      expect(vi.getTimerCount()).toBe(1);
+    });
+
+    it('comes back by itself to a copy whose day could not be read for the same reason', async () => {
+      holding(edit({ tips: 100 }));
+      api.saveDay.mockRejectedValueOnce(stale).mockResolvedValueOnce(answer(4, 100));
+      api.days.mockRejectedValueOnce(wait(5));
+
+      await flushOffline();
+
+      expect(api.saveDay).toHaveBeenCalledTimes(1);
+      expect(useCalendar.getState().pendingOffline).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      await settle();
+
+      expect(api.saveDay).toHaveBeenCalledTimes(2);
+      expect(useCalendar.getState().pendingOffline).toBe(0);
+    });
+
+    it('sets no pause for a network that is simply gone: its return is announced', async () => {
+      holding(edit({ tips: 100 }));
+      api.saveDay.mockRejectedValue(new TypeError('Failed to fetch'));
+
+      await flushOffline();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

@@ -2,9 +2,7 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 
-using Shifter.Api.Extensions;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Rhythm;
 
@@ -13,7 +11,6 @@ namespace Shifter.Api.Controllers;
 /// <summary>The rota's rhythm: sleep windows and what long runs cost.</summary>
 [Authorize]
 [Route("shifter/v1/rhythm")]
-[EnableRateLimiting(HardeningExtensions.ApiPolicy)]
 public class RhythmController : ControllerBase
 {
     private readonly RhythmService _rhythm;

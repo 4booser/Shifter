@@ -21,6 +21,14 @@
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
+	# The largest thing the app takes is a photograph, which it holds to eight
+	# megabytes itself; everything else it holds to far less. This is the same
+	# decision made one step earlier, so a body nothing behind here would read
+	# is turned away without being passed on.
+	request_body {
+		max_size 10MB
+	}
+
 	# The app is the only backend; it serves both the API and the SPA.
 	reverse_proxy shifter:8080 {
 		health_uri /health

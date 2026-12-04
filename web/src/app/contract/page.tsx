@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { api } from '@/lib/api/http';
+import { contractToSend } from '@/lib/contract';
 import { useI18n } from '@/lib/i18n';
 import { useReveal } from '@/lib/fx';
 import { Shell } from '@/components/layout/shell';
@@ -58,7 +59,7 @@ export default function ContractPage() {
 
     void api<{ read: boolean; missing: string[]; also: string[] }>(
       '/shifter/v1/contract/questions',
-      { body: { text } },
+      { body: { text: contractToSend(text) } },
     )
       .then(setResult)
       .catch(() => setResult(null))

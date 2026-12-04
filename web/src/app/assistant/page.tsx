@@ -16,6 +16,7 @@ import {
   weekBounds,
 } from '@/lib/calendar/calendar-date';
 import { useI18n } from '@/lib/i18n';
+import { useSettings } from '@/lib/settings/store';
 import { Shell } from '@/components/layout/shell';
 import { RaiseCasePanel } from '@/components/dashboard/raise-case';
 import { Alert } from '@/components/ui/bits';
@@ -70,6 +71,8 @@ const OPENERS = [
 /** The assistant. */
 function Assistant() {
   const { t, lang } = useI18n();
+  // The answers write sums inside their sentences, the way these say to.
+  const settings = useSettings((state) => state.settings);
 
   useTitle('Assistant');
 
@@ -123,7 +126,7 @@ function Assistant() {
 
       try {
         const bounds = monthBounds(firstOf(currentMonth()));
-        const answer = await assistantApi.ask(question, bounds.from, bounds.to, todayKey());
+        const answer = await assistantApi.ask(question, bounds.from, bounds.to, todayKey(), settings);
 
         setThread((current) => [...current, answer]);
       } catch (caught) {
@@ -134,7 +137,7 @@ function Assistant() {
         setBusy(false);
       }
     },
-    [busy],
+    [busy, settings],
   );
 
   const makeReport = async () => {
@@ -144,7 +147,7 @@ function Assistant() {
     try {
       const bounds = spanBounds(span, month);
 
-      setReport(await assistantApi.report(bounds.from, bounds.to));
+      setReport(await assistantApi.report(bounds.from, bounds.to, settings));
     } catch (caught) {
       setError(apiErrorMessage(caught));
     } finally {

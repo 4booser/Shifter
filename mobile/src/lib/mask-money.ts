@@ -7,17 +7,24 @@
  * Mirrors web/src/lib/settings/mask.ts, line for line.
  */
 
-// A figure with its hryvnia mark on either side: digits grouped by plain,
-// no-break or narrow spaces, an optional fraction, and a minus of either kind.
-// A space counts only between digits, so the one after a figure stays put.
-const FIGURE = String.raw`[−-]?\d+(?:[ \u00a0\u202f]\d+)*(?:[.,]\d+)?`;
-const SUM = new RegExp(String.raw`${FIGURE}[ \u00a0\u202f]?₴|₴[ \u00a0\u202f]?${FIGURE}`, 'g');
+// A figure with its mark on either side: digits grouped by plain, no-break or
+// narrow spaces, an optional fraction, and a minus of either kind. A space
+// counts only between digits, so the one after a figure stays put. The marks
+// are the hryvnia's and the ISO code the server puts behind a sum in any
+// other currency.
+const SPACE = String.raw`[ \u00a0\u202f]`;
+const FIGURE = String.raw`[−-]?\d+(?:${SPACE}\d+)*(?:[.,]\d+)?`;
+const CODE = String.raw`[A-Z]{3}(?![A-Za-z])`;
+const SUM = new RegExp(
+  String.raw`${FIGURE}${SPACE}(${CODE})|${FIGURE}${SPACE}?₴|₴${SPACE}?${FIGURE}`,
+  'g',
+);
 
 export const SHUT = '₴•••';
 
-/** The text with every sum in it replaced by the shutter. */
+/** The text with every sum in it replaced by the shutter: «••• PLN» for a sum in a currency of its own. */
 export function maskMoney(text: string): string {
-  return text.replace(SUM, SHUT);
+  return text.replace(SUM, (_, code: string | undefined) => (code !== undefined ? `••• ${code}` : SHUT));
 }
 
 /** Only where the eye is shut. */

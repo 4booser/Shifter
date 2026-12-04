@@ -32,12 +32,16 @@ public sealed class TelegramLinkCodes
     /// <summary>A pair handed to the account page: <paramref name="Code"/> to type, <paramref name="Start"/> for the bot link.</summary>
     public sealed record Issued(string Code, string Start);
 
-    private sealed record Pending(string Code, string Start, DateTime Expires);
+    private sealed record Pending(string Code, string Start, DateTime Expires, string? Language);
 
-    /// <summary>A fresh pair for this account. Whatever pair it had before stops working here.</summary>
-    public Issued Issue(int userId)
+    /// <summary>A fresh pair for this account. Whatever pair it had before stops working here. <paramref name="language"/> is the one the page asking for it reads, for the bot to answer in once the chat is bound.</summary>
+    public Issued Issue(int userId, string? language = null)
     {
-        var pending = new Pending(NewCode(), Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(StartBytes)), _clock.UtcNow + Lifetime);
+        var pending = new Pending(
+            NewCode(),
+            Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(StartBytes)),
+            _clock.UtcNow + Lifetime,
+            TelegramLanguage.Of(language));
 
         lock (_gate)
         {
@@ -66,6 +70,12 @@ public sealed class TelegramLinkCodes
         }
 
         return null;
+    }
+
+    /// <summary>The language the page that asked for the account's live pair reads, or null where it did not say or there is no live pair.</summary>
+    public string? LanguageOf(int userId)
+    {
+        lock (_gate) return _byUser.TryGetValue(userId, out var pending) ? pending.Language : null;
     }
 
     /// <summary>Drops whatever pair the account holds: once it has bound a chat, and whenever everything that lets somebody into the account is taken back.</summary>

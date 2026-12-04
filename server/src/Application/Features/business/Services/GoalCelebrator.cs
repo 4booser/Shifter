@@ -84,18 +84,25 @@ public sealed class GoalCelebrator
 
             await _push.NotifyAsync(
                 userId,
-                language => language switch
-                {
-                    // A goal is a sum of money and was pushed without a
-                    // currency mark, spelled by whatever culture the process
-                    // ran under.
-                    "ru" => ("Цель достигнута 🎉", $"{Figures.Money(goal.Amount)} за {RuPeriod(goal.Period)} — есть!"),
-                    "uk" => ("Мета досягнута 🎉", $"{Figures.Money(goal.Amount)} за {UkPeriod(goal.Period)} — є!"),
-                    _ => ("Goal reached 🎉", $"{Figures.Money(goal.Amount)} for the {label} — done!"),
-                },
+                language => Cheer(language, target, goal.Period, label),
                 "/stats",
                 ct);
         }
+    }
+
+    /// <summary>The push for a goal reached: the figure the tile counted towards, in the default style, in the language the device asked for.</summary>
+    public static (string Title, string Body) Cheer(string? language, decimal target, GoalPeriod period, string label)
+    {
+        // Goals carry no currency: they are counted in the person's own, and
+        // nobody can tell a push how the page writes it.
+        var amount = Figures.Money(target, MoneyStyle.Default.In(language));
+
+        return language switch
+        {
+            "ru" => ("Цель достигнута 🎉", $"{amount} за {RuPeriod(period)} — есть!"),
+            "uk" => ("Мета досягнута 🎉", $"{amount} за {UkPeriod(period)} — є!"),
+            _ => ("Goal reached 🎉", $"{amount} for the {label} — done!"),
+        };
     }
 
     private static string RuPeriod(GoalPeriod period) => period switch

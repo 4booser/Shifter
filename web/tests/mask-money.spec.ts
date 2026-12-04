@@ -24,6 +24,18 @@ describe('sums in the brief, under the shut eye', () => {
     expect(maskMoney('₴12 400 за месяц')).toBe('₴••• за месяц');
   });
 
+  it('shutters a sum in a currency of its own and keeps its code', () => {
+    expect(maskMoney('По местам: Almaty — 16 000 KZT, Krakow — 240,50 PLN.')).toBe(
+      'По местам: Almaty — ••• KZT, Krakow — ••• PLN.',
+    );
+    expect(maskMoney('Цель ₴45 000 уже взята')).toBe('Цель ₴••• уже взята');
+  });
+
+  it("shutters the person's own mark where the brief was written in it", () => {
+    expect(maskMoney('Ваш час стоит 187,50 zł', 'zł')).toBe('Ваш час стоит zł•••');
+    expect(maskMoney('до цели $1,200 осталось', '$')).toBe('до цели $••• осталось');
+  });
+
   it('leaves the counts and the percentages that are not money', () => {
     expect(maskMoney('2 смены, 15 ч, 10%')).toBe('2 смены, 15 ч, 10%');
   });

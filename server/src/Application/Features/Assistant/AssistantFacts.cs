@@ -40,11 +40,12 @@ public sealed record AssistantFacts(
     string[] Currencies,
     /// <summary>Days until money lands, through the same rule the payouts page uses. Null when nothing is owed.</summary>
     int? DaysToPayday = null,
-    decimal? PaydayAmount = null);
+    /// <summary>What lands then, a sum per currency.</summary>
+    Shifter.Application.Common.Text.CurrencyAmount[]? PaydayAmounts = null);
 
 public sealed record AssistantPlace(
     string Name,
     double Hours,
     decimal Earned,
-    /// <summary>What this place pays in.</summary>
+    /// <summary>What this place pays in, as an ISO code; empty where none is set, which is the person's own currency.</summary>
     string Currency);

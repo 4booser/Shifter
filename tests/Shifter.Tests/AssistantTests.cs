@@ -1,3 +1,4 @@
+using Shifter.Application.Common.Text;
 using Shifter.Application.Features.Assistant;
 using Shifter.Application.Features.business.DTOs;
 
@@ -138,7 +139,7 @@ public class AssistantTests
             previous,
             ["UAH"],
             daysToPayday,
-            paydayAmount);
+            paydayAmount is decimal owed ? [new CurrencyAmount("UAH", owed)] : null);
 
     [Fact]
     public void WhenIsPaydayNamesTheDayAndTheFigure()
@@ -192,7 +193,8 @@ public class AssistantTests
     {
         var answer = Flat(AssistantWriter.Answer("сколько стоит мой час", Facts()));
 
-        Assert.Contains("162", answer);
+        // 18 140 over 112 hours, to the kopeck as every other sum is written.
+        Assert.Contains("₴161,96", answer);
     }
 
     [Fact]
@@ -218,7 +220,7 @@ public class AssistantTests
         var answer = AssistantWriter.Answer("сколько стоит мой час", Facts(earned: 0m, hours: 0));
 
         Assert.Contains("не выходит", answer);
-        Assert.DoesNotContain("₴ в час", answer);
+        Assert.DoesNotMatch(@"₴[\d\s,]+ в час", answer);
     }
 
     /// <summary>The failure that made the floor an hour rather than nought: a shift closed after fifty seconds, and the…</summary>
@@ -232,7 +234,7 @@ public class AssistantTests
         var rate = AssistantWriter.Answer("сколько стоит мой час", facts);
 
         Assert.Contains("не выходит", rate);
-        Assert.DoesNotContain("₴ в час", rate);
+        Assert.DoesNotMatch(@"₴[\d\s,]+ в час", rate);
 
         // And the sentence the assistant opens with must not quote one either.
         var month = AssistantWriter.Answer("сколько заработал", facts);
@@ -445,9 +447,68 @@ public class AssistantTests
         Assert.Contains("разных валютах", answer);
         // Each place in its own currency: 640 zloty must not read as 640 ₴.
         Assert.Contains("640 PLN", Flat(answer));
-        Assert.Contains("2 050 ₴", Flat(answer));
+        Assert.Contains("₴2 050", Flat(answer));
         // The plain sum would be hryvnia and zloty added as if they matched.
         Assert.DoesNotContain("18 140", Flat(answer));
+    }
+
+    private static AssistantFacts InZloty() =>
+        Facts() with
+        {
+            Currencies = ["PLN"],
+            Places = [new AssistantPlace("Bar Wroclaw", 112, 18_140m, "PLN")],
+        };
+
+    private static AssistantFacts InTwo() =>
+        Facts() with
+        {
+            Currencies = ["PLN", "UAH"],
+            Places = [new AssistantPlace("Ночной бар", 8, 2_050m, "UAH"), new AssistantPlace("Bar Wroclaw", 16, 640m, "PLN")],
+        };
+
+    [Fact]
+    public void AnAnswerInOneForeignCurrencyIsWrittenInIt()
+    {
+        var answer = Flat(AssistantWriter.Answer("сколько я заработал", InZloty()));
+
+        Assert.Contains("18 140 PLN", answer);
+        Assert.DoesNotContain("₴", answer);
+    }
+
+    [Fact]
+    public void AReportInOneForeignCurrencyIsWrittenInIt()
+    {
+        var (summary, paragraphs) = AssistantWriter.Report(InZloty());
+        var text = Flat(summary + "\n" + string.Join("\n", paragraphs));
+
+        Assert.Contains("18 140 PLN", text);
+        Assert.DoesNotContain("₴", text);
+    }
+
+    [Fact]
+    public void AReportInTwoCurrenciesNamesNoTotal()
+    {
+        var (summary, paragraphs) = AssistantWriter.Report(InTwo());
+        var text = Flat(summary + "\n" + string.Join("\n", paragraphs));
+
+        Assert.Contains("разных валютах", text);
+        Assert.Contains("₴2 050", text);
+        Assert.Contains("640 PLN", text);
+        // Neither the plain sum nor anything priced from it: the hourly rate,
+        // the tips and the takings were all added across both currencies.
+        Assert.DoesNotContain("18 140", text);
+        Assert.DoesNotContain("в час", text);
+        Assert.DoesNotContain("162", text);
+    }
+
+    [Fact]
+    public void AReportFollowsThePagesStyle()
+    {
+        var zloty = new MoneyStyle("zł", false, 2, true, "ru", "PLN");
+        var (summary, _) = AssistantWriter.Report(InZloty(), zloty);
+
+        // The person's own currency is złoty and their mark is «zł», behind.
+        Assert.Contains("18 140 zł", Flat(summary));
     }
 
     [Fact]

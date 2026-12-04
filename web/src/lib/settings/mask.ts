@@ -7,24 +7,42 @@
  * Mirrored in mobile/src/lib/mask-money.ts.
  */
 
-// A figure with its hryvnia mark on either side: digits grouped by plain,
-// no-break or narrow spaces, an optional fraction, and a minus of either kind.
-// A space counts only between digits, so the one after a figure stays put.
-const FIGURE = String.raw`[−-]?\d+(?:[ \u00a0\u202f]\d+)*(?:[.,]\d+)?`;
-const SUM = new RegExp(String.raw`${FIGURE}[ \u00a0\u202f]?₴|₴[ \u00a0\u202f]?${FIGURE}`, 'g');
+// A figure with its mark on either side: digits grouped by plain, no-break or
+// narrow spaces, an optional fraction, and a minus of either kind. A space
+// counts only between digits, so the one after a figure stays put. The marks
+// are the hryvnia's, the person's own where the brief was written in it, and
+// the ISO code the server puts behind a sum in any other currency.
+const SPACE = String.raw`[ \u00a0\u202f]`;
+const FIGURE = String.raw`[−-]?\d+(?:${SPACE}\d+)*(?:[.,]\d+)?`;
+const CODE = String.raw`[A-Z]{3}(?![A-Za-z])`;
+
+const escaped = (mark: string) => mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const sums = (mark: string | undefined): RegExp => {
+  const marks = ['₴', ...(mark && mark !== '₴' && !/^[A-Z]{3}$/.test(mark) ? [escaped(mark)] : [])].join('|');
+
+  return new RegExp(
+    String.raw`${FIGURE}${SPACE}(${CODE})|${FIGURE}${SPACE}?(?:${marks})|(?:${marks})${SPACE}?${FIGURE}`,
+    'g',
+  );
+};
 
 export const SHUT = '₴•••';
 
-/** The text with every sum in it replaced by the shutter. */
-export function maskMoney(text: string): string {
-  return text.replace(SUM, SHUT);
+/** The text with every sum in it replaced by the shutter: «••• PLN» for a sum in a currency of its own. */
+export function maskMoney(text: string, mark?: string): string {
+  return text.replace(sums(mark), (found: string, code: string | undefined) => {
+    if (code !== undefined) return `••• ${code}`;
+
+    return mark && !found.includes('₴') ? `${mark}•••` : SHUT;
+  });
 }
 
 /** Only where the eye is shut. */
-export function maskIf(shut: boolean, text: string): string;
-export function maskIf(shut: boolean, text: string | null): string | null;
-export function maskIf(shut: boolean, text: string | null): string | null {
-  return shut && text !== null ? maskMoney(text) : text;
+export function maskIf(shut: boolean, text: string, mark?: string): string;
+export function maskIf(shut: boolean, text: string | null, mark?: string): string | null;
+export function maskIf(shut: boolean, text: string | null, mark?: string): string | null {
+  return shut && text !== null ? maskMoney(text, mark) : text;
 }
 
 /**

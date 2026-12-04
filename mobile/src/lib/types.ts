@@ -1,6 +1,8 @@
 import { eyeShut } from './eye';
 
 import { t } from '@/lib/i18n';
+import { DEFAULT_STYLE, moneyText } from '@/lib/money';
+
 import { tenth } from './format';
 /** Mirrors the server DTOs the calendar screens touch. */
 
@@ -288,9 +290,7 @@ export interface DaysResponse {
 
 /** An amount labelled with its ISO code, for money that sits beside other money. */
 export const moneyIn = (code: string, value: number) =>
-  eyeShut()
-    ? `••• ${code}`
-    : `${value < 0 ? '−' : ''}${Math.abs(Math.round(value)).toLocaleString('ru')} ${code}`;
+  eyeShut() ? `••• ${code}` : moneyText(value, { ...DEFAULT_STYLE, mark: code, before: false });
 
 export interface DaySave {
   shifts: {
@@ -440,12 +440,13 @@ export const toSavePayload = (day: CalendarDayData | undefined): DaySave => ({
   version: day?.version ?? 0,
 });
 
-export const money = (value: number) =>
-  eyeShut()
-    ? '₴•••'
-    // The sign stands in front of the whole thing — «−₴458», never «₴-458» —
-    // the same rule the web's formatMoney learned.
-    : `${value < 0 ? '−' : ''}₴${Math.abs(Math.round(value)).toLocaleString('ru')}`;
+/**
+ * A sum the way the site writes it at its default settings, by the rule in
+ * shared/money/money.ts the site and the server write by too: «₴842,80»,
+ * «₴1 495», «−₴458». The phone has no money settings of its own, so it reads
+ * like a site nobody changed.
+ */
+export const money = (value: number) => (eyeShut() ? '₴•••' : moneyText(value, DEFAULT_STYLE));
 
 /** Money the width of a calendar cell: 1 240 becomes "1,2к". */
 export const moneyShort = (value: number): string => {

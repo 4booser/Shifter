@@ -39,6 +39,9 @@
       "@/lib/own-path": [
         "../shared/navigation/own-path"
       ],
+      "@/lib/money": [
+        "../shared/money/money"
+      ],
       "@/lib/goal-target": [
         "../shared/goals/goal-target"
       ],

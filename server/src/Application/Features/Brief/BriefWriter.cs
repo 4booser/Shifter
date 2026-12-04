@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Shifter.Application.Common.Text;
 
 namespace Shifter.Application.Features.Brief;
@@ -7,14 +5,23 @@ namespace Shifter.Application.Features.Brief;
 /// <summary>The brief in words, written without a model.</summary>
 public static class BriefWriter
 {
-    private static readonly CultureInfo Ru = Figures.Ru;
-
     public static (string Headline, string Body, string Tip, string Mood) Compose(
         BriefFacts facts,
-        string? lang = null)
+        string? lang = null,
+        MoneyStyle? style = null)
     {
         var say = Say.In(lang);
-        var money = (decimal value) => value.ToString("N0", Ru);
+
+        style ??= MoneyStyle.Default.In(say.Lang);
+
+        // The month in the one currency it was paid in, in the person's own
+        // style. Paid in two, it has no one sum: the month is said a sum per
+        // currency, and the goal, the forecast and the best day, each of
+        // which would add złoty to hryvnia, are left unsaid.
+        var months = facts.MonthByCurrency ?? [];
+        var purse = Purse.For(style, months.Select(amount => amount.Currency));
+        var money = (decimal value) => (purse ?? new Purse(style)).Of(value);
+        var earned = purse is null ? Figures.Sums(months, style) : money(facts.MonthEarned);
 
         var headline = facts.ShiftName is null
             ? say.Of("Сегодня выходной", "Сьогодні вихідний")
@@ -29,11 +36,11 @@ public static class BriefWriter
                     "В этом месяце пока ни одной отмеченной смены.",
                     "Цього місяця поки жодної позначеної зміни.")
                 : say.Of(
-                    $"В этом месяце {facts.MonthShifts} {Telegram.TelegramCommands.Plural(facts.MonthShifts, "смена", "смены", "смен")}, {Math.Round(facts.MonthHours)} ч и {money(facts.MonthEarned)} ₴.",
-                    $"Цього місяця {facts.MonthShifts} {Telegram.TelegramCommands.Plural(facts.MonthShifts, "зміна", "зміни", "змін")}, {Math.Round(facts.MonthHours)} год і {money(facts.MonthEarned)} ₴."),
+                    $"В этом месяце {facts.MonthShifts} {Telegram.TelegramCommands.Plural(facts.MonthShifts, "смена", "смены", "смен")}, {Math.Round(facts.MonthHours)} ч и {earned}.",
+                    $"Цього місяця {facts.MonthShifts} {Telegram.TelegramCommands.Plural(facts.MonthShifts, "зміна", "зміни", "змін")}, {Math.Round(facts.MonthHours)} год і {earned}."),
         };
 
-        if (facts.GoalProgress is double progress && facts.Goal is decimal goal)
+        if (purse is not null && facts.GoalProgress is double progress && facts.Goal is decimal goal)
         {
             var left = Math.Max(0, goal - facts.MonthEarned);
 
@@ -45,17 +52,17 @@ public static class BriefWriter
 
             body.Add(progress >= 1
                 ? say.Of(
-                    $"Цель {money(goal)} ₴ уже взята — дальше всё сверху.",
-                    $"Ціль {money(goal)} ₴ уже взята — далі все зверху.")
+                    $"Цель {money(goal)} уже взята — дальше всё сверху.",
+                    $"Ціль {money(goal)} уже взята — далі все зверху.")
                 : say.Of(
-                    $"До цели {money(goal)} ₴ осталось {money(left)} ₴ ({share}%).",
-                    $"До цілі {money(goal)} ₴ лишилося {money(left)} ₴ ({share}%)."));
+                    $"До цели {money(goal)} осталось {money(left)} ({share}%).",
+                    $"До цілі {money(goal)} лишилося {money(left)} ({share}%)."));
         }
-        else if (facts.ProjectedMonth > facts.MonthEarned)
+        else if (purse is not null && facts.ProjectedMonth > facts.MonthEarned)
         {
             body.Add(say.Of(
-                $"К концу месяца выйдет около {money(facts.ProjectedMonth)} ₴, считая уже поставленные смены.",
-                $"До кінця місяця вийде близько {money(facts.ProjectedMonth)} ₴, враховуючи вже поставлені зміни."));
+                $"К концу месяца выйдет около {money(facts.ProjectedMonth)}, считая уже поставленные смены.",
+                $"До кінця місяця вийде близько {money(facts.ProjectedMonth)}, враховуючи вже поставлені зміни."));
         }
 
         if (facts.StreakDays >= 3)
@@ -65,24 +72,26 @@ public static class BriefWriter
                 $"Серія: {facts.StreakDays} {Telegram.TelegramCommands.Plural(facts.StreakDays, "день", "дні", "днів")} поспіль зі змінами."));
         }
 
-        if (facts.DaysToPayday is int days && facts.PaydayAmount is decimal amount && amount > 0)
+        if (facts.DaysToPayday is int days && facts.PaydayAmounts is { } due && due.Any(amount => amount.Amount > 0))
         {
+            var amount = Figures.Sums(due, style);
+
             body.Add(days == 0
                 ? say.Of(
-                    $"Сегодня день выплаты — ждём около {money(amount)} ₴.",
-                    $"Сьогодні день виплати — чекаємо близько {money(amount)} ₴.")
+                    $"Сегодня день выплаты — ждём около {amount}.",
+                    $"Сьогодні день виплати — чекаємо близько {amount}.")
                 : say.Of(
-                    $"Ближайшие деньги через {days} дн.: около {money(amount)} ₴.",
-                    $"Найближчі гроші через {days} дн.: близько {money(amount)} ₴."));
+                    $"Ближайшие деньги через {days} дн.: около {amount}.",
+                    $"Найближчі гроші через {days} дн.: близько {amount}."));
         }
 
-        var tip = Tip(facts, money, say);
+        var tip = Tip(facts, money, say, purse is not null);
         var mood = facts.ShiftName is null ? "🌤️" : facts.StreakDays >= 4 ? "🔥" : "💪";
 
         return (headline, string.Join(' ', body), tip, mood);
     }
 
-    private static string Tip(BriefFacts facts, Func<decimal, string> money, Say say)
+    private static string Tip(BriefFacts facts, Func<decimal, string> money, Say say, bool oneCurrency)
     {
         // Nothing recorded anywhere is a different situation from a quiet day,
         // and the advice for it is the only advice that applies: there is
@@ -101,15 +110,15 @@ public static class BriefWriter
                 "Выходной — хороший день, чтобы проверить, все ли смены недели отмечены.",
                 "Вихідний — добрий день, щоб перевірити, чи всі зміни тижня позначені.");
 
-        if (facts.TipsShare >= 0.2m)
+        if (oneCurrency && facts.TipsShare >= 0.2m)
             return say.Of(
                 $"Чаевые дают {Math.Round(facts.TipsShare * 100)}% дохода — вносите их в тот же вечер, пока помните.",
                 $"Чайові дають {Math.Round(facts.TipsShare * 100)}% доходу — вносьте їх того самого вечора, поки пам’ятаєте.");
 
-        if (facts.BestDayAmount > 0 && facts.BestDayDate is not null)
+        if (oneCurrency && facts.BestDayAmount > 0 && facts.BestDayDate is not null)
             return say.Of(
-                $"Лучший день месяца — {facts.BestDayDate}: {money(facts.BestDayAmount)} ₴. Посмотрите, что тогда совпало.",
-                $"Найкращий день місяця — {facts.BestDayDate}: {money(facts.BestDayAmount)} ₴. Подивіться, що тоді збіглося.");
+                $"Лучший день месяца — {facts.BestDayDate}: {money(facts.BestDayAmount)}. Посмотрите, что тогда совпало.",
+                $"Найкращий день місяця — {facts.BestDayDate}: {money(facts.BestDayAmount)}. Подивіться, що тоді збіглося.");
 
         return say.Of(
             "Отметьте чаевые сразу после смены: через день цифра всегда врёт.",

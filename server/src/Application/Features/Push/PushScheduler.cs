@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Shifter.Application.Features.business.DTOs;
 using Shifter.Application.Features.business.Services;
 using Shifter.Application.Features.business.Services.Interfaces;
 using Shifter.Domain.Entities;
@@ -273,11 +274,7 @@ public sealed class PushScheduler : BackgroundService
 
         if (due.Length == 0) return true;
 
-        // Formatted by whatever culture the process runs under and with no
-        // currency mark: a phone read «~19,095» about wages, where a comma is
-        // a decimal point half the world over. The one formatter this
-        // application writes money with.
-        var amount = Figures.Money(due.Sum(row => row.expected));
+        var amount = PaydayAmount(due, device.Language);
         var names = string.Join(", ", due.Select(row => row.location_name).Distinct());
 
         var (title, body) = device.Language switch
@@ -346,11 +343,7 @@ public sealed class PushScheduler : BackgroundService
 
         if (due.Length == 0) return true;
 
-        // Formatted by whatever culture the process runs under and with no
-        // currency mark: a phone read «~19,095» about wages, where a comma is
-        // a decimal point half the world over. The one formatter this
-        // application writes money with.
-        var amount = Figures.Money(due.Sum(row => row.expected));
+        var amount = PaydayAmount(due, subscription.Language);
         var names = string.Join(", ", due.Select(row => row.location_name).Distinct());
 
         var (title, body) = subscription.Language switch
@@ -361,6 +354,34 @@ public sealed class PushScheduler : BackgroundService
         };
 
         return await _sender.SendAsync(subscription, title, body, "/payouts");
+    }
+
+    /// <summary>What lands on a payday: a sum per currency, so złoty and hryvnia due on one day are never one figure.</summary>
+    // A push has no page to ask how the person writes money, so it writes it
+    // the way an account that never opened its settings sees it, in the
+    // language the device or browser registered with.
+    public static string PaydayAmount(IEnumerable<PayPeriodDto> due, string? language)
+        => Figures.Sums(
+            due.Select(row => new CurrencyAmount(row.currency, row.expected)),
+            MoneyStyle.Default.In(language));
+
+    /// <summary>The week's money, and how it moved against the week before. A move is a ratio of two sums in one currency; a week in two, or a week in another currency than the one before, has none.</summary>
+    public static (string Earned, string Trend) WeekMoney(DaysDto week, DaysDto before, string? language)
+    {
+        var style = MoneyStyle.Default.In(language);
+        var earned = RangeMoney.Earned(week, style);
+        var now = RangeMoney.PurseOf(week, style);
+        var then = RangeMoney.PurseOf(before, style);
+
+        if (now is null || then is null || before.total_earned <= 0) return (earned, "");
+
+        // A week with no places worked has no currency of its own, and reads
+        // as the one before it did.
+        if (now.Currency is not null && then.Currency is not null && now.Currency != then.Currency) return (earned, "");
+
+        var change = (double)((week.total_earned / before.total_earned - 1m) * 100m);
+
+        return (earned, change >= 1 ? $" (+{change:F0}%)" : change <= -1 ? $" ({change:F0}%)" : "");
     }
 
     /// <summary>The finished week in one line, with last week as the yardstick.</summary>
@@ -379,16 +400,7 @@ public sealed class PushScheduler : BackgroundService
         var before = await daysHandler.ListAsync(
             subscription.UserId, monday.AddDays(-7), sunday.AddDays(-7), ct);
 
-        var trend = "";
-
-        if (before.total_earned > 0)
-        {
-            var change = (double)((week.total_earned / before.total_earned - 1m) * 100m);
-
-            trend = change >= 1 ? $" (+{change:F0}%)" : change <= -1 ? $" ({change:F0}%)" : "";
-        }
-
-        var earned = Figures.Money(week.total_earned);
+        var (earned, trend) = WeekMoney(week, before, subscription.Language);
         var hours = Math.Round(week.hours);
 
         var (title, body) = subscription.Language switch

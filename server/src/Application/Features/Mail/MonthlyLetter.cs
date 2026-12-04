@@ -20,7 +20,17 @@ public static class MonthlyLetter
         /// <summary>The best day, as a date and an amount.</summary>
         (string Date, decimal Earned)? Best,
         /// <summary>Days worked but never closed off — the only nag in the letter.</summary>
-        int Unclosed);
+        int Unclosed,
+        /// <summary>The one currency the month was paid in, as its ISO code; null is the app's own.</summary>
+        string? Currency = null,
+        /// <summary>Set where the month was paid in more than one currency: what each of them earned. Earned is then no figure anybody should read.</summary>
+        CurrencyAmount[]? EarnedBy = null,
+        /// <summary>The tips inside EarnedBy, a sum per currency.</summary>
+        CurrencyAmount[]? TipsBy = null)
+    {
+        /// <summary>Whether the month's money cannot be written as one sum.</summary>
+        public bool Mixed => EarnedBy is { Length: > 1 };
+    }
 
     /// <summary>The subject line: the figure, because that is what the letter is for and burying it makes the letter look…</summary>
     public static string Subject(Facts facts, string money)
@@ -31,8 +41,15 @@ public static class MonthlyLetter
         Facts facts,
         Func<decimal, string> money,
         Func<string, string> t,
-        string unsubscribe)
+        string unsubscribe,
+        Func<IEnumerable<CurrencyAmount>, string>? sums = null)
     {
+        // A month paid in two currencies has no one total, so neither has it
+        // a best day or a change against another month: each currency is
+        // written on its own and the comparisons are left out.
+        string Total(decimal value, CurrencyAmount[]? by)
+            => facts.Mixed && by is not null && sums is not null ? sums(by) : money(value);
+
         var body = new StringBuilder();
 
         body.Append(
@@ -41,25 +58,27 @@ public static class MonthlyLetter
 
         body.Append($"<p style=\"margin:0 0 4px;color:#6d6a61;font-size:13px\">{Escape(facts.Month)}</p>");
         body.Append(
-            $"<p style=\"margin:0 0 20px;font-size:32px;font-weight:700\">{Escape(money(facts.Earned))}</p>");
+            $"<p style=\"margin:0 0 20px;font-size:32px;font-weight:700\">{Escape(Total(facts.Earned, facts.EarnedBy))}</p>");
 
         body.Append("<table style=\"width:100%;border-collapse:collapse;font-size:14px\">");
 
         Row(body, t("Worked"), $"{facts.Days} · {Hours(facts.Hours, t)}");
 
-        if (facts.Tips > 0m) Row(body, t("Of that, tips"), money(facts.Tips));
+        if (facts.Tips > 0m) Row(body, t("Of that, tips"), Total(facts.Tips, facts.TipsBy?.Where(tip => tip.Amount > 0m).ToArray()));
+
+        var mixed = facts.Mixed && sums is not null;
 
                 // Raw: Row does the escaping, and escaping twice turns "&" into
         // "&amp;amp;" in front of the reader.
-        if (facts.Best is { } best) Row(body, t("Best day"), $"{best.Date} · {money(best.Earned)}");
+        if (!mixed && facts.Best is { } best) Row(body, t("Best day"), $"{best.Date} · {money(best.Earned)}");
 
         // Comparisons only where there is something to compare with. "+0%
         // against nothing" is the sort of line that teaches people the letter
         // is padding.
-        if (facts.Previous is decimal previous && previous > 0m)
+        if (!mixed && facts.Previous is decimal previous && previous > 0m)
             Row(body, t("Month before"), Change(facts.Earned, previous, money));
 
-        if (facts.LastYear is decimal lastYear && lastYear > 0m)
+        if (!mixed && facts.LastYear is decimal lastYear && lastYear > 0m)
             Row(body, t("Same month last year"), Change(facts.Earned, lastYear, money));
 
         body.Append("</table>");

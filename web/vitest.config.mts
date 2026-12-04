@@ -30,6 +30,7 @@ export default defineConfig({
       { find: /^@\/lib\/auth\/session$/, replacement: shared('auth', 'session') },
       { find: /^@\/lib\/auth\/password-rules$/, replacement: shared('auth', 'password-rules') },
       { find: /^@\/lib\/navigation\/own-path$/, replacement: shared('navigation', 'own-path') },
+      { find: /^@\/lib\/money\/money$/, replacement: shared('money', 'money') },
       { find: /^@\/lib\/goals\/goal-target$/, replacement: shared('goals', 'goal-target') },
       { find: /^@\/lib\/time\/shift-window$/, replacement: shared('time', 'shift-window') },
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },

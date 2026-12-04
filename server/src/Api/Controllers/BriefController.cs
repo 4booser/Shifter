@@ -26,6 +26,7 @@ public class BriefController : ControllerBase
     public async Task<IActionResult> Today(
         [FromQuery] DateOnly? date,
         [FromQuery] string? lang,
+        [FromQuery] MoneyQuery money,
         CancellationToken ct)
     {
         // The client sends its own local date: a brief about "today" written
@@ -39,8 +40,8 @@ public class BriefController : ControllerBase
         // a model writes is kept per day, and a day nobody is living in is
         // not one to pay for.
         var brief = Math.Abs(today.DayNumber - ours.DayNumber) <= 1
-            ? await _briefs.ForTodayAsync(UserId(), today, ct, lang)
-            : await _briefs.InOurWordsAsync(UserId(), today, ct, lang);
+            ? await _briefs.ForTodayAsync(UserId(), today, ct, lang, money.ToStyle(lang))
+            : await _briefs.InOurWordsAsync(UserId(), today, ct, lang, money.ToStyle(lang));
 
         return Ok(new
         {
@@ -58,9 +59,10 @@ public class BriefController : ControllerBase
     public async Task<IActionResult> Blocks(
         [FromQuery] DateOnly? date,
         [FromQuery] string? lang,
+        [FromQuery] MoneyQuery money,
         CancellationToken ct)
         => Ok(await _briefs.BlocksAsync(
-            UserId(), date ?? DateOnly.FromDateTime(DateTime.UtcNow), ct, lang));
+            UserId(), date ?? DateOnly.FromDateTime(DateTime.UtcNow), ct, lang, money.ToStyle(lang)));
 
     /// <summary>The facts the brief was written from — the "show your work" button.</summary>
     [HttpGet("facts")]

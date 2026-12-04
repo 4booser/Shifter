@@ -2,6 +2,7 @@
 
 import NumberFlow from '@number-flow/react';
 
+import { fractionDigits } from '@/lib/money/money';
 import { useSettings } from '@/lib/settings/store';
 
 /** A KPI number that travels to its new value instead of teleporting. */
@@ -34,6 +35,9 @@ export function FlowMoney({
   // matching formatMoney, which learned this the same night.
   const amount = value ?? 0;
   const sign = amount < 0 ? '−' : '';
+  // The shared money rule: a sum with kopecks shows all of them, a whole one
+  // none, so the animated figure lands on what formatMoney writes beside it.
+  const digits = fractionDigits(amount, settings.moneyDecimals);
 
   return (
     <NumberFlow
@@ -41,8 +45,8 @@ export function FlowMoney({
       value={Math.abs(amount)}
       locales={settings.language}
       format={{
-        minimumFractionDigits: 0,
-        maximumFractionDigits: settings.moneyDecimals,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
         useGrouping: settings.groupThousands,
       }}
       prefix={currencyBefore && currency !== '' ? `${sign}${currency}` : sign === '' ? undefined : sign}

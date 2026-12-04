@@ -21,5 +21,8 @@ public sealed record BriefFacts(
     decimal TipsShare,
     /// <summary>Days until the next payday, null when nothing is scheduled.</summary>
     int? DaysToPayday,
-    decimal? PaydayAmount,
-    string[] Highlights);
+    /// <summary>What lands on the next payday, a sum per currency.</summary>
+    Shifter.Application.Common.Text.CurrencyAmount[]? PaydayAmounts,
+    string[] Highlights,
+    /// <summary>The month's money by the currency it was paid in: one line where it was all in one, and then MonthEarned is that line.</summary>
+    Shifter.Application.Common.Text.CurrencyAmount[]? MonthByCurrency = null);

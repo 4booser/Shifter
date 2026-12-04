@@ -37,9 +37,12 @@ public sealed class BriefService
         int userId,
         DateOnly today,
         CancellationToken ct,
-        string? lang = null)
+        string? lang = null,
+        MoneyStyle? style = null)
     {
         var language = Say.Known(lang);
+
+        style ??= MoneyStyle.Default.In(language);
 
         var existing = await _db.DailyBriefs
             .AsNoTracking()
@@ -53,6 +56,7 @@ public sealed class BriefService
         // asked for its wording. Everybody else gets the words this
         // application writes itself, and nothing leaves.
         var consented = await OutsideConsent.ModelWordingAsync(_db, userId, ct);
+        var local = BriefWriter.Compose(facts, language, style);
 
         // Same day, same money: the words still describe the situation, so
         // they stand. Once the month has moved they do not, and a paragraph
@@ -66,7 +70,10 @@ public sealed class BriefService
             // the earnings stand still; words quoting the old one beside a
             // chart and a tile showing the new one are stale too.
             && existing.ProjectedAtWriting == facts.ProjectedMonth
-            && (consented || existing.Source != ModelSource))
+            // Our own words are kept in the style the page asked in; a page
+            // that has since been set to write złoty behind the sum gets them
+            // written again rather than the hryvnia of the morning.
+            && (existing.Source == ModelSource ? consented : existing.Body == local.Body && existing.Tip == NoTip(local.Tip)))
         {
             return existing;
         }
@@ -89,7 +96,6 @@ public sealed class BriefService
         }
 
         var written = consented ? await _model.WriteAsync(userId, facts, ct, language) : null;
-        var local = BriefWriter.Compose(facts, language);
 
         // The headline is ours either way: it names today's shift, and the
         // model is never told what a shift is called.
@@ -103,7 +109,7 @@ public sealed class BriefService
             Date = today,
             Headline = headline,
             Body = body,
-            Tip = string.IsNullOrWhiteSpace(tip) ? null : tip,
+            Tip = NoTip(tip),
             Mood = mood,
             Source = written is null ? "local" : ModelSource,
             Language = language,
@@ -134,16 +140,19 @@ public sealed class BriefService
         return brief;
     }
 
+    private static string? NoTip(string? tip) => string.IsNullOrWhiteSpace(tip) ? null : tip;
+
     /// <summary>The brief for a day as our own writer puts it: no model asked, nothing kept.</summary>
     public async Task<DailyBrief> InOurWordsAsync(
         int userId,
         DateOnly day,
         CancellationToken ct,
-        string? lang = null)
+        string? lang = null,
+        MoneyStyle? style = null)
     {
         var language = Say.Known(lang);
         var facts = await GatherAsync(userId, day, ct);
-        var (headline, body, tip, mood) = BriefWriter.Compose(facts, language);
+        var (headline, body, tip, mood) = BriefWriter.Compose(facts, language, style ?? MoneyStyle.Default.In(language));
 
         return new DailyBrief
         {
@@ -165,7 +174,8 @@ public sealed class BriefService
         int userId,
         DateOnly today,
         CancellationToken ct,
-        string? lang = null)
+        string? lang = null,
+        MoneyStyle? style = null)
     {
         var monthFrom = new DateOnly(today.Year, today.Month, 1);
         var monthTo = monthFrom.AddMonths(1).AddDays(-1);
@@ -204,7 +214,7 @@ public sealed class BriefService
             nextShift?.name,
             nextShift?.start_time,
             facts.DaysToPayday,
-            facts.PaydayAmount);
+            facts.PaydayAmounts);
 
         // The rest somebody counts as enough is theirs, so it is read from
         // their account rather than assumed. Eleven is the EU daily rule and
@@ -223,7 +233,8 @@ public sealed class BriefService
 
         var goalStreak = GoalStreaks.Weekly(weekCheers, today);
 
-        return BriefBlocks.Build(month, previous, sameStretch, today, facts, ahead, lang, restHours, goalStreak);
+        return BriefBlocks.Build(
+            month, previous, sameStretch, today, facts, ahead, lang, restHours, goalStreak, style ?? MoneyStyle.Default.In(lang));
     }
 
     /// <summary>Only finished numbers, straight from the handlers the screens read.</summary>
@@ -292,18 +303,26 @@ public sealed class BriefService
             shift?.name,
             shift?.start_time,
             shift?.end_time,
-            Math.Round(month.total_earned, 0),
+            // To the kopeck, as the page's own «Доход» writes the month: the
+            // brief rounding it to whole hryvnia put «3 226 ₴» on the screen
+            // beside «₴3 226,25».
+            Kopecks.Round(month.total_earned),
             month.days_worked,
             Math.Round(month.hours, 1),
             goal,
             goal is decimal target && target > 0 ? (double)(month.total_earned / target) : null,
             projected,
             streak,
-            Math.Round(best?.earned ?? 0m, 0),
+            Kopecks.Round(best?.earned ?? 0m),
             best is null || best.earned <= 0 ? null : best.date.ToString("dd.MM"),
             month.total_earned > 0 ? Math.Round(month.tips_earned / month.total_earned, 3) : 0m,
             payday is DateOnly next ? next.DayNumber - today.DayNumber : null,
-            due?.expected,
-            []);
+            due?.amounts,
+            [],
+            month.by_location
+                .GroupBy(place => Shifter.Domain.Payroll.Currencies.Code(place.currency))
+                .OrderBy(group => group.Key, StringComparer.Ordinal)
+                .Select(group => new CurrencyAmount(group.Key, group.Sum(place => place.earned)))
+                .ToArray());
     }
 }

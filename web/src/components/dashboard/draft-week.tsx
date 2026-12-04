@@ -7,6 +7,7 @@ import { api } from '@/lib/api/http';
 import { shiftDays, todayKey } from '@/lib/calendar/calendar-date';
 import { hoursOn } from '@/lib/calendar/shift-hours';
 import { useI18n } from '@/lib/i18n';
+import { useMoney } from '@/lib/settings/money';
 import { placeShifts, useCalendar } from '@/lib/store/calendar';
 import { CountUp } from '@/components/ui/motion';
 import { Money } from '@/components/ui/bits';
@@ -23,6 +24,7 @@ interface Priced {
 
 export function DraftWeek() {
   const { t, n, lang } = useI18n();
+  const money = useMoney();
 
   const templates = useCalendar((state) => state.templates);
   const live = templates.filter((template) => !template.archived);
@@ -144,7 +146,7 @@ export function DraftWeek() {
               >
                 <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1">
                   <span className="tabular text-[1.4rem] font-bold">
-                    +<CountUp value={priced.total} format={(v) => `₴${Math.round(v).toLocaleString('ru')}`} />
+                    +<CountUp value={priced.total} format={money.format} />
                   </span>
                   <span className="text-[0.86rem] text-muted tabular">
                     {n(picked.size, 'shifts')} · {Math.round(priced.hours)} {t('h')}

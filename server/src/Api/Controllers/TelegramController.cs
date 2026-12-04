@@ -49,14 +49,14 @@ public class TelegramController : ControllerBase
         });
     }
 
-    /// <summary>A code to type to the bot, and a longer one for the bot link; the account's earlier pair stops working.</summary>
+    /// <summary>A code to type to the bot, and a longer one for the bot link; the account's earlier pair stops working. The page says which language it reads, and the bot answers the chat it binds in that one.</summary>
     [HttpPost("link-code")]
     [EnableRateLimiting(HardeningExtensions.TelegramPolicy)]
-    public ActionResult LinkCode()
+    public ActionResult LinkCode([FromBody] LinkCodeRequest? request = null)
     {
         if (!_options.Enabled) return NotFound();
 
-        var issued = _codes.Issue(UserId());
+        var issued = _codes.Issue(UserId(), request?.language);
 
         return Ok(new { code = issued.Code, start = issued.Start, bot = _options.BotName });
     }
@@ -81,3 +81,6 @@ public class TelegramController : ControllerBase
         return userId;
     }
 }
+
+/// <summary>What the account page sends with a request for a link code.</summary>
+public sealed record LinkCodeRequest(string? language = null);

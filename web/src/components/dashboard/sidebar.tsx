@@ -562,7 +562,10 @@ export function Sidebar() {
                 </dt>
                 <dd className="flex-none tabular">
                   {num(Math.round(place.hours * 10) / 10)} {t('h')} ·{' '}
-                  <Money value={place.earned} currency={place.currency} />
+                  {/* Its own code only where the range mixes currencies, as the
+                      statistics page does: in one currency a place reads like
+                      every other sum in this block. */}
+                  <Money value={place.earned} currency={summary.currencies.length > 1 ? place.currency : null} />
                 </dd>
               </div>
             ))}

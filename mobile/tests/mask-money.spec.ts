@@ -24,6 +24,13 @@ describe('sums in the brief, under the shut eye', () => {
     expect(maskMoney('₴12 400 за месяц')).toBe('₴••• за месяц');
   });
 
+  it('shutters a sum in a currency of its own and keeps its code', () => {
+    expect(maskMoney('По местам: Almaty — 16 000 KZT, Krakow — 240,50 PLN.')).toBe(
+      'По местам: Almaty — ••• KZT, Krakow — ••• PLN.',
+    );
+    expect(maskMoney('Цель ₴45 000 уже взята')).toBe('Цель ₴••• уже взята');
+  });
+
   it('leaves the counts and the percentages that are not money', () => {
     expect(maskMoney('2 смены, 15 ч, 10%')).toBe('2 смены, 15 ч, 10%');
   });

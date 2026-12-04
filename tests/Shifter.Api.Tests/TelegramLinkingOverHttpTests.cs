@@ -173,6 +173,51 @@ public sealed class TelegramLinkingOverHttpTests(Api api)
     // ==== Codes ====
 
     [Fact]
+    public async Task A_code_asked_for_in_Ukrainian_binds_a_chat_that_answers_in_Ukrainian()
+    {
+        await using var host = Host(new Hands(Noon));
+        var (client, login) = await api.SignInAsync("tguk", host);
+        var user = await UserIdAsync(host, login);
+
+        var issued = await Read(await client.PostAsJsonAsync("/shifter/v1/telegram/link-code", new { language = "uk" }, Ct));
+
+        Assert.StartsWith("Готово — цей чат", await Bot(host).HandleAsync(Chat(user), issued.GetProperty("code").GetString()!, Ct));
+        Assert.Equal("uk", Assert.Single(await LinksAsync(host, user)).Language);
+
+        Assert.Equal("Сьогодні (14.01) — вихідний.", await Bot(host).HandleAsync(Chat(user), "сьогодні", Ct));
+        Assert.StartsWith("Розумію: сьогодні", await Bot(host).HandleAsync(Chat(user), "довідка", Ct));
+
+        // And the person can change it, after which the bot speaks as before.
+        Assert.Equal("Буду отвечать по-русски.", await Bot(host).HandleAsync(Chat(user), "/lang ru", Ct));
+        Assert.Equal("ru", Assert.Single(await LinksAsync(host, user)).Language);
+        Assert.Equal("Сегодня (14.01) — выходной.", await Bot(host).HandleAsync(Chat(user), "сегодня", Ct));
+        Assert.StartsWith("Отвечаю по-русски", await Bot(host).HandleAsync(Chat(user), "/lang de", Ct));
+    }
+
+    [Fact]
+    public async Task Where_the_page_names_no_language_the_sender_s_Telegram_does_and_else_the_bot_speaks_Russian()
+    {
+        await using var host = Host(new Hands(Noon));
+        var (client, login) = await api.SignInAsync("tgfrom", host);
+        var user = await UserIdAsync(host, login);
+        var (other, otherLogin) = await api.SignInAsync("tgplain", host);
+        var plain = await UserIdAsync(host, otherLogin);
+
+        var (code, _) = await LinkCodeAsync(client);
+
+        // Not linked yet: the only thing to go by is what Telegram says.
+        Assert.StartsWith("Цей чат не прив’язаний", await Bot(host).HandleAsync(Chat(user), "сьогодні", Ct, "uk"));
+
+        Assert.StartsWith("Готово — цей чат", await Bot(host).HandleAsync(Chat(user), code, Ct, "uk-UA"));
+        Assert.Equal("uk", Assert.Single(await LinksAsync(host, user)).Language);
+
+        var (plainCode, _) = await LinkCodeAsync(other);
+
+        Assert.StartsWith("Готово — этот чат", await Bot(host).HandleAsync(Chat(plain), plainCode, Ct, "pl"));
+        Assert.Equal("ru", Assert.Single(await LinksAsync(host, plain)).Language);
+    }
+
+    [Fact]
     public async Task The_page_gets_a_short_code_and_a_long_bot_link_code_and_a_new_pair_ends_the_old_one()
     {
         await using var host = Host(new Hands(Noon));

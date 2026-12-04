@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Shifter.Application.Common.Text;
 
 namespace Shifter.Application.Features.Assistant;
@@ -7,10 +5,6 @@ namespace Shifter.Application.Features.Assistant;
 /// <summary>The assistant without a model behind it.</summary>
 public static class AssistantWriter
 {
-    private static readonly CultureInfo Ru = Figures.Ru;
-
-    public static string Money(decimal value) => Figures.Money(value);
-
     private static string Hours(double value) => $"{Figures.Hours(value)} ч";
 
     /// <summary>A plain count, grouped the way the money beside it is.</summary>
@@ -21,8 +15,10 @@ public static class AssistantWriter
         $"{count} {Telegram.TelegramCommands.Plural(count, "смена", "смены", "смен")}";
 
     /// <summary>A plain reply to a plain question, from figures we counted.</summary>
-    public static string Answer(string question, AssistantFacts facts)
+    public static string Answer(string question, AssistantFacts facts, MoneyStyle? style = null)
     {
+        style ??= MoneyStyle.Default;
+
         var text = question.ToLowerInvariant();
 
         bool Asks(params string[] words) => words.Any(text.Contains);
@@ -30,11 +26,17 @@ public static class AssistantWriter
         // Two currencies cannot be added into one sentence. Saying "22 010"
         // when part of it is zloty is the same lie as printing zloty with a
         // hryvnia mark, and here it would be said out loud with confidence.
-        if (facts.Currencies.Length > 1 && !Asks("где", "мест", "заведен"))
-            return $"За {facts.Period} деньги пришли в разных валютах "
-                   + $"({string.Join(", ", facts.Currencies)}), поэтому одной суммой их не назвать. "
-                   + Places(facts)
-                   + " Пересчёт в одну валюту — на странице статистики, там же виден курс.";
+        if (PurseOf(facts, style) is not Purse purse)
+            return Asks("где", "мест", "заведен")
+                ? Places(facts, style)
+                : $"За {facts.Period} деньги пришли в разных валютах "
+                  + $"({string.Join(", ", Codes(facts, style))}), поэтому одной суммой их не назвать. "
+                  + Places(facts, style)
+                  + " Пересчёт в одну валюту — на странице статистики, там же виден курс.";
+
+        // One currency, and every sum below is written in it: złoty with
+        // their own code, not a hryvnia mark.
+        string Money(decimal value) => purse.Of(value);
 
         // First, because "в какой день лучше чай" contains both "лучш" and
         // "чай" and would otherwise be answered with the best day's takings.
@@ -77,9 +79,9 @@ public static class AssistantWriter
             return facts.DaysToPayday is not int wait
                 ? "Сверка выплат молчит: либо всё уже выплачено, либо у мест не задан день зарплаты."
                 : wait == 0
-                    ? $"Деньги должны прийти сегодня{(facts.PaydayAmount is decimal now && now > 0 ? $" — {Money(now)}" : "")}."
+                    ? $"Деньги должны прийти сегодня{(Owed(facts) ? $" — {purse.Sums(facts.PaydayAmounts!)}" : "")}."
                     : $"Ближайшие деньги через {wait} {Telegram.TelegramCommands.Plural(wait, "день", "дня", "дней")}"
-                      + (facts.PaydayAmount is decimal amount && amount > 0 ? $" — {Money(amount)}." : ".");
+                      + (Owed(facts) ? $" — {purse.Sums(facts.PaydayAmounts!)}." : ".");
 
         if (Asks("налог", "на руки", "нетто"))
             return facts.Tax <= 0
@@ -98,10 +100,10 @@ public static class AssistantWriter
         if (Asks("где", "мест", "заведен"))
             return facts.Places.Length == 0
                 ? "Ни одна смена за этот период не привязана к месту работы."
-                : Places(facts);
+                : Places(facts, style);
 
         // The default is the question people ask most: how much.
-        var change = Change(facts);
+        var change = Change(facts, purse);
 
         // A period with nothing in it is a sentence, not a row of zeros.
         if (facts.Shifts == 0)
@@ -116,8 +118,17 @@ public static class AssistantWriter
     }
 
     /// <summary>The report's own prose, when no model dresses it.</summary>
-    public static (string Summary, string[] Paragraphs) Report(AssistantFacts facts)
+    public static (string Summary, string[] Paragraphs) Report(AssistantFacts facts, MoneyStyle? style = null)
     {
+        style ??= MoneyStyle.Default;
+
+        // Two currencies: no total, no rate and no split by source, each of
+        // which would add złoty to hryvnia. What is left is honest: the shifts,
+        // the hours and every place in its own money.
+        if (PurseOf(facts, style) is not Purse purse) return Mixed(facts, style);
+
+        string Money(decimal value) => purse.Of(value);
+
         var summary = facts.Shifts == 0
             ? $"За {facts.Period} отработанных смен не было."
             : $"За {facts.Period} — {Money(facts.Earned)} за {Shifts(facts.Shifts)} и {Hours(facts.Hours)}"
@@ -172,10 +183,10 @@ public static class AssistantWriter
             paragraphs.Add("По местам: "
                 + string.Join(", ", facts.Places
                     .OrderByDescending(place => place.Earned)
-                    .Select(place => $"{place.Name} — {Money(place.Earned)}"))
+                    .Select(place => $"{place.Name} — {Amount(place, style)}"))
                 + ".");
 
-        var change = Change(facts);
+        var change = Change(facts, purse);
 
         if (change is not null) paragraphs.Add(change);
 
@@ -186,24 +197,53 @@ public static class AssistantWriter
         return (summary, paragraphs.ToArray());
     }
 
+    /// <summary>The report of a period paid in more than one currency.</summary>
+    private static (string Summary, string[] Paragraphs) Mixed(AssistantFacts facts, MoneyStyle style)
+    {
+        var summary = $"За {facts.Period} — {Shifts(facts.Shifts)} и {Hours(facts.Hours)}. "
+                      + $"Деньги пришли в разных валютах ({string.Join(", ", Codes(facts, style))}), поэтому одной суммой их не назвать.";
+
+        var paragraphs = new List<string> { Places(facts, style) };
+
+        if (facts.BusiestWeekday is not null || facts.LongestShiftHours > 0)
+            paragraphs.Add(
+                ((facts.BusiestWeekday is null ? "" : $"Чаще всего вы выходили в {facts.BusiestWeekday}. ")
+                 + (facts.LongestShiftHours > 0 ? $"Самая длинная смена — {Hours((double)facts.LongestShiftHours)}." : ""))
+                .Trim());
+
+        if (facts.NightHours > 0) paragraphs.Add($"Ночных часов {Hours(facts.NightHours)}.");
+
+        paragraphs.Add("Пересчёт в одну валюту — на странице статистики, там же виден курс.");
+
+        return (summary, paragraphs.ToArray());
+    }
+
+    /// <summary>The currencies a period was paid in, a place with none set read as the person's own.</summary>
+    public static string[] Codes(AssistantFacts facts, MoneyStyle style)
+        => Purse.Codes(style, facts.Places.Select(place => place.Currency).Concat(facts.Currencies));
+
+    /// <summary>The purse every sum of the period is written with, or null where the period was paid in more than one currency.</summary>
+    public static Purse? PurseOf(AssistantFacts facts, MoneyStyle style)
+        => Purse.For(style, facts.Places.Select(place => place.Currency).Concat(facts.Currencies));
+
+    /// <summary>Whether money is owed on the next payday.</summary>
+    private static bool Owed(AssistantFacts facts) => facts.PaydayAmounts?.Any(amount => amount.Amount > 0m) == true;
+
     /// <summary>A place's earnings in its own currency.</summary>
-    private static string Amount(AssistantPlace place) =>
-        place.Currency == "UAH"
-            ? Money(place.Earned)
-            : $"{Math.Round(place.Earned).ToString("N0", Ru)} {place.Currency}";
+    private static string Amount(AssistantPlace place, MoneyStyle style) => Figures.Money(place.Earned, place.Currency, style);
 
     /// <summary>The places, biggest first. The only honest shape when currencies differ.</summary>
-    private static string Places(AssistantFacts facts) =>
+    private static string Places(AssistantFacts facts, MoneyStyle style) =>
         facts.Places.Length == 0
             ? "Ни одна смена не привязана к месту работы."
             : "По местам: "
               + string.Join(", ", facts.Places
                   .OrderByDescending(place => place.Earned)
-                  .Select(place => $"{place.Name} — {Amount(place)} за {Hours(place.Hours)}"))
+                  .Select(place => $"{place.Name} — {Amount(place, style)} за {Hours(place.Hours)}"))
               + ".";
 
     /// <summary>How this period sits against the one before it, when both exist.</summary>
-    private static string? Change(AssistantFacts facts)
+    private static string? Change(AssistantFacts facts, Purse purse)
     {
         if (facts.PreviousEarned <= 0 || facts.Earned <= 0) return null;
 
@@ -212,8 +252,8 @@ public static class AssistantWriter
         if (Math.Abs(delta) < 3) return "Это почти столько же, сколько в прошлый такой же период.";
 
         return delta > 0
-            ? $"Это на {Math.Round(delta)}% больше, чем в прошлый такой же период ({Money(facts.PreviousEarned)})."
-            : $"Это на {Math.Round(-delta)}% меньше, чем в прошлый такой же период ({Money(facts.PreviousEarned)}).";
+            ? $"Это на {Math.Round(delta)}% больше, чем в прошлый такой же период ({purse.Of(facts.PreviousEarned)})."
+            : $"Это на {Math.Round(-delta)}% меньше, чем в прошлый такой же период ({purse.Of(facts.PreviousEarned)}).";
     }
 
     private static string Share(decimal part, decimal whole) =>

@@ -498,7 +498,7 @@ export function LocationModal({
         <label>
           <span className="field-label">{t('Currency, three letters')}</span>
           <input className="field-input uppercase" maxLength={3} placeholder="EUR" value={currency} onChange={(event) => setCurrency(event.target.value)} />
-          <span className="field-hint mt-1 block">{t('Leave empty to use the app currency.')}</span>
+          <span className="field-hint mt-1 block">{t('Leave empty for your base currency from Settings, or hryvnia if none is chosen. Notifications, letters and the Telegram bot read an empty one as hryvnia.')}</span>
           <span className="field-hint mt-1 block">
             {t('Totals are converted at the National Bank of Ukraine rate; a currency it does not publish is shown as it is, not converted.')}
           </span>

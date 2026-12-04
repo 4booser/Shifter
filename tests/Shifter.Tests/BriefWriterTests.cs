@@ -1,3 +1,4 @@
+using Shifter.Application.Common.Text;
 using Shifter.Application.Features.Brief;
 
 using Xunit;
@@ -49,6 +50,42 @@ public class BriefWriterTests
 
         Assert.Contains("До цели", body);
         Assert.Contains("40%", body);
+    }
+
+    [Fact]
+    public void The_sums_follow_the_page_s_style()
+    {
+        // «zł» behind the sum on the page is «zł» behind it in the sentence.
+        var zloty = new MoneyStyle("zł", false, 2, true, "ru", "UAH");
+        var (_, body, _, _) = BriefWriter.Compose(Facts(earned: 12000.5m, goal: 30000, progress: 0.4), "ru", zloty);
+        var flat = body.Replace('\u00a0', ' ');
+
+        Assert.Contains("12 000,50 zł", flat);
+        Assert.Contains("До цели 30 000 zł", flat);
+        Assert.DoesNotContain("₴", flat);
+    }
+
+    [Fact]
+    public void The_default_style_is_the_page_s_default()
+    {
+        var (_, body, _, _) = BriefWriter.Compose(Facts(earned: 842.8m));
+
+        Assert.Contains("₴842,80", body);
+    }
+
+    [Fact]
+    public void A_month_in_two_currencies_is_a_sum_per_currency_and_no_goal()
+    {
+        var facts = Facts(earned: 7240, goal: 30000, progress: 0.24) with
+        {
+            MonthByCurrency = [new CurrencyAmount("PLN", 240m), new CurrencyAmount("UAH", 7000m)],
+        };
+        var (_, body, _, _) = BriefWriter.Compose(facts);
+        var flat = body.Replace('\u00a0', ' ');
+
+        Assert.Contains("₴7 000 + 240 PLN", flat);
+        Assert.DoesNotContain("7 240", flat);
+        Assert.DoesNotContain("До цели", flat);
     }
 
     [Fact]

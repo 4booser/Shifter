@@ -261,6 +261,9 @@ public class WebhookIngestHandler : IWebhookIngestHandler
         Require(payload.Tips is null or >= 0m, "Tips cannot be negative.");
         Require(payload.TipsCash is null or >= 0m, "Cash tips cannot be negative.");
         Require(payload.Deductions is null or >= 0m, "Deductions cannot be negative.");
+        Require(
+            !new[] { payload.Tips, payload.TipsCash, payload.Deductions }.Any(MoneyLimits.Exceeds),
+            MoneyLimits.TooLarge);
 
         // Only when the delivery carried both. With one of them the day's own
         // total is the other half, and this is not the place to guess at it.

@@ -1,0 +1,371 @@
+{
+  "about": "The month's forecast: earned so far (the days up to today plus the money no day carries), plus what is booked from today on (the days' planned money plus the wage still to come), plus the pace of the days so far on the days still empty. Days of leave or sickness with nothing earned are outside the pace in both directions. The rounded figure is what is shown: whole money, halves away from zero. Held by the web (web/src/lib/calendar/forecast.ts) and the server (server/src/Application/Features/Brief/MonthForecast.cs): a change here is a change in both.",
+  "cases": [
+    {
+      "name": "a month with nothing booked runs on at its pace",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "today": "2026-12-10",
+      "days": [
+        {
+          "date": "2026-12-01",
+          "earned": 1000,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-03",
+          "earned": 1000,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-05",
+          "earned": 1000,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-07",
+          "earned": 1000,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-09",
+          "earned": 1000,
+          "planned": 0
+        }
+      ],
+      "outside": {
+        "earned": 0,
+        "planned": 0
+      },
+      "expected": {
+        "elapsed": 10,
+        "remaining": 21,
+        "earned_so_far": 5000.0,
+        "planned_ahead": 0.0,
+        "projected": 15500.0,
+        "rounded": 15500
+      }
+    },
+    {
+      "name": "earned so far with the wage, the shifts booked ahead and the pace on the empty days",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "today": "2026-12-03",
+      "days": [
+        {
+          "date": "2026-12-01",
+          "earned": 1000,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-02",
+          "earned": 990,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-03",
+          "earned": 1000,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-04",
+          "earned": 0,
+          "planned": 1460
+        },
+        {
+          "date": "2026-12-05",
+          "earned": 0,
+          "planned": 1460
+        },
+        {
+          "date": "2026-12-08",
+          "earned": 0,
+          "planned": 1460
+        },
+        {
+          "date": "2026-12-09",
+          "earned": 0,
+          "planned": 1460
+        },
+        {
+          "date": "2026-12-11",
+          "earned": 0,
+          "planned": 1460
+        },
+        {
+          "date": "2026-12-12",
+          "earned": 0,
+          "planned": 1460
+        },
+        {
+          "date": "2026-12-15",
+          "earned": 0,
+          "planned": 1460
+        },
+        {
+          "date": "2026-12-16",
+          "earned": 0,
+          "planned": 1460
+        },
+        {
+          "date": "2026-12-18",
+          "earned": 0,
+          "planned": 1460
+        },
+        {
+          "date": "2026-12-19",
+          "earned": 0,
+          "planned": 1460
+        },
+        {
+          "date": "2026-12-22",
+          "earned": 0,
+          "planned": 1460
+        },
+        {
+          "date": "2026-12-23",
+          "earned": 0,
+          "planned": 1460
+        }
+      ],
+      "outside": {
+        "earned": 236.25,
+        "planned": 0
+      },
+      "expected": {
+        "elapsed": 3,
+        "remaining": 28,
+        "earned_so_far": 3226.25,
+        "planned_ahead": 17520.0,
+        "projected": 36692.916667,
+        "rounded": 36693
+      }
+    },
+    {
+      "name": "a shift booked for tonight is still ahead",
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "today": "2026-11-14",
+      "days": [
+        {
+          "date": "2026-11-10",
+          "earned": 1200,
+          "planned": 0
+        },
+        {
+          "date": "2026-11-14",
+          "earned": 0,
+          "planned": 3000
+        }
+      ],
+      "outside": {
+        "earned": 0,
+        "planned": 0
+      },
+      "expected": {
+        "elapsed": 14,
+        "remaining": 16,
+        "earned_so_far": 1200.0,
+        "planned_ahead": 3000.0,
+        "projected": 5571.428571,
+        "rounded": 5571
+      }
+    },
+    {
+      "name": "a shift worked today is earned, not booked",
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "today": "2026-11-14",
+      "days": [
+        {
+          "date": "2026-11-14",
+          "earned": 2500,
+          "planned": 0
+        }
+      ],
+      "outside": {
+        "earned": 0,
+        "planned": 0
+      },
+      "expected": {
+        "elapsed": 14,
+        "remaining": 16,
+        "earned_so_far": 2500.0,
+        "planned_ahead": 0.0,
+        "projected": 5357.142857,
+        "rounded": 5357
+      }
+    },
+    {
+      "name": "leave is outside the pace in both directions, unless it was paid",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "today": "2026-12-10",
+      "days": [
+        {
+          "date": "2026-12-02",
+          "earned": 1500,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-04",
+          "earned": 1500,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-08",
+          "earned": 1500,
+          "planned": 0
+        }
+      ],
+      "away": [
+        "2026-12-05",
+        "2026-12-06",
+        "2026-12-07",
+        "2026-12-08",
+        "2026-12-20",
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "outside": {
+        "earned": 0,
+        "planned": 0
+      },
+      "expected": {
+        "elapsed": 7,
+        "remaining": 16,
+        "earned_so_far": 4500.0,
+        "planned_ahead": 0.0,
+        "projected": 14785.714286,
+        "rounded": 14786
+      }
+    },
+    {
+      "name": "a monthly wage comes with the shifts it is shared between, not with the empty days",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "today": "2026-12-10",
+      "days": [
+        {
+          "date": "2026-12-01",
+          "earned": 0,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-02",
+          "earned": 0,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-03",
+          "earned": 0,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-15",
+          "earned": 0,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-16",
+          "earned": 0,
+          "planned": 0
+        }
+      ],
+      "outside": {
+        "earned": 7000,
+        "planned": 23000
+      },
+      "expected": {
+        "elapsed": 10,
+        "remaining": 21,
+        "earned_so_far": 7000.0,
+        "planned_ahead": 23000.0,
+        "projected": 30000.0,
+        "rounded": 30000
+      }
+    },
+    {
+      "name": "the last day of the month has nothing left to project",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "today": "2026-12-31",
+      "days": [
+        {
+          "date": "2026-12-31",
+          "earned": 800,
+          "planned": 0
+        },
+        {
+          "date": "2026-12-30",
+          "earned": 900,
+          "planned": 0
+        }
+      ],
+      "outside": {
+        "earned": 50,
+        "planned": 0
+      },
+      "expected": {
+        "elapsed": 31,
+        "remaining": 0,
+        "earned_so_far": 1750.0,
+        "planned_ahead": 0.0,
+        "projected": 1750.0,
+        "rounded": 1750
+      }
+    },
+    {
+      "name": "half a hryvnia rounds away from zero, not to the even one",
+      "from": "2026-02-01",
+      "to": "2026-02-03",
+      "today": "2026-02-02",
+      "days": [
+        {
+          "date": "2026-02-01",
+          "earned": 999,
+          "planned": 0
+        }
+      ],
+      "outside": {
+        "earned": 0,
+        "planned": 0
+      },
+      "expected": {
+        "elapsed": 2,
+        "remaining": 1,
+        "earned_so_far": 999.0,
+        "planned_ahead": 0.0,
+        "projected": 1498.5,
+        "rounded": 1499
+      }
+    },
+    {
+      "name": "a month not yet begun projects only what is booked",
+      "from": "2027-01-01",
+      "to": "2027-01-31",
+      "today": "2026-12-20",
+      "days": [
+        {
+          "date": "2027-01-05",
+          "earned": 0,
+          "planned": 2000
+        }
+      ],
+      "outside": {
+        "earned": 0,
+        "planned": 0
+      },
+      "expected": {
+        "elapsed": 0,
+        "remaining": 31,
+        "earned_so_far": 0.0,
+        "planned_ahead": 2000.0,
+        "projected": 2000.0,
+        "rounded": 2000
+      }
+    }
+  ]
+}

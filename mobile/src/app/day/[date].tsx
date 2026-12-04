@@ -52,6 +52,7 @@ import {
   tint,
 } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import { dayAmountProblem, takingsProblem } from '@/lib/money-limits';
 import { buzz } from '@/lib/haptics';
 import { useAutoStart } from '@/store/autostart';
 import { useLive } from '@/store/live';
@@ -437,8 +438,15 @@ export default function DayScreen() {
     [day, date, quantities, tips, tipPool, deductions, deductionReason, note],
   );
 
+  // A figure the server would refuse is said beside the boxes and not sent:
+  // sending it only brought the refusal back to a line at the top of the
+  // screen, and «повторить» sent the very same figure.
+  const amountProblem = drafted === null ? null : dayAmountProblem(drafted);
+  // The money boxes alone: a shift's takings say theirs under their own box.
+  const boxesProblem = drafted === null ? null : dayAmountProblem({ ...drafted, shifts: [] });
+
   useEffect(() => {
-    if (drafted !== null) saver.edit(drafted);
+    if (drafted !== null && dayAmountProblem(drafted) === null) saver.edit(drafted);
   }, [drafted, saver]);
 
   const leaveField = () => void saver.flush();
@@ -475,13 +483,24 @@ export default function DayScreen() {
 
   /** Goes back once the day is in, and stays with the reason if it is not. */
   const finish = async () => {
+    // A figure past the bound was never handed to the saver, so the queue
+    // reads clean and going back would drop it without a word. It stays,
+    // with the reason already under the box.
+    if (amountProblem !== null) {
+      buzz.lost();
+
+      return;
+    }
+
     await saver.flush();
 
     if (saver.clean()) router.back();
   };
 
   const saveWord =
-    saveState === 'saving' || saveState === 'waiting'
+    amountProblem !== null
+      ? t('Не сохранено')
+      : saveState === 'saving' || saveState === 'waiting'
       ? t('Сохраняется…')
       : saveState === 'saved'
         ? t('Сохранено')
@@ -499,6 +518,18 @@ export default function DayScreen() {
               // Started here rather than on unmount, so it is in before the
               // calendar underneath reads the day back.
               void saver.flush();
+
+              // Closing is still allowed with a figure that cannot be kept,
+              // but not without being told it goes.
+              if (amountProblem !== null) {
+                Alert.alert(t(amountProblem), t('Если уйти, эта сумма не сохранится.'), [
+                  { text: t('Исправить'), style: 'cancel' },
+                  { text: t('Уйти без неё'), style: 'destructive', onPress: () => router.back() },
+                ]);
+
+                return;
+              }
+
               router.back();
             }}
             hitSlop={10}
@@ -507,7 +538,8 @@ export default function DayScreen() {
           </Press>
         </View>
 
-        {error !== null && <Text style={styles.error}>{error}</Text>}
+        {/* A refused save is said beside the money boxes below, where it was typed. */}
+        {error !== null && saveState !== 'failed' && <Text style={styles.error}>{error}</Text>}
         {day === null && error === null && <ActivityIndicator color={palette.accent} />}
 
         {/* What the day is worth, while it is being changed. The editor used
@@ -695,6 +727,9 @@ export default function DayScreen() {
                           onChangeText={(value) => setRevenue(entry.shift_id, value)}
                           onBlur={leaveField}
                         />
+                        {takingsProblem(entry.revenue) !== null && (
+                          <Text style={styles.error}>{t(takingsProblem(entry.revenue) ?? '')}</Text>
+                        )}
 
                         {/* Takings alone do not describe an evening: twelve thousand off forty covers is a different night from twelve… */}
                         <Text style={styles.fieldLabel}>{t('Гостей')}</Text>
@@ -731,7 +766,7 @@ export default function DayScreen() {
               {saveWord !== null && (
                 <Press
                   hitSlop={8}
-                  disabled={saveState !== 'failed'}
+                  disabled={saveState !== 'failed' || amountProblem !== null}
                   onPress={leaveField}
                   style={styles.saveMark}
                 >
@@ -775,6 +810,11 @@ export default function DayScreen() {
                 />
               </View>
             </View>
+
+            {boxesProblem !== null && <Text style={styles.error}>{t(boxesProblem)}</Text>}
+            {amountProblem === null && saveState === 'failed' && error !== null && (
+              <Text style={styles.error}>{error}</Text>
+            )}
 
             {(Number(deductions) || 0) > 0 && (
               <View style={styles.reasonRow}>

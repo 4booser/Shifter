@@ -418,7 +418,7 @@ function Report() {
           <WeatherEffectCard />
 
           {/* ==== The year against their own ceiling ==== */}
-          <TaxCard />
+          <TaxCard year={month.year} />
 
           {/* ==== By zone ==== */}
           {summary.by_zone.filter((row) => row.zone !== 'unset').length > 0 && (
@@ -546,6 +546,7 @@ function Report() {
                 {rows.map((day, index) => (
                   <tr
                     key={day.date}
+                    data-date={day.date}
                     className={`cell-in border-b border-border/60 ${isWeekend(day.date) ? 'bg-(--warn-soft)/40' : ''} ${day.date === best?.date ? 'bg-(--good-soft)' : ''}`}
                     style={{ ['--i' as string]: index % 24 }}
                   >
@@ -564,7 +565,7 @@ function Report() {
                       {(day.tips ?? 0) + (day.tips_cash ?? 0) > 0 ? format((day.tips ?? 0) + (day.tips_cash ?? 0)) : '—'}
                     </td>
                     <td className="py-1.5 pr-2 text-right tabular">{salesUnits(day) > 0 ? salesUnits(day) : '—'}</td>
-                    <td className="py-1.5 pr-2 text-right font-semibold tabular">{format(day.earned)}</td>
+                    <td className="py-1.5 pr-2 text-right font-semibold tabular" data-cell="earned">{format(day.earned)}</td>
                     <td className="py-1.5">
                       <span className="block h-1.5 overflow-hidden rounded-full bg-surface-2">
                         <span

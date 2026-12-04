@@ -746,6 +746,20 @@ public class WebhookIngestTests
         Assert.Empty(_command.Placed);
     }
 
+    /// <summary>A till sending garbage is refused like a hand typing it: the same bound as the day panel, and nothing written.</summary>
+    [Fact]
+    public async Task Refuses_tips_past_the_largest_amount_any_money_field_takes()
+    {
+        Given();
+
+        ValidationException error = await Assert.ThrowsAsync<ValidationException>(() => Post("""
+            { "date": "2026-08-24", "tips": 1000000000000000, "sales": [] }
+            """));
+
+        Assert.Equal(MoneyLimits.TooLarge, error.Message);
+        Assert.Empty(_command.Merges);
+    }
+
     [Fact]
     public async Task Refuses_hours_when_there_is_no_template_to_put_them_on()
     {

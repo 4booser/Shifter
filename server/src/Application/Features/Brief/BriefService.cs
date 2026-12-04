@@ -62,6 +62,10 @@ public sealed class BriefService
         // shown again, today's included.
         if (existing is not null
             && existing.EarnedAtWriting == facts.MonthEarned
+            // The forecast moves with a shift booked or a week of leave while
+            // the earnings stand still; words quoting the old one beside a
+            // chart and a tile showing the new one are stale too.
+            && existing.ProjectedAtWriting == facts.ProjectedMonth
             && (consented || existing.Source != ModelSource))
         {
             return existing;
@@ -104,6 +108,7 @@ public sealed class BriefService
             Source = written is null ? "local" : ModelSource,
             Language = language,
             EarnedAtWriting = facts.MonthEarned,
+            ProjectedAtWriting = facts.ProjectedMonth,
         };
 
         _db.DailyBriefs.Add(brief);
@@ -151,6 +156,7 @@ public sealed class BriefService
             Source = "local",
             Language = language,
             EarnedAtWriting = facts.MonthEarned,
+            ProjectedAtWriting = facts.ProjectedMonth,
         };
     }
 
@@ -165,8 +171,19 @@ public sealed class BriefService
         var monthTo = monthFrom.AddMonths(1).AddDays(-1);
 
         var month = await _days.ListAsync(userId, monthFrom, monthTo, ct);
-        var previous = await _days.ListAsync(
-            userId, monthFrom.AddMonths(-1), monthFrom.AddDays(-1), ct);
+        var previousFrom = monthFrom.AddMonths(-1);
+        var previousTo = monthFrom.AddDays(-1);
+        var previous = await _days.ListAsync(userId, previousFrom, previousTo, ct);
+
+        // The 1st to this date of last month, asked for as a range of its own
+        // so its total holds the share of a weekly or monthly wage that this
+        // month's total holds. Its days alone hold none of it, and a month on
+        // a salary read as many times last month's. Past the end of a shorter
+        // month it is all of that month.
+        var stretchTo = previousFrom.AddDays(Math.Min(today.Day, previousTo.Day) - 1);
+        var sameStretch = stretchTo >= previousTo
+            ? previous
+            : await _days.ListAsync(userId, previousFrom, stretchTo, ct);
 
         var facts = await GatherAsync(userId, today, ct);
 
@@ -206,7 +223,7 @@ public sealed class BriefService
 
         var goalStreak = GoalStreaks.Weekly(weekCheers, today);
 
-        return BriefBlocks.Build(month, previous, today, facts, ahead, lang, restHours, goalStreak);
+        return BriefBlocks.Build(month, previous, sameStretch, today, facts, ahead, lang, restHours, goalStreak);
     }
 
     /// <summary>Only finished numbers, straight from the handlers the screens read.</summary>
@@ -219,9 +236,11 @@ public sealed class BriefService
         var todayDay = month.days.FirstOrDefault(day => day.date == today);
         var shift = todayDay?.shifts.FirstOrDefault();
 
-        var elapsed = today.Day;
-        var perDay = elapsed == 0 ? 0m : month.total_earned / elapsed;
-        var projected = Math.Round(perDay * monthTo.Day, 0);
+        // The month's end by the rule the dashboard tile and the statistics
+        // use: earned so far, the shifts booked ahead, the pace on the days
+        // still empty. A straight line through the total stood beside the
+        // tile on one screen with a sum half as large again.
+        var projected = MonthForecast.Of(month, monthFrom, monthTo, today).Rounded;
 
         var goal = await _db.Goals
             .AsNoTracking()

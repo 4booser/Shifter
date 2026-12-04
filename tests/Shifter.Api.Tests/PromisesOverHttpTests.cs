@@ -2,7 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
 using Shifter.Application.Common.Time;
+using Shifter.Application.Features.Brief;
+using Shifter.Infrastructure.Persistence.DbContexts;
 
 using Xunit;
 
@@ -140,6 +145,184 @@ public sealed class PromisesOverHttpTests(Api api)
 
     private static async Task<JsonElement> RangeAsync(HttpClient client, string from, string to)
         => await Read(await client.GetAsync($"/shifter/v1/days?from={from}&to={to}"));
+
+    [Fact]
+    public async Task The_brief_projects_the_month_by_the_booked_shifts_and_the_pace_on_the_empty_days()
+    {
+        // Two shifts of 800 worked by the 10th of April and two more booked.
+        // A straight line through the total said 1 600 / 10 × 30 = 4 800; the
+        // tile beside it counted the booked shifts. Now both say: 1 600 so far,
+        // 1 600 booked, and 160 a day on the eighteen days still empty.
+        var (client, _) = await api.SignInAsync("forecast");
+
+        var place = await PlaceAsync(client, "Бар");
+        var shift = await ShiftAsync(client, "Вечер", place, 100m, "10:00", "18:00");
+
+        foreach (var day in new[] { 2, 5 })
+            (await WorkAsync(client, Day(day), shift)).EnsureSuccessStatusCode();
+
+        foreach (var day in new[] { 20, 21 })
+            (await WorkAsync(client, Day(day), shift, worked: false)).EnsureSuccessStatusCode();
+
+        var facts = await Read(await client.GetAsync($"/shifter/v1/brief/facts?date={Day(10)}"));
+
+        Assert.Equal(1_600m, facts.GetProperty("monthEarned").GetDecimal());
+        Assert.Equal(6_080m, facts.GetProperty("projectedMonth").GetDecimal());
+    }
+
+    [Fact]
+    public async Task The_brief_sets_a_salaried_month_against_last_months_same_days_salary_and_all()
+    {
+        // A 9 000 monthly wage and 100 in tips a shift. March: four shifts, so
+        // 2 250 each, and the 1st to the 3rd came to 6 750 + 300. April by
+        // the 3rd: three shifts, 9 300. Last month's days alone hold only the
+        // tips, and set against them April read «в 31 раз больше» while the
+        // arrow beside «Earned» said something else.
+        var (client, _) = await api.SignInAsync("salarystretch");
+
+        var place = await PlaceAsync(client, "Бар");
+        var shift = (await Read(await client.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = "Оклад",
+            symbol = (string?)null,
+            location_id = place,
+            start_time = "10:00",
+            end_time = "18:00",
+            salary_period = "month",
+            salary_amount = 9_000m,
+            break_minutes = 0,
+        }))).GetProperty("id").GetInt32();
+
+        foreach (var day in new[] { 1, 2, 3 })
+            (await WorkAsync(client, $"2026-03-{day:00}", shift, tips: 100m)).EnsureSuccessStatusCode();
+
+        (await WorkAsync(client, "2026-03-20", shift)).EnsureSuccessStatusCode();
+
+        foreach (var day in new[] { 1, 2, 3 })
+            (await WorkAsync(client, Day(day), shift, tips: 100m)).EnsureSuccessStatusCode();
+
+        // The stretch is what /days says of the same three days.
+        var stretch = await RangeAsync(client, "2026-03-01", "2026-03-03");
+
+        Assert.Equal(7_050m, stretch.GetProperty("total_earned").GetDecimal());
+
+        var blocks = await client.GetStringAsync($"/shifter/v1/brief/blocks?date={Day(3)}&lang=ru");
+
+        // (9 300 − 7 050) / 7 050 = 32 %.
+        Assert.Contains("На 32% больше, чем к этому дню прошлого месяца", blocks);
+        Assert.DoesNotContain("раз больше", blocks);
+    }
+
+    [Fact]
+    public async Task A_kept_brief_is_written_again_when_a_booked_shift_moves_the_forecast()
+    {
+        // The day's words were kept while the month's earnings stood still. A
+        // shift booked for the 25th earns nothing yet, but it moves the
+        // forecast from 6 080 to 6 720, and the tile beside the words shows
+        // 6 720 at once. The words must not go on quoting 6 080 all day.
+        var (client, login) = await api.SignInAsync("forecastkept");
+
+        var place = await PlaceAsync(client, "Бар");
+        var shift = await ShiftAsync(client, "Вечер", place, 100m, "10:00", "18:00");
+
+        foreach (var day in new[] { 2, 5 })
+            (await WorkAsync(client, Day(day), shift)).EnsureSuccessStatusCode();
+
+        foreach (var day in new[] { 20, 21 })
+            (await WorkAsync(client, Day(day), shift, worked: false)).EnsureSuccessStatusCode();
+
+        // The route keeps words only for a date within a day of the server's,
+        // so the 10th of April is asked of the service that keeps them.
+        async Task<string> Body()
+        {
+            using var scope = api.Services.CreateScope();
+
+            var userId = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().Users
+                .Where(user => user.Login == login)
+                .Select(user => user.Id)
+                .SingleAsync(TestContext.Current.CancellationToken);
+
+            var brief = await scope.ServiceProvider.GetRequiredService<BriefService>()
+                .ForTodayAsync(userId, DateOnly.Parse(Day(10)), TestContext.Current.CancellationToken, "ru");
+
+            return brief.Body;
+        }
+
+        var before = await Body();
+
+        Assert.Matches(@"6\s080", before);
+        Assert.Equal(before, await Body());
+
+        (await WorkAsync(client, Day(25), shift, worked: false)).EnsureSuccessStatusCode();
+
+        var after = await Body();
+
+        Assert.Matches(@"6\s720", after);
+        Assert.DoesNotMatch(@"6\s080", after);
+    }
+
+    [Fact]
+    public async Task No_money_field_takes_an_amount_past_the_one_bound()
+    {
+        // Twenty nines in «Tips», a payment of a quintillion, a rate of one:
+        // each would swell every month, year and forecast it touched. Refused
+        // with the same words everywhere, and nothing is kept.
+        var (client, _) = await api.SignInAsync("bounds");
+
+        var place = await PlaceAsync(client, "Бар");
+        var shift = await ShiftAsync(client, "Вечер", place, 100m, "10:00", "18:00");
+
+        async Task Refused(HttpResponseMessage response)
+        {
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Contains("An amount must be at most 100 000 000.", body);
+        }
+
+        await Refused(await WorkAsync(client, Day(3), shift, tips: 1e20m));
+
+        await Refused(await client.PostAsJsonAsync("/shifter/v1/payouts", new
+        {
+            period_from = Day(1),
+            period_to = Day(30),
+            amount = 1e18m,
+            received_on = Day(30),
+            note = (string?)null,
+            location_id = place,
+        }));
+
+        await Refused(await client.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = "Миллиардер",
+            symbol = (string?)null,
+            location_id = place,
+            start_time = "10:00",
+            end_time = "18:00",
+            salary_period = "hour",
+            salary_amount = 1e18m,
+            break_minutes = 0,
+        }));
+
+        var range = await RangeAsync(client, Day(1), Day(30));
+        var payouts = await Read(await client.GetAsync($"/shifter/v1/payouts?from={Day(1)}&to={Day(30)}"));
+        var shifts = await Read(await client.GetAsync("/shifter/v1/shifts"));
+
+        Assert.Equal(0m, range.GetProperty("tips_earned").GetDecimal());
+        Assert.Equal(0, payouts.GetArrayLength());
+        Assert.Single(shifts.EnumerateArray());
+
+        // A payment of nought is a payment: «nothing arrived for this period».
+        (await client.PostAsJsonAsync("/shifter/v1/payouts", new
+        {
+            period_from = Day(1),
+            period_to = Day(30),
+            amount = 0m,
+            received_on = Day(30),
+            note = (string?)null,
+            location_id = place,
+        })).EnsureSuccessStatusCode();
+    }
 
     [Fact]
     public async Task Overtime_pays_the_premium_and_never_takes_money_away()
@@ -292,6 +475,32 @@ public sealed class PromisesOverHttpTests(Api api)
         Assert.Equal(JsonValueKind.Null, reading.GetProperty("on_income").ValueKind);
         Assert.Equal(12_800m, reading.GetProperty("flat").GetDecimal());
         Assert.Equal(14_080m, reading.GetProperty("social").GetDecimal());
+    }
+
+    [Fact]
+    public async Task The_months_charged_are_counted_to_the_date_the_person_sends()
+    {
+        // Half past midnight on the 1st of January in Kyiv is still the 31st of
+        // December by UTC. The card sends its own date, and the new year's
+        // first month of contributions is owed from that night.
+        var (client, _) = await api.SignInAsync("taxtoday");
+
+        (await client.PutAsJsonAsync("/shifter/v1/tax", new
+        {
+            name = "ФОП 3",
+            year = 2027,
+            percent = 5m,
+            fixed_monthly = (decimal?)null,
+            social_monthly = 1_902.34m,
+            annual_limit = (decimal?)null,
+            basis = "paid",
+        })).EnsureSuccessStatusCode();
+
+        var newYear = await Read(await client.GetAsync("/shifter/v1/tax/2027?today=2027-01-01"));
+        var eve = await Read(await client.GetAsync("/shifter/v1/tax/2027?today=2026-12-31"));
+
+        Assert.Equal(1_902.34m, newYear.GetProperty("social").GetDecimal());
+        Assert.Equal(0m, eve.GetProperty("social").GetDecimal());
     }
 
     [Fact]

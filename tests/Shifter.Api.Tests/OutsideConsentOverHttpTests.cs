@@ -256,6 +256,7 @@ public sealed class OutsideConsentOverHttpTests(Api api)
                 Source = "model",
                 Language = kept,
                 EarnedAtWriting = month.MonthEarned,
+                ProjectedAtWriting = month.ProjectedMonth,
             });
 
             await db.SaveChangesAsync(ct);

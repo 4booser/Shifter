@@ -79,6 +79,7 @@ beforeEach(() => {
     month: { year: 2026, month: 11 },
     days: new Map(),
     dayStatus: new Map(),
+    dayErrors: new Map(),
     saving: false,
     error: null,
     conflict: null,
@@ -388,6 +389,22 @@ describe('saveDay', () => {
     expect(api.saveDay).toHaveBeenCalledTimes(2);
     expect(useCalendar.getState().dayStatus.get(DATE)).toBe('failed');
     expect(useCalendar.getState().days.get(DATE)?.tips).toBe(7);
+  });
+
+  it('keeps the refusal with its date, for the panel beside the box, until the date saves again', async () => {
+    api.saveDay
+      .mockRejectedValueOnce(new HttpError(400, 'Tips cannot be negative.'))
+      .mockResolvedValueOnce(answer(5, 100));
+
+    await saveDay(DATE, save({ tips: -500 }));
+
+    expect(useCalendar.getState().dayStatus.get(DATE)).toBe('failed');
+    expect(useCalendar.getState().dayErrors.get(DATE)).toBe('Tips cannot be negative.');
+    expect(useCalendar.getState().dayErrors.has('2026-11-03')).toBe(false);
+
+    await saveDay(DATE, save({ tips: 100 }));
+
+    expect(useCalendar.getState().dayErrors.has(DATE)).toBe(false);
   });
 
   it('lets the next save run after a failure', async () => {

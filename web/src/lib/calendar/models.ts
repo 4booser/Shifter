@@ -411,7 +411,7 @@ export interface DaysResponse {
   days_planned: number;
   /** Payouts whose period ends inside the range. */
   paid: number;
-  /** paid minus total_earned: negative means short. */
+  /** paid minus net_earned (the take-home, after tax): negative means short. */
   difference: number;
   /** Handed to support staff; already deducted from total_earned. */
   tip_out: number;

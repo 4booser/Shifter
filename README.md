@@ -484,8 +484,8 @@ curl -X POST http://localhost:8080/shifter/v1/auth/refresh \
   "planned_earned": 6000,
   "days_worked": 21,
   "days_planned": 3,
-  "paid": 60000,
-  "difference": -1150,       // отрицательное — недоплатили
+  "paid": 52000,
+  "difference": -750,        // paid минус net_earned; отрицательное — недоплатили
   "tip_out": 1800,
   "deductions": 3150,
   "tax": 8400,               // удержано у источника

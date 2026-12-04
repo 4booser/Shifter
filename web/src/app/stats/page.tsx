@@ -627,7 +627,7 @@ function Stats() {
         [t('Tip-out'), summary.tip_out],
         [t('Days worked'), summary.days_worked],
         [t('Paid'), summary.paid],
-        [t('Difference'), summary.difference],
+        [t('Difference from take-home'), summary.difference],
         [t('Projected by period end'), forecast.projected],
       ],
     };

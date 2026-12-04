@@ -209,7 +209,10 @@ public partial class DayHandler : IDayHandler
             days.Count(day => (day.Shifts ?? []).Any(entry => !entry.Worked)),
             paid,
             // Negative means the payment fell short of what was calculated.
-            paid == 0m ? 0m : paid - totalEarned,
+            // A recorded payout is the money that reached the hand, so it is
+            // set against the take-home, as the payout schedule does; against
+            // the gross every taxed period would look short by its tax.
+            paid == 0m ? 0m : paid - (totalEarned - tax),
             tipOut,
             deductions,
             ByReason(days),

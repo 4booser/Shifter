@@ -423,6 +423,47 @@ public class DayHandlerTotalsTests
     }
 
     [Fact]
+    public async Task AtATaxedPlaceThePaymentIsSetAgainstTheTakeHome()
+    {
+        Location place = Build.Place(1);
+
+        place.TaxPercent = 10m;
+        place.PayPeriod = PayPeriod.Monthly;
+        place.PayDay = 1;
+
+        _query.Locations.Add(place);
+        _query.Days.Add(Build.WorkedDay("2026-03-04", Build.Template(1, location: place, amount: 100m)));
+
+        // Eight hours at a hundred, a tenth withheld: 720 reaches the hand,
+        // and 720 is what was paid.
+        _query.Payouts.Add(new Payout
+        {
+            UserId = Build.UserId,
+            LocationId = place.Id,
+            PeriodFrom = DateOnly.Parse("2026-03-01"),
+            PeriodTo = DateOnly.Parse("2026-03-31"),
+            Amount = 720m,
+            ReceivedOn = DateOnly.Parse("2026-04-01"),
+        });
+
+        DaysDto result = await Range();
+
+        Assert.Equal(800m, result.total_earned);
+        Assert.Equal(80m, result.tax);
+        Assert.Equal(720m, result.net_earned);
+        Assert.Equal(0m, result.difference);
+
+        // The payout schedule judges the same month the same way.
+        ReconciliationDto schedule = await new ReconciliationHandler(_query)
+            .BuildAsync(Build.UserId, DateOnly.Parse("2026-03-01"), DateOnly.Parse("2026-03-31"), CancellationToken.None);
+
+        PayPeriodDto period = Assert.Single(schedule.periods);
+
+        Assert.Equal(0m, period.difference);
+        Assert.Equal(result.difference, period.difference);
+    }
+
+    [Fact]
     public async Task NoPayoutMeansNoDifferenceRatherThanAShortfall()
     {
         _query.Days.Add(Build.WorkedDay("2026-03-02", Build.Template(1, amount: 100m)));

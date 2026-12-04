@@ -495,6 +495,16 @@ public sealed class MoneyGoldenTests(Api api)
 
         Assert.Equal(Of("total_earned"), Places("earned"));
         Assert.Equal(Of("total_earned") - Of("tax"), Of("net_earned"));
+
+        // And the days: each day's own earned, premium in it, with its part of
+        // the overtime and the period wages beside it, adds up to the range.
+        var days = range.GetProperty("days").EnumerateArray().ToArray();
+        decimal Days(string name) => days.Sum(day => day.GetProperty(name).GetDecimal());
+
+        Assert.Equal(Of("total_earned"), Days("earned") + Of("overtime_earned") + Of("period_earned"));
+        Assert.Equal(Of("premium_earned"), Days("premium"));
+        Assert.Equal(Of("overtime_earned"), Days("overtime"));
+        Assert.Equal(Of("period_earned"), Days("salary"));
     }
 
     private static string Csv(string text) => text.TrimStart('﻿').Replace("\r\n", "\n");

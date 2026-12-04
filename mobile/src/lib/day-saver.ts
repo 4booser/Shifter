@@ -125,6 +125,9 @@ export const adoptAnswer = (
   ...shown,
   version: answer.version ?? shown.version,
   earned: answer.earned,
+  premium: answer.premium ?? shown.premium,
+  // Overtime and a wage's share stay as the month read them: the answer has no
+  // week or period around the day to say anything else.
   planned: answer.planned,
   hours: answer.hours,
   shifts: [

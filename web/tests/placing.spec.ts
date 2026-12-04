@@ -490,7 +490,9 @@ describe('placing shifts', () => {
     // back refused over this person's own import.
     expect(await placing).toEqual({ added: 1, already: 0, failed: 0 });
     expect(early).toEqual([]);
-    expect(order).toEqual(['saved', 'read']);
+    // The placement's read comes after the save. The save may then read the
+    // days once more for its own wage shares; that one is not the placement's.
+    expect(order.slice(0, 2)).toEqual(['saved', 'read']);
     expect(server.get(SHOWN)).toMatchObject({ version: 6, tips: 100 });
     expect(shiftsOn(SHOWN)).toEqual([7]);
   });

@@ -1,10 +1,13 @@
+import { DayMoney, earnedInRange } from '@/lib/earned';
+
 /** A running total by day, from the first of the period to the last. */
 export const running = (
-  days: { date: string; earned: number }[],
+  days: ({ date: string } & DayMoney)[],
   from: string,
   to: string,
 ): number[] => {
-  const byDate = new Map(days.map((day) => [day.date, day.earned]));
+  // Overtime and wage counted, or a salaried month climbs to half its total.
+  const byDate = new Map(days.map((day) => [day.date, earnedInRange(day)]));
   const totals: number[] = [];
   const pad = (value: number) => `${value}`.padStart(2, '0');
   let sum = 0;

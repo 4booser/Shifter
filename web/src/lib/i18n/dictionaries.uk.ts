@@ -497,6 +497,8 @@ const UK: Dictionary = {
   'New event type': 'Новий тип події',
   'Edit event type': 'Тип події',
   'Earned this week': 'Зароблено за тиждень',
+  'Wage share': 'Частка окладу',
+  'Of that, overtime and wage': 'З них понаднормові й оклад',
   'Still to come': 'Ще попереду',
   'Last two weeks': 'Останні два тижні',
   'Worked days here': 'Робочих днів',

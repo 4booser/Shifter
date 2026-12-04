@@ -224,6 +224,14 @@ describe('folding an answer into the screen', () => {
     expect(shown.shifts[0].earned).toBe(900);
   });
 
+  it('takes the premium and keeps the overtime and the wage share the month gave the day', () => {
+    // The answer to a save has no week or month around the day to know them.
+    const was = { ...edited(), overtime: 150, salary: 1_350 };
+    const shown = adoptAnswer(was, toSavePayload(was), { ...answer(), premium: 300, overtime: null, salary: null });
+
+    expect(shown).toMatchObject({ earned: 900, premium: 300, overtime: 150, salary: 1_350 });
+  });
+
   it('keeps what was typed while the save was out', () => {
     const sent = toSavePayload(edited());
     const typing = edited();

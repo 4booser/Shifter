@@ -1,3 +1,4 @@
+import { earnedInRange } from '@/lib/calendar/earned';
 import { CalendarDayData } from './models';
 import { shiftDays } from './calendar-date';
 import { remember } from '@/lib/api/http';
@@ -45,7 +46,7 @@ export function achievementStats(days: readonly CalendarDayData[]): AchievementS
   for (const day of days) {
     const worked = day.shifts.filter((entry) => entry.worked);
 
-    stats.earned += day.earned;
+    stats.earned += earnedInRange(day);
     stats.tips += (day.tips ?? 0) + (day.tips_cash ?? 0);
     stats.salesUnits += day.sales.reduce((sum, sale) => sum + sale.quantity, 0);
 

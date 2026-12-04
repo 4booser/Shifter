@@ -135,6 +135,17 @@ describe('bestWeek', () => {
 
     expect(best).toEqual({ from: '2026-03-02', to: '2026-03-08', value: 1200 });
   });
+
+  it('counts the overtime and the wage the week\'s days carry', () => {
+    // The salaried week earned nothing of its own and is still the better one.
+    const best = bestWeek([
+      { ...day('2026-03-02', 0), overtime: 0, salary: 3_000 },
+      { ...day('2026-03-03', 0), overtime: 200, salary: 3_000 },
+      day('2026-03-09', 2_000),
+    ]);
+
+    expect(best).toEqual({ from: '2026-03-02', to: '2026-03-08', value: 6_200 });
+  });
 });
 
 describe('restDays', () => {

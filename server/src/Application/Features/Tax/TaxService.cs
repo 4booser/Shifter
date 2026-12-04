@@ -5,6 +5,7 @@ using Shifter.Application.Features.Money;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;
+using Shifter.Infrastructure.Repositories.Interfaces;
 
 namespace Shifter.Application.Features.Tax;
 
@@ -12,13 +13,15 @@ namespace Shifter.Application.Features.Tax;
 public sealed class TaxService
 {
     private readonly ShifterDbContext _db;
+    private readonly IShifterQuery _query;
 
     /// <summary>Optional: without it money in another currency than the one asked for is named as unconverted.</summary>
     private readonly RateService? _rates;
 
-    public TaxService(ShifterDbContext db, RateService? rates = null)
+    public TaxService(ShifterDbContext db, IShifterQuery query, RateService? rates = null)
     {
         _db = db;
+        _query = query;
         _rates = rates;
     }
 
@@ -168,7 +171,12 @@ public sealed class TaxService
         return rates;
     }
 
-    /// <summary>What the shifts came to over the year, in the currency asked for.</summary>
+    /// <summary>What the year came to, in the currency asked for: the calendar's earned, month by month.</summary>
+    // The same figure the calendar, the income statement and the accountant's
+    // CSV show for each month: shifts with their premiums, overtime, sales,
+    // tips and the share of weekly and monthly wages, less tip-out and
+    // deductions. Tip-out was handed on and deductions were kept back before
+    // the money was ever the person's, so neither is income to be taxed.
     private async Task<TaxIncome> EarnedAsync(
         int userId, DateOnly from, DateOnly to, DateOnly today, string target, CancellationToken ct)
     {
@@ -177,22 +185,13 @@ public sealed class TaxService
         // the year can only be worked out from the whole week.
         var (contextFrom, contextTo) = PeriodSalary.ContextOf(from, to);
 
-        var days = await _db.Days
-            .AsNoTracking()
-            .Include(day => day.Shifts)!
-            .ThenInclude(entry => entry.Shift)
-            .Where(day => day.UserId == userId
-                && day.Date >= contextFrom
-                && day.Date <= contextTo)
-            .ToArrayAsync(ct);
+        var days = await _query.GetDaysInRangeAsync(userId, contextFrom, contextTo, ct);
 
-        var places = await _db.Locations.AsNoTracking()
-            .Where(place => place.UserId == userId)
-            .ToDictionaryAsync(place => place.Id, ct);
+        var places = (await _query.GetLocationsAsync(userId, true, ct)).ToDictionary(place => place.Id);
 
         // Month by month and place by place, each in its own currency, so a
         // month abroad is converted at that month's rate.
-        var lines = EarnedByCurrency.Of(days, places, from, to, today);
+        var lines = Earnings.ByMonth(days, places, from, to, today);
 
         var needed = lines
             .Where(line => line.Currency != target)

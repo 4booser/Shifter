@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { earnedInRange, sumEarned } from '@/lib/calendar/earned';
 import { formatDayLabel, formatDayLabelShort, fromKey, shiftDays, todayKey, weekBounds } from '@/lib/calendar/calendar-date';
 import { SaveState, baselineAfterAnswer, cashWithin, closeOverruled, saveStateOf, withoutEchoes } from '@/lib/calendar/day-draft';
 import { holidaysInRange } from '@/lib/calendar/holidays';
@@ -1065,7 +1066,8 @@ function BulkPanel({ keys }: { keys: string[] }) {
   const active = templates.filter((item) => !item.archived);
   // The day the selection grew from: a shift on it means the button takes that shift off.
   const pressed = selected !== null && keys.includes(selected) ? selected : keys[0];
-  const earned = keys.reduce((total, key) => total + (days.get(key)?.earned ?? 0), 0);
+  // The selection as the calendar adds a span up, overtime and wage in it.
+  const earned = sumEarned(keys.map((key) => days.get(key)));
   const hours = keys.reduce((total, key) => total + (days.get(key)?.hours ?? 0), 0);
   const withShifts = keys.filter((key) => (days.get(key)?.shifts.length ?? 0) > 0).length;
 
@@ -1255,6 +1257,10 @@ function DayWeek({ dayKey }: { dayKey: string }) {
       return {
         key,
         earned: day?.earned ?? 0,
+        // The day's overtime and its share of a weekly or monthly wage: money
+        // of the week, not of the day, which the rows leave out and the total
+        // takes in.
+        parts: earnedInRange(day) - (day?.earned ?? 0),
         planned: day?.planned ?? 0,
         hours: day?.shifts.reduce((sum, entry) => sum + entry.hours, 0) ?? 0,
         names: (day?.shifts ?? []).map((entry) => entry.name),
@@ -1263,7 +1269,10 @@ function DayWeek({ dayKey }: { dayKey: string }) {
     });
   }, [dayKey, allDays, allEvents]);
 
-  const earned = week.reduce((sum, entry) => sum + entry.earned, 0);
+  const parts = week.reduce((sum, entry) => sum + entry.parts, 0);
+  // What the calendar says the week came to: the days' own money and the
+  // week's overtime and wage, so it is the week's earned wherever it is read.
+  const earned = week.reduce((sum, entry) => sum + entry.earned, 0) + parts;
   const planned = week.reduce((sum, entry) => sum + entry.planned, 0);
   const hours = week.reduce((sum, entry) => sum + entry.hours, 0);
 
@@ -1320,6 +1329,13 @@ function DayWeek({ dayKey }: { dayKey: string }) {
           <dt className="text-muted">{t('Earned this week')}</dt>
           <dd className="tabular font-semibold text-good-read"><Money value={earned} /></dd>
         </div>
+        {/* The rows above are each day's own money; this is what the week adds to them. */}
+        {parts > 0 && (
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted">{t('Of that, overtime and wage')}</dt>
+            <dd className="tabular"><Money value={parts} /></dd>
+          </div>
+        )}
         {planned > 0 && (
           <div className="flex justify-between gap-2">
             <dt className="text-muted">{t('Still to come')}</dt>

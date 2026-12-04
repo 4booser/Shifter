@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { earnedInRange } from '@/lib/calendar/earned';
 import { calendarApi } from '@/lib/api/calendar';
 import { api } from '@/lib/api/http';
 import { apiErrorMessage } from '@/lib/api/http';
 import { currentMonth, fromKey, todayKey } from '@/lib/calendar/calendar-date';
-import { forecastFor } from '@/lib/calendar/forecast';
+import { forecastOfRange } from '@/lib/calendar/forecast';
 import { averagesFor, bestDay, bestWeek, change, countShifts, longestStreak, restDays } from '@/lib/calendar/insights';
 import { DaysResponse, EMPTY_SUMMARY, placeName } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
@@ -100,7 +101,9 @@ function Wrapped() {
   const before = averagesFor(previous);
   const totalShifts = countShifts(days);
   const isCurrentYear = year === currentMonth().year;
-  const forecast = forecastFor(days, `${year}-01-01`, `${year}-12-31`);
+  // The year's own response, so its overtime and wages are in the year so far
+  // and in where it ends, as they are in the headline above it.
+  const forecast = forecastOfRange(summary, `${year}-01-01`, `${year}-12-31`);
   const live = isCurrentYear && forecast.live;
   const projectedHours =
     forecast.elapsed === 0 ? summary.hours : (summary.hours / forecast.elapsed) * (forecast.elapsed + forecast.remaining);
@@ -147,8 +150,9 @@ function Wrapped() {
     const totals = new Array(12).fill(0) as number[];
     const beforeTotals = new Array(12).fill(0) as number[];
 
-    for (const day of days) totals[Number(day.date.slice(5, 7)) - 1] += day.earned;
-    for (const day of previous.days) beforeTotals[Number(day.date.slice(5, 7)) - 1] += day.earned;
+    // Each month as the calendar adds it up, overtime and wage in it.
+    for (const day of days) totals[Number(day.date.slice(5, 7)) - 1] += earnedInRange(day);
+    for (const day of previous.days) beforeTotals[Number(day.date.slice(5, 7)) - 1] += earnedInRange(day);
 
     const peak = Math.max(...totals, ...beforeTotals, 1);
     const initial = new Intl.DateTimeFormat(lang, { month: 'narrow' });

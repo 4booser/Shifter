@@ -103,8 +103,8 @@ public static class MonthForecast
             to,
             today,
             away,
-            // Whatever the headline holds beyond its days: the period wage,
-            // overtime and premiums already earned, and the wage still to come
+            // Whatever the headline holds beyond its days' own money: the
+            // period wage and overtime already earned, and the wage still to come
             // with the shifts booked, which cannot be less than nothing.
             range.total_earned - earnedOnDays,
             Math.Max(0m, range.planned_earned - plannedOnDays));

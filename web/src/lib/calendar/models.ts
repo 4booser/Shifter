@@ -355,8 +355,19 @@ export interface CalendarDayData {
   below_floor: boolean;
   /** Paid hours of the shifts marked worked. */
   hours: number;
+  /** The day's own money: its shifts with their night and holiday premium, sales and tips, less tip-out and deductions. */
   earned: number;
+  /** Shifts still planned, with the premium they will add. */
   planned: number;
+  /** The night and holiday premium, already inside earned. Absent on a day kept from before the server sent it. */
+  premium?: number;
+  /**
+   * The day's part of the overtime and its share of the weekly and monthly wage: not inside earned. Over a range,
+   * earned + overtime + salary of its days is the range's total_earned (see earnedInRange). Null in a save's answer,
+   * which is made without the week around the day.
+   */
+  overtime?: number | null;
+  salary?: number | null;
   /** Bumped by the server on every save; echo it in DaySave.version. */
   version?: number;
   /** This client's own: when the offline save laid over this day was queued. Never from the server, never sent back. */

@@ -8,6 +8,10 @@ const HEADER = [
   'sales',
   'tips',
   'earned',
+  // The day's part of its week's overtime and of a period wage, beside its
+  // own money: the three columns together add up to the range's total.
+  'overtime',
+  'salary',
   'planned',
   'note',
 ];
@@ -22,6 +26,8 @@ export function daysToCsv(days: CalendarDayData[]): string {
     day.sales.map((entry) => `${entry.name} x${entry.quantity}`).join(' + '),
     day.tips ?? 0,
     day.earned,
+    day.overtime ?? 0,
+    day.salary ?? 0,
     day.planned,
     day.note ?? '',
   ]);

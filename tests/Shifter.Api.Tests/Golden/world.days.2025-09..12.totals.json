@@ -5,12 +5,12 @@
   "sales_earned": 1885.5,
   "tips_earned": 76143.28,
   "period_earned": 246000,
-  "total_earned": 432951.28,
+  "total_earned": 432951.39,
   "planned_earned": 0,
   "days_worked": 98,
   "days_planned": 0,
   "paid": 69050,
-  "difference": -336030.88,
+  "difference": -336030.98,
   "tip_out": 7874.87,
   "deductions": 1980.50,
   "deductions_by_reason": [
@@ -29,9 +29,9 @@
   "expenses_by_kind": [],
   "expenses": 0,
   "travel_share_of_tips": null,
-  "tax": 27870.40,
-  "net_earned": 405080.88,
-  "holiday_accrued": 9257.31,
+  "tax": 27870.41,
+  "net_earned": 405080.98,
+  "holiday_accrued": 9257.32,
   "currencies": [
     "EUR",
     "UAH"
@@ -42,16 +42,16 @@
       "name": "Бар",
       "colour": "#1F3A5F",
       "hours": 363.43,
-      "earned": 181921.28,
+      "earned": 181921.39,
       "days_worked": 39,
       "tips": 74129.92,
       "sales": 1885.5,
       "tip_out": 7864.79,
       "deductions": 1945.72,
       "per_hour": 500.56,
-      "tax": 5880.09,
-      "net": 176041.19,
-      "holiday": 9257.31,
+      "tax": 5880.10,
+      "net": 176041.29,
+      "holiday": 9257.32,
       "currency": "UAH",
       "commute": null
     },
@@ -113,7 +113,7 @@
   "overtime_hours": 16.2,
   "overtime_earned": 1701.00,
   "night_hours": 211.64,
-  "premium_earned": 22692.91,
+  "premium_earned": 22693.02,
   "revenue_earned": 16294.84,
   "revenue_counted": 543161.17,
   "guests_counted": 1352,
@@ -144,15 +144,15 @@
   "events": [],
   "conversion": {
     "base_currency": "UAH",
-    "total_earned": 578272.53,
-    "net_earned": 532963.51,
+    "total_earned": 578272.64,
+    "net_earned": 532963.61,
     "by_location": [
       {
         "location_id": "Бар",
         "name": "Бар",
         "currency": "UAH",
-        "earned": 181921.28,
-        "converted": 181921.28
+        "earned": 181921.39,
+        "converted": 181921.39
       },
       {
         "location_id": "Кафе",

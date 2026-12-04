@@ -50,63 +50,113 @@ public static class PeriodSalary
         bool workedOnly,
         Day[]? around = null,
         DateOnly? today = null)
-    {
-        Dictionary<int, decimal> byPlace = [];
+        => ByDay(days, workedOnly, around, today)
+            .GroupBy(pair => pair.Key.Place)
+            .ToDictionary(group => group.Key, group => group.Sum(pair => pair.Value));
 
-        if (days.Length == 0) return byPlace;
+    /// <summary>Each day's share of the weekly and monthly wages, per place, in whole kopecks.</summary>
+    /// <remarks>A period's wage is shared out between the shifts it is divided between in whole kopecks: a month of
+    /// 30 000 over 23 shifts is 23 shares that add up to 30 000 exactly, and any range of its days, a week, a month or
+    /// a year, is the sum of its days' shares. Rounded once per range instead, a year could come out a kopeck off the
+    /// twelve months it is made of.</remarks>
+    public static Dictionary<(DateOnly Date, int Place), decimal> ByDay(
+        Day[] days,
+        bool workedOnly,
+        Day[]? around = null,
+        DateOnly? today = null)
+    {
+        Dictionary<(DateOnly Date, int Place), decimal> byDay = [];
+
+        if (days.Length == 0) return byDay;
 
         // Which shifts the earned share is divided between: the worked ones,
         // and where a today is known, the ones still ahead of it as well.
         bool Divides(DayShift entry, DateOnly date)
             => !workedOnly || entry.Worked || (today is DateOnly now && date >= now);
 
-        // How many days of each period were worked, counted over a window
-        // wider than the range. A salary is earned across the whole month, so
-        // ten days of it are worth ten days' share — asking for the first
-        // third of August and being told the whole month's wage is the one
-        // place in the app where the answer depended on where you drew the
-        // line, and two adjacent ranges added up to twice the truth.
-        Dictionary<(int, int, int), int> inPeriod = [];
-
-        foreach (Day day in around ?? days)
+        // The shifts of a day that divide a wage, each named by the day, the
+        // template and how many of that template came before it on the day:
+        // the days of the range and the days around it are read apart, and
+        // this is what tells one shift of both readings for the same one.
+        IEnumerable<(DayShift Entry, (DateOnly, int, int) Key)> Dividing(Day day)
         {
-            foreach (DayShift entry in day.Shifts ?? [])
+            Dictionary<int, int> seen = [];
+
+            foreach (DayShift entry in (day.Shifts ?? []).OrderBy(entry => entry.Id))
             {
                 if (!entry.IsPeriodSalary) continue;
                 if (!Divides(entry, day.Date)) continue;
 
-                var key = SlotOf(entry, day.Date);
+                int nth = seen[entry.ShiftId] = seen.GetValueOrDefault(entry.ShiftId) + 1;
 
-                inPeriod[key] = inPeriod.GetValueOrDefault(key) + 1;
+                yield return (entry, (day.Date, entry.ShiftId, nth));
+            }
+        }
+
+        // The shifts of each period, counted over a window wider than the
+        // range. A salary is earned across the whole month, so ten days of it
+        // are worth ten days' share — asking for the first third of August
+        // and being told the whole month's wage is the one place in the app
+        // where the answer depended on where you drew the line, and two
+        // adjacent ranges added up to twice the truth.
+        Dictionary<(int, int, int), List<((DateOnly, int, int) Key, decimal Amount)>> inPeriod = [];
+
+        foreach (Day day in (around ?? days).OrderBy(day => day.Date))
+        {
+            foreach (var (entry, key) in Dividing(day))
+            {
+                var slot = SlotOf(entry, day.Date);
+
+                if (!inPeriod.TryGetValue(slot, out var shifts)) inPeriod[slot] = shifts = [];
+
+                shifts.Add((key, entry.SalaryAmount ?? 0m));
+            }
+        }
+
+        // Each shift's share of its period's wage. Shifts in the period, not
+        // calendar days: a month with five shifts in it pays the salary over
+        // those five, so any range containing them adds up to the salary and
+        // no range containing none of them claims a penny of it. A month
+        // still running counts the shifts still ahead in it too, so its
+        // shares grow evenly.
+        Dictionary<(DateOnly, int, int), decimal> shares = [];
+
+        //
+        // Each share is what the period's wage up to and including its shift
+        // rounds to, less what it rounded to up to the shift before. The
+        // shares are whole kopecks, the period's add up to its wage rounded,
+        // and the shifts of any run of days — the first week, the days before
+        // today — add up to their exact part of it rounded, never a kopeck
+        // more for being early in the month.
+        foreach (var shifts in inPeriod.Values)
+        {
+            decimal exact = 0m;
+            decimal rounded = 0m;
+
+            foreach (var (key, amount) in shifts)
+            {
+                exact += amount / shifts.Count;
+
+                decimal upTo = Kopecks.Round(exact);
+
+                shares[key] = upTo - rounded;
+                rounded = upTo;
             }
         }
 
         foreach (Day day in days)
         {
-            foreach (DayShift entry in day.Shifts ?? [])
+            foreach (var (entry, key) in Dividing(day))
             {
-                if (!entry.IsPeriodSalary) continue;
                 if (workedOnly && !entry.Worked) continue;
+                if (!shares.TryGetValue(key, out decimal share)) continue;
 
-                var slot = SlotOf(entry, day.Date);
+                var at = (day.Date, entry.Shift?.LocationId ?? 0);
 
-                // The day's share of its period's wage. Days worked in the
-                // period, not calendar days: a month with five shifts in it
-                // pays the salary over those five, so any range containing
-                // them adds up to the salary and no range containing none of
-                // them claims a penny of it. A month still running counts the
-                // shifts still ahead in it too, so its shares grow evenly.
-                int worked = inPeriod.GetValueOrDefault(slot);
-
-                if (worked <= 0) continue;
-
-                int place = entry.Shift?.LocationId ?? 0;
-
-                byPlace[place] = byPlace.GetValueOrDefault(place)
-                    + (entry.SalaryAmount ?? 0m) / worked;
+                byDay[at] = byDay.GetValueOrDefault(at) + share;
             }
         }
 
-        return byPlace;
+        return byDay;
     }
 }

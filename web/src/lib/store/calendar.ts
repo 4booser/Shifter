@@ -34,6 +34,7 @@ import {
   toSavePayload,
 } from '../calendar/models';
 import { Baseline, baselineOf, comparableUpTo, previousWindow } from '../calendar/comparison';
+import { withParts } from '@/lib/calendar/earned';
 import { replayEdits } from '../calendar/day-draft';
 import { schemeColourFor } from '../calendar/scheme';
 import { hoursOn, workedByDefault } from '../calendar/shift-hours';
@@ -359,9 +360,12 @@ async function readDay(key: string): Promise<{ day: CalendarDayData | undefined;
 }
 
 /** Lets a read into the store, unless the store already knows better. */
-function takeIn(day: CalendarDayData): void {
+function takeIn(read: CalendarDayData): void {
   set((state) => {
-    const held = state.days.get(day.date);
+    const held = state.days.get(read.date);
+    // A stroke's answer has no week around the day to know its overtime or
+    // its share of a wage by; the figures the range read had stay.
+    const day = withParts(read, held);
 
     if (lanes.has(day.date) || behind(day, held)) return state;
     if (JSON.stringify(day) === JSON.stringify(held)) return state;
@@ -1043,10 +1047,15 @@ async function drain(key: string, lane: Lane, quietConflict: boolean): Promise<S
 
       landed = true;
       outcome ??= 'landed';
-      lane.rollback = day;
+      // The save's answer has no week around the day, so the overtime and
+      // the share of a wage the last read worked out stay until refreshParts
+      // brings the new ones; a rollback to this answer keeps them too.
+      const kept = withParts(day, get().days.get(key));
+
+      lane.rollback = kept;
       if (lane.edit !== undefined) lane.edit.after = day.version;
       rememberEdit(lane);
-      set((state) => ({ days: new Map(state.days).set(key, day) }));
+      set((state) => ({ days: new Map(state.days).set(key, withParts(day, state.days.get(key))) }));
 
       // Written against the version this save has just replaced. One sent
       // without a version asked for last-write-wins and keeps it.
@@ -1074,7 +1083,10 @@ async function drain(key: string, lane: Lane, quietConflict: boolean): Promise<S
 
       const ended = await refused(key, lane, newest, error, quietConflict && !landed && newest === request);
 
-      if (landed) void loadSummary();
+      if (landed) {
+        void loadSummary();
+        void refreshParts();
+      }
 
       return outcome ?? (newest === first ? ended : 'failed');
     }
@@ -1098,8 +1110,54 @@ async function drain(key: string, lane: Lane, quietConflict: boolean): Promise<S
   }
 
   void loadSummary();
+  void refreshParts();
 
   return outcome ?? 'landed';
+}
+
+/**
+ * A day's overtime and its share of a wage move with its neighbours: a shift
+ * put on Friday can push the week past its threshold, one taken off Tuesday
+ * hands its share of the month's wage to the other days. A save's answer
+ * cannot say so, so once it lands the days on screen are read again for those
+ * two figures and nothing else; whatever else is on them stays as the store
+ * has it. A day read at another version than the one held is left for the
+ * next read, as is one with a save still on the wire.
+ */
+async function refreshParts(): Promise<void> {
+  const { from, to } = gridRange();
+
+  try {
+    // From the server, never the offline copy: the shares move without the
+    // version moving, so a cached range would pass the check below unnoticed.
+    const { days } = await calendarApi.days(from, to, { fresh: true });
+    const read = new Map(days.map((day) => [day.date, day]));
+
+    set((state) => {
+      let next: Map<string, CalendarDayData> | null = null;
+
+      for (const [key, held] of state.days) {
+        if (key < from || key > to || lanes.has(key)) continue;
+
+        const fresh = read.get(key);
+
+        // A date the server has nothing on has no part of anything.
+        if (fresh !== undefined && (fresh.version ?? 0) !== (held.version ?? 0)) continue;
+
+        const overtime = fresh?.overtime ?? 0;
+        const salary = fresh?.salary ?? 0;
+
+        if ((held.overtime ?? 0) === overtime && (held.salary ?? 0) === salary) continue;
+
+        next ??= new Map(state.days);
+        next.set(key, { ...held, overtime, salary });
+      }
+
+      return next === null ? state : { days: next };
+    });
+  } catch {
+    // The figures the last read worked out stay; the next read corrects them.
+  }
 }
 
 /** A save made while a write from a read of its own was out: it never saw that write, and on the new version it would undo it. Only what it changed goes over the answer. Where both changed one thing it keeps its old version, to be refused and put to the person. */

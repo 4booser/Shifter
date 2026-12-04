@@ -37,7 +37,22 @@ public sealed record RangeEarnings(
     decimal RevenueCounted,
     int GuestsCounted,
     decimal? AverageCheque,
-    ZoneTotal[] ByZone);
+    ZoneTotal[] ByZone,
+    /// <summary>Each day's part of the overtime and of the weekly and monthly wages: the money of the range no day's
+    /// own earned holds. A day's earned plus its parts, added up over the range, is TotalEarned.</summary>
+    Dictionary<DateOnly, DayParts> ByDay);
+
+/// <summary>A day's part of the money that belongs to a period rather than to the day.</summary>
+/// <param name="Overtime">What the hours past the week's threshold worked on the day add.</param>
+/// <param name="Salary">The day's share of its weekly and monthly wages, in whole kopecks.</param>
+public sealed record DayParts(decimal Overtime, decimal Salary);
+
+/// <summary>One month of a range in one currency, as the calendar shows that month.</summary>
+/// <param name="Month">"yyyy-MM".</param>
+/// <param name="Days">Days with a worked shift at a place paid in the currency.</param>
+/// <param name="Earned">The places paid in the currency, each as the calendar adds it up.</param>
+/// <param name="Tips">Their share of the month's tips, already inside Earned.</param>
+public sealed record MonthEarnings(string Month, string Currency, int Days, double Hours, decimal Earned, decimal Tips);
 
 /// <summary>"Earned" over a range of days.</summary>
 public static class Earnings
@@ -91,7 +106,10 @@ public static class Earnings
         double nightHours = Math.Round(premiums.Values.Sum(pair => pair.Night), 2);
         decimal premiumExtra = premiums.Values.Sum(pair => Kopecks.Round(pair.Extra));
 
+        // The planned shifts as the days show them, with the premium they will
+        // add, and the wage still to come with them.
         decimal plannedEarned = planned.Sum(entry => Kopecks.Round(entry.Pay))
+            + days.Sum(day => PremiumRule.Of(day, locations, worked: false))
             + PeriodSalary.ByPlace(days, workedOnly: false, around, today).Values.Sum(Kopecks.Round)
             - periodEarned;
 
@@ -148,22 +166,92 @@ public static class Earnings
             revenueCounted,
             guestsCounted,
             averageCheque,
-            ZoneTips.Of(days));
+            ZoneTips.Of(days),
+            PartsByDay(days, around, locations, from, to, today));
     }
 
-    /// <summary>A day's tips and the pay of its worked shifts, and nothing else.</summary>
-    /// <remarks>Per shift on purpose: a weekly or monthly wage earns nothing on any one day, so this is no one's income
-    /// on its own. It is what tells one day from another, where a share of a salary would not.</remarks>
-    public static decimal TipsAndShiftsOn(Day day)
-        => (day.Tips ?? 0m)
-            + (day.Shifts ?? []).Where(entry => entry.Worked).Sum(entry => entry.Pay);
+    /// <summary>Each day's part of the overtime and the period wages, from the same lines the places add up.</summary>
+    private static Dictionary<DateOnly, DayParts> PartsByDay(
+        Day[] days, Day[] around, Dictionary<int, Location> locations, DateOnly from, DateOnly to, DateOnly today)
+    {
+        var overtime = OvertimeRule.ByDay(around, locations, from, to);
+        var salary = PeriodSalary.ByDay(days, workedOnly: true, around, today);
 
-    /// <summary>Tips, the pay of the worked shifts and the range's share of weekly and monthly wages: the monthly
-    /// letter's "earned".</summary>
-    /// <remarks>Narrower than <see cref="For"/>, the same way <see cref="EarnedByCurrency"/> is, and kept so for the same
-    /// reason: it is how the letter has always counted.</remarks>
-    /// <param name="around">The days the wages are shared over.</param>
-    public static decimal TipsShiftsAndWages(Day[] range, Day[] around)
-        => range.Sum(TipsAndShiftsOn)
-            + PeriodSalary.Total(range, workedOnly: true, around);
+        return overtime.Select(pair => (pair.Key.Date, Overtime: pair.Value.Extra, Salary: 0m))
+            .Concat(salary.Select(pair => (pair.Key.Date, Overtime: 0m, Salary: pair.Value)))
+            .GroupBy(part => part.Date)
+            .ToDictionary(
+                group => group.Key,
+                group => new DayParts(group.Sum(part => part.Overtime), group.Sum(part => part.Salary)));
+    }
+
+    /// <summary>What the range came to, a month and a currency at a time: each month exactly as the calendar shows that
+    /// month, its places put under the currency each is paid in.</summary>
+    /// <remarks>The one "earned" every paper says: the income statement, the accountant's CSV, the tax card on the
+    /// earned basis and the monthly letter. Shifts, premiums, overtime, sales, tips and the share of weekly and monthly
+    /// wages, less tip-out and deductions — the same sum <see cref="For"/> makes, from the same places. Two places in
+    /// two currencies are two lines; adding them is the reader's call, at a rate they can see. A month cut by the
+    /// range is that part of the month, as the calendar would show it asked for that part.</remarks>
+    /// <param name="days">The days of the range and the days around it, as far as <see cref="PeriodSalary.ContextOf"/>
+    /// reaches: a monthly wage is shared over its whole month, overtime over its whole week.</param>
+    /// <param name="locations">Every place of the account, archived ones too.</param>
+    public static MonthEarnings[] ByMonth(
+        Day[] days, Dictionary<int, Location> locations, DateOnly from, DateOnly to, DateOnly today)
+    {
+        string PlaceCurrency(int place)
+            => CurrencyOf(locations.TryGetValue(place, out var rules) ? rules.Currency : null);
+
+        List<MonthEarnings> lines = [];
+
+        for (DateOnly first = new(from.Year, from.Month, 1); first <= to; first = first.AddMonths(1))
+        {
+            DateOnly start = first < from ? from : first;
+            DateOnly last = first.AddMonths(1).AddDays(-1);
+            DateOnly end = last > to ? to : last;
+
+            Day[] month = days.Where(day => day.Date >= start && day.Date <= end).ToArray();
+
+            // The same days around the month the calendar reads for it.
+            Day[] around = days.Where(day => day.Date >= start.AddDays(-35) && day.Date <= end.AddDays(35)).ToArray();
+
+            var places = PlaceTotals.Of(month, locations, around, today);
+
+            var shifts = month
+                .SelectMany(day => (day.Shifts ?? [])
+                    .Where(entry => entry.Worked)
+                    .Select(entry => (Day: day.Date, Currency: PlaceCurrency(entry.Shift?.LocationId ?? 0), Entry: entry)))
+                .ToArray();
+
+            lines.AddRange(places
+                .GroupBy(place => PlaceCurrency(place.LocationId))
+                .Select(currency =>
+                {
+                    var theirs = shifts.Where(shift => shift.Currency == currency.Key).ToArray();
+
+                    return new MonthEarnings(
+                        first.ToString("yyyy-MM"),
+                        currency.Key,
+                        theirs.Select(shift => shift.Day).Distinct().Count(),
+                        Math.Round(theirs.Sum(shift => shift.Entry.PaidDuration.TotalHours), 1),
+                        currency.Sum(place => place.Earned),
+                        currency.Sum(place => place.Tips));
+                })
+                // A currency with nothing in it this month: no work, and no
+                // money from tips left on a day of only planned shifts.
+                .Where(line => line.Days > 0 || line.Earned != 0m));
+        }
+
+        return lines
+            .OrderBy(line => line.Month, StringComparer.Ordinal)
+            .ThenBy(line => line.Currency, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    /// <summary>A currency as the papers write it: the code, and the hryvnia for a place or a payment that has none.</summary>
+    public static string CurrencyOf(string? code)
+    {
+        var upper = Currencies.Code(code);
+
+        return upper.Length == 0 ? Currencies.Hryvnia : upper;
+    }
 }

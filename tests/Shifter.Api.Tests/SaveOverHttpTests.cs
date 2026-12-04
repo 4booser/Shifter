@@ -223,8 +223,26 @@ public sealed class SaveOverHttpTests(Api api)
         Assert.True(saved.GetProperty("tip_out").GetDecimal() > 0m);
         Assert.True(saved.GetProperty("deductions").GetDecimal() > 0m);
         Assert.True(saved.GetProperty("below_floor").GetBoolean());
+        // Everything but the day's part of the overtime and of a period wage,
+        // which only a read of the range knows: a save says it does not know
+        // them, rather than saying nothing was earned there.
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("overtime").ValueKind);
+        Assert.Equal(JsonValueKind.Null, saved.GetProperty("salary").ValueKind);
+        Assert.Equal(0m, shown.GetProperty("overtime").GetDecimal());
+        Assert.Equal(0m, shown.GetProperty("salary").GetDecimal());
+
+        static JsonElement Own(JsonElement day)
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(day.GetRawText())!.AsObject();
+
+            node.Remove("overtime");
+            node.Remove("salary");
+
+            return JsonDocument.Parse(node.ToJsonString()).RootElement.Clone();
+        }
+
         Assert.True(
-            JsonElement.DeepEquals(saved, shown),
+            JsonElement.DeepEquals(Own(saved), Own(shown)),
             $"saved {saved.GetRawText()}\ncalendar {shown.GetRawText()}");
 
         // A day with nothing left on it has no places to ask about.

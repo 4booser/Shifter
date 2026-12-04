@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
+import { earnedInRange } from '@/lib/calendar/earned';
 import { calendarApi } from '@/lib/api/calendar';
 import { apiErrorMessage } from '@/lib/api/http';
 import {
@@ -100,7 +101,7 @@ function Report() {
   const rows = useMemo(
     () =>
       [...summary.days]
-        .filter((day) => day.earned > 0 || day.hours > 0 || (day.tips ?? 0) > 0 || day.sales.length > 0)
+        .filter((day) => earnedInRange(day) > 0 || day.hours > 0 || (day.tips ?? 0) > 0 || day.sales.length > 0)
         .sort((a, b) => a.date.localeCompare(b.date)),
     [summary.days],
   );
@@ -118,7 +119,8 @@ function Report() {
       bucket.hours += day.hours;
       bucket.tips += (day.tips ?? 0) + (day.tips_cash ?? 0);
       bucket.units += day.sales.reduce((sum, sale) => sum + sale.quantity, 0);
-      bucket.earned += day.earned;
+      // The month as the calendar adds it up, its overtime and wage in it.
+      bucket.earned += earnedInRange(day);
       bucket.days += 1;
       buckets.set(key, bucket);
     }
@@ -128,7 +130,7 @@ function Report() {
 
   const peakMonth = Math.max(1, ...monthRows.map(([, bucket]) => bucket.earned));
 
-  const peakEarned = Math.max(1, ...rows.map((day) => day.earned));
+  const peakEarned = Math.max(1, ...rows.map((day) => earnedInRange(day)));
 
   const weekdayName = (key: string) =>
     new Date(`${key}T00:00:00`).toLocaleDateString(lang, { weekday: 'short' });
@@ -152,7 +154,8 @@ function Report() {
           day.hours,
           (day.tips ?? 0) + (day.tips_cash ?? 0),
           salesUnits(day),
-          day.earned,
+          // With its overtime and share of a wage, so the column adds up to the total under it.
+          earnedInRange(day),
         ]),
         [t('Total'), '', summary.hours, summary.tips_earned, rows.reduce((sum, day) => sum + salesUnits(day), 0), summary.total_earned],
       ],
@@ -220,7 +223,7 @@ function Report() {
       const weekday = (new Date(`${day.date}T00:00:00`).getDay() + 6) % 7;
       const monday = shiftDays(day.date, -weekday);
 
-      weekTotals.set(monday, (weekTotals.get(monday) ?? 0) + day.earned);
+      weekTotals.set(monday, (weekTotals.get(monday) ?? 0) + earnedInRange(day));
     }
 
     const weeks = [...weekTotals.entries()].sort(([a], [b]) => a.localeCompare(b));
@@ -565,12 +568,12 @@ function Report() {
                       {(day.tips ?? 0) + (day.tips_cash ?? 0) > 0 ? format((day.tips ?? 0) + (day.tips_cash ?? 0)) : '—'}
                     </td>
                     <td className="py-1.5 pr-2 text-right tabular">{salesUnits(day) > 0 ? salesUnits(day) : '—'}</td>
-                    <td className="py-1.5 pr-2 text-right font-semibold tabular" data-cell="earned">{format(day.earned)}</td>
+                    <td className="py-1.5 pr-2 text-right font-semibold tabular" data-cell="earned">{format(earnedInRange(day))}</td>
                     <td className="py-1.5">
                       <span className="block h-1.5 overflow-hidden rounded-full bg-surface-2">
                         <span
                           className="grow-w block h-full rounded-full bg-(--accent)"
-                          style={{ width: `${(day.earned / peakEarned) * 100}%`, ['--i' as string]: index % 24 }}
+                          style={{ width: `${(earnedInRange(day) / peakEarned) * 100}%`, ['--i' as string]: index % 24 }}
                         />
                       </span>
                     </td>

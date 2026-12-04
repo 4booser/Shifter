@@ -38,7 +38,10 @@
       "earned": 1689,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-02",
@@ -75,10 +78,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 8.5,
-      "earned": 1705,
+      "earned": 2002.50,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 297.50,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-03",
@@ -115,10 +121,13 @@
       "colour": "#7048E8",
       "below_floor": false,
       "hours": 7.5,
-      "earned": 1495,
+      "earned": 1613.13,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 118.13,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-04",
@@ -155,10 +164,13 @@
       "colour": "#7048E8",
       "below_floor": false,
       "hours": 7.5,
-      "earned": 1495,
+      "earned": 1613.13,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 118.13,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-06",
@@ -198,7 +210,10 @@
       "earned": 1520,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-07",
@@ -235,10 +250,13 @@
       "colour": "#7048E8",
       "below_floor": false,
       "hours": 7.5,
-      "earned": 1495,
+      "earned": 1613.13,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 118.13,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-08",
@@ -278,7 +296,10 @@
       "earned": 1550,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-09",
@@ -315,10 +336,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 8.5,
-      "earned": 1705,
+      "earned": 2002.50,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 297.50,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-10",
@@ -355,10 +379,13 @@
       "colour": "#7048E8",
       "below_floor": false,
       "hours": 7.5,
-      "earned": 1495,
+      "earned": 1613.13,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 118.13,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-11",
@@ -395,10 +422,13 @@
       "colour": "#7048E8",
       "below_floor": false,
       "hours": 7.5,
-      "earned": 1495,
+      "earned": 1613.13,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 118.13,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-14",
@@ -438,7 +468,10 @@
       "earned": 1517,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-15",
@@ -478,7 +511,10 @@
       "earned": 1483,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-16",
@@ -515,10 +551,13 @@
       "colour": null,
       "below_floor": false,
       "hours": 8.5,
-      "earned": 1705,
+      "earned": 2002.50,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 297.50,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-17",
@@ -555,10 +594,13 @@
       "colour": "#7048E8",
       "below_floor": false,
       "hours": 7.5,
-      "earned": 1495,
+      "earned": 1613.13,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 118.13,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-18",
@@ -595,10 +637,13 @@
       "colour": "#7048E8",
       "below_floor": false,
       "hours": 7.5,
-      "earned": 1495,
+      "earned": 1613.13,
       "planned": 0,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 118.13,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-21",
@@ -636,9 +681,12 @@
       "below_floor": false,
       "hours": 0,
       "earned": 0,
-      "planned": 1575,
+      "planned": 1693.13,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-22",
@@ -676,9 +724,12 @@
       "below_floor": false,
       "hours": 0,
       "earned": 0,
-      "planned": 1575,
+      "planned": 1693.13,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-23",
@@ -716,9 +767,12 @@
       "below_floor": false,
       "hours": 0,
       "earned": 0,
-      "planned": 1785,
+      "planned": 2082.50,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-24",
@@ -756,9 +810,12 @@
       "below_floor": false,
       "hours": 0,
       "earned": 0,
-      "planned": 1575,
+      "planned": 1693.13,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-25",
@@ -796,9 +853,12 @@
       "below_floor": false,
       "hours": 0,
       "earned": 0,
-      "planned": 1575,
+      "planned": 1693.13,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-27",
@@ -838,7 +898,10 @@
       "earned": 0,
       "planned": 1350,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-28",
@@ -876,9 +939,12 @@
       "below_floor": false,
       "hours": 0,
       "earned": 0,
-      "planned": 1575,
+      "planned": 1693.13,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-29",
@@ -918,7 +984,10 @@
       "earned": 0,
       "planned": 1350,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-30",
@@ -956,9 +1025,12 @@
       "below_floor": false,
       "hours": 0,
       "earned": 0,
-      "planned": 1785,
+      "planned": 2082.50,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     },
     {
       "date": "2026-01-31",
@@ -996,9 +1068,12 @@
       "below_floor": false,
       "hours": 0,
       "earned": 0,
-      "planned": 1575,
+      "planned": 1693.13,
       "version": 0,
-      "fine": 0
+      "fine": 0,
+      "premium": 0,
+      "overtime": 0,
+      "salary": 0
     }
   ],
   "hours": 115.5,
@@ -1007,8 +1082,8 @@
   "sales_earned": 0,
   "tips_earned": 1009,
   "period_earned": 0,
-  "total_earned": 25058.37,
-  "planned_earned": 15720,
+  "total_earned": 25058.41,
+  "planned_earned": 17023.78,
   "days_worked": 15,
   "days_planned": 10,
   "paid": 0,
@@ -1021,7 +1096,7 @@
   "expenses": 0,
   "travel_share_of_tips": null,
   "tax": 904.97,
-  "net_earned": 24153.40,
+  "net_earned": 24153.44,
   "holiday_accrued": 0.00,
   "currencies": [
     "UAH"
@@ -1032,7 +1107,7 @@
       "name": "Бар «Дым»",
       "colour": "#7048E8",
       "hours": 78,
-      "earned": 17299.37,
+      "earned": 17299.41,
       "days_worked": 10,
       "tips": 0,
       "sales": 0,
@@ -1040,7 +1115,7 @@
       "deductions": 800,
       "per_hour": 221.79,
       "tax": 904.97,
-      "net": 16394.40,
+      "net": 16394.44,
       "holiday": 0.00,
       "currency": "UAH",
       "commute": null
@@ -1067,7 +1142,7 @@
   "overtime_hours": 0,
   "overtime_earned": 0,
   "night_hours": 27.29,
-  "premium_earned": 1719.37,
+  "premium_earned": 1719.41,
   "revenue_earned": 0,
   "revenue_counted": 0,
   "guests_counted": 0,

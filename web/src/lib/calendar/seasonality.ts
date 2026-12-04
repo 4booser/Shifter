@@ -1,3 +1,4 @@
+import { earnedInRange, sumEarned } from '@/lib/calendar/earned';
 import { CalendarDayData } from './models';
 
 /** The year's shape, from somebody's own months. */
@@ -18,11 +19,12 @@ const monthlyTotals = (days: CalendarDayData[], upTo: string): Map<string, numbe
   const totals = new Map<string, number>();
 
   for (const day of days) {
-    if (day.earned <= 0) continue;
+    if (earnedInRange(day) <= 0) continue;
 
     const key = day.date.slice(0, 7);
 
-    totals.set(key, (totals.get(key) ?? 0) + day.earned);
+    // The month as the calendar adds it up, overtime and wage in it.
+    totals.set(key, (totals.get(key) ?? 0) + earnedInRange(day));
   }
 
   // The month in progress is dropped: it is a partial figure and would drag
@@ -88,7 +90,7 @@ export function sameMonthLastYear(
   const dayOfMonth = Number(today.slice(8, 10));
   const key = `${year}-${month}`;
 
-  const inMonth = days.filter((day) => day.date.startsWith(key) && day.earned > 0);
+  const inMonth = days.filter((day) => day.date.startsWith(key) && earnedInRange(day) > 0);
 
   if (inMonth.length === 0) return null;
 
@@ -96,8 +98,8 @@ export function sameMonthLastYear(
 
   return {
     month: key,
-    earned: inMonth.reduce((sum, day) => sum + day.earned, 0),
-    earnedByNow: byNow.reduce((sum, day) => sum + day.earned, 0),
+    earned: sumEarned(inMonth),
+    earnedByNow: sumEarned(byNow),
     daysWorked: inMonth.length,
   };
 }

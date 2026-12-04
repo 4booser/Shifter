@@ -12,6 +12,7 @@ import {
   monthLabel,
   todayKey,
   weekBounds, formatDayLabelShort } from '@/lib/calendar/calendar-date';
+import { sumEarned } from '@/lib/calendar/earned';
 import { readableInk } from '@/lib/calendar/contrast';
 import { spokenDay } from '@/lib/calendar/spoken';
 import { recurring } from '@/lib/mono/mono-insights';
@@ -161,7 +162,8 @@ export function MonthGrid({
   const weekEarned = useMemo(() => {
     const { from, to } = weekBounds(todayKey());
 
-    return keysBetween(from, to).reduce((total, key) => total + (state.days.get(key)?.earned ?? 0), 0);
+    // As the calendar adds the week up: overtime and a share of a wage in it.
+    return sumEarned(keysBetween(from, to).map((key) => state.days.get(key)));
   }, [state.days]);
 
   const entries = (key: string): CellEntry[] => {

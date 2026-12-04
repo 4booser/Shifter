@@ -23,6 +23,7 @@ export default defineConfig({
       { find: /^@\/lib\/mono-shape$/, replacement: shared('mono', 'mono-shape') },
       { find: /^@\/lib\/spend-viz$/, replacement: shared('mono', 'spend-viz') },
       { find: /^@\/lib\/ics$/, replacement: shared('calendar', 'ics') },
+      { find: /^@\/lib\/earned$/, replacement: shared('calendar', 'earned') },
       { find: /^@\/lib\/roster-rules$/, replacement: shared('roster', 'roster-rules') },
       { find: /^@\/lib\/auth-session$/, replacement: shared('auth', 'session') },
       { find: /^@\/lib\/password-rules$/, replacement: shared('auth', 'password-rules') },

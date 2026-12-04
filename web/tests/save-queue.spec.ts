@@ -91,6 +91,45 @@ beforeEach(() => {
 });
 
 describe('saveDay', () => {
+  it('brings the new overtime and wage shares to the days around a save', async () => {
+    // A monthly wage over two days: the save takes the shift off one of them,
+    // and the other now carries the whole of it. The answer to the save has
+    // no month around it to say so; the read after it does.
+    const NEXT = '2026-11-03';
+    const shown = (date: string, version: number, salary: number) =>
+      ({ ...answer(version), date, earned: 0, overtime: 0, salary }) as CalendarDayData;
+
+    useCalendar.setState({ days: new Map([[DATE, shown(DATE, 4, 15_000)], [NEXT, shown(NEXT, 2, 15_000)]]) });
+    api.saveDay.mockResolvedValue({ ...answer(5), earned: 0, overtime: null, salary: null } as CalendarDayData);
+    api.days.mockResolvedValue({
+      ...EMPTY_SUMMARY,
+      days: [shown(DATE, 5, 0), shown(NEXT, 2, 30_000)],
+    });
+
+    await saveDay(DATE, save());
+    await flush();
+
+    expect(useCalendar.getState().days.get(DATE)).toMatchObject({ version: 5, salary: 0 });
+    expect(useCalendar.getState().days.get(NEXT)).toMatchObject({ version: 2, salary: 30_000 });
+
+    // Read from the server and not the offline copy: the shares move without
+    // the version moving, so a cached range would slip past that check.
+    expect(api.days.mock.calls.some((call) => (call[2] as { fresh?: boolean } | undefined)?.fresh === true)).toBe(true);
+  });
+
+  it('keeps the shares a day had until a read says otherwise', async () => {
+    useCalendar.setState({
+      days: new Map([[DATE, { ...answer(4), earned: 0, overtime: 120, salary: 900 } as CalendarDayData]]),
+    });
+    api.saveDay.mockResolvedValue({ ...answer(5, 100), earned: 100, overtime: null, salary: null } as CalendarDayData);
+    api.days.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await saveDay(DATE, save({ tips: 100 }));
+    await flush();
+
+    expect(useCalendar.getState().days.get(DATE)).toMatchObject({ tips: 100, overtime: 120, salary: 900 });
+  });
+
   it('sends one save and lands the answer', async () => {
     api.saveDay.mockResolvedValue(answer(5, 100));
 

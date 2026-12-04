@@ -119,7 +119,7 @@ public class TaxIncomeTests
     [Fact]
     public void Earnings_are_converted_a_month_at_a_time_at_the_rate_of_the_months_last_day()
     {
-        EarnedByCurrency.Line[] lines =
+        MonthEarnings[] lines =
         [
             new("2026-01", "UAH", 10, 80, 20_000m, 0m),
             new("2026-01", "EUR", 4, 30, 500m, 20m),

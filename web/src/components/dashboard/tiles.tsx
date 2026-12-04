@@ -9,6 +9,7 @@ import { fromKey, keyOf, monthBounds, shiftDays, todayKey } from '@/lib/calendar
 import { forecastFor, forecastOfRange } from '@/lib/calendar/forecast';
 import { bestDay } from '@/lib/calendar/insights';
 import { CalendarDayData, DaysResponse, Goal, Reconciliation, ShiftTemplate } from '@/lib/calendar/models';
+import { earnedInRange, sumEarned } from '@/lib/calendar/earned';
 import { activeGoalFor } from '@/lib/calendar/stats-math';
 import { stagger } from '@/lib/fx';
 import { useEscape } from '@/lib/a11y';
@@ -95,8 +96,8 @@ export function TileStrip() {
   const saving = useCalendar((state) => state.saving);
 
   const [windowDays, setWindowDays] = useState<CalendarDayData[]>([]);
-  // The month's own response, for the money its days do not carry (a wage,
-  // overtime, premiums) and its leave: the forecast is read off the whole of it.
+  // The month's own response, for the money its days do not carry (a wage
+  // and overtime) and its leave: the forecast is read off the whole of it.
   const [monthRange, setMonthRange] = useState<DaysResponse | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [schedule, setSchedule] = useState<Reconciliation | null>(null);
@@ -392,7 +393,10 @@ function BankTile() {
 function HourlyTile({ monthDays }: { monthDays: CalendarDayData[] }) {
   const { t, hrs } = useI18n();
   const hours = monthDays.reduce((sum, day) => sum + day.hours, 0);
-  const earned = monthDays.reduce((sum, day) => sum + day.earned, 0);
+  // The month as the server adds it up, wage and overtime in it: the same
+  // figure over the same hours as «Per hour» beside the calendar and the
+  // day's summary, so the three say one number.
+  const earned = sumEarned(monthDays);
 
   return (
     <>
@@ -583,7 +587,9 @@ function WeekTile({ window }: { window: CalendarDayData[] }) {
   const to = keyOf(new Date(monday.getTime() + 6 * 86_400_000));
   const inside = window.filter((day) => day.date >= from && day.date <= to);
   const hours = inside.reduce((sum, day) => sum + day.hours, 0);
-  const earned = inside.reduce((sum, day) => sum + day.earned, 0);
+  // What the calendar says the week came to, its overtime and its share of a
+  // wage in it, not the days' own money alone.
+  const earned = sumEarned(inside);
 
   return (
     <>
@@ -808,7 +814,7 @@ function PaceTile({ monthDays, monthRange }: { monthDays: CalendarDayData[]; mon
     const sorted = [...monthDays].filter((day) => day.date <= todayKey()).sort((a, b) => a.date.localeCompare(b.date));
 
     let running = 0;
-    const values = sorted.map((day) => (running += day.earned));
+    const values = sorted.map((day) => (running += earnedInRange(day)));
     const peak = Math.max(1, ...values);
 
     return values.map((value, index) => `${(index / Math.max(1, values.length - 1)) * 100},${24 - (value / peak) * 22}`).join(' ');
@@ -837,7 +843,10 @@ function GoalTile({ monthDays, goals }: { monthDays: CalendarDayData[]; goals: G
   const { t } = useI18n();
   const bounds = monthBounds(todayKey());
   const active = activeGoalFor(goals, bounds.from, bounds.to);
-  const earned = monthDays.reduce((sum, day) => sum + day.earned, 0);
+  // The month's total as the server reckons it, the figure the «goal
+  // reached» push is sent on: the days with their overtime and their share of
+  // a wage, not the days' own money alone.
+  const earned = sumEarned(monthDays);
 
   if (active === null) {
     // The audit called the dash a dead tile. The tile already links to
@@ -1000,7 +1009,8 @@ function HoursTile({ monthDays }: { monthDays: CalendarDayData[] }) {
 function HeatTile({ window }: { window: CalendarDayData[] }) {
   const { t } = useI18n();
   const today = todayKey();
-  const byDate = new Map(window.map((day) => [day.date, day.earned]));
+  // Each week as the calendar adds it up, so this week's point is «This week».
+  const byDate = new Map(window.map((day) => [day.date, earnedInRange(day)]));
 
   const weekday = (new Date(`${today}T00:00:00`).getDay() + 6) % 7;
   const start = shiftDays(today, -(11 * 7 + weekday));
@@ -1059,7 +1069,7 @@ function HeatTile({ window }: { window: CalendarDayData[] }) {
 function TipsTile({ monthDays }: { monthDays: CalendarDayData[] }) {
   const { t } = useI18n();
   const tips = monthDays.reduce((sum, day) => sum + (day.tips ?? 0) + (day.tips_cash ?? 0), 0);
-  const earned = monthDays.reduce((sum, day) => sum + day.earned, 0);
+  const earned = sumEarned(monthDays);
 
   return (
     <>

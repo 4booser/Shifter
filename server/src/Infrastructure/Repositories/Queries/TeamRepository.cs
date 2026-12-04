@@ -55,11 +55,88 @@ public class TeamRepository : ITeamRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task RemoveMemberAsync(TeamMember member, CancellationToken ct)
-    {
-        _db.TeamMembers.Remove(member);
-        await _db.SaveChangesAsync(ct);
-    }
+    public Task<ShiftSwap[]> RemoveMemberAsync(
+        TeamMember member, DateTime now, DateOnly today, CancellationToken ct)
+        // Leaving is one write. Nothing below hangs off the member row, so
+        // nothing went with it by itself: the board kept asking shifts of
+        // somebody who could no longer answer, counted them as cover, showed
+        // the crew why they could not work a day, and let a colleague agree to
+        // a swap that took a shift off the calendar of a person no longer in
+        // the team. And done as separate statements, a failure between two of
+        // them would leave somebody half out.
+        => _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            // A retry starts over, and must not find the last attempt's rows waiting.
+            _db.ChangeTracker.Clear();
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+            int team = member.TeamId;
+            int user = member.UserId;
+
+            await _db.TeamMembers
+                .Where(row => row.Id == member.Id)
+                .ExecuteDeleteAsync(ct);
+
+            // From today on, whatever state it is in: a draft, a question
+            // still open, a shift they took or one they turned down. What is
+            // behind them is what happened, and stays.
+            await _db.PlannedAssignments
+                .Where(row => row.TeamId == team && row.UserId == user && row.Date >= today)
+                .ExecuteDeleteAsync(ct);
+
+            // All of them, the past ones too: a blocked day is the person's
+            // own word with their own reason on it, and was only ever there
+            // for the people planning around them.
+            await _db.Availabilities
+                .Where(row => row.TeamId == team && row.UserId == user)
+                .ExecuteDeleteAsync(ct);
+
+            // A request nobody answered, and time off that has not run out
+            // yet. Leave that is over stays with the rest of the history.
+            await _db.LeaveRequests
+                .Where(row => row.TeamId == team
+                    && row.UserId == user
+                    && (row.Status == LeaveStatus.Pending || row.To >= today))
+                .ExecuteDeleteAsync(ct);
+
+            // Offers still open, made by them or made to them. One already
+            // accepted is the record of a shift that changed hands.
+            await _db.CoverOffers
+                .Where(row => row.TeamId == team
+                    && row.AcceptedAt == null
+                    && (row.OwnerUserId == user || row.ClaimantUserId == user))
+                .ExecuteDeleteAsync(ct);
+
+            ShiftSwap[] waiting = await _db.ShiftSwaps
+                .AsNoTracking()
+                .Where(row => row.TeamId == team
+                    && row.Status == SwapStatus.Pending
+                    && (row.ProposerUserId == user || row.TargetUserId == user))
+                .ToArrayAsync(ct);
+
+            List<ShiftSwap> calledOff = [];
+
+            // One at a time, and only while it is still waiting: an answer
+            // given at this very moment stands, and nobody is then told that
+            // a swap they have just agreed is off.
+            foreach (ShiftSwap swap in waiting)
+            {
+                int cancelled = await _db.ShiftSwaps
+                    .Where(row => row.Id == swap.Id && row.Status == SwapStatus.Pending)
+                    .ExecuteUpdateAsync(
+                        set => set
+                            .SetProperty(row => row.Status, SwapStatus.Cancelled)
+                            .SetProperty(row => row.RespondedAt, now),
+                        ct);
+
+                if (cancelled == 1) calledOff.Add(swap);
+            }
+
+            await transaction.CommitAsync(ct);
+
+            return calledOff.ToArray();
+        });
 
     public async Task RemoveTeamAsync(Team team, CancellationToken ct)
     {

@@ -95,7 +95,9 @@ public sealed class FakeTeamRepository : ITeamRepository
 
     public Task AddMemberAsync(TeamMember member, CancellationToken ct) => Task.CompletedTask;
 
-    public Task RemoveMemberAsync(TeamMember member, CancellationToken ct) => Task.CompletedTask;
+    public Task<ShiftSwap[]> RemoveMemberAsync(
+        TeamMember member, DateTime now, DateOnly today, CancellationToken ct)
+        => Task.FromResult(Array.Empty<ShiftSwap>());
 
     public Task RemoveTeamAsync(Team team, CancellationToken ct)
     {

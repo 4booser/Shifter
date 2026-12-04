@@ -70,6 +70,14 @@ public sealed class User
     /// <summary>The half of the unsubscribe link that cannot be guessed.</summary>
     public string? LetterKey { get; set; }
 
+    // ==== What may leave for an outside service, and only once asked for ====
+
+    /// <summary>Whether the brief and the assistant may be worded by the outside model. Off unless asked for.</summary>
+    public bool ModelWording { get; set; }
+
+    /// <summary>Whether a photographed rota or receipt may be sent to the outside reader. Off until agreed to.</summary>
+    public bool PhotoReading { get; set; }
+
     // ==== Reachability, shared only through an explicit gig response ====
 
     public string? ContactPhone { get; set; }

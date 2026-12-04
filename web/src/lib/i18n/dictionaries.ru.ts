@@ -2949,6 +2949,46 @@ const RU: Dictionary = {
   'start_time and end_time come together.': 'Укажите и начало, и конец — или ни то, ни другое.',
   'venue_hours is required.': 'Часы работы не переданы.',
   'That month is over.': 'Этот месяц уже прошёл.',
+  'Reading photos':
+    'Чтение фото',
+  'Reading the photo sends it to an outside service.':
+    'Чтобы прочитать фото, его нужно отправить внешнему сервису.',
+  'It gets the picture alone, without where, when and on what it was taken, and sends back what it read. Shifter keeps no copy. A rota usually carries other people’s names.':
+    'Он получит только саму картинку, без того, где, когда и на что она снята, и вернёт прочитанное. Shifter копию не хранит. На графике обычно есть чужие имена.',
+  'Agreed once, it holds for your account until you take it back on the account page.':
+    'Согласие даётся один раз для аккаунта, отозвать его можно на странице аккаунта.',
+  'Agree and read':
+    'Согласен, прочитать',
+  'This file does not open as a picture. Try a JPEG or a PNG.':
+    'Этот файл не открывается как картинка. Попробуйте JPEG или PNG.',
+  'The summary is hidden while amounts are: the model may write a sum in any shape.':
+    'Текст сводки скрыт вместе с суммами: модель может написать сумму в любом виде.',
+  'Worded by Google Gemini, an outside model. It was sent this month’s figures: earnings, shifts and hours, the goal and how far along, the forecast, the best day, the share of tips, the next payout, and when today’s shift is. Not the shift’s name, and not who you are.':
+    'Сформулировано внешней моделью Google Gemini. Ей отправлены цифры месяца: заработок, смены и часы, цель и прогресс к ней, прогноз, лучший день, доля чаевых, ближайшая выплата и время сегодняшней смены. Без названия смены и без того, кто вы.',
+  'Counted and written by Shifter. Nothing in this summary was sent to an outside service.':
+    'Посчитано и написано самим Shifter. Ничего из этой сводки внешним сервисам не отправлялось.',
+  'Outside services':
+    'Внешние сервисы',
+  'Answers and written-out periods are worded by Google Gemini, an outside model. It is sent your question exactly as typed, so leave out what you would not tell a stranger, and the period’s figures: earned, net, tax, deductions, tip-out, hours and earnings by place, the period before and the payout due. Places go under stand-ins, not by name.':
+    'Ответы и разборы периода формулирует внешняя модель Google Gemini. Ей уходит ваш вопрос дословно, поэтому не пишите в нём того, что не сказали бы постороннему, и цифры периода: заработок, чистыми, налог, удержания, tip-out, часы и заработок по местам, прошлый период и ожидаемая выплата. Места уходят под метками, без названий.',
+  'Answers are counted and worded by Shifter. Neither your questions nor your figures are sent to an outside service.':
+    'Ответы считает и пишет сам Shifter. Ни вопросы, ни цифры внешним сервисам не отправляются.',
+  'Everything is counted on Shifter’s own server. These are the only things that can go further, and only once you switch them on.':
+    'Всё считается на собственном сервере Shifter. Дальше может уйти только это, и только после того, как вы это включите.',
+  'This server sends nothing to outside services.':
+    'Этот сервер ничего не отправляет внешним сервисам.',
+  'Word the summary and the assistant’s answers with a model':
+    'Формулировать сводку и ответы помощника моделью',
+  'The words come from Google Gemini. For the summary it is sent the month’s figures: earnings, shifts and hours, the goal and progress, the forecast, the best day, the share of tips, the next payout and when today’s shift is. For the assistant, your question exactly as typed and the period’s earned, net, tax, deductions, tip-out, the hours and earnings by place (places under stand-ins), the period before and the payout due. Never your name, login, e-mail or phone. Off, Shifter writes the same figures in its own words.':
+    'Слова пишет Google Gemini. Для сводки ему отправляются цифры месяца: заработок, смены и часы, цель и прогресс, прогноз, лучший день, доля чаевых, ближайшая выплата и время сегодняшней смены. Для помощника — ваш вопрос дословно и цифры периода: заработок, чистыми, налог, удержания, tip-out, часы и заработок по местам (места под метками), прошлый период и ожидаемая выплата. Имя, логин, почта и телефон не уходят никогда. Выключено — те же цифры Shifter пишет своими словами.',
+  'Read photos of rotas and receipts':
+    'Читать фото графиков и чеков',
+  'A photo is read by an outside service. It gets the picture alone, without where, when and on what it was taken. Without this, importing from a photo asks first.':
+    'Фото читает внешний сервис. Он получает только саму картинку, без того, где, когда и на что она снята. Без этого импорт с фото сначала спросит.',
+  'Reading a photo sends it to an outside service, and this account has not agreed to that yet. It is switched on in the account settings, under Outside services.':
+    'Чтобы прочитать фото, его нужно отправить внешнему сервису, а этот аккаунт на это ещё не согласился. Включается в аккаунте, в разделе «Внешние сервисы».',
+  'The file did not read as a JPEG, PNG, WebP or GIF picture.':
+    'Файл не читается как картинка JPEG, PNG, WebP или GIF.',
 };
 
 export default RU;

@@ -1,11 +1,36 @@
 import { expect, test } from '@playwright/test';
 
-import { apiPut, createShiftTemplate, registerUser, signIn } from './helpers';
+import { apiPost, apiPut, createShiftTemplate, registerUser, signIn } from './helpers';
 
 /** The eye's warden. */
 test('the shut eye leaves no hryvnia figures behind', async ({ page }) => {
   const user = await registerUser();
   const shift = await createShiftTemplate(user.token);
+
+  // A place of work, so /dashboard is the dashboard proper with its daily
+  // brief, whose sentences carry sums the server wrote into them.
+  await apiPost(user.token, '/locations', {
+    name: 'Bar',
+    address: null,
+    colour: '#4f46e5',
+    pay_period: 'monthly',
+    pay_day: 10,
+    pay_anchor: null,
+    overtime_weekly_hours: 40,
+    overtime_multiplier: 1.5,
+    night_multiplier: 1.3,
+    night_from: '22:00',
+    night_to: '06:00',
+    public_holiday_multiplier: 1,
+    holiday_country: 'UA',
+    tip_out_of_tips_percent: 0,
+    tip_out_of_sales_percent: 0,
+    meal_deduction: 0,
+    tax_percent: 0,
+    tax_tips: false,
+    holiday_percent: 0,
+    currency: null,
+  });
 
   // Three fresh days counting back from today, so the stats month always
   // has something to hide no matter when this runs.
@@ -47,7 +72,7 @@ test('the shut eye leaves no hryvnia figures behind', async ({ page }) => {
 
   // /schedule and /team render join screens for a crewless account — no
   // figures, but the walk still proves no formatter leaks on the shell.
-  for (const path of ['/stats', '/payouts', '/bank', '/schedule', '/team']) {
+  for (const path of ['/dashboard', '/stats', '/payouts', '/bank', '/schedule', '/team']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(700);
@@ -61,7 +86,7 @@ test('the shut eye leaves no hryvnia figures behind', async ({ page }) => {
 
     // The pass must mean «hidden», not «empty»: the money pages are seeded,
     // so at least one shuttered figure has to be on screen.
-    if (path === '/stats' || path === '/payouts') {
+    if (path === '/dashboard' || path === '/stats' || path === '/payouts') {
       expect(text, `${path} rendered no ₴••• at all — did the page load?`).toContain('₴•••');
     }
   }

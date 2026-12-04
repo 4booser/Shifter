@@ -95,7 +95,10 @@ public partial class DayHandler : IDayHandler
         // add up to the places below to the kopeck. Revenue is a note beside
         // them, already inside the shifts, and is rounded once.
         decimal shiftsEarned = worked.Sum(entry => Kopecks.Round(entry.Pay));
-        decimal periodEarned = PeriodSalaryByPlace(days, workedOnly: true, around).Values.Sum(Kopecks.Round);
+        // One today for every share in the answer, so the parts and the
+        // places below agree on what a running month is divided between.
+        DateOnly today = _clock.Today;
+        decimal periodEarned = PeriodSalaryByPlace(days, workedOnly: true, around, today).Values.Sum(Kopecks.Round);
         decimal revenueEarned = Kopecks.Round(worked.Sum(entry => entry.RevenuePay));
         decimal revenueCounted = Kopecks.Round(worked.Sum(entry => entry.Revenue ?? 0m));
 
@@ -165,12 +168,12 @@ public partial class DayHandler : IDayHandler
         WorkExpense[] expenses = await _shifterQuery.GetExpensesAsync(userId, from, to, ct);
 
         decimal plannedEarned = planned.Sum(entry => Kopecks.Round(entry.Pay))
-            + PeriodSalaryByPlace(days, workedOnly: false, around).Values.Sum(Kopecks.Round)
+            + PeriodSalaryByPlace(days, workedOnly: false, around, today).Values.Sum(Kopecks.Round)
             - periodEarned;
 
         decimal paid = Kopecks.Round(payouts.Sum(payout => payout.Amount));
 
-        LocationTotalDto[] byLocation = ByLocation(days, byId, around);
+        LocationTotalDto[] byLocation = ByLocation(days, byId, around, today);
 
         // Summed from the per-place figures rather than recomputed: each place
         // taxes differently, and one blended rate would be a fiction. The
@@ -209,7 +212,10 @@ public partial class DayHandler : IDayHandler
             days.Count(day => (day.Shifts ?? []).Any(entry => !entry.Worked)),
             paid,
             // Negative means the payment fell short of what was calculated.
-            paid == 0m ? 0m : paid - totalEarned,
+            // A recorded payout is the money that reached the hand, so it is
+            // set against the take-home, as the payout schedule does; against
+            // the gross every taxed period would look short by its tax.
+            paid == 0m ? 0m : paid - (totalEarned - tax),
             tipOut,
             deductions,
             ByReason(days),
@@ -462,8 +468,10 @@ public partial class DayHandler : IDayHandler
 
         foreach (var payout in payouts)
         {
+            // The payment's own currency, as it was recorded: one the bank does
+            // not quote is not a hryvnia, and is only added through a rate.
             var code = payout.Currency.Length == 3
-                ? Money.NbuRateClient.Normalise(payout.Currency)
+                ? Money.NbuRateClient.Code(payout.Currency)
                 : wanted;
 
             if (code == wanted)
@@ -782,16 +790,42 @@ public partial class DayHandler : IDayHandler
 
                 double paidShare = clock <= 0 ? 0 : entry.PaidDuration.TotalHours / clock;
 
-                night = Math.Min(night * paidShare, entry.PaidDuration.TotalHours);
+                double paid = entry.PaidDuration.TotalHours;
 
-                decimal earned = entry.SalaryPeriod == SalaryPeriod.Hour
+                night = Math.Min(night * paidShare, paid);
+
+                // The holiday is judged on the same hours as the night window —
+                // the recorded ones where both edges exist — and only the hours
+                // that fall on the holiday day earn its rate. A shift ending at
+                // midnight before a holiday has no minute on it.
+                bool startDay = Holidays.IsPublicHoliday(place.HolidayCountry, day.Date);
+                bool nextDay = Holidays.IsPublicHoliday(place.HolidayCountry, day.Date.AddDays(1));
+
+                double holidayClock = startDay || nextDay
+                    ? PremiumCalculator.HolidayHours(from, to, startDay, nextDay)
+                    : 0;
+
+                // A shift wholly on the holiday is paid it on every paid hour,
+                // exactly; a part of one shares the unpaid break like the night.
+                double holiday = holidayClock <= 0 ? 0
+                    : holidayClock >= Math.Round(clock, 4) ? paid
+                    : Math.Min(holidayClock * paidShare, paid);
+
+                double nightOnHoliday = holiday > 0
+                    ? Math.Min(
+                        PremiumCalculator.NightHoursOnHoliday(
+                            from, to, place.NightFrom, place.NightTo, startDay, nextDay) * paidShare,
+                        night)
+                    : 0;
+
+                decimal earned = entry.SalaryPeriod == SalaryPeriod.Hour && paid > 0
                     ? PremiumCalculator.Extra(
                         night,
-                        entry.PaidDuration.TotalHours,
+                        holiday,
+                        nightOnHoliday,
                         entry.SalaryAmount ?? 0m,
                         place.NightMultiplier,
-                        place.PublicHolidayMultiplier,
-                        HolidayHours(entry, day.Date, place))
+                        place.PublicHolidayMultiplier)
                     : 0m;
 
                 int key = entry.Shift?.LocationId ?? 0;
@@ -806,24 +840,12 @@ public partial class DayHandler : IDayHandler
         return byPlace;
     }
 
-    /// <summary>Whether a shift touches a public holiday, judged by the hours rather than by the date it happens to be filed…</summary>
-    private static bool HolidayHours(DayShift entry, DateOnly date, Location place)
-    {
-        if (Holidays.IsPublicHoliday(place.HolidayCountry, date)) return true;
-
-        // Past midnight the shift is on the next day, so that day's status
-        // counts too. Only whole-shift for now: the premium itself is applied
-        // to the whole shift, and splitting it is a separate change.
-        bool wraps = entry.EndTime <= entry.StartTime;
-
-        return wraps && Holidays.IsPublicHoliday(place.HolidayCountry, date.AddDays(1));
-    }
-
     /// <summary>Worked hours and pay per place of work.</summary>
     internal static LocationTotalDto[] ByLocation(
         Day[] days,
         Dictionary<int, Location> locations,
-        Day[]? around = null)
+        Day[]? around = null,
+        DateOnly? today = null)
     {
         // Tips and sales sit on the day, not on a shift, so a day split between
         // two places shares them out by the hours each place got. Anything else
@@ -834,7 +856,7 @@ public partial class DayHandler : IDayHandler
         // them a place with a monthly salary reported no tax, no holiday
         // accrual and — the expensive one — an "expected" of zero, so a whole
         // unpaid wage never showed up as owed.
-        Dictionary<int, decimal> periodPay = PeriodSalaryByPlace(days, workedOnly: true, around);
+        Dictionary<int, decimal> periodPay = PeriodSalaryByPlace(days, workedOnly: true, around, today);
 
         // Overtime is reckoned over whole weeks and reported only for the days
         // asked about, so a week straddling a month boundary reaches its
@@ -1189,8 +1211,8 @@ public partial class DayHandler : IDayHandler
     }
 
     /// <summary>Public because it is the only correct way to count a weekly or monthly wage, and there is now more than one…</summary>
-    public static decimal PeriodSalary(Day[] days, bool workedOnly, Day[]? around = null)
-        => PeriodSalaryByPlace(days, workedOnly, around).Values.Sum();
+    public static decimal PeriodSalary(Day[] days, bool workedOnly, Day[]? around = null, DateOnly? today = null)
+        => PeriodSalaryByPlace(days, workedOnly, around, today).Values.Sum();
 
     /// <summary>The days a range's wages and overtime depend on: every calendar month and every ISO week it touches.</summary>
     // Public for the same reason PeriodSalary is. Whoever asks what a range
@@ -1211,14 +1233,26 @@ public partial class DayHandler : IDayHandler
     // Public for the same reason PeriodSalary is: the chronicle needs each
     // place's share of the period wages, and reimplementing the split there
     // would fork the one formula this guard-tested file owns.
+    /// <remarks>What was earned in a period still running is shared between the shifts worked in it and the shifts still
+    /// planned on its remaining days, from today on. Shared between the worked ones alone, the first shift of a month was
+    /// worth the whole month's wage and "earned so far" read the full salary on the 2nd. A shift planned on a day already
+    /// past and never worked is not part of that count. A finished period has no remaining days, so it is shared between
+    /// the shifts worked in it, as it always was. The planned reading, over every shift, is unchanged: the whole wage
+    /// less what is earned is what is still ahead.</remarks>
     public static Dictionary<int, decimal> PeriodSalaryByPlace(
         Day[] days,
         bool workedOnly,
-        Day[]? around = null)
+        Day[]? around = null,
+        DateOnly? today = null)
     {
         Dictionary<int, decimal> byPlace = [];
 
         if (days.Length == 0) return byPlace;
+
+        // Which shifts the earned share is divided between: the worked ones,
+        // and where a today is known, the ones still ahead of it as well.
+        bool Divides(DayShift entry, DateOnly date)
+            => !workedOnly || entry.Worked || (today is DateOnly now && date >= now);
 
         // How many days of each period were worked, counted over a window
         // wider than the range. A salary is earned across the whole month, so
@@ -1233,7 +1267,7 @@ public partial class DayHandler : IDayHandler
             foreach (DayShift entry in day.Shifts ?? [])
             {
                 if (!entry.IsPeriodSalary) continue;
-                if (workedOnly && !entry.Worked) continue;
+                if (!Divides(entry, day.Date)) continue;
 
                 var key = SlotOf(entry, day.Date);
 
@@ -1254,7 +1288,8 @@ public partial class DayHandler : IDayHandler
                 // period, not calendar days: a month with five shifts in it
                 // pays the salary over those five, so any range containing
                 // them adds up to the salary and no range containing none of
-                // them claims a penny of it.
+                // them claims a penny of it. A month still running counts the
+                // shifts still ahead in it too, so its shares grow evenly.
                 int worked = inPeriod.GetValueOrDefault(slot);
 
                 if (worked <= 0) continue;

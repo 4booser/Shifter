@@ -105,14 +105,14 @@ public sealed class TaxService
             if (paid == 0m) fell = true;
         }
 
-        var income = profile.Basis == "paid" && !fell ? paid : await EarnedAsync(userId, from, to, ct);
+        var income = profile.Basis == "paid" && !fell ? paid : await EarnedAsync(userId, from, to, today, ct);
 
         return new Reading(profile, TaxYear.Read(profile, income, today), fell);
     }
 
     /// <summary>What the shifts came to over the year.</summary>
     private async Task<decimal> EarnedAsync(
-        int userId, DateOnly from, DateOnly to, CancellationToken ct)
+        int userId, DateOnly from, DateOnly to, DateOnly today, CancellationToken ct)
     {
         // A week either side, because a weekly wage's period can straddle the
         // turn of the year and its share of the days inside the year can only
@@ -132,6 +132,6 @@ public sealed class TaxService
             (day.Tips ?? 0m)
             + (day.Shifts ?? []).Where(entry => entry.Worked).Sum(entry => entry.Pay));
 
-        return perShift + business.Services.DayHandler.PeriodSalary(days, workedOnly: true, around);
+        return perShift + business.Services.DayHandler.PeriodSalary(days, workedOnly: true, around, today);
     }
 }

@@ -5,6 +5,7 @@ using Shifter.Application.Features.business.Services;
 using Shifter.Application.Features.business.DTOs;
 
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Push;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
@@ -17,12 +18,14 @@ public sealed class GigService
     private readonly ShifterDbContext _db;
     private readonly IPushNotifier _push;
     private readonly UrgentAlerts? _alerts;
+    private readonly AppClock _clock;
 
-    public GigService(ShifterDbContext db, IPushNotifier push, UrgentAlerts? alerts = null)
+    public GigService(ShifterDbContext db, IPushNotifier push, UrgentAlerts? alerts = null, AppClock? clock = null)
     {
         _db = db;
         _push = push;
         _alerts = alerts;
+        _clock = clock ?? new AppClock();
     }
 
     public async Task<GigDto[]> BoardAsync(
@@ -1040,7 +1043,10 @@ public sealed class GigService
     /// <summary>What the caller's own hours have been worth lately.</summary>
     private async Task<LocationTotalDto[]> MyHoursAsync(int userId, CancellationToken ct)
     {
-        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // The app's own date, as /days and the payout check have it: past
+        // midnight in Kyiv a shift left unworked yesterday is behind us, and
+        // still counting it as planned shares the month's wage too thinly.
+        DateOnly today = _clock.Today;
         DateOnly from = today.AddMonths(-3);
 
         // Read wider than the three months that are counted. A monthly wage
@@ -1070,7 +1076,7 @@ public sealed class GigService
             .Where(place => place.UserId == userId)
             .ToArrayAsync(ct);
 
-        return DayHandler.ByLocation(days, places.ToDictionary(place => place.Id), around);
+        return DayHandler.ByLocation(days, places.ToDictionary(place => place.Id), around, today);
     }
 
     private static GigDto ToDto(

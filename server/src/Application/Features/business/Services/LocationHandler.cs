@@ -270,6 +270,14 @@ public partial class LocationHandler : ILocationHandler
         if (currency.Length is not 0 and not 3)
             throw new ValidationException("Currency must be a three-letter code such as EUR.");
 
+        // A real currency, or the totals cannot say what they are in. A code
+        // saved before this was checked is let stand, so a place nobody is
+        // renaming its currency on can still be edited.
+        if (currency.Length == 3
+            && !Money.IsoCurrencies.Contains(currency)
+            && currency != location.Currency)
+            throw new ValidationException("Currency must be an ISO 4217 code such as EUR.");
+
         location.Currency = currency;
     }
 

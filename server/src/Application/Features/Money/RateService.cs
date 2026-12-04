@@ -24,9 +24,11 @@ public sealed class RateService
     public async Task<Dictionary<string, (decimal Rate, DateOnly On)>> OnAsync(
         IEnumerable<string> codes, DateOnly date, CancellationToken ct)
     {
+        // Only what the bank quotes is asked for; a code it does not is left
+        // without a rate, and whoever asked reports it as unconverted.
         var wanted = codes
-            .Select(NbuRateClient.Normalise)
-            .Where(code => code != "UAH")
+            .Select(NbuRateClient.Code)
+            .Where(code => code != "UAH" && NbuRateClient.IsQuoted(code))
             .Distinct()
             .ToArray();
 
@@ -64,7 +66,7 @@ public sealed class RateService
             for (var back = 0; back <= StaleDays && missing.Length > 0; back++)
             {
                 var on = asked.AddDays(-back);
-                var fetched = await _bank.RatesAsync(missing, on, ct);
+                var (fetched, published) = await _bank.RatesAsync(missing, on, ct);
 
                 foreach (var (code, rate) in fetched)
                 {
@@ -73,7 +75,12 @@ public sealed class RateService
                     _db.ExchangeRates.Add(new ExchangeRate { Code = code, Date = on, Rate = rate });
                 }
 
-                missing = missing.Where(code => !found.ContainsKey(code)).ToArray();
+                // A list for the day that leaves a code out says the bank does
+                // not quote it, and an earlier day will not either: only a day
+                // with no list at all is worth walking back from.
+                missing = published
+                    ? []
+                    : missing.Where(code => !found.ContainsKey(code)).ToArray();
             }
 
             try
@@ -97,8 +104,11 @@ public sealed class RateService
         string to,
         IReadOnlyDictionary<string, (decimal Rate, DateOnly On)> rates)
     {
-        from = NbuRateClient.Normalise(from);
-        to = NbuRateClient.Normalise(to);
+        // Compared as given. A code the bank does not quote has no rate and so
+        // no conversion; folding it into the hryvnia turned tenge into hryvnia
+        // one to one, and nothing said so.
+        from = NbuRateClient.Code(from);
+        to = NbuRateClient.Code(to);
 
         if (from == to) return amount;
 

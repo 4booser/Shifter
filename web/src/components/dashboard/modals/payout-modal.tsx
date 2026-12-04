@@ -109,7 +109,10 @@ export function PayoutModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, prefill, editing]);
 
-  const difference = amount === null ? null : amount - summary.total_earned;
+  // A payment is what reached the hand, so it is set against the take-home
+  // rather than the gross: at a place that withholds tax the gross would make
+  // every exact payment look short by the tax.
+  const difference = amount === null ? null : amount - summary.net_earned;
 
   const submit = async () => {
     if (amount === null || from === '' || to === '') return;
@@ -211,7 +214,7 @@ export function PayoutModal({
 
         {difference !== null && kind !== 'advance' && (
           <p className={`field-hint ${difference < 0 ? 'text-danger-read' : ''}`}>
-            {t('Calculation for the period on screen:')} <Money value={summary.total_earned} />.{' '}
+            {t('Take-home calculated for the period on screen:')} <Money value={summary.net_earned} />.{' '}
             {difference < 0 ? (
               <>
                 {t('This payment is')} <strong><Money value={-difference} /> {t('short')}</strong>.

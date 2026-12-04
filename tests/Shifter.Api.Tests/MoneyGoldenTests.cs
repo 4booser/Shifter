@@ -467,9 +467,9 @@ public sealed class MoneyGoldenTests(Api api)
                 .Select(line => line.Replace('\u00A0', ' ').Replace('\u202F', ' ')));
         }
 
-        // The statement ends at its total. The footer below it carries the day
-        // it was made and wraps however the fonts on the machine let it.
-        var total = lines.FindIndex(line => line.StartsWith("Итого", StringComparison.Ordinal));
+        // The statement ends at its totals. The footer below them carries the
+        // day it was made and wraps however the fonts on the machine let it.
+        var total = lines.FindLastIndex(line => line.StartsWith("Итого", StringComparison.Ordinal));
 
         Assert.True(total >= 0, string.Join('\n', lines));
 

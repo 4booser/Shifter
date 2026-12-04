@@ -116,6 +116,54 @@ public sealed class PapersOverHttpTests(Api api)
             "Місяць;Днів;Годин;Нараховано;З них чайові;Надійшло", ua.TrimStart('﻿'));
     }
 
+    private static async Task ReceivedAsync(HttpClient client, decimal amount, string receivedOn)
+        => (await client.PostAsJsonAsync("/shifter/v1/payouts", new
+        {
+            period_from = Day(1),
+            period_to = Day(31),
+            amount,
+            received_on = receivedOn,
+            note = (string?)null,
+            location_id = (int?)null,
+        })).EnsureSuccessStatusCode();
+
+    [Fact]
+    public async Task Money_that_arrives_in_a_month_with_no_work_is_on_the_papers()
+    {
+        var (client, _) = await api.SignInAsync("paidlater");
+
+        await SeedMonthAsync(client);
+
+        // July's work, paid mostly in July and the rest in August, when
+        // nothing was worked any more.
+        await ReceivedAsync(client, 8_000m, Day(31));
+        await ReceivedAsync(client, 800m, "2026-08-05");
+
+        var both = await SheetAsync(client, Day(1), "2026-08-31");
+
+        Assert.Equal(["2026-07;4;32;8800;2400;8000", "2026-08;0;0;0;0;800"], both);
+
+        // Everything received in the range, whatever month it came in.
+        Assert.Equal(8_800m, both.Sum(line => decimal.Parse(
+            line.Split(';')[^1], System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))));
+
+        Assert.Equal(["2026-08;0;0;0;0;800"], await SheetAsync(client, "2026-08-01", "2026-08-31"));
+
+        // A statement over a month of money and no work is still a statement.
+        var response = await client.GetAsync("/shifter/v1/papers/income.pdf?from=2026-08-01&to=2026-08-31");
+
+        response.EnsureSuccessStatusCode();
+
+        using var document = UglyToad.PdfPig.PdfDocument.Open(await response.Content.ReadAsByteArrayAsync());
+
+        var text = string.Join(' ', document.GetPages().SelectMany(page => page.GetWords()).Select(word => word.Text))
+            .Replace('\u00A0', ' ')
+            .Replace('\u202F', ' ');
+
+        Assert.Contains("800,00", text);
+        Assert.Contains("Итого поступило", text);
+    }
+
     /// <summary>One monthly wage and the September days it was worked on.</summary>
     private static async Task WagedSeptemberAsync(HttpClient client, decimal wage, params int[] worked)
     {

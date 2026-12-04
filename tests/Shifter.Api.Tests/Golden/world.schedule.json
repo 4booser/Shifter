@@ -566,7 +566,8 @@
       "periods": 5,
       "total_short": 146041.20,
       "since": "2025-08-10",
-      "stream": "all"
+      "stream": "all",
+      "kind": "short"
     },
     {
       "location_id": "Кафе",
@@ -574,7 +575,8 @@
       "periods": 16,
       "total_short": 113214.18,
       "since": "2025-09-15",
-      "stream": "all"
+      "stream": "all",
+      "kind": "unpaid"
     },
     {
       "location_id": "Офис",
@@ -582,7 +584,8 @@
       "periods": 3,
       "total_short": 74381.34,
       "since": "2025-10-01",
-      "stream": "all"
+      "stream": "all",
+      "kind": "unpaid"
     },
     {
       "location_id": "Варшава",
@@ -590,9 +593,11 @@
       "periods": 4,
       "total_short": 2397.14,
       "since": "2025-11-01",
-      "stream": "all"
+      "stream": "all",
+      "kind": "short"
     }
   ],
   "awaited": 323315.51,
-  "overdue": 323315.51
+  "overdue": 323315.51,
+  "unrecorded": []
 }

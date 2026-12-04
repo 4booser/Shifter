@@ -60,9 +60,9 @@ log_to "$BACKUPS/backup.log"
 tables=0
 
 for db in shifter tokens; do
-  # Written beside its final name and moved there only once it has passed. A
-  # dump pg_dump did not finish must never sit where the restore drill, or a
-  # person in a hurry, would take it for last night's.
+  # Written beside its final name and moved there only once both dumps have
+  # passed. A dump pg_dump did not finish must never sit where the restore
+  # drill, or a person in a hurry, would take it for last night's.
   part="$DIR/$db.sql.gz.part"
 
   if ! compose exec -T db pg_dump -U shifter_user --no-owner "$db" </dev/null | gzip > "$part"; then
@@ -92,7 +92,15 @@ for db in shifter tokens; do
     fi
   fi
 
-  mv "$part" "$DIR/$db.sql.gz"
+done
+
+# Both or neither. A second run on the same date that got shifter and then
+# failed on tokens used to leave tonight's shifter beside yesterday's tokens:
+# two valid dumps from different moments, which the drill would pass and a
+# restore would load as one population. Each dump waits under .part until the
+# other has passed too, and only then do both take their names.
+for db in shifter tokens; do
+  mv "$DIR/$db.sql.gz.part" "$DIR/$db.sql.gz"
 done
 
 # Only what this and the drill made: the nights, named for their dates, and

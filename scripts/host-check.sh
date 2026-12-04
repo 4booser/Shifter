@@ -417,6 +417,35 @@ not_said 'backup ok'
 [ -z "$(find "$(night)" -name '*.part')" ] || die "the dump that was turned down was left behind"
 cmp -s "$(night)/shifter.sql.gz" "$GOOD/shifter.sql.gz" || die "the dump that was turned down replaced the earlier one"
 
+step "a second run that gets shifter and fails on tokens leaves the night's pair as it was"
+
+# shifter comes out whole and different from the good one; tokens dies half way.
+mkdir -p "$TMP/half"
+cat > "$TMP/half/docker" <<EOF
+#!/bin/bash
+case " \$* " in
+  *' pg_dump '*' tokens '*)
+    head -n 5 '$GOOD/tokens.sql'
+    exit 1
+    ;;
+  *' pg_dump '*)
+    echo '-- a second run'
+    cat '$GOOD/shifter.sql'
+    exit 0
+    ;;
+esac
+exec "$REAL_DOCKER" "\$@"
+EOF
+chmod +x "$TMP/half/docker"
+
+good
+PATH="$TMP/half:$PATH" backup
+failed
+said 'backup FAIL.*pg_dump of tokens did not finish'
+[ -z "$(find "$(night)" -name '*.part')" ] || die "a dump that was never published was left behind"
+cmp -s "$(night)/shifter.sql.gz" "$GOOD/shifter.sql.gz" || die "shifter was replaced although tokens was not: the pair is from two runs"
+cmp -s "$(night)/tokens.sql.gz" "$GOOD/tokens.sql.gz" || die "tokens changed"
+
 step "nights older than a fortnight go, and a drill's leftovers; whatever else is under backups/ stays"
 
 mkdir -p "$STACK/backups/2020-01-01" "$STACK/backups/.drill.killed" "$STACK/backups/somebody-elses"

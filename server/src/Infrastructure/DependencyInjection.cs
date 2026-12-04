@@ -48,6 +48,9 @@ public static class DependencyInjection
         services.AddScoped<IUserCommand, UserCommand>();
         services.AddScoped<IUserQuery, UserQuery>();
 
+        // One for the process: it is the memory of which sign-ins were seen
+        // live a moment ago, and everything that ends one tells it so.
+        services.AddSingleton<SessionGate>();
         services.AddScoped<ITokenCommand, TokenCommand>();
         services.AddScoped<ITokenQuery, TokenQuery>();
         

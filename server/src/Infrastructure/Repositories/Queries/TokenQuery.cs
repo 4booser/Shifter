@@ -17,4 +17,10 @@ public class TokenQuery : ITokenQuery
         // Tracked on purpose: the caller deletes this row to rotate the token.
         return await _db.Tokens.FirstOrDefaultAsync(token => token.Token == hash, ct);
     }
+
+    public async Task<bool> WasRotatedAsync(JwtToken token, CancellationToken ct)
+    {
+        return await _db.Tokens.AnyAsync(
+            other => other.SessionId == token.SessionId && other.Id > token.Id, ct);
+    }
 }

@@ -43,7 +43,7 @@ public record UpdateProfileDto(int UserId, string first_name, string? last_name)
 /// <summary>current_password is null only for an account that has never had one — a Google sign-in adding a password for…</summary>
 public record ChangePasswordBody(string? current_password, string new_password);
 
-public record ChangePasswordDto(int UserId, string? current_password, string new_password)
+public record ChangePasswordDto(int UserId, string? current_password, string new_password, Guid? SessionId = null)
     : IRequest<ProfileDto>;
 
 /// <summary>Removes the account and everything hanging off it.</summary>

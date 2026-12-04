@@ -1,4 +1,6 @@
 using MediatR;
+using Microsoft.AspNetCore.Http;
+using Shifter.Application.Common.Http;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Auth.DTOs;
 using Shifter.Application.Features.Auth.Services.Interfaces;
@@ -13,17 +15,26 @@ public class LoginHandler : IRequestHandler<LoginDto, AuthResponseDto>
     private readonly IUserQuery _userQuery;
     private readonly LoginThrottle _throttle;
     private readonly ILogger<LoginHandler> _logger;
+    private readonly IPasswordCheck _passwords;
+    private readonly TrustedDevice? _devices;
+    private readonly IHttpContextAccessor? _http;
 
     public LoginHandler(
         IAuthTokenIssuer issuer,
         IUserQuery userQuery,
         LoginThrottle throttle,
-        ILogger<LoginHandler> logger)
+        ILogger<LoginHandler> logger,
+        IPasswordCheck? passwords = null,
+        TrustedDevice? devices = null,
+        IHttpContextAccessor? http = null)
     {
         _issuer = issuer;
         _userQuery = userQuery;
         _throttle = throttle;
         _logger = logger;
+        _passwords = passwords ?? new PasswordCheck();
+        _devices = devices;
+        _http = http;
     }
 
     public async Task<AuthResponseDto> Handle(LoginDto request, CancellationToken ct)
@@ -46,27 +57,37 @@ public class LoginHandler : IRequestHandler<LoginDto, AuthResponseDto>
         if (!PasswordRules.CanSignInWith(request.password))
             throw new ValidationException("The password is too long.");
 
-        // Before the password is even looked at: a shut door answers 429 to
-        // the right password too, or it is not a door.
-        _throttle.EnsureOpen(request.login);
+        HttpContext? http = _http?.HttpContext;
+        string address = http is null ? "unknown" : ClientAddress.Of(http);
 
         User? user = await _userQuery.GetByLoginAsync(request.login, ct);
+
+        // Before the password is even looked at: a shut door answers 429 to
+        // the right password too, or it is not a door. Shut for this address,
+        // or for strangers while the login is being guessed at from many.
+        // Looking the account up first says nothing: a missing one answers
+        // exactly as a shut or a wrong one does.
+        _throttle.EnsureOpen(
+            request.login,
+            address,
+            _devices?.Holds(http, request.login, user?.PasswordHash) == true);
         
         // One message for both failures: telling them apart would let a caller
-        // enumerate which logins exist.
-        // A Google-only account has no hash to verify against; the same answer
-        // as a wrong password, so nothing is revealed about which it was.
-        if (user is null
-            || string.IsNullOrEmpty(user.PasswordHash)
-            || !BCrypt.Net.BCrypt.Verify(request.password, user.PasswordHash))
+        // enumerate which logins exist. A Google-only account has no hash to
+        // verify against; the same answer as a wrong password, so nothing is
+        // revealed about which it was. Nor by the time it takes: the check is
+        // made in every case, against a stand-in where there is no hash.
+        if (!_passwords.Matches(request.password, user?.PasswordHash) || user is null)
         {
             _logger.LogWarning("Failed sign-in attempt for login {Login}.", request.login);
-            _throttle.RecordFailure(request.login);
+            _throttle.RecordFailure(request.login, address);
             throw new UnauthorizedException("Invalid login or password.", "auth.invalid");
         }
 
-        // The password held: the knocking was this person after all.
-        _throttle.Reset(request.login);
+        // The password held: the knocking was this person after all, and
+        // this device and address are theirs.
+        _throttle.Succeeded(request.login, address);
+        _devices?.Give(http, request.login, user.PasswordHash!);
 
         // The second factor stands between the password and tokens.
         if (TwoFactorService.Required(user))

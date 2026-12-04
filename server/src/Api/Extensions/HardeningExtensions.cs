@@ -38,6 +38,9 @@ public static class HardeningExtensions
     /// <summary>Joining a team by its invite code.</summary>
     public const string JoinPolicy = "team-join";
 
+    /// <summary>Attaching an address to the account, which says whether another account already has it.</summary>
+    public const string EmailPolicy = "email";
+
     public const string CorsPolicy = "spa";
 
     /// <summary>The most a request may carry where its route does not name a size of its own. Everything the clients send as JSON is a small fraction of this; the routes that take a file or photographs say how much they take.</summary>
@@ -121,6 +124,7 @@ public static class HardeningExtensions
             // counted as well, with room for a few people sharing a network.
             int contactsPerAddress = Setting(configuration, "ContactPerAddressPerHour", 60);
             int joinsPerAddress = Setting(configuration, "JoinPerAddressPerHour", 30);
+            int emailsPerAddress = Setting(configuration, "EmailPerAddressPerHour", 30);
 
             var byAddress = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName switch
@@ -131,6 +135,9 @@ public static class HardeningExtensions
                     JoinPolicy => RateLimitPartition.Get(
                         $"{JoinPolicy}:{Address(context)}",
                         _ => new WindowLimiter(joinsPerAddress, TimeSpan.FromHours(1))),
+                    EmailPolicy => RateLimitPartition.Get(
+                        $"{EmailPolicy}:{Address(context)}",
+                        _ => new WindowLimiter(emailsPerAddress, TimeSpan.FromHours(1))),
                     _ => RateLimitPartition.GetNoLimiter(Unlimited),
                 });
 
@@ -183,6 +190,13 @@ public static class HardeningExtensions
 
             // A code is six characters, and each wrong one costs an attempt.
             Window(JoinPolicy, "JoinPerHour", 10, TimeSpan.FromHours(1));
+
+            // Ten an hour for one account. Nobody changes their address more
+            // often than that, and an address taken by another account is
+            // refused in so many words, so this is also how many addresses
+            // an account can ask about. Counted per address as well, for all
+            // the accounts behind it: an account costs one request to make.
+            Window(EmailPolicy, "EmailPerHour", 10, TimeSpan.FromHours(1));
         });
 
         string[] origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -333,23 +347,8 @@ public static class HardeningExtensions
             ? Address(context)
             : ClientKey(context);
 
-    /// <summary>Where a request comes from, as the limits count it. An IPv6 network hands one subscriber a whole /64, and anybody on it can take a fresh address for every request, so the /64 is what is counted.</summary>
-    private static string Address(HttpContext context)
-    {
-        IPAddress? address = context.Connection.RemoteIpAddress;
-
-        if (address is null) return "unknown";
-
-        if (address.IsIPv4MappedToIPv6) return address.MapToIPv4().ToString();
-
-        if (address.AddressFamily != AddressFamily.InterNetworkV6) return address.ToString();
-
-        byte[] network = address.GetAddressBytes();
-
-        Array.Clear(network, 8, 8);
-
-        return $"{new IPAddress(network)}/64";
-    }
+    /// <summary>Where a request comes from, as the limits count it; the sign-in door counts it the same way.</summary>
+    private static string Address(HttpContext context) => Shifter.Application.Common.Http.ClientAddress.Of(context);
 
     /// <summary>The link being read. Something too short or too long to be one is counted against whoever sent it instead.</summary>
     private static string FeedKey(HttpContext context)

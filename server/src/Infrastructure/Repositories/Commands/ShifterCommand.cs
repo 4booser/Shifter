@@ -257,7 +257,7 @@ public class ShifterCommand : IShifterCommand
         return touched.ToArray();
     }
 
-    public async Task<Day[]> ApplyShiftAsync(
+    public async Task<StruckDay[]> ApplyShiftAsync(
         int userId,
         DateOnly[] dates,
         Shift shift,
@@ -272,7 +272,7 @@ public class ShifterCommand : IShifterCommand
             .ToArrayAsync(ct);
 
         Dictionary<DateOnly, Day> byDate = existing.ToDictionary(day => day.Date);
-        List<Day> touched = [];
+        List<StruckDay> touched = [];
 
         foreach (DateOnly date in dates.Distinct())
         {
@@ -316,7 +316,7 @@ public class ShifterCommand : IShifterCommand
             // nothing, and a row made here starts at one like any other.
             if (changed) day.Version++;
 
-            touched.Add(day);
+            touched.Add(new StruckDay(day, changed));
         }
 
         // One save for the whole batch: a drag across a month is one round trip

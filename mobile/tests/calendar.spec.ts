@@ -14,6 +14,7 @@ import {
   previousRange,
   runsOf,
   sameWeekdaysIn,
+  struckDates,
   WEEKDAYS,
   weekdayOf,
   weekOf,
@@ -266,5 +267,33 @@ describe('the week a day belongs to', () => {
 
   it('crosses a year boundary too', () => {
     expect(weekStart('2027-01-01')).toBe('2026-12-28');
+  });
+});
+
+describe('struckDates', () => {
+  it('takes back only the dates the stroke changed', () => {
+    const answer = [
+      { date: '2026-11-02', changed: true },
+      // Worked and written up before the stroke: undo must leave it.
+      { date: '2026-11-03', changed: false },
+      { date: '2026-11-04', changed: true },
+    ];
+
+    expect(struckDates(answer, ['2026-11-02', '2026-11-03', '2026-11-04'])).toEqual(['2026-11-02', '2026-11-04']);
+  });
+
+  it('names nothing where the stroke changed nothing', () => {
+    expect(struckDates([{ date: '2026-11-03', changed: false }], ['2026-11-03'])).toEqual([]);
+  });
+
+  it('keeps every date an older server names, which does not say', () => {
+    expect(struckDates([{ date: '2026-11-02' }, { date: '2026-11-03' }], ['2026-11-02', '2026-11-03'])).toEqual([
+      '2026-11-02',
+      '2026-11-03',
+    ]);
+  });
+
+  it('falls back to the dates sent where there is no answer to read', () => {
+    expect(struckDates(null, ['2026-11-02'])).toEqual(['2026-11-02']);
   });
 });

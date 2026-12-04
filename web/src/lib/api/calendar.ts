@@ -63,8 +63,9 @@ export const calendarApi = {
     api<CalendarDayData>(`${API}/days/${date}`, { method: 'PUT', body: request }),
   colourDays: (days: { date: string; colour: string | null }[]) =>
     api<CalendarDayData[]>(`${API}/days/colour`, { body: { days } }),
+  /** Every day the stroke reached, each with whether the stroke is what changed it. */
   bulk: (dates: string[], shiftId: number, mode: 'add' | 'remove') =>
-    api<CalendarDayData[]>(`${API}/days/bulk`, { body: { dates, shift_id: shiftId, mode } }),
+    api<(CalendarDayData & { changed?: boolean })[]>(`${API}/days/bulk`, { body: { dates, shift_id: shiftId, mode } }),
 
   goals: () => api<Goal[]>(`${API}/goals`),
   saveGoal: (request: GoalSave) => api<Goal>(`${API}/goals`, { method: 'PUT', body: request }),

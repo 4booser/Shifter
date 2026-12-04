@@ -31,7 +31,7 @@ public class BulkShiftTests
         _handler = new DayHandler(_command, _query);
     }
 
-    private Task<DayDto[]> Apply(string[] dates, string mode = "add", int shiftId = 7)
+    private Task<StruckDayDto[]> Apply(string[] dates, string mode = "add", int shiftId = 7)
         => _handler.BulkAsync(
             new BulkShiftDto(dates.Select(DateOnly.Parse).ToArray(), shiftId, mode),
             Build.UserId,
@@ -115,6 +115,15 @@ public class BulkShiftTests
 
         Assert.Equal(2, days.Count(day => day.shifts.Single().worked));
         Assert.Single(days, day => !day.shifts.Single().worked);
+    }
+
+    [Fact]
+    public async Task TheAnswerSaysOfEachDayWhetherTheStrokeChangedIt()
+    {
+        // The store here starts every date empty: a shift put on changes the
+        // day, and one taken off finds nothing to take.
+        Assert.All(await Apply(["2026-08-04", "2026-08-05"]), day => Assert.True(day.changed));
+        Assert.All(await Apply(["2026-08-04", "2026-08-05"], "remove"), day => Assert.False(day.changed));
     }
 
     [Fact]

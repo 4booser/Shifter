@@ -45,6 +45,7 @@ import {
   previousDay,
   runsOf,
   sameWeekdaysIn,
+  struckDates,
   todayKey,
   weekOf,
   WEEKDAYS,
@@ -1328,7 +1329,9 @@ const undoFor = (
   label: string,
 ): Undo | null => {
   if (brush.kind === 'shift') {
-    return { kind: 'shift', templateId: brush.template.id, dates: keys, label };
+    const dates = struckDates(answers[0], keys);
+
+    return dates.length === 0 ? null : { kind: 'shift', templateId: brush.template.id, dates, label };
   }
 
   if (brush.kind === 'event') {

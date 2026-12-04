@@ -584,6 +584,8 @@ export interface PayslipCheck {
   gross: number;
   net: number;
   holiday_accrued: number;
+  /** Which payment it is: the whole period, the wage without the commission, or the commission alone. Absent from an older server. */
+  stream?: string;
 }
 
 /** A piece of paper without which somebody is not allowed on shift. */

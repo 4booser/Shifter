@@ -36,7 +36,8 @@ public sealed class ReconciliationOverHttpTests(Api api)
         DateOnly? payAnchor = null,
         decimal tax = 0m,
         decimal tipOut = 0m,
-        decimal meal = 0m)
+        decimal meal = 0m,
+        string? salesPayPeriod = null)
     {
         var place = await Read(await client.PostAsJsonAsync("/shifter/v1/locations", new
         {
@@ -60,6 +61,8 @@ public sealed class ReconciliationOverHttpTests(Api api)
             tax_tips = false,
             holiday_percent = 0m,
             currency = (string?)null,
+            sales_pay_period = salesPayPeriod,
+            sales_pay_day = 1,
         }));
 
         return place.GetProperty("id").GetInt32();
@@ -656,5 +659,120 @@ public sealed class ReconciliationOverHttpTests(Api api)
         Assert.Equal(
             days.Sum(day => day.GetProperty("earned").GetDecimal()),
             range.GetProperty("total_earned").GetDecimal());
+    }
+
+    // ==== A commission paid on its own cycle, and a payment recorded for a quarter ====
+
+    private static async Task SellAsync(HttpClient client, int shift, DateOnly date, int position, int quantity)
+        => await Read(await client.PutAsJsonAsync($"/shifter/v1/days/{Iso(date)}", new
+        {
+            shifts = new[]
+            {
+                new
+                {
+                    shift_id = shift,
+                    worked = true,
+                    needs_cover = false,
+                    actual_start = (string?)null,
+                    actual_end = (string?)null,
+                    break_minutes = (int?)null,
+                    revenue = (decimal?)null,
+                },
+            },
+            sales = new[] { new { sales_id = position, quantity } },
+            tips = (decimal?)null,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        }));
+
+    private static async Task<JsonElement> CheckAsync(HttpClient client, int place, string on, string? stream = null)
+        => await Read(await client.GetAsync(
+            $"/shifter/v1/payouts/check?location_id={place}&on={on}" + (stream is null ? "" : $"&stream={stream}")));
+
+    [Fact]
+    public async Task The_payslip_check_opened_from_a_row_comes_to_that_rows_sum_when_the_commission_is_paid_apart()
+    {
+        var (client, _) = await api.SignInAsync("payslipsplit");
+
+        // The wage by the calendar month, the commission twice a month.
+        var place = await PlaceAsync(client, "Салон", payDay: 1, tax: 10m, salesPayPeriod: "semimonthly");
+        var shift = await ShiftAsync(client, place, "hour", 200m);
+        var position = (await Read(await client.PostAsJsonAsync(
+                "/shifter/v1/sales", new { name = "Абонемент", price = 1000m, percentage = 5m })))
+            .GetProperty("id").GetInt32();
+
+        // Sixteen hours at 200, and three sales at 50 of commission each:
+        // 3 200 of wage, 150 of commission, a tenth of both withheld.
+        await SellAsync(client, shift, new DateOnly(2025, 5, 5), position, 2);
+        await SellAsync(client, shift, new DateOnly(2025, 5, 20), position, 1);
+
+        var rows = await ScheduleAsync(client, "2025-05-01", "2025-05-31", place);
+        var wage = rows.Single(row => row.GetProperty("stream").GetString() == "wage");
+        var commission = rows.Single(row => row.GetProperty("stream").GetString() == "commission"
+            && row.GetProperty("period_from").GetString() == "2025-05-16");
+
+        Assert.Equal(2_880m, wage.GetProperty("expected").GetDecimal());
+        Assert.Equal(45m, commission.GetProperty("expected").GetDecimal());
+
+        // Opened from the wage row: the wage and its own withholding, and not
+        // a line of the commission paid on the other cycle.
+        var wageCheck = await CheckAsync(client, place, "2025-05-01", "wage");
+        var wageLines = wageCheck.GetProperty("lines").EnumerateArray()
+            .ToDictionary(line => line.GetProperty("kind").GetString()!, line => line.GetProperty("amount").GetDecimal());
+
+        Assert.Equal("wage", wageCheck.GetProperty("stream").GetString());
+        Assert.Equal("2025-05-01", wageCheck.GetProperty("period_from").GetString());
+        Assert.Equal("2025-05-31", wageCheck.GetProperty("period_to").GetString());
+        Assert.False(wageLines.ContainsKey("revenue"));
+        Assert.Equal(3_200m, wageLines["base"]);
+        Assert.Equal(320m, wageLines["tax"]);
+        Assert.Equal(3_200m, wageCheck.GetProperty("gross").GetDecimal());
+        Assert.Equal(wage.GetProperty("expected").GetDecimal(), wageCheck.GetProperty("net").GetDecimal());
+
+        // Opened from the commission row: the commission of its own half of
+        // the month and what is withheld from it, and nothing else.
+        var commissionCheck = await CheckAsync(client, place, "2025-05-16", "commission");
+        var commissionLines = commissionCheck.GetProperty("lines").EnumerateArray()
+            .ToDictionary(line => line.GetProperty("kind").GetString()!, line => line.GetProperty("amount").GetDecimal());
+
+        Assert.Equal("2025-05-16", commissionCheck.GetProperty("period_from").GetString());
+        Assert.Equal("2025-05-31", commissionCheck.GetProperty("period_to").GetString());
+        Assert.Equal(["revenue", "tax"], commissionLines.Keys.Order());
+        Assert.Equal(50m, commissionLines["revenue"]);
+        Assert.Equal(5m, commissionLines["tax"]);
+        Assert.Equal(commission.GetProperty("expected").GetDecimal(), commissionCheck.GetProperty("net").GetDecimal());
+
+        // Asked without a row, as an older client does: the whole month.
+        Assert.Equal(3_015m, (await CheckAsync(client, place, "2025-05-01")).GetProperty("net").GetDecimal());
+
+        var wrong = await client.GetAsync($"/shifter/v1/payouts/check?location_id={place}&on=2025-05-01&stream=bonus");
+
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, wrong.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_payment_recorded_for_a_quarter_settles_the_month_however_wide_the_range_that_asks()
+    {
+        var (client, _) = await api.SignInAsync("quarterpaid");
+
+        var place = await PlaceAsync(client, "Бар", payDay: 1);
+        var shift = await ShiftAsync(client, place, "hour", 200m);
+
+        await WorkAsync(client, shift, new DateOnly(2025, 1, 6));
+        await WorkAsync(client, shift, new DateOnly(2025, 1, 7));
+
+        // Paid once for the whole first quarter; the only work in it was January.
+        await PaidAsync(client, place, "2025-01-01", "2025-03-31", 3_200m);
+
+        var month = await RowAsync(client, "2025-01-01", "2025-01-31", place, "2025-01-01");
+        var year = await RowAsync(client, "2025-01-01", "2025-12-31", place, "2025-01-01");
+
+        Assert.Equal(3_200m, month.GetProperty("expected").GetDecimal());
+        Assert.Equal(3_200m, month.GetProperty("paid").GetDecimal());
+        Assert.Equal("paid", month.GetProperty("status").GetString());
+        Assert.Equal(month.GetProperty("paid").GetDecimal(), year.GetProperty("paid").GetDecimal());
+        Assert.Equal(month.GetProperty("status").GetString(), year.GetProperty("status").GetString());
     }
 }

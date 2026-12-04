@@ -87,7 +87,7 @@ function Payouts() {
   const [prefill, setPrefill] = useState<PayoutPrefill | null>(null);
   const [editing, setEditing] = useState<Payout | null>(null);
   const [ledger, setLedger] = useState<Payout[]>([]);
-  const [checking, setChecking] = useState<{ locationId: number; on: string } | null>(null);
+  const [checking, setChecking] = useState<{ locationId: number; on: string; stream: string } | null>(null);
 
   /** The stretch the page is about: as far back as the periods reach, and one month ahead. */
   const range = useMemo(() => {
@@ -390,7 +390,7 @@ function Payouts() {
         ) : (
           <ul className="flex flex-col gap-1.5">
             {upcoming.map((row) => (
-              <PeriodRow key={`${row.location_id}-${row.period_from}-${row.stream}`} row={row} onRecord={record} onSettle={settle} onCheck={(row) => setChecking({ locationId: row.location_id, on: row.period_from })} relative={relative} streamChip={streamChip} />
+              <PeriodRow key={`${row.location_id}-${row.period_from}-${row.stream}`} row={row} onRecord={record} onSettle={settle} onCheck={(row) => setChecking({ locationId: row.location_id, on: row.period_from, stream: row.stream })} relative={relative} streamChip={streamChip} />
             ))}
           </ul>
         )}
@@ -402,7 +402,7 @@ function Payouts() {
           <h2 className="mb-2 text-[0.98rem] font-bold">{t('Settled')}</h2>
           <ul className="flex flex-col gap-1.5">
             {settled.map((row) => (
-              <PeriodRow key={`${row.location_id}-${row.period_from}-${row.stream}`} row={row} onRecord={record} onSettle={settle} onCheck={(row) => setChecking({ locationId: row.location_id, on: row.period_from })} relative={relative} streamChip={streamChip} />
+              <PeriodRow key={`${row.location_id}-${row.period_from}-${row.stream}`} row={row} onRecord={record} onSettle={settle} onCheck={(row) => setChecking({ locationId: row.location_id, on: row.period_from, stream: row.stream })} relative={relative} streamChip={streamChip} />
             ))}
           </ul>
           <button type="button" className="btn btn-quiet btn-sm mt-2" onClick={() => setMonthsBack((months) => months + 6)}>
@@ -415,6 +415,7 @@ function Payouts() {
         open={checking !== null}
         locationId={checking?.locationId ?? null}
         on={checking?.on ?? ''}
+        stream={checking?.stream ?? 'all'}
         onClose={() => setChecking(null)}
       />
 

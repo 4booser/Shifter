@@ -27,11 +27,14 @@ export function PayslipCheckModal({
   open,
   locationId,
   on,
+  stream = 'all',
   onClose,
 }: {
   open: boolean;
   locationId: number | null;
   on: string;
+  /** The row it was opened from: the wage alone, the commission alone, or the whole period. */
+  stream?: string;
   onClose: () => void;
 }) {
   const { t, n, lang } = useI18n();
@@ -48,10 +51,10 @@ export function PayslipCheckModal({
     setSaid({});
 
     void calendarApi
-      .payslipCheck(locationId, on)
+      .payslipCheck(locationId, on, stream)
       .then(setCheck)
       .catch((caught) => setError(apiErrorMessage(caught)));
-  }, [open, locationId, on]);
+  }, [open, locationId, on, stream]);
 
   useEffect(load, [load]);
 

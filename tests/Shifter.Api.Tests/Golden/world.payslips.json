@@ -73,7 +73,8 @@
   ],
   "gross": 51124.39,
   "net": 46864.17,
-  "holiday_accrued": 2566.54
+  "holiday_accrued": 2566.54,
+  "stream": "all"
 }
 {
   "location_id": "Бар",
@@ -136,7 +137,8 @@
   ],
   "gross": 47389.68,
   "net": 43433.20,
-  "holiday_accrued": 1964.77
+  "holiday_accrued": 1964.77,
+  "stream": "all"
 }
 {
   "location_id": "Кафе",
@@ -171,7 +173,8 @@
   ],
   "gross": 8230.87,
   "net": 8196.09,
-  "holiday_accrued": 0
+  "holiday_accrued": 0,
+  "stream": "all"
 }
 {
   "location_id": "Офис",
@@ -199,7 +202,8 @@
   ],
   "gross": 30000,
   "net": 24600,
-  "holiday_accrued": 0
+  "holiday_accrued": 0,
+  "stream": "all"
 }
 {
   "location_id": "Варшава",
@@ -248,7 +252,8 @@
   ],
   "gross": 982.85,
   "net": 863.10,
-  "holiday_accrued": 0.00
+  "holiday_accrued": 0.00,
+  "stream": "all"
 }
 {
   "location_id": "Варшава",
@@ -297,5 +302,6 @@
   ],
   "gross": 1257.65,
   "net": 1103.20,
-  "holiday_accrued": 0.00
+  "holiday_accrued": 0.00,
+  "stream": "all"
 }

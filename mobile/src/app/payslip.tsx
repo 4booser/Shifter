@@ -51,18 +51,20 @@ export default function PayslipScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  const params = useLocalSearchParams<{ location: string; on: string }>();
+  const params = useLocalSearchParams<{ location: string; on: string; stream?: string }>();
 
   const [check, setCheck] = useState<PayslipCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api<PayslipCheck>(
-      `/shifter/v1/payouts/check?location_id=${params.location}&on=${params.on}`,
+      // Only what the row it was opened from is paid for: the wage without the
+      // commission, or the commission alone, where a place pays them apart.
+      `/shifter/v1/payouts/check?location_id=${params.location}&on=${params.on}&stream=${params.stream ?? 'all'}`,
     )
       .then(setCheck)
       .catch(() => setError(t('Не удалось собрать расчёт за этот период.')));
-  }, [params.location, params.on]);
+  }, [params.location, params.on, params.stream]);
 
   return (
     <ScrollView

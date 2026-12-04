@@ -14,12 +14,15 @@ public static class PayslipCheck
         DateOnly from,
         DateOnly to,
         LocationTotalDto total,
-        Dictionary<int, Location> locations)
+        Dictionary<int, Location> locations,
+        string stream = "all")
     {
         DayShift[] worked = period
             .SelectMany(day => (day.Shifts ?? []).Where(entry => entry.Worked))
             .Where(entry => (entry.Shift?.LocationId ?? 0) == place.Id)
             .ToArray();
+
+        if (stream == "commission") return Commission(place, from, to, total, worked);
 
         List<PayslipLineDto> lines = [];
 
@@ -59,7 +62,48 @@ public static class PayslipCheck
                 false));
         }
 
-        return Finish(place, period, from, to, total, lines, worked);
+        return Finish(place, period, from, to, total, lines, worked, stream);
+    }
+
+    /// <summary>The commission paid on a cycle of its own: the percentage of sales and what is withheld from it, and nothing…</summary>
+    private static PayslipCheckDto Commission(
+        Location place,
+        DateOnly from,
+        DateOnly to,
+        LocationTotalDto total,
+        DayShift[] worked)
+    {
+        decimal sales = Kopecks.Round(total.sales);
+        decimal tax = ReconciliationHandler.CommissionTax(place, total.sales);
+
+        List<PayslipLineDto> lines = [];
+
+        if (sales > 0m) lines.Add(new PayslipLineDto("revenue", sales, "процент с продаж", 0, false));
+
+        if (tax > 0m)
+        {
+            lines.Add(new PayslipLineDto(
+                "tax",
+                tax,
+                $"{Trim(place.TaxPercent)}% удержания",
+                0,
+                true));
+        }
+
+        // The same figure the commission row of the schedule expects.
+        return new PayslipCheckDto(
+            place.Id,
+            place.Name,
+            place.Currency,
+            from,
+            to,
+            Math.Round(worked.Sum(entry => entry.PaidDuration.TotalHours), 2),
+            total.days_worked,
+            lines.ToArray(),
+            sales,
+            Kopecks.Round(total.sales - tax),
+            0m,
+            "commission");
     }
 
     private static PayslipCheckDto Finish(
@@ -69,8 +113,16 @@ public static class PayslipCheck
         DateOnly to,
         LocationTotalDto total,
         List<PayslipLineDto> lines,
-        DayShift[] worked)
+        DayShift[] worked,
+        string stream)
     {
+        // Where the commission is paid on its own cycle, the wage's payslip
+        // leaves it out, and with it the share of the withholding that falls
+        // on it: what remains is exactly the wage row's sum.
+        bool wage = stream == "wage";
+        decimal commissionTax = wage ? ReconciliationHandler.CommissionTax(place, total.sales) : 0m;
+        decimal commissionNet = wage ? total.sales - commissionTax : 0m;
+
         double hours = worked.Sum(entry => entry.PaidDuration.TotalHours);
         decimal counted = lines.Sum(line => line.amount);
 
@@ -90,7 +142,7 @@ public static class PayslipCheck
                 false));
         }
 
-        if (total.sales > 0m)
+        if (total.sales > 0m && !wage)
         {
             lines.Add(new PayslipLineDto("revenue", total.sales, "процент с продаж", 0, false));
         }
@@ -131,11 +183,13 @@ public static class PayslipCheck
             lines.Add(new PayslipLineDto("fines", fines, "штрафы и недостачи", 0, true));
         }
 
-        if (total.tax > 0m)
+        decimal tax = total.tax - commissionTax;
+
+        if (tax > 0m)
         {
             lines.Add(new PayslipLineDto(
                 "tax",
-                total.tax,
+                tax,
                 $"{Trim(place.TaxPercent)}% удержания",
                 0,
                 true));
@@ -160,8 +214,9 @@ public static class PayslipCheck
             total.days_worked,
             rounded,
             Kopecks.Round(gross),
-            Kopecks.Round(total.net),
-            Kopecks.Round(total.holiday));
+            Kopecks.Round(total.net - commissionNet),
+            Kopecks.Round(total.holiday),
+            stream);
     }
 
     private static string Percent(decimal ofTips, decimal ofSales)

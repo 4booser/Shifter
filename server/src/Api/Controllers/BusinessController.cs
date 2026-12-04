@@ -110,8 +110,9 @@ public class BusinessController : ControllerBase
         [FromServices] IReconciliationHandler reconciliation,
         [FromQuery] int location_id,
         [FromQuery] DateOnly on,
+        [FromQuery] string? stream,
         CancellationToken ct)
-        => Ok(await reconciliation.CheckAsync(CurrentUserId(), location_id, on, ct));
+        => Ok(await reconciliation.CheckAsync(CurrentUserId(), location_id, on, ct, stream));
 
     [HttpPost]
     [Route("payouts/settle")]

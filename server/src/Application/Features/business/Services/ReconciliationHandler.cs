@@ -54,18 +54,25 @@ public class ReconciliationHandler : IReconciliationHandler
         // do it: a place paying on the 28th opens its first period a month
         // before the range, in a calendar month that began a month before
         // that, and what a row said then depended on the range that asked.
-        var (reachFrom, reachTo) = Reach(places, from, to);
+        var (reachFrom, reachTo, firstPeriod, lastPeriod) = Reach(places, from, to);
 
         Day[] days = await _shifterQuery.GetDaysInRangeAsync(userId, reachFrom, reachTo, ct);
 
         // Every payment up to the range, not only those near it: whether a
         // place has ever been recorded paying is what tells "they pay short"
-        // from "nobody writes the payments down".
-        Payout[] history = await _shifterQuery.GetPayoutsAsync(
-            userId, DateOnly.MinValue, to.AddDays(45), ct);
+        // from "nobody writes the payments down". A payment counts towards a
+        // row when the span it was recorded for overlaps the row's period, so
+        // what is read is every payment overlapping the outermost periods.
+        // Reading by the end of the span with a margin either side left out a
+        // payment recorded for a quarter, and a row's paid and status then
+        // depended on how wide the range that asked for it was.
+        Payout[] history = (await _shifterQuery.GetPayoutsAsync(
+                userId, DateOnly.MinValue, DateOnly.MaxValue, ct))
+            .Where(payout => payout.PeriodFrom <= lastPeriod)
+            .ToArray();
 
         Payout[] payouts = history
-            .Where(payout => payout.PeriodTo >= from.AddDays(-45))
+            .Where(payout => Overlaps(payout, firstPeriod, lastPeriod))
             .ToArray();
 
         PeriodSettlement[] closed = await _shifterQuery.GetSettlementsAsync(userId, ct);
@@ -183,11 +190,14 @@ public class ReconciliationHandler : IReconciliationHandler
         return total is null || total.hours == 0 ? null : total;
     }
 
-    /// <summary>The span of days needed to reckon every period the range touches, at every place and on both cycles.</summary>
-    private static (DateOnly From, DateOnly To) Reach(Location[] places, DateOnly from, DateOnly to)
+    /// <summary>The span of days needed to reckon every period the range touches, at every place and on both cycles, and the…</summary>
+    private static (DateOnly From, DateOnly To, DateOnly FirstPeriod, DateOnly LastPeriod) Reach(
+        Location[] places, DateOnly from, DateOnly to)
     {
         DateOnly first = from;
         DateOnly last = to;
+        DateOnly firstPeriod = from;
+        DateOnly lastPeriod = to;
 
         foreach (Location place in places)
         {
@@ -202,15 +212,21 @@ public class ReconciliationHandler : IReconciliationHandler
 
                 if (contextFrom < first) first = contextFrom;
                 if (contextTo > last) last = contextTo;
+                if (periodFrom < firstPeriod) firstPeriod = periodFrom;
+                if (periodTo > lastPeriod) lastPeriod = periodTo;
             }
         }
 
-        return (first, last);
+        return (first, last, firstPeriod, lastPeriod);
     }
+
+    /// <summary>What this place withholds from the commission alone.</summary>
+    internal static decimal CommissionTax(Location place, decimal sales)
+        => Kopecks.Round(sales * place.TaxPercent / 100m);
 
     /// <summary>The commission after this place's own withholding.</summary>
     private static decimal NetCommission(Location place, LocationTotalDto total)
-        => total.sales - Kopecks.Round(total.sales * place.TaxPercent / 100m);
+        => total.sales - CommissionTax(place, total.sales);
 
     private static PayPeriodDto Row(
         Location place,
@@ -427,15 +443,30 @@ public class ReconciliationHandler : IReconciliationHandler
         int userId,
         int locationId,
         DateOnly on,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? stream = null)
     {
+        stream = string.IsNullOrWhiteSpace(stream) ? "all" : stream.Trim().ToLowerInvariant();
+
+        if (stream is not ("all" or "wage" or "commission"))
+            throw new ValidationException("Stream must be all, wage or commission.");
+
         Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
         Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
 
         Location place = byId.GetValueOrDefault(locationId)
             ?? throw new NotFoundException("Place of work does not exist.");
 
-        var (from, to) = PayPeriodCalculator.PeriodFor(place, on);
+        // A place with a single schedule has a single row, and its payslip is
+        // the whole of the period whatever the caller asked for.
+        if (!PayPeriodCalculator.SplitsSales(place)) stream = "all";
+
+        // The check is opened from a row of the schedule and has to come to
+        // that row's sum: the wage row leaves the commission out, and the
+        // commission row is the commission alone, over its own cycle.
+        var (from, to) = stream == "commission"
+            ? PayPeriodCalculator.SalesPeriodFor(place, on)
+            : PayPeriodCalculator.PeriodFor(place, on);
 
         // Reckoned exactly as the schedule reckons the same period, or the
         // payslip check and the row it was opened from would name two
@@ -455,6 +486,6 @@ public class ReconciliationHandler : IReconciliationHandler
                 place.Id, place.Name, place.Colour, 0, 0m, 0,
                 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, place.Currency);
 
-        return PayslipCheck.For(place, days, from, to, total, byId);
+        return PayslipCheck.For(place, days, from, to, total, byId, stream);
     }
 }

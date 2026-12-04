@@ -6,7 +6,8 @@ public interface IReconciliationHandler
 {
     /// <summary>Pay periods touching the range, with what is owed and what came.</summary>
     /// <summary>The pay period containing a date, broken into payslip lines.</summary>
-    Task<PayslipCheckDto> CheckAsync(int userId, int locationId, DateOnly on, CancellationToken ct);
+    Task<PayslipCheckDto> CheckAsync(
+        int userId, int locationId, DateOnly on, CancellationToken ct, string? stream = null);
 
     Task<ReconciliationDto> BuildAsync(
         int userId,

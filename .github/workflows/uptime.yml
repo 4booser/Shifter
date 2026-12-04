@@ -74,6 +74,8 @@ jobs:
     # already saying that the site is down.
     if: vars.DEPLOY_PAUSED != 'true'
     runs-on: ubuntu-24.04
+    env:
+      WATCH_KEY_SET: ${{ secrets.WATCH_SSH_KEY != '' }}
     steps:
       # The server looks itself over every ten minutes (docker/watch.sh): the
       # last backup and restore drill, the disk, the containers, how long ago
@@ -84,15 +86,22 @@ jobs:
       # Only that there is something, never what: this log is public. The
       # findings are read on the server, with docker/watch.sh report.
       #
-      # WATCH_SSH_KEY, when the repository has one, is a key the server lets
-      # ask this one question and do nothing else (README, «Алерты»). Without
-      # it the question is asked with the deploy key.
+      # Asked with WATCH_SSH_KEY, a key the server lets ask this one question
+      # and do nothing else (README, «Алерты»), and never with the deploy
+      # key: that one can do anything the deploy user can, and a schedule
+      # would have it leave GitHub several times a day, every day.
+      - name: A key that can ask this and nothing else
+        if: env.WATCH_KEY_SET != 'true'
+        run: |
+          echo "::error::WATCH_SSH_KEY is not set, so nobody asks the server what it found (README, «Алерты»)"
+          exit 1
+
       - name: Ask the watch
         uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.WATCH_SSH_KEY || secrets.DEPLOY_SSH_KEY }}
+          key: ${{ secrets.WATCH_SSH_KEY }}
           timeout: 30s
           command_timeout: 2m
           script: /opt/shifter/docker/watch.sh verdict

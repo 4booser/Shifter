@@ -857,6 +857,50 @@ reported '^! restore drill: the last one that passed was 9 days ago \(the limit 
 drill
 passed
 
+# backdate <status file> <hours> — as if the job had written it that long ago.
+backdate() { sed -i.bak "s/^[0-9]* /$(( $(date +%s) - $2 * 3600 )) /" "$1" && rm -f "$1.bak"; }
+
+# seen_since <what> <hours> — as if the watch had first seen it that long ago.
+seen_since() { echo "$(( $(date +%s) - $2 * 3600 ))" > "$STACK/status/$1.since"; }
+
+step "an offsite copy that has stopped leaving is a problem, though the last word on it was ok"
+
+# What a rollback to a backup.sh that knows nothing of the offsite copy
+# leaves: dumps every night, and the last "offsite ok" never replaced.
+backdate "$STACK/status/offsite" 27
+watch
+not_reported '^! offsite:'
+seen_since offsite.command 27
+watch
+reported '^! offsite: nothing has left this machine for 27 hours \(the limit is 26\)'
+backup
+passed
+watch
+not_reported '^! '
+
+step "an offsite drill is not late the day the offsite copy is set up"
+
+settings <<EOF
+RESTIC_REPOSITORY='$TMP/bucket'
+RESTIC_PASSWORD='host-check'
+$RESTIC_LINE
+EOF
+# The month of skipped drills before it.
+echo "$(( $(date +%s) - 40 * 86400 )) $(days_ago 40)T06:23:00Z unset no offsite copy is configured" > "$STACK/status/restore-drill-offsite"
+watch
+not_reported 'offsite restore drill'
+[ ! -e "$STACK/status/offsite.command.since" ] || die "the mark of the offsite command outlived it"
+seen_since offsite.restic $(( 33 * 24 ))
+watch
+reported '^! offsite restore drill: it has not run for 33 days \(the limit is 32\)'
+drill --offsite
+passed
+watch
+not_reported '^! '
+settings <<'EOF'
+OFFSITE_CMD='true'
+EOF
+
 step "settings anybody on the box can read are a problem"
 
 chmod 644 "$STACK/.backup.env"

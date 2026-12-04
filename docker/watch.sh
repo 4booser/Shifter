@@ -269,7 +269,7 @@ EOF
 }
 
 check_backup() {
-  local limit newest age
+  local limit newest age mode mark
 
   limit=$(setting WATCH_BACKUP_HOURS 26)
   newest=$(newest_dump)
@@ -297,21 +297,43 @@ check_backup() {
     problem "settings: .backup.env can be read by every user of this box; chmod 600 it"
   fi
 
-  case $(offsite_mode) in
+  mode=$(offsite_mode)
+
+  # When each way of sending was first seen configured: what was late under
+  # one is not late under the one that replaced it.
+  for mark in "$STATUS"/offsite.*.since; do
+    [ "$mark" = "$STATUS/offsite.$mode.since" ] || rm -f "$mark"
+  done
+
+  case $mode in
     none)
       reminder "offsite: not configured — every dump is on the disk it is a backup of (docker/backup.env.example)"
       ;;
     *)
-      if read_status offsite && [ "$result" = FAIL ]; then
-        problem "offsite: the last upload failed at $at ($text); see backups/backup.log"
+      # Held to the same age as the dump itself, and not only to its last
+      # word: a copy that stopped being sent without ever saying FAIL — a
+      # backup.sh from before any of this, put back by a rollback, does
+      # exactly that — would otherwise read as fine for as long as the
+      # last "ok" stayed in place.
+      if read_status offsite; then
+        age=$(( (now - at_epoch) / 3600 ))
+
+        if [ "$result" = FAIL ]; then
+          problem "offsite: the last upload failed at $at ($text); see backups/backup.log"
+        elif [ "$age" -ge "$limit" ] && [ "$(known_for "offsite.$mode")" -ge $(( limit * 3600 )) ]; then
+          problem "offsite: nothing has left this machine for $age hours (the limit is $limit); see backups/backup.log"
+        fi
+      elif [ "$(known_for "offsite.$mode")" -ge $(( limit * 3600 )) ]; then
+        problem "offsite: nothing has left this machine since it was configured; see backups/backup.log"
       fi
       ;;
   esac
 }
 
-# drill_due <job> <what to call it> <days allowed between two passes>
+# drill_due <job> <what to call it> <days allowed between two passes> [seconds
+# since the drill has had something to restore]
 drill_due() {
-  local job=$1 name=$2 limit=$3 days
+  local job=$1 name=$2 limit=$3 possible=${4:-} days
 
   if read_status "$job"; then
     days=$(( (now - at_epoch) / 86400 ))
@@ -324,7 +346,12 @@ drill_due() {
         ;;
       unset)
         # It last ran when there was nothing for it to restore, and there is
-        # now.
+        # now. Late only once it has had the time to run since then: an
+        # offsite copy set up today is not a month-old drill that never ran.
+        if [ -n "$possible" ] && [ "$possible" -lt $(( now - at_epoch )) ]; then
+          days=$(( possible / 86400 ))
+        fi
+
         if [ "$days" -gt "$limit" ]; then
           problem "$name: it has not run for $days days (the limit is $limit)"
         fi
@@ -342,7 +369,7 @@ check_drills() {
   drill_due restore-drill "restore drill" "$(setting WATCH_DRILL_DAYS 8)"
 
   if [ "$(offsite_mode)" = restic ]; then
-    drill_due restore-drill-offsite "offsite restore drill" "$(setting WATCH_OFFSITE_DRILL_DAYS 32)"
+    drill_due restore-drill-offsite "offsite restore drill" "$(setting WATCH_OFFSITE_DRILL_DAYS 32)" "$(known_for offsite.restic)"
   fi
 }
 

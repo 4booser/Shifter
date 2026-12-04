@@ -2445,6 +2445,7 @@ const RU: Dictionary = {
   'Start a team': 'Создать команду',
   'Statistics opens on': 'Статистика открывается на',
   'Tax withheld': 'Удержан налог',
+  'That day already has this shift.': 'В этом дне уже есть эта смена.',
   'The week before this one has no shifts to copy.': 'В неделе перед этой нет смен для копирования.',
   'They add it to their own calendar with their own rate.': 'Они добавят её в свой календарь со своей ставкой.',
   'Times in cells': 'Время в ячейках',

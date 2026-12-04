@@ -2422,6 +2422,7 @@ const UK: Dictionary = {
   'Start a team': 'Створити команду',
   'Statistics opens on': 'Статистика відкривається на',
   'Tax withheld': 'Утримано податок',
+  'That day already has this shift.': 'У цьому дні вже є ця зміна.',
   'The week before this one has no shifts to copy.': 'У тижні перед цим немає змін для копіювання.',
   'They add it to their own calendar with their own rate.': 'Вони додадуть її у свій календар зі своєю ставкою.',
   'Times in cells': 'Час у клітинках',

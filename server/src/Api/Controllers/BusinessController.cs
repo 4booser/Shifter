@@ -452,7 +452,7 @@ public class BusinessController : ControllerBase
     /// <summary>Applies one template across many dates at once, for dragging over the calendar and for generating a rota.</summary>
     [HttpPost]
     [Route("days/bulk")]
-    public async Task<ActionResult<DayDto[]>> BulkDays(
+    public async Task<ActionResult<StruckDayDto[]>> BulkDays(
         [FromBody] BulkShiftDto request,
         CancellationToken ct)
         => Ok(await _dayHandler.BulkAsync(request, CurrentUserId(), ct));

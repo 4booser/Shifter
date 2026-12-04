@@ -238,7 +238,7 @@ export function Sidebar() {
               { icon: 'brush', label: 'Weekly pattern', act: () => setModal('pattern') },
               { icon: 'repeat', label: 'Fill a rota', act: () => setModal('rotation') },
               { icon: 'sliders', label: 'Colour schemes', act: () => setModal('scheme') },
-              { icon: 'calendar', label: 'Repeat last week', act: copyPreviousWeek },
+              { icon: 'calendar', label: 'Repeat last week', act: () => void copyPreviousWeek() },
             ].map((action) => (
               <button
                 key={action.label}

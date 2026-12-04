@@ -95,7 +95,7 @@ public sealed class PlannerService
             // Only somebody who plans sees coverage: it is a statement about
             // everyone's week, and a member's board holds only their own rows,
             // so counting from it would be a confident wrong answer.
-            plans ? Coverage(rows) : []);
+            plans ? Coverage(rows, team) : []);
     }
 
     // ==== Availability: the days people have said they cannot work ====
@@ -142,9 +142,14 @@ public sealed class PlannerService
     private async Task<AvailabilityDto[]> BlocksAsync(
         int teamId, int userId, DateOnly from, DateOnly to, CancellationToken ct)
     {
+        // Only the people in the team now. A blocked day is somebody's own
+        // word, with their own reason on it, given to the crew they were part
+        // of; once they have left it is nobody else's to read, least of all
+        // the people who joined after them.
         var blocks = await _db.Availabilities
             .AsNoTracking()
             .Where(block => block.TeamId == teamId && block.Date >= from && block.Date <= to)
+            .Where(block => _db.TeamMembers.Any(member => member.TeamId == teamId && member.UserId == block.UserId))
             .ToArrayAsync(ct);
 
         return blocks
@@ -560,9 +565,12 @@ public sealed class PlannerService
     private static string RoleName(PlanRole role) =>
         role == PlanRole.Unset ? string.Empty : role.ToString().ToLowerInvariant();
 
-    /// <summary>What each day is covered by.</summary>
-    private static CoverageDayDto[] Coverage(PlannedAssignment[] rows) => rows
+    /// <summary>What each day is covered by: the people in the team, and nobody who has left it.</summary>
+    private static CoverageDayDto[] Coverage(PlannedAssignment[] rows, Team team) => rows
         .Where(entry => entry.Status != AssignmentStatus.Declined)
+        // A row naming somebody who has gone is a slot nobody is coming to,
+        // and counting it would tell the planner the day is covered when it is not.
+        .Where(entry => (team.Members ?? []).Any(member => member.UserId == entry.UserId))
         .GroupBy(entry => entry.Date)
         .OrderBy(group => group.Key)
         .Select(group => new CoverageDayDto(
@@ -793,7 +801,7 @@ public sealed class PlannerService
 
     public async Task DeleteAsync(int teamId, int userId, int id, CancellationToken ct)
     {
-        await ManagerAsync(teamId, userId, ct);
+        var (team, _) = await ManagerAsync(teamId, userId, ct);
 
         var entry = await _db.PlannedAssignments
             .FirstOrDefaultAsync(row => row.Id == id && row.TeamId == teamId, ct)
@@ -807,8 +815,10 @@ public sealed class PlannerService
         _db.PlannedAssignments.Remove(entry);
         await _db.SaveChangesAsync(ct);
 
-        // Taking back a question that was already asked deserves a word.
-        if (wasPublished)
+        // Taking back a question that was already asked deserves a word, to
+        // somebody still in the team: a plan changing in a team they have
+        // left is no longer theirs to hear about.
+        if (wasPublished && (team.Members ?? []).Any(member => member.UserId == holder))
         {
             await _push.NotifyAsync(
                 holder,
@@ -830,11 +840,15 @@ public sealed class PlannerService
     {
         await ManagerAsync(teamId, userId, ct);
 
+        // Only what is planned for people in the team. A draft left behind
+        // by somebody who has gone asks a question nobody can answer and
+        // would send it after them; it stays the planner's thought.
         var drafts = await _db.PlannedAssignments
             .Where(entry => entry.TeamId == teamId
                 && entry.Status == AssignmentStatus.Draft
                 && entry.Date >= from
                 && entry.Date <= to)
+            .Where(entry => _db.TeamMembers.Any(member => member.TeamId == teamId && member.UserId == entry.UserId))
             .ToListAsync(ct);
 
         if (drafts.Count == 0) return new PublishResultDto(0, 0);
@@ -1025,6 +1039,10 @@ public sealed class PlannerService
         // Nobody to tell if the planner has since deleted their account. The
         // assignment itself stays; only the name attached to it is gone.
         if (entry.CreatedByUserId is not int planner) return;
+
+        // Nor if they have left the team: who turned down which evening is
+        // the team's business, and they are no longer in it.
+        if ((team.Members ?? []).All(member => member.UserId != planner)) return;
 
         await _push.NotifyAsync(
             planner,

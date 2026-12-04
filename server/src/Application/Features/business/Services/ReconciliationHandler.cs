@@ -184,8 +184,8 @@ public class ReconciliationHandler : IReconciliationHandler
             .Where(day => day.Date >= contextFrom && day.Date <= contextTo)
             .ToArray();
 
-        LocationTotalDto? total = DayHandler
-            .ByLocation(inPeriod, byId, around, today)
+        LocationTotalDto? total = LocationTotals
+            .Of(inPeriod, byId, around, today)
             .FirstOrDefault(entry => entry.location_id == place.Id);
 
         return total is null || total.hours == 0 ? null : total;
@@ -480,8 +480,8 @@ public class ReconciliationHandler : IReconciliationHandler
             .Where(day => day.Date >= from && day.Date <= to)
             .ToArray();
 
-        LocationTotalDto total = DayHandler
-            .ByLocation(days, byId, around, _clock.Today)
+        LocationTotalDto total = LocationTotals
+            .Of(days, byId, around, _clock.Today)
             .FirstOrDefault(entry => entry.location_id == place.Id)
             ?? new LocationTotalDto(
                 place.Id, place.Name, place.Colour, 0, 0m, 0,

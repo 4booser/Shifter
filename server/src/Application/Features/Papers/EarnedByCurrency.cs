@@ -48,8 +48,8 @@ public static class EarnedByCurrency
             {
                 var workedHere = worked.Where(day => day.Date.ToString("yyyy-MM") == month.Key).ToArray();
 
-                var tips = DayHandler.ByLocation(workedHere, places, days, today)
-                    .ToDictionary(total => total.location_id, total => total.tips);
+                var tips = PlaceTotals.Of(workedHere, places, days, today)
+                    .ToDictionary(total => total.LocationId, total => total.Tips);
 
                 // The one correct way to count a weekly or monthly wage, run
                 // per month with the surrounding days in view.

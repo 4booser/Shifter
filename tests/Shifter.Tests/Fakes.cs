@@ -184,7 +184,7 @@ public sealed class FakeShifterCommand : IShifterCommand
         return Task.FromResult(touched);
     }
 
-    public Task<Day[]> ApplyShiftAsync(
+    public Task<StruckDay[]> ApplyShiftAsync(
         int userId,
         DateOnly[] dates,
         Shift shift,
@@ -204,7 +204,8 @@ public sealed class FakeShifterCommand : IShifterCommand
 
         Saved.AddRange(touched);
 
-        return Task.FromResult(touched);
+        // Every date here starts empty: putting a shift on changes it, and there is nothing to take off.
+        return Task.FromResult(touched.Select(day => new StruckDay(day, add)).ToArray());
     }
 
     public Task RetimePlannedAsync(Shift before, Shift after, DateOnly today, CancellationToken ct)

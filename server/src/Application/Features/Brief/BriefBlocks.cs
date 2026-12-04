@@ -29,6 +29,10 @@ public static class BriefBlocks
     /// <summary>The month's money, in the person's style and in the one currency it was paid in; null where it was paid in more than one.</summary>
     public static Purse? PurseOf(DaysDto month, MoneyStyle style) => RangeMoney.PurseOf(month, style);
 
+    /// <summary>The month's currencies and those of the shifts still planned in it.</summary>
+    private static IEnumerable<string?> Planned(DaysDto month, BriefFacts facts)
+        => RangeMoney.Codes(month).Concat(facts.PlannedCurrencies ?? []);
+
     private static string Hours(double value, Say say) =>
         $"{Figures.Hours(value)} {say.Of("ч", "год")}";
 
@@ -192,7 +196,9 @@ public static class BriefBlocks
         // month that is nine days old. The stretch's own total, as this
         // month's is: added up from its days it left out a weekly or monthly
         // wage that this month's total has in it.
-        var sameSpan = sameStretch.total_earned;
+        // Last month in another currency is no yardstick, and its figure would
+        // be written in this month's.
+        var sameSpan = RangeMoney.Comparable(month, sameStretch) ? sameStretch.total_earned : 0m;
 
         if (sameSpan > 0 && month.total_earned > 0)
         {
@@ -213,8 +219,10 @@ public static class BriefBlocks
                 : new BriefLineDto(wording, purse.Of(sameSpan), change > 0 ? "good" : "warn"));
         }
 
-        if (month.planned_earned > 0)
-            lines.Add(new BriefLineDto(say.Of("Ещё в плане до конца месяца", "Ще в плані до кінця місяця"), purse.Of(month.planned_earned)));
+        // The plan can hold shifts at a place paid in another currency than
+        // anything worked so far; then it has no one sum to write.
+        if (month.planned_earned > 0 && Purse.For(purse.Style, Planned(month, facts)) is { } plan)
+            lines.Add(new BriefLineDto(say.Of("Ещё в плане до конца месяца", "Ще в плані до кінця місяця"), plan.Of(month.planned_earned)));
 
         return new BriefBlockDto("month", "📈", say.Of("Как идёт месяц", "Як іде місяць"), [.. lines]);
     }

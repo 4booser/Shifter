@@ -58,11 +58,15 @@ public static class BriefWriter
                     $"До цели {money(goal)} осталось {money(left)} ({share}%).",
                     $"До цілі {money(goal)} лишилося {money(left)} ({share}%)."));
         }
-        else if (purse is not null && facts.ProjectedMonth > facts.MonthEarned)
+        // The forecast counts the shifts still planned, which can be at a
+        // place paid in another currency than the month so far.
+        else if (purse is not null
+                 && Purse.For(style, months.Select(amount => amount.Currency).Concat(facts.PlannedCurrencies ?? [])) is { } ahead
+                 && facts.ProjectedMonth > facts.MonthEarned)
         {
             body.Add(say.Of(
-                $"К концу месяца выйдет около {money(facts.ProjectedMonth)}, считая уже поставленные смены.",
-                $"До кінця місяця вийде близько {money(facts.ProjectedMonth)}, враховуючи вже поставлені зміни."));
+                $"К концу месяца выйдет около {ahead.Of(facts.ProjectedMonth)}, считая уже поставленные смены.",
+                $"До кінця місяця вийде близько {ahead.Of(facts.ProjectedMonth)}, враховуючи вже поставлені зміни."));
         }
 
         if (facts.StreakDays >= 3)

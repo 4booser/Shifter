@@ -89,6 +89,27 @@ public class BriefWriterTests
     }
 
     [Fact]
+    public void A_forecast_counting_a_plan_in_another_currency_is_not_written_as_one_sum()
+    {
+        // Worked in hryvnia so far, a złoty shift still ahead: the forecast
+        // adds the two, so it is left out rather than written with ₴.
+        var mixed = Facts(earned: 3000) with
+        {
+            ProjectedMonth = 9000,
+            MonthByCurrency = [new CurrencyAmount("", 3000m)],
+            PlannedCurrencies = ["PLN"],
+        };
+
+        Assert.DoesNotContain("К концу месяца", BriefWriter.Compose(mixed).Body);
+
+        // Worked and planned in złoty: the forecast is in złoty.
+        var zloty = mixed with { MonthByCurrency = [new CurrencyAmount("PLN", 3000m)] };
+        var body = BriefWriter.Compose(zloty).Body.Replace('\u00a0', ' ');
+
+        Assert.Contains("около 9 000 PLN", body);
+    }
+
+    [Fact]
     public void A_goal_already_taken_is_said_plainly()
     {
         var (_, body, _, _) = BriefWriter.Compose(Facts(earned: 31000, goal: 30000, progress: 1.03));

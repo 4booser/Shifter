@@ -83,6 +83,21 @@ public class MoneyInTextsTests
     }
 
     [Fact]
+    public void Only_a_range_in_the_same_one_currency_is_a_yardstick()
+    {
+        var hryvnia = Range(1_000m, Place("Бар", "", 1_000m));
+        var zloty = Range(500m, Place("Kraków", "PLN", 500m));
+        var both = Range(1_500m, Place("Бар", "", 1_000m), Place("Kraków", "PLN", 500m));
+        var nothing = Range(0m);
+
+        Assert.True(RangeMoney.Comparable(zloty, Range(300m, Place("Gdańsk", "pln", 300m))));
+        Assert.True(RangeMoney.Comparable(hryvnia, nothing));
+        Assert.False(RangeMoney.Comparable(zloty, hryvnia));
+        Assert.False(RangeMoney.Comparable(hryvnia, both));
+        Assert.False(RangeMoney.Comparable(both, both));
+    }
+
+    [Fact]
     public void The_weekly_push_has_no_trend_across_currencies()
     {
         var hryvnia = Range(1_000m, Place("Бар", "", 1_000m));

@@ -10,7 +10,7 @@ vi.mock('@/lib/settings/store', () => ({
   useSettings: (select: (state: { settings: Settings }) => unknown) => select({ settings: held }),
 }));
 
-const { formatMoney, formatMoneyIn, formatMoneyCompact, useMoney } = await import('@/lib/settings/money');
+const { foreignCode, formatMoney, formatMoneyIn, formatMoneyCompact, useMoney } = await import('@/lib/settings/money');
 
 const settings = (patch: Partial<Settings> = {}): Settings => ({
   ...DEFAULT_SETTINGS,
@@ -129,5 +129,21 @@ describe('useMoney', () => {
     expect(money.formatIn('EUR', 10)).toBe('10 EUR');
     expect(money.formatIn(null, 10)).toBe('₴10');
     expect(money.formatIn('€', undefined)).toBe('₴0');
+  });
+});
+
+describe('foreignCode', () => {
+  it('names a place\'s currency only where it is not the person\'s own', () => {
+    // One place with no code (hryvnia) and one in złoty: the złoty keep
+    // their code, where before the range's one code was missed and they
+    // read as «₴640».
+    expect(foreignCode('PLN', 'UAH')).toBe('PLN');
+    expect(foreignCode('', 'UAH')).toBeNull();
+    expect(foreignCode('UAH', 'UAH')).toBeNull();
+    expect(foreignCode('uah', '')).toBeNull();
+    expect(foreignCode('PLN', 'PLN')).toBeNull();
+    expect(foreignCode('', 'PLN')).toBeNull();
+    expect(foreignCode('UAH', 'PLN')).toBe('UAH');
+    expect(foreignCode(null, 'UAH')).toBeNull();
   });
 });

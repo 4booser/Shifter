@@ -13,6 +13,29 @@ public static class RangeMoney
     public static Purse? PurseOf(DaysDto range, MoneyStyle style)
         => Purse.For(style, range.by_location.Select(place => place.currency).Concat(range.currencies));
 
+    /// <summary>The currencies a range's places were paid in, as their codes; an empty one, the app's own, stays empty.</summary>
+    public static string[] Codes(DaysDto range)
+        => range.by_location
+            .Select(place => Shifter.Domain.Payroll.Currencies.Code(place.currency))
+            .Concat(range.currencies.Select(Shifter.Domain.Payroll.Currencies.Code))
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>
+    /// Whether two ranges' money can stand beside each other as one figure and
+    /// another: each in at most one currency, and the same one. Last month in
+    /// hryvnia is no yardstick for this one in złoty, and a month in both is
+    /// none for anything.
+    /// </summary>
+    public static bool Comparable(DaysDto one, DaysDto other)
+    {
+        var mine = Codes(one);
+        var theirs = Codes(other);
+
+        return mine.Length <= 1 && theirs.Length <= 1 && (mine.Length == 0 || theirs.Length == 0 || mine[0] == theirs[0]);
+    }
+
     /// <summary>What the range earned: one sum in its one currency, else a sum per currency over the places.</summary>
     public static string Earned(DaysDto range, MoneyStyle style)
         => PurseOf(range, style) is { } purse

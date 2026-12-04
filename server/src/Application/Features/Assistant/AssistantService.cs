@@ -283,7 +283,9 @@ public sealed class AssistantService
                     // is set to: the writer reads it in the person's style.
                     place.currency.Length == 3 ? place.currency.ToUpperInvariant() : ""))
                 .ToArray(),
-            previous.total_earned,
+            // Only a period paid in the same one currency is a yardstick: the
+            // writer quotes it in this period's.
+            RangeMoney.Comparable(range, previous) ? previous.total_earned : 0m,
             range.currencies,
             due is null ? null : due.due_on.DayNumber - anchorDay.DayNumber,
             due?.amounts);

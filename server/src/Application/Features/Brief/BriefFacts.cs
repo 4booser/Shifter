@@ -25,4 +25,6 @@ public sealed record BriefFacts(
     Shifter.Application.Common.Text.CurrencyAmount[]? PaydayAmounts,
     string[] Highlights,
     /// <summary>The month's money by the currency it was paid in: one line where it was all in one, and then MonthEarned is that line.</summary>
-    Shifter.Application.Common.Text.CurrencyAmount[]? MonthByCurrency = null);
+    Shifter.Application.Common.Text.CurrencyAmount[]? MonthByCurrency = null,
+    /// <summary>The currencies of the places the month's shifts still planned belong to; empty is the app's own.</summary>
+    string[]? PlannedCurrencies = null);

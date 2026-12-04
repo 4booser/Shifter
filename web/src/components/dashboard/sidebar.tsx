@@ -11,7 +11,8 @@ import { hoursLabel } from '@/lib/calendar/shift-hours';
 import { buildIcs, downloadIcs } from '@/lib/export/ics';
 import { Rota, teamApi } from '@/lib/api/team';
 import { useI18n } from '@/lib/i18n';
-import { useMoney } from '@/lib/settings/money';
+import { foreignCode, useMoney } from '@/lib/settings/money';
+import { useSettings } from '@/lib/settings/store';
 import {
   SUMMARY_PERIODS,
   calendarActions,
@@ -39,6 +40,7 @@ import { confirmDeleteLocation } from './modals/location-delete';
 export function Sidebar() {
   const { t, num } = useI18n();
   const { format } = useMoney();
+  const baseCurrency = useSettings((store) => store.settings.baseCurrency);
   const state = useCalendar();
 
   const templates = state.templates.filter((template) => !template.archived);
@@ -562,10 +564,10 @@ export function Sidebar() {
                 </dt>
                 <dd className="flex-none tabular">
                   {num(Math.round(place.hours * 10) / 10)} {t('h')} ·{' '}
-                  {/* Its own code only where the range mixes currencies, as the
-                      statistics page does: in one currency a place reads like
-                      every other sum in this block. */}
-                  <Money value={place.earned} currency={summary.currencies.length > 1 ? place.currency : null} />
+                  {/* Its own code only where it is not the person's own
+                      currency: in that one a place reads like every other sum
+                      in this block, and złoty are never written with ₴. */}
+                  <Money value={place.earned} currency={foreignCode(place.currency, baseCurrency)} />
                 </dd>
               </div>
             ))}

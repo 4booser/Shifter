@@ -70,11 +70,18 @@ public sealed class BriefService
             // the earnings stand still; words quoting the old one beside a
             // chart and a tile showing the new one are stale too.
             && existing.ProjectedAtWriting == facts.ProjectedMonth
-            // Our own words are kept in the style the page asked in; a page
-            // that has since been set to write złoty behind the sum gets them
-            // written again rather than the hryvnia of the morning.
-            && (existing.Source == ModelSource ? consented : existing.Body == local.Body && existing.Tip == NoTip(local.Tip)))
+            && (consented || existing.Source != ModelSource))
         {
+            // Our own words are handed back in the style this page asked in,
+            // and not saved: the phone asks in the default style and the page
+            // in the person's own, and neither should push the other's words
+            // out of the table, or send the day to the model again.
+            if (existing.Source != ModelSource)
+            {
+                existing.Body = local.Body;
+                existing.Tip = NoTip(local.Tip);
+            }
+
             return existing;
         }
 
@@ -297,6 +304,24 @@ public sealed class BriefService
                 .FirstOrDefault();
         }
 
+        // The places of the shifts still planned this month: the forecast and
+        // the plan count them, and they may pay in another currency.
+        var plannedShifts = month.days
+            .SelectMany(day => day.shifts)
+            .Where(entry => !entry.worked)
+            .Select(entry => entry.shift_id)
+            .Distinct()
+            .ToArray();
+
+        var plannedCurrencies = plannedShifts.Length == 0
+            ? []
+            : await _db.Shifts
+                .AsNoTracking()
+                .Where(template => plannedShifts.Contains(template.Id))
+                .Select(template => template.Location == null ? "" : template.Location.Currency)
+                .Distinct()
+                .ToArrayAsync(ct);
+
         return new BriefFacts(
             today.ToString("yyyy-MM-dd"),
             today.DayOfWeek.ToString(),
@@ -323,6 +348,7 @@ public sealed class BriefService
                 .GroupBy(place => Shifter.Domain.Payroll.Currencies.Code(place.currency))
                 .OrderBy(group => group.Key, StringComparer.Ordinal)
                 .Select(group => new CurrencyAmount(group.Key, group.Sum(place => place.earned)))
-                .ToArray());
+                .ToArray(),
+            plannedCurrencies);
     }
 }

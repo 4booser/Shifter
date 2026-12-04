@@ -22,6 +22,18 @@ export function moneyStyle(settings: Settings): MoneyStyle {
   };
 }
 
+/**
+ * A place's currency where it is not the person's own, else null. A place
+ * with no code set pays in the base currency, hryvnia where none is chosen,
+ * as the statistics page and the server's conversion read it.
+ */
+export function foreignCode(code: string | null | undefined, base: string): string | null {
+  const own = (base || 'UAH').toUpperCase();
+  const mine = code && code.length === 3 ? code.toUpperCase() : own;
+
+  return mine === own ? null : mine;
+}
+
 /** Formats an amount with the chosen currency label. */
 export function formatMoney(settings: Settings, amount: number): string {
   const { currency, currencyBefore, hideAmounts } = settings;

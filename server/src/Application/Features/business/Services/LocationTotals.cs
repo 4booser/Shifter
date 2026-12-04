@@ -13,9 +13,11 @@ public static class LocationTotals
         Dictionary<int, Location> locations,
         Day[]? around = null,
         DateOnly? today = null)
-        => PlaceTotals.Of(days, locations, around, today)
-            .Select(total => ToDto(total, locations))
-            .ToArray();
+        => ToDtos(PlaceTotals.Of(days, locations, around, today), locations);
+
+    /// <summary>The places as the API writes them, in the order given.</summary>
+    public static LocationTotalDto[] ToDtos(PlaceTotal[] places, Dictionary<int, Location> locations)
+        => places.Select(total => ToDto(total, locations)).ToArray();
 
     private static LocationTotalDto ToDto(PlaceTotal place, Dictionary<int, Location> locations)
     {

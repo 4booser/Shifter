@@ -16,7 +16,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -34,7 +35,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Варшава",
@@ -52,7 +54,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "EUR"
     },
     {
       "location_id": "Кафе",
@@ -70,7 +73,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Бар",
@@ -88,7 +92,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -106,7 +111,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Варшава",
@@ -124,7 +130,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "EUR"
     },
     {
       "location_id": "Кафе",
@@ -142,7 +149,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Офис",
@@ -160,7 +168,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -178,7 +187,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -196,7 +206,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Варшава",
@@ -214,7 +225,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "EUR"
     },
     {
       "location_id": "Бар",
@@ -232,7 +244,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -250,7 +263,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -268,7 +282,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Варшава",
@@ -286,7 +301,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "EUR"
     },
     {
       "location_id": "Офис",
@@ -304,7 +320,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -322,7 +339,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -340,7 +358,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -358,7 +377,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Бар",
@@ -376,7 +396,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -394,7 +415,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Офис",
@@ -412,7 +434,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -430,7 +453,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -448,7 +472,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -466,7 +491,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Бар",
@@ -484,7 +510,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -502,7 +529,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Кафе",
@@ -520,7 +548,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Офис",
@@ -538,7 +567,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     },
     {
       "location_id": "Бар",
@@ -556,7 +586,8 @@
       "stream": "all",
       "settled": null,
       "settled_note": null,
-      "paid_advance": 0
+      "paid_advance": 0,
+      "currency": "UAH"
     }
   ],
   "shortfalls": [

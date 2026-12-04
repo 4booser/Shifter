@@ -124,7 +124,10 @@ public sealed class PaydayAgreementOverHttpTests
         var expectedDays = DateOnly.Parse(due.GetProperty("due_on").GetString()!).DayNumber - today.DayNumber;
 
         Assert.Equal(expectedDays, facts.GetProperty("daysToPayday").GetInt32());
-        Assert.Equal(due.GetProperty("expected").GetDecimal(), facts.GetProperty("paydayAmount").GetDecimal());
+        // A sum per currency; this account has one place, so one sum.
+        var owed = Assert.Single(facts.GetProperty("paydayAmounts").EnumerateArray().ToArray());
+
+        Assert.Equal(due.GetProperty("expected").GetDecimal(), owed.GetProperty("amount").GetDecimal());
 
         // And the gap is the interesting one: the money lands later than the
         // period closes, or this test is not testing the disagreement.

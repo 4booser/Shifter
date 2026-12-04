@@ -5,6 +5,7 @@ using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.business.DTOs;
 using Shifter.Application.Features.business.Services.Interfaces;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Repositories.Interfaces;
 
 namespace Shifter.Application.Features.business.Services;
@@ -13,10 +14,6 @@ public partial class DayHandler : IDayHandler
 {
     private const int NoteMaxLength = 500;
     private const int MaxBulkDates = 400;
-
-    // Used for shifts with no place of work attached.
-    private const double DefaultOvertimeHours = 40;
-    private const decimal DefaultOvertimeMultiplier = 1.5m;
 
     private readonly IShifterCommand _shifterCommand;
     private readonly IShifterQuery _shifterQuery;
@@ -151,7 +148,7 @@ public partial class DayHandler : IDayHandler
         // Both are kept per place and summed here for the headline, so the
         // figure on the dashboard and the figure inside each place's tax are
         // the same arithmetic rather than two that happen to agree.
-        var overtime = OvertimeByPlace(around, byId, from, to);
+        var overtime = OvertimeRule.ByPlace(around, byId, from, to);
         var premiums = PremiumsByPlace(days, byId);
 
         double overtimeHours = Math.Round(overtime.Values.Sum(pair => pair.Hours), 2);
@@ -688,77 +685,6 @@ public partial class DayHandler : IDayHandler
             .ToList();
     }
 
-    /// <summary>Extra owed for hours past the weekly threshold.</summary>
-    public static Dictionary<int, (double Hours, decimal Extra)> OvertimeByPlace(
-        Day[] days,
-        Dictionary<int, Location> locations,
-        DateOnly? from = null,
-        DateOnly? to = null)
-    {
-        var byWeek = days
-            .SelectMany(day => (day.Shifts ?? []).Select(entry => (day.Date, entry)))
-            .Where(pair => pair.entry.Worked)
-            .GroupBy(pair => (
-                Location: pair.entry.Shift?.LocationId ?? 0,
-                Year: ISOWeek.GetYear(pair.Date.ToDateTime(TimeOnly.MinValue)),
-                Week: ISOWeek.GetWeekOfYear(pair.Date.ToDateTime(TimeOnly.MinValue))));
-
-        Dictionary<int, (double Hours, decimal Extra)> byPlace = [];
-
-        foreach (var week in byWeek)
-        {
-            locations.TryGetValue(week.Key.Location, out Location? place);
-
-            // The ?? only catches a place that is absent, not one holding a
-            // zero — and places that predate the rule hold exactly that. A
-            // threshold of zero makes the first hour of the week overtime and
-            // every hour after it, which with the old zero multiplier
-            // cancelled the month's pay outright.
-            double threshold = place?.OvertimeWeeklyHours is double stated and > 0
-                ? stated
-                : DefaultOvertimeHours;
-            decimal multiplier = place?.OvertimeMultiplier ?? DefaultOvertimeMultiplier;
-
-            double running = 0;
-
-            foreach (var (on, entry) in week.OrderBy(pair => pair.Date))
-            {
-                double hours = entry.PaidDuration.TotalHours;
-                double before = running;
-
-                running += hours;
-
-                if (running <= threshold) continue;
-
-                // Only the part of this shift that sits past the line.
-                double over = running - Math.Max(before, threshold);
-
-                // The whole week is walked so the threshold is reached where
-                // it really is; only the days the caller asked about are
-                // reported, or a month would count its neighbours' overtime.
-                if (from is DateOnly start && on < start) continue;
-                if (to is DateOnly end && on > end) continue;
-
-                // Never below zero. A multiplier under 1 makes the factor
-                // negative, and then an overtime hour subtracts an hour's pay
-                // and the app reports the loss as what the overtime brought.
-                // The form has always refused such a value; rows that predate
-                // the rule held one anyway, so the arithmetic refuses it too.
-                decimal premium = Math.Max(0m, multiplier - 1m);
-
-                decimal paid = entry.SalaryPeriod == SalaryPeriod.Hour
-                    ? (decimal)over * (entry.SalaryAmount ?? 0m) * premium
-                    : 0m;
-
-                var (hoursSoFar, extraSoFar) = byPlace.GetValueOrDefault(week.Key.Location);
-
-                byPlace[week.Key.Location] = (hoursSoFar + over, extraSoFar + paid);
-            }
-        }
-
-        return byPlace;
-    }
-
     /// <summary>What the night and public-holiday rules add across a range.</summary>
     private static Dictionary<int, (double Night, decimal Extra)> PremiumsByPlace(
         Day[] days,
@@ -863,7 +789,7 @@ public partial class DayHandler : IDayHandler
         // threshold instead of falling short in both months.
         var overtime = days.Length == 0
             ? []
-            : OvertimeByPlace(
+            : OvertimeRule.ByPlace(
                 around ?? days,
                 locations,
                 days.Min(day => day.Date),

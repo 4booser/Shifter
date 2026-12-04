@@ -4,8 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { authApi } from '@/lib/api/auth';
-import { onSessionChange, readSession } from '@/lib/api/http';
+import { onSessionChange, readSession, sessionAccount } from '@/lib/api/http';
 import { useEscape } from '@/lib/a11y';
 import { useI18n } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/store';
@@ -22,6 +21,7 @@ import { Icon } from '@/components/ui/icon';
 import { Avatar } from '@/components/ui/avatar';
 import { Profile, accountApi } from '@/lib/api/auth';
 import { LiveTitle } from '@/components/layout/live-title';
+import { SignOutQuestion, signOut } from '@/components/layout/sign-out';
 
 const NAV: { href: string; label: string; icon: string }[] = [
   { href: '/dashboard', label: 'Calendar', icon: 'calendar' },
@@ -78,6 +78,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return onSessionChange(check);
   }, [router, pathname]);
 
+  // Another tab signed out, or in as somebody else. Everything this one holds
+  // is the last person's, and a day saved from it now would be filed under
+  // the next: it starts over as whoever is signed in.
+  useEffect(() => {
+    const account = sessionAccount();
+    const changed = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== 'shifter.session') return;
+      if (sessionAccount() !== account) location.reload();
+    };
+
+    addEventListener('storage', changed);
+
+    return () => removeEventListener('storage', changed);
+  }, []);
+
   useUnlockCheck(t);
   useAutoClock(ready);
 
@@ -118,14 +133,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   if (!ready) return null;
 
-  const logout = () => {
-    authApi.logout();
-    router.replace('/login');
-  };
+  const logout = () => void signOut('here');
 
   return (
     <div className="min-h-dvh">
       <LiveTitle />
+      <SignOutQuestion />
 
       {/* Above the chrome and not dismissable, because the one thing this account must never do is let somebody spend… */}
       {face?.is_demo === true && (
@@ -174,7 +187,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 className="chip chip-warn"
-                onClick={() => void flushOffline()}
+                onClick={() => void flushOffline({ byHand: true })}
                 title={t('days waiting to sync')}
               >
                 <Icon name="repeat" size={12} />

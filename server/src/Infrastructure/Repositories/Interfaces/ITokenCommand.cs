@@ -6,7 +6,7 @@ public interface ITokenCommand
 {
     public Task<bool> AddAsync(JwtToken token, CancellationToken ct);
 
-    /// <summary>Spends a refresh token and stores its successor in one transaction, so the sign-in never looks ended in between.</summary>
+    /// <summary>Spends a refresh token and stores its successor in one transaction, so the sign-in never looks ended in between. False when the token was already spent by the time this got to it: then nothing is stored.</summary>
     public Task<bool> RotateAsync(JwtToken spent, JwtToken next, CancellationToken ct);
 
     /// <summary>Spends a refresh token and ends the sign-in it belongs to.</summary>

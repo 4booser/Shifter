@@ -1,9 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AUTH_PATHS } from '@/lib/auth-session';
 import { failureOf } from '@/lib/outbox';
 
 vi.mock('expo-constants', () => ({ default: { expoConfig: { extra: {} } } }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+
+/** The keychain, as far as the session is kept in it. */
+const keychain = vi.hoisted(() => ({ saved: [] as (string | null)[] }));
+
+vi.mock('expo-secure-store', () => ({
+  getItem: () => null,
+  setItem: () => undefined,
+  getItemAsync: async () => null,
+  setItemAsync: async (_key: string, value: string) => {
+    // A keychain write takes a moment; whatever goes next has to wait for it.
+    for (let hop = 0; hop < 50; hop += 1) await Promise.resolve();
+    keychain.saved.push(value);
+  },
+  deleteItemAsync: async () => {
+    keychain.saved.push(null);
+  },
+}));
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | Error;
 
@@ -39,12 +57,13 @@ const load = async () => {
   const lost = vi.fn();
 
   module.onAuthLost(lost);
-  module.setSession(SESSION);
+  await module.setSession(SESSION);
 
   return { ...module, lost };
 };
 
 beforeEach(() => {
+  keychain.saved = [];
   server.calls = [];
   server.renewal = () => ({ status: 200, body: RENEWED });
   server.request = expired;
@@ -65,6 +84,69 @@ afterEach(() => {
 
 const renewals = () => server.calls.filter((call) => call.url.includes('/refresh')).length;
 
+describe('where and how a session is renewed', () => {
+  it('asks the address the server renews at, and keeps the new pair before going again', async () => {
+    const kept: (string | null)[][] = [];
+
+    server.request = (authorization) => {
+      kept.push([...keychain.saved]);
+
+      return expired(authorization);
+    };
+
+    const { api, API_BASE, getSession } = await load();
+
+    keychain.saved = [];
+    kept.length = 0;
+
+    await expect(api('/shifter/v1/days')).resolves.toEqual({ ok: true });
+
+    const renewal = server.calls.find((call) => call.url.includes('refresh'));
+
+    expect(renewal?.url).toBe(`${API_BASE}/shifter/v1/auth/refresh`);
+    expect(AUTH_PATHS.refresh).toBe('/shifter/v1/auth/refresh');
+
+    // The second try of the request found the renewed pair already in the keychain.
+    expect(kept[1]).toEqual([JSON.stringify(RENEWED)]);
+    expect(getSession()).toEqual(RENEWED);
+  });
+
+  it('does not renew again for a request that went out before the last renewal and came back late', async () => {
+    let release: () => void = () => undefined;
+    const late = new Promise<void>((resolve) => (release = resolve));
+
+    const { api } = await load();
+
+    // The first request is held on the way back; the second one renews.
+    let first = true;
+
+    vi.stubGlobal('fetch', async (input: unknown, init?: { headers?: Record<string, string> }) => {
+      const url = String(input);
+      const authorization = init?.headers?.Authorization ?? null;
+
+      server.calls.push({ url, authorization });
+
+      if (url.includes('/refresh')) return answer(server.renewal());
+
+      if (first && authorization === `Bearer ${SESSION.access_token}`) {
+        first = false;
+        await late;
+      }
+
+      return answer(expired(authorization));
+    });
+
+    const slow = api('/shifter/v1/days');
+
+    await expect(api('/shifter/v1/account')).resolves.toEqual({ ok: true });
+
+    release();
+
+    await expect(slow).resolves.toEqual({ ok: true });
+    expect(renewals()).toBe(1);
+  });
+});
+
 describe('a session that needs renewing', () => {
   it('is renewed once and the request sent again', async () => {
     const { api, getSession, lost } = await load();
@@ -76,8 +158,8 @@ describe('a session that needs renewing', () => {
     expect(server.calls.filter((call) => call.url.includes('/refresh'))).toHaveLength(1);
   });
 
-  it('ends when the server refuses what it was renewed with', async () => {
-    server.renewal = () => ({ status: 401, body: { message: 'Unauthorized' } });
+  it.each([401, 400])('ends when the server refuses what it was renewed with: %i', async (status) => {
+    server.renewal = () => ({ status, body: { message: 'Unauthorized' } });
 
     const { api, getSession, lost } = await load();
 
@@ -116,19 +198,43 @@ describe('a session that needs renewing', () => {
     expect(renewals()).toBe(1);
   });
 
-  it('ends when the renewal is not answered at all, and the token is not offered again', async () => {
+  it('keeps the session when the renewal is not answered twice in a row', async () => {
     server.renewal = () => new TypeError('Network request failed');
+
+    const { api, getSession, lost } = await load();
+    const caught = await api('/shifter/v1/day/2026-01-05', { method: 'PUT', body: {} }).catch((error: unknown) => error);
+
+    // Offered twice, at once, and then left for when the network is back.
+    expect(renewals()).toBe(2);
+    expect(getSession()).toEqual(SESSION);
+    expect(lost).not.toHaveBeenCalled();
+    expect(failureOf(caught)).toBe('offline');
+  });
+
+  it('renews on the second offer when the first was not answered', async () => {
+    const replies = [() => new TypeError('Network request failed'), () => ({ status: 200, body: RENEWED })];
+
+    server.renewal = () => replies.shift()!();
+
+    const { api, getSession, lost } = await load();
+
+    await expect(api('/shifter/v1/days')).resolves.toBeDefined();
+    expect(renewals()).toBe(2);
+    expect(getSession()).toEqual(RENEWED);
+    expect(lost).not.toHaveBeenCalled();
+  });
+
+  it('ends when the second offer is refused, the first having got through unanswered', async () => {
+    const replies = [() => new TypeError('Network request failed'), () => ({ status: 401, body: {} })];
+
+    server.renewal = () => replies.shift()!();
 
     const { api, getSession, lost } = await load();
 
     await expect(api('/shifter/v1/days')).rejects.toMatchObject({ status: 401 });
-
+    expect(renewals()).toBe(2);
     expect(getSession()).toBeNull();
     expect(lost).toHaveBeenCalledTimes(1);
-
-    // Whatever asks next has no session to renew.
-    await expect(api('/shifter/v1/account')).rejects.toMatchObject({ status: 401 });
-    expect(renewals()).toBe(1);
   });
 
   it('ends when the renewal is answered yes with something that cannot be read', async () => {

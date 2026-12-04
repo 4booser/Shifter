@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AUTH_PATHS } from '@/lib/auth/session';
+
 /*
  * A session renews itself: a request answered 401 asks for a new token and
  * goes again. What these hold is what happens when the renewal is not
@@ -21,6 +23,10 @@ function storage(): Storage {
     getItem: (key: string) => held.get(key) ?? null,
     setItem: (key: string, value: string) => void held.set(key, value),
     removeItem: (key: string) => void held.delete(key),
+    key: (index: number) => [...held.keys()][index] ?? null,
+    get length() {
+      return held.size;
+    },
   } as unknown as Storage;
 }
 
@@ -260,5 +266,237 @@ describe('what somebody refused by a limit is told', () => {
     expect(apiErrorMessage(new HttpError(429, 'Locked.', 'auth.locked', 900))).toBe(
       'Too many attempts. The door is closed; try again in 15 min.',
     );
+  });
+});
+
+/** Web Locks as a browser gives them: one holder per name, the rest in line. Shared by every tab of the site. */
+function locks() {
+  const queues = new Map<string, Promise<unknown>>();
+
+  return {
+    request: (name: string, callback: () => Promise<unknown>) => {
+      const before = queues.get(name) ?? Promise.resolve();
+      const turn = before.then(callback, callback);
+
+      queues.set(name, turn.catch(() => undefined));
+
+      return turn;
+    },
+  };
+}
+
+describe('a session shared by several tabs', () => {
+  /** Two tabs of one browser: the same storage and locks, each with its own copy of the client. */
+  async function tabs() {
+    vi.resetModules();
+    const first = await import('@/lib/api/http');
+
+    vi.resetModules();
+    const second = await import('@/lib/api/http');
+
+    return [first, second] as const;
+  }
+
+  /** A server whose refresh answers only when the test says, so both tabs are caught waiting on it. */
+  function slowServer() {
+    let release: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    const handle = server(async () => {
+      await answered;
+
+      return json(200, RENEWED);
+    });
+
+    return { ...handle, release };
+  }
+
+  it('asks the server once when two tabs are refused at the same moment', async () => {
+    vi.stubGlobal('navigator', { locks: locks(), onLine: true });
+
+    const { renewals, release } = slowServer();
+    const [one, two] = await tabs();
+
+    const both = Promise.all([one.api('/shifter/v1/shifts'), two.api('/shifter/v1/sales')]);
+
+    await vi.waitFor(() => expect(renewals()).toBe(1));
+    release();
+
+    await expect(both).resolves.toEqual([{ ok: true }, { ok: true }]);
+
+    expect(renewals()).toBe(1);
+    expect(one.readSession()).toEqual(RENEWED);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('goes again with what another tab stored, without renewing, when its own token is already old', async () => {
+    vi.stubGlobal('navigator', { locks: locks(), onLine: true });
+
+    let renewedMeanwhile = false;
+    const { renewals } = server(() => json(200, RENEWED));
+    const fetch = globalThis.fetch as unknown as ReturnType<typeof vi.fn<(path: string, init?: RequestInit) => Promise<Response>>>;
+    const answer = fetch.getMockImplementation()!;
+
+    // The request leaves with the old token, and by the time its 401 is back
+    // another tab has renewed the session in storage.
+    fetch.mockImplementation(async (path: string, init?: RequestInit) => {
+      const response = await answer(path, init);
+
+      if (!renewedMeanwhile && path === '/shifter/v1/shifts') {
+        renewedMeanwhile = true;
+        localStorage.setItem('shifter.session', JSON.stringify(RENEWED));
+      }
+
+      return response;
+    });
+
+    const { api, readSession } = await client();
+
+    await expect(api('/shifter/v1/shifts')).resolves.toEqual({ ok: true });
+
+    expect(renewals()).toBe(0);
+    expect(readSession()).toEqual(RENEWED);
+  });
+
+  it('still renews, one tab at a time, in a browser without Web Locks', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+
+    const { renewals } = server(() => json(200, RENEWED));
+    const { api } = await client();
+
+    await expect(api('/shifter/v1/shifts')).resolves.toEqual({ ok: true });
+
+    expect(renewals()).toBe(1);
+  });
+
+  it('keeps the session in a tab refused for a token another tab spent a moment before', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+
+    let release: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    let offers = 0;
+
+    const { renewals } = server(async () => {
+      offers += 1;
+
+      if (offers === 1) {
+        await answered;
+
+        return json(200, RENEWED);
+      }
+
+      // Without Web Locks the second tab offers the same token. The server
+      // has spent it by the time it reads it, and the first tab has the pair.
+      release();
+      await vi.waitFor(() => expect(localStorage.getItem('shifter.session')).toContain('new-refresh'));
+
+      return json(401, { status: 401, error: 'Unauthorized', message: 'Refresh token is invalid or expired.' });
+    });
+
+    const [one, two] = await tabs();
+
+    await expect(Promise.all([one.api('/shifter/v1/shifts'), two.api('/shifter/v1/sales')])).resolves.toEqual([
+      { ok: true },
+      { ok: true },
+    ]);
+
+    expect(renewals()).toBe(2);
+    expect(two.readSession()).toEqual(RENEWED);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('asks the address the server answers at', async () => {
+    const { asked } = server(() => json(200, RENEWED));
+    const { api } = await client();
+
+    await api('/shifter/v1/shifts');
+
+    expect(asked).toContain(AUTH_PATHS.refresh);
+    expect(AUTH_PATHS.refresh).toBe('/shifter/v1/auth/refresh');
+  });
+});
+
+describe('a renewal told to wait', () => {
+  it('waits as long as it was told, then offers the same token and sends the request once more', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-03T10:00:00Z') });
+
+    const offered: { at: number; token: string }[] = [];
+    let answer: () => Response = () => refused(2);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string, init?: RequestInit) => {
+        if (path === AUTH_PATHS.refresh) {
+          offered.push({ at: Date.now(), token: (JSON.parse(String(init?.body)) as { refresh_token: string }).refresh_token });
+
+          return answer();
+        }
+
+        const bearer = (init?.headers as Record<string, string> | undefined)?.Authorization;
+
+        return bearer === 'Bearer new-access'
+          ? json(200, { ok: true })
+          : json(401, { status: 401, error: 'Unauthorized', message: 'Token expired.' });
+      }),
+    );
+
+    const { api } = await client();
+    const start = Date.now();
+
+    await expect(api('/shifter/v1/shifts')).rejects.toMatchObject({ status: 429, retryAfter: 2 });
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    await expect(api('/shifter/v1/shifts')).rejects.toMatchObject({ status: 429 });
+    expect(offered).toHaveLength(1);
+
+    answer = () => json(200, RENEWED);
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    const calls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+
+    await expect(api('/shifter/v1/shifts')).resolves.toEqual({ ok: true });
+
+    expect(offered).toHaveLength(2);
+    expect(offered[1].at - start).toBeGreaterThanOrEqual(2_000);
+    expect(offered.map((entry) => entry.token)).toEqual(['old-refresh', 'old-refresh']);
+    // The request, the renewal, the request once more.
+    expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length - calls).toBe(3);
+  });
+});
+
+describe('a session the server ended', () => {
+  it('leaves nothing of the person in the browser but what its owner comes back for', async () => {
+    server(() => json(401, { status: 401, error: 'Unauthorized', message: 'Refresh token is not valid.' }));
+
+    for (const key of ['shifter.mono.token', 'shifter.mono.cache', 'shifter.bank.lock', 'shifter.achievements', 'shifter.break']) {
+      localStorage.setItem(key, 'x');
+    }
+
+    localStorage.setItem('shifter.liveShift', '{"shiftId":1}');
+    localStorage.setItem('shifter.settings', '{"language":"uk"}');
+
+    const deleted: string[] = [];
+
+    vi.stubGlobal('caches', {
+      keys: async () => ['shifter-data-abc', 'shifter-shell-abc'],
+      delete: async (name: string) => {
+        deleted.push(name);
+
+        return true;
+      },
+    });
+
+    const { api } = await client();
+
+    await expect(api('/shifter/v1/shifts')).rejects.toMatchObject({ status: 401 });
+
+    for (const key of ['shifter.mono.token', 'shifter.mono.cache', 'shifter.bank.lock', 'shifter.achievements', 'shifter.break']) {
+      expect(localStorage.getItem(key)).toBeNull();
+    }
+
+    // Its owner's running clock, and the browser's own settings, stay.
+    expect(localStorage.getItem('shifter.liveShift')).not.toBeNull();
+    expect(localStorage.getItem('shifter.settings')).not.toBeNull();
+    expect(deleted).toEqual(['shifter-data-abc']);
+    expect(assign).toHaveBeenCalledWith('/login?returnUrl=%2Fdashboard');
   });
 });

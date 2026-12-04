@@ -1,6 +1,8 @@
 'use client';
 
+import { forgetPerson } from '@/lib/auth/device';
 import { PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/auth/password';
+import { AUTH_BASE, AUTH_PATHS, accountOf } from '@/lib/auth/session';
 import { translate } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/store';
 
@@ -48,6 +50,11 @@ export function readSession(): AuthResponse | null {
 
     return null;
   }
+}
+
+/** The account the stored session speaks for, or null when nobody is signed in. */
+export function sessionAccount(): string | null {
+  return accountOf(readSession()?.access_token);
 }
 
 /** Write to storage, or carry on without it. */
@@ -109,7 +116,7 @@ type Renewal = { outcome: 'renewed' } | { outcome: 'ended' } | { outcome: 'later
 // may have been spent.
 const NEVER_READ = new Set([408, 429, 503]);
 
-/** Shares one refresh between everything that hits a 401 at the same time. */
+/** Shares one refresh between everything in this tab that hits a 401 at the same time. */
 let inFlightRefresh: Promise<Renewal> | null = null;
 
 /** Until when the server asked not to be asked again, and what it said then. */
@@ -118,7 +125,85 @@ let pause: { until: number; error: unknown } | null = null;
 /** No pause is honoured for longer than this, whatever the header says. */
 const LONGEST_PAUSE_SECONDS = 300;
 
-async function refreshOnce(): Promise<Renewal> {
+/** The name every tab of this site takes its turn at renewing under. */
+const RENEWAL_LOCK = 'shifter-refresh';
+
+/**
+ * Runs `renew` while no other tab of this site is renewing. The tabs share one
+ * session in storage, and so one refresh token: two of them spending it at
+ * once would have the second offer a spent token, which the server answers by
+ * refusing it. A browser without Web Locks runs it as it is, one renewal per
+ * tab, which is how every tab behaved before.
+ */
+function inTurn(renew: () => Promise<Renewal>): Promise<Renewal> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+
+  if (locks === undefined || typeof locks.request !== 'function') return renew();
+
+  return locks.request(RENEWAL_LOCK, renew) as Promise<Renewal>;
+}
+
+/**
+ * Renews the session that `used` belongs to: the access token the request that
+ * was refused went out with. Read again once it is this tab's turn, since
+ * another tab may have renewed it meanwhile, and then this one only has to go
+ * again with what that tab stored.
+ */
+async function renew(used: string | null): Promise<Renewal> {
+  const session = readSession();
+
+  if (session === null) return { outcome: 'ended' };
+
+  if (used !== null && session.access_token !== used) return { outcome: 'renewed' };
+
+  try {
+    const response = await fetch(AUTH_PATHS.refresh, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: session.refresh_token }),
+    });
+
+    if (response.ok) {
+      // Stored before the lock is let go, so the next tab in line reads it.
+      saveSession((await response.json()) as AuthResponse);
+
+      return { outcome: 'renewed' };
+    }
+
+    if (NEVER_READ.has(response.status)) {
+      const error = await errorFrom(response);
+
+      if (error.retryAfter !== null) {
+        pause = {
+          until: Date.now() + Math.min(error.retryAfter, LONGEST_PAUSE_SECONDS) * 1000,
+          error,
+        };
+      }
+
+      return { outcome: 'later', error };
+    }
+
+    return renewedElsewhere(session) ? { outcome: 'renewed' } : { outcome: 'ended' };
+  } catch {
+    // Nothing came back, or nothing that could be read. The request may
+    // have been answered all the same, and the token with it.
+    return renewedElsewhere(session) ? { outcome: 'renewed' } : { outcome: 'ended' };
+  }
+}
+
+/**
+ * Whether another tab stored a newer pair while this one was asking. Without
+ * Web Locks, or in a tab of the build before them, two tabs can offer one
+ * token; the second is refused, and signing out for it would take away the
+ * pair the first one just stored for both.
+ */
+function renewedElsewhere(offered: AuthResponse): boolean {
+  const now = readSession();
+
+  return now !== null && now.refresh_token !== offered.refresh_token;
+}
+
+async function refreshOnce(used: string | null): Promise<Renewal> {
   // Told to wait, and still waiting: asking again now only gets the same
   // answer and counts against whoever shares this address.
   if (pause !== null) {
@@ -128,41 +213,11 @@ async function refreshOnce(): Promise<Renewal> {
   }
 
   inFlightRefresh ??= (async (): Promise<Renewal> => {
-    const session = readSession();
-
-    if (session === null) return { outcome: 'ended' };
-
     try {
-      const response = await fetch('/shifter/v1/auth/refresh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: session.refresh_token }),
-      });
-
-      if (response.ok) {
-        saveSession((await response.json()) as AuthResponse);
-
-        return { outcome: 'renewed' };
-      }
-
-      if (NEVER_READ.has(response.status)) {
-        const error = await errorFrom(response);
-
-        if (error.retryAfter !== null) {
-          pause = {
-            until: Date.now() + Math.min(error.retryAfter, LONGEST_PAUSE_SECONDS) * 1000,
-            error,
-          };
-        }
-
-        return { outcome: 'later', error };
-      }
-
-      return { outcome: 'ended' };
+      return await inTurn(() => renew(used));
     } catch {
-      // Nothing came back, or nothing that could be read. The request may
-      // have been answered all the same, and the token with it.
-      return { outcome: 'ended' };
+      // The lock itself failed, which says nothing about the token.
+      return renew(used);
     } finally {
       // Cleared on the next tick so the callers sharing this promise all read
       // it before a new refresh can start.
@@ -171,6 +226,16 @@ async function refreshOnce(): Promise<Renewal> {
   })();
 
   return inFlightRefresh;
+}
+
+/** The server ended the session: this browser forgets the person, keeping what its owner comes back for, and shows the sign-in form. */
+async function sessionEnded(): Promise<void> {
+  clearSession();
+  await forgetPerson({ ended: true });
+
+  if (typeof location !== 'undefined' && !location.pathname.startsWith('/login')) {
+    location.assign(`/login?returnUrl=${encodeURIComponent(location.pathname)}`);
+  }
 }
 
 /** Signing in afresh makes any pause on renewing beside the point. */
@@ -253,8 +318,12 @@ interface RequestOptions {
 
 /** A file over the same authorized channel. */
 export async function apiBlob(path: string): Promise<Blob> {
+  let used: string | null = null;
+
   const call = async (): Promise<Response> => {
     const session = readSession();
+
+    used = session?.access_token ?? null;
 
     return fetch(path, {
       headers: session === null ? {} : { Authorization: `Bearer ${session.access_token}` },
@@ -264,7 +333,7 @@ export async function apiBlob(path: string): Promise<Blob> {
   let response = await call();
 
   if (response.status === 401) {
-    const renewal = await refreshOnce();
+    const renewal = await refreshOnce(used);
 
     if (renewal.outcome === 'renewed') response = await call();
     else if (renewal.outcome === 'later') throw renewal.error;
@@ -276,9 +345,14 @@ export async function apiBlob(path: string): Promise<Blob> {
 }
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  /** The access token the last attempt went out with, so a renewal can tell whether another tab has already made one. */
+  let used: string | null = null;
+
   const call = async (): Promise<Response> => {
     const session = readSession();
     const headers: Record<string, string> = {};
+
+    used = session?.access_token ?? null;
 
     if (options.body !== undefined || options.rawBody !== undefined) {
       headers['Content-Type'] = 'application/json';
@@ -300,10 +374,10 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
   // A 401 from a credential check or from refresh itself is the answer, not a
   // stale token: retrying those would loop.
-  const isAuthCall = path.startsWith('/shifter/v1/auth/user/') || path === '/shifter/v1/auth/refresh';
+  const isAuthCall = path.startsWith(`${AUTH_BASE}/user/`) || path === AUTH_PATHS.refresh;
 
   if (response.status === 401 && !isAuthCall) {
-    const renewal = await refreshOnce();
+    const renewal = await refreshOnce(used);
 
     if (renewal.outcome === 'renewed') {
       response = await call();
@@ -312,11 +386,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       // a save that ran into it is held for that long instead of dropped.
       throw renewal.error;
     } else {
-      clearSession();
-
-      if (typeof location !== 'undefined' && !location.pathname.startsWith('/login')) {
-        location.assign(`/login?returnUrl=${encodeURIComponent(location.pathname)}`);
-      }
+      await sessionEnded();
     }
   }
 

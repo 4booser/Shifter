@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
-import { api } from '@/lib/api';
+import { api, getSession } from '@/lib/api';
+import { accountOf } from '@/lib/auth-session';
 import { inTurn, tellDay } from '@/lib/day-writes';
-import { drain, failureOf, heldDays, Pending, rebaseDay, SendResult, stamp } from '@/lib/outbox';
+import { drain, failureOf, heldDays, Pending, rebaseDay, SendResult, splitByOwner, stamp } from '@/lib/outbox';
 import { CalendarDayData, DaySave, DaysResponse, toSavePayload } from '@/lib/types';
 
 const KEY = 'shifter.outbox';
@@ -23,16 +24,32 @@ interface OutboxState {
   settle: (date: string) => Promise<void>;
   /** Counts a write refused where nobody was left to tell. */
   noteRefused: () => void;
+  /** Shows the writes of whoever is signed in now, and keeps everybody else's aside. */
+  regroup: () => Promise<void>;
   clearRefused: () => void;
 }
 
 let sending: Promise<number> | null = null;
 let hydrated = false;
 
-/** Storage that cannot throw at the caller. */
+/** Writes held for accounts other than the one signed in: kept on the phone, never sent or shown under this one. */
+let others: Pending[] = [];
+
+/** The account signed in last. A write the server turned back because that session just ended is still that account's. */
+let lastAccount: string | null = null;
+
+const account = (): string | null => {
+  const now = accountOf(getSession()?.access_token);
+
+  if (now !== null) lastAccount = now;
+
+  return now;
+};
+
+/** Storage that cannot throw at the caller. Everybody's writes, the signed-in account's and the rest. */
 const keepDown = async (pending: Pending[]) => {
   try {
-    await AsyncStorage.setItem(KEY, JSON.stringify(pending));
+    await AsyncStorage.setItem(KEY, JSON.stringify([...others, ...pending]));
   } catch {
     // Held in memory either way; it will be tried again on the next change.
   }
@@ -99,7 +116,12 @@ export const useOutbox = create<OutboxState>((set, get) => ({
     try {
       const raw = await AsyncStorage.getItem(KEY);
 
-      if (raw !== null) set({ pending: JSON.parse(raw) as Pending[] });
+      if (raw !== null) {
+        const split = splitByOwner(JSON.parse(raw) as Pending[], account());
+
+        others = split.others;
+        set({ pending: split.mine });
+      }
 
       hydrated = true;
     } catch {
@@ -112,7 +134,7 @@ export const useOutbox = create<OutboxState>((set, get) => ({
     const slots = new Set(entries.map((entry) => entry.slot));
     const next = [
       ...get().pending.filter((entry) => entry.slot === undefined || !slots.has(entry.slot)),
-      ...stamp(entries),
+      ...stamp(entries.map((entry) => ({ ...entry, owner: account() ?? lastAccount ?? undefined }))),
     ];
 
     set({ pending: next });
@@ -157,6 +179,19 @@ export const useOutbox = create<OutboxState>((set, get) => ({
   },
 
   noteRefused: () => set({ refused: get().refused + 1 }),
+
+  regroup: async () => {
+    if (!hydrated) return;
+
+    // A run under the last account finishes under it first.
+    await sending;
+
+    const split = splitByOwner([...others, ...get().pending], account());
+
+    others = split.others;
+    set({ pending: split.mine, refused: 0 });
+    await keepDown(split.mine);
+  },
 
   clearRefused: () => set({ refused: 0 }),
 }));

@@ -1,3 +1,4 @@
+import { AUTH_PATHS } from '@/lib/auth-session';
 import { t } from '@/lib/i18n';
 import { PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/password-words';
 import Constants from 'expo-constants';
@@ -134,12 +135,19 @@ const errorOf = async (response: Response): Promise<ApiError> => {
  * second ago, so the session stays, and whoever was waiting hears what went
  * wrong — which for a held write means staying in the queue.
  *
+ * No answer at all is `later` too, once the same token has been offered a
+ * second time straight away. A phone loses the network on the way to the
+ * server far more often than on the way back; and where the first one did
+ * get through, the server takes the same token offered again within seconds
+ * of its renewal as a lost answer, not a stolen token, and refuses it without
+ * ending anything, which ends the session here and nowhere else.
+ *
  * `ended` is everything else: the server saying the token is no good, and
- * every answer that leaves it unknown whether the token was spent on the
- * way, which is no answer at all, a 500, a 502 and a 504. A refresh token works
- * once, and the server reads a spent one offered again as a stolen one and
- * signs the account out everywhere. Signing out here alone is the smaller
- * loss.
+ * every answer that says the server read the request but leaves it unknown
+ * whether the token was spent on the way: a 500, a 502, a 504, or a yes that
+ * cannot be read. A refresh token works once, and the server reads a spent
+ * one offered again later as a stolen one and signs the account out
+ * everywhere. Signing out here alone is the smaller loss.
  */
 type Renewal = { outcome: 'renewed' } | { outcome: 'ended' } | { outcome: 'later'; error: unknown };
 
@@ -164,20 +172,28 @@ export function onAuthLost(callback: () => void): void {
   authLost = callback;
 }
 
-export function setSession(session: Session | null): void {
+export function setSession(session: Session | null): Promise<void> {
   current = session;
 
   // A new session, or none: a pause on renewing the old one is beside the point.
   pause = null;
-  void sessionStore.save(session);
+
+  return sessionStore.save(session).catch(() => undefined);
 }
 
 export function getSession(): Session | null {
   return current;
 }
 
-async function refresh(): Promise<Renewal> {
+/**
+ * Renews the session `used` belongs to: the access token the refused request
+ * went out with. Where the session has moved on since, a renewal that finished
+ * meanwhile has already done it, and the request only has to go again.
+ */
+async function refresh(used: string | null): Promise<Renewal> {
   if (current === null) return { outcome: 'ended' };
+
+  if (used !== null && current.access_token !== used) return { outcome: 'renewed' };
 
   // Told to wait, and still waiting: asking again now only gets the same
   // answer and counts against whoever shares this address.
@@ -188,15 +204,36 @@ async function refresh(): Promise<Renewal> {
   }
 
   refreshing ??= (async (): Promise<Renewal> => {
-    try {
-      const response = await fetch(`${API_BASE}/shifter/v1/auth/token/refresh`, {
+    const offered = current?.refresh_token;
+    const offer = () =>
+      fetch(`${API_BASE}${AUTH_PATHS.refresh}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: current?.refresh_token }),
+        body: JSON.stringify({ refresh_token: offered }),
       });
 
+    try {
+      let response: Response;
+
+      try {
+        response = await offer();
+      } catch {
+        try {
+          // Once more, at once, while a renewal that did get through is
+          // still recent enough for the server to tell the two apart.
+          response = await offer();
+        } catch (error) {
+          // Still nothing. The phone is most likely offline, and the token
+          // most likely never left it: the session waits for the network.
+          return { outcome: 'later', error };
+        }
+      }
+
       if (response.ok) {
-        setSession((await response.json()) as Session);
+        // Kept on the device before anything goes again: the token just
+        // offered is spent, and a restart that found it still stored would
+        // offer it a second time, which the server reads as a stolen one.
+        await setSession((await response.json()) as Session);
 
         return { outcome: 'renewed' };
       }
@@ -216,10 +253,12 @@ async function refresh(): Promise<Renewal> {
 
       return { outcome: 'ended' };
     } catch {
-      // Nothing came back, or nothing that could be read. The request may
-      // have been answered all the same, and the token with it.
+      // A yes that could not be read: the token was spent on the way to it.
       return { outcome: 'ended' };
     } finally {
+      // Everybody waiting already holds this promise. A request that went out
+      // with the old token and comes back refused after this is answered
+      // from the session check at the top, not by another renewal.
       refreshing = null;
     }
   })();
@@ -233,17 +272,18 @@ export async function api<T>(
   options: { method?: string; body?: unknown } = {},
   retried = false,
 ): Promise<T> {
+  const used = current?.access_token ?? null;
   const response = await fetch(`${API_BASE}${path}`, {
     method: options.method ?? (options.body !== undefined ? 'POST' : 'GET'),
     headers: {
       'Content-Type': 'application/json',
-      ...(current !== null ? { Authorization: `Bearer ${current.access_token}` } : {}),
+      ...(used !== null ? { Authorization: `Bearer ${used}` } : {}),
     },
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 
   if (response.status === 401 && !retried && current !== null) {
-    const renewal = await refresh();
+    const renewal = await refresh(used);
 
     if (renewal.outcome === 'renewed') return api<T>(path, options, true);
 
@@ -252,7 +292,7 @@ export async function api<T>(
     if (renewal.outcome === 'later') throw renewal.error;
 
     // The key is dead — a stale simulator session, a revoked device.
-    setSession(null);
+    await setSession(null);
     authLost?.();
   }
 
@@ -276,19 +316,20 @@ export async function api<T>(
 
 /** The same door for a file. */
 export async function upload<T>(path: string, form: FormData, retried = false): Promise<T> {
+  const used = current?.access_token ?? null;
   const response = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
-    headers: current !== null ? { Authorization: `Bearer ${current.access_token}` } : {},
+    headers: used !== null ? { Authorization: `Bearer ${used}` } : {},
     body: form,
   });
 
   if (response.status === 401 && !retried && current !== null) {
-    const renewal = await refresh();
+    const renewal = await refresh(used);
 
     if (renewal.outcome === 'renewed') return upload<T>(path, form, true);
     if (renewal.outcome === 'later') throw renewal.error;
 
-    setSession(null);
+    await setSession(null);
     authLost?.();
   }
 

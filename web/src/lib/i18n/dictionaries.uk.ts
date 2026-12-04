@@ -2986,6 +2986,11 @@ const UK: Dictionary = {
     'Щоб прочитати фото, його треба надіслати зовнішньому сервісу, а цей акаунт на це ще не погодився. Вмикається в акаунті, у розділі «Зовнішні сервіси».',
   'The file did not read as a JPEG, PNG, WebP or GIF picture.':
     'Файл не читається як картинка JPEG, PNG, WebP або GIF.',
+  'Days not yet saved on the server:': 'Ще не збережено на сервері:',
+  'They stay on this device and go out the next time you sign in here.':
+    'Вони залишаться на цьому пристрої й підуть на сервер, коли ви знову ввійдете тут.',
+  'Sign out anyway': 'Все одно вийти',
+  'Send and sign out': 'Надіслати й вийти',
 };
 
 

@@ -96,6 +96,11 @@ public class AuthTokenIssuer : IAuthTokenIssuer
             ? await _tokenCommand.AddAsync(stored, ct)
             : await _tokenCommand.RotateAsync(replacing, stored, ct);
 
+        // A rotation that found its token already spent lost a race to another
+        // request carrying the same token, which got the successor.
+        if (!saved && replacing is not null)
+            throw new UnauthorizedException("Refresh token is invalid or expired.");
+
         if (!saved)
             throw new ForbiddenException("Can`t add token.");
 

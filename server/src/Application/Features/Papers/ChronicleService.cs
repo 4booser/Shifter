@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Shifter.Application.Common.Time;
 using Shifter.Application.Features.business.Services;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 
 using Shifter.Infrastructure.Persistence.DbContexts;
 
@@ -58,7 +59,7 @@ public sealed class ChronicleService
 
         // The running month shared over its worked and still-planned shifts,
         // as the calendar shares it.
-        var periodWage = DayHandler.PeriodSalaryByPlace(days, workedOnly: true, today: today);
+        var periodWage = PeriodSalary.ByPlace(days, workedOnly: true, today: today);
 
         var worked = days
             .SelectMany(day => (day.Shifts ?? [])

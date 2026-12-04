@@ -3,6 +3,7 @@ using Shifter.Application.Common.Time;
 using Shifter.Application.Features.business.DTOs;
 using Shifter.Application.Features.business.Services.Interfaces;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Repositories.Interfaces;
 
 namespace Shifter.Application.Features.business.Services;
@@ -177,7 +178,7 @@ public class ReconciliationHandler : IReconciliationHandler
         // and a week that straddles the boundary reaches its overtime
         // threshold on the hours of both sides. The calendar reckons the same
         // days the same way, which is what keeps the two screens level.
-        var (contextFrom, contextTo) = DayHandler.ContextOf(from, to);
+        var (contextFrom, contextTo) = PeriodSalary.ContextOf(from, to);
 
         Day[] around = days
             .Where(day => day.Date >= contextFrom && day.Date <= contextTo)
@@ -208,7 +209,7 @@ public class ReconciliationHandler : IReconciliationHandler
 
             foreach (var (periodFrom, periodTo) in periods)
             {
-                var (contextFrom, contextTo) = DayHandler.ContextOf(periodFrom, periodTo);
+                var (contextFrom, contextTo) = PeriodSalary.ContextOf(periodFrom, periodTo);
 
                 if (contextFrom < first) first = contextFrom;
                 if (contextTo > last) last = contextTo;
@@ -471,7 +472,7 @@ public class ReconciliationHandler : IReconciliationHandler
         // Reckoned exactly as the schedule reckons the same period, or the
         // payslip check and the row it was opened from would name two
         // different sums for one payment.
-        var (contextFrom, contextTo) = DayHandler.ContextOf(from, to);
+        var (contextFrom, contextTo) = PeriodSalary.ContextOf(from, to);
 
         Day[] around = await _shifterQuery.GetDaysInRangeAsync(userId, contextFrom, contextTo, ct);
 

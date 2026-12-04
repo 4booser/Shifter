@@ -1,5 +1,6 @@
 using Shifter.Application.Features.business.Services;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 
 namespace Shifter.Application.Features.Papers;
 
@@ -22,7 +23,7 @@ public static class EarnedByCurrency
     }
 
     /// <summary>The months of the range, a line per month and currency with work in it.</summary>
-    /// <param name="days">The days of the range and the days around it, as far as <see cref="DayHandler.ContextOf"/>
+    /// <param name="days">The days of the range and the days around it, as far as <see cref="PeriodSalary.ContextOf"/>
     /// reaches: a monthly wage is shared over its whole month.</param>
     /// <param name="places">Every place of the account, archived ones too.</param>
     public static Line[] Of(
@@ -52,7 +53,7 @@ public static class EarnedByCurrency
 
                 // The one correct way to count a weekly or monthly wage, run
                 // per month with the surrounding days in view.
-                var wages = DayHandler.PeriodSalaryByPlace([.. month], workedOnly: true, days, today);
+                var wages = PeriodSalary.ByPlace([.. month], workedOnly: true, days, today);
 
                 var shifts = workedHere
                     .SelectMany(day => (day.Shifts ?? [])

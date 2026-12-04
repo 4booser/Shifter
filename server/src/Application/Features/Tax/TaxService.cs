@@ -5,6 +5,7 @@ using Shifter.Application.Features.business.Services;
 using Shifter.Application.Features.Money;
 using Shifter.Application.Features.Papers;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Application.Features.Tax;
@@ -176,7 +177,7 @@ public sealed class TaxService
         // The days around the year as well, because a weekly wage's period
         // can straddle the turn of the year and its share of the days inside
         // the year can only be worked out from the whole week.
-        var (contextFrom, contextTo) = DayHandler.ContextOf(from, to);
+        var (contextFrom, contextTo) = PeriodSalary.ContextOf(from, to);
 
         var days = await _db.Days
             .AsNoTracking()

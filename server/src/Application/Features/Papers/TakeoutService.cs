@@ -9,6 +9,7 @@ using Shifter.Application.Features.business.Services;
 using Shifter.Application.Features.Import;
 using Shifter.Application.Features.Rosters;
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Application.Features.Papers;
@@ -261,7 +262,7 @@ public sealed class TakeoutService
         foreach (var month in days.GroupBy(day => (day.Date.Year, day.Date.Month)))
         {
             var first = new DateOnly(month.Key.Year, month.Key.Month, 1);
-            var (contextFrom, contextTo) = DayHandler.ContextOf(first, first.AddMonths(1).AddDays(-1));
+            var (contextFrom, contextTo) = PeriodSalary.ContextOf(first, first.AddMonths(1).AddDays(-1));
             var around = days.Where(day => day.Date >= contextFrom && day.Date <= contextTo).ToArray();
 
             List<Row> rows = [];

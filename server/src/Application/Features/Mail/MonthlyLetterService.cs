@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Serilog;
 
 using Shifter.Domain.Entities;
+using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Text;
 
@@ -147,7 +148,7 @@ public sealed class MonthlyLetterService : BackgroundService
         // most memorable wrong number this app has ever sent.
         decimal Earned(Day[] range)
             => range.Sum(EarnedOn)
-                + business.Services.DayHandler.PeriodSalary(range, workedOnly: true, days);
+                + PeriodSalary.Total(range, workedOnly: true, days);
 
         var month = days.Where(day => day.Date >= from && day.Date <= to).ToArray();
         var worked = month.Where(day => (day.Shifts ?? []).Any(entry => entry.Worked)).ToArray();

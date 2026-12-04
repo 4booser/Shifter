@@ -23,7 +23,11 @@ public sealed class GeminiBriefClient
 
     public bool Enabled => !string.IsNullOrWhiteSpace(_options.ApiKey);
 
-    public async Task<(string Headline, string Body, string Tip, string Mood)?> WriteAsync(
+    /// <summary>
+    /// The paragraph, the tip and the mood, or null to fall back. The headline
+    /// is not asked for: it names today's shift, and that name stays here.
+    /// </summary>
+    public async Task<(string Body, string Tip, string Mood)?> WriteAsync(
         BriefFacts facts,
         CancellationToken ct,
         string? lang = null)
@@ -35,9 +39,8 @@ public sealed class GeminiBriefClient
         var prompt = $"""
             Ты — спокойный помощник в приложении учёта смен для работников общепита.
             Ниже готовые факты. НЕ считай ничего сам, не выдумывай цифр и не добавляй тех,
-            которых нет. Ответь строго JSON-объектом с полями headline, body, tip, mood.
+            которых нет. Ответь строго JSON-объектом с полями body, tip, mood.
 
-            headline — одна строка про сегодня (до 60 знаков).
             body — 2–3 коротких предложения про месяц и темп (до 240 знаков).
             tip — один конкретный совет или пожелание на смену (до 120 знаков).
             mood — один эмодзи.
@@ -45,7 +48,7 @@ public sealed class GeminiBriefClient
             {say.Of("Пиши по-русски", "Пиши українською")}, на «вы», без восклицаний и без пафоса.
 
             ФАКТЫ:
-            {JsonSerializer.Serialize(facts, new JsonSerializerOptions { WriteIndented = true })}
+            {JsonSerializer.Serialize(Told(facts, lang), new JsonSerializerOptions { WriteIndented = true })}
             """;
 
         try
@@ -90,14 +93,12 @@ public sealed class GeminiBriefClient
             string? Read(string name)
                 => root.TryGetProperty(name, out var value) ? value.GetString() : null;
 
-            var headline = Read("headline");
             var body = Read("body");
 
-            // A brief without its two load-bearing lines is not a brief.
-            if (string.IsNullOrWhiteSpace(headline) || string.IsNullOrWhiteSpace(body)) return null;
+            // A brief without its load-bearing paragraph is not a brief.
+            if (string.IsNullOrWhiteSpace(body)) return null;
 
             return (
-                Clip(headline, 90),
                 Clip(body, 320),
                 Clip(Read("tip") ?? "", 160),
                 Clip(Read("mood") ?? "💡", 4));
@@ -109,6 +110,16 @@ public sealed class GeminiBriefClient
             return null;
         }
     }
+
+    /// <summary>
+    /// What the model is told. A shift is named by the person who made it, very
+    /// often after the venue, and wording a month does not need that name: the
+    /// model learns that there is a shift today and when, and nothing of what
+    /// it is called. The stand-in is a plain word in the reader's language,
+    /// because a model copies a name as it finds it.
+    /// </summary>
+    public static BriefFacts Told(BriefFacts facts, string? lang = null)
+        => facts with { ShiftName = facts.ShiftName is null ? null : Say.In(lang).Of("смена", "зміна") };
 
     private static string Clip(string value, int max)
     {

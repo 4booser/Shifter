@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -18,6 +18,7 @@ import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { ApiError } from '@/lib/api';
 import { AssistantGap, AssistantMessage, AssistantReport, assistant } from '@/lib/assistant';
+import { Consents, consents } from '@/lib/consents';
 import { currentMonth, monthBounds, monthLabel, todayKey } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 
@@ -54,6 +55,7 @@ export default function AssistantScreen() {
   const [busy, setBusy] = useState(false);
   const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [outside, setOutside] = useState<Consents | null>(null);
 
   const scroller = useRef<ScrollView>(null);
 
@@ -61,6 +63,14 @@ export default function AssistantScreen() {
     void assistant.messages().then(setThread).catch(() => undefined);
     void assistant.gaps(todayKey()).then(setGaps).catch(() => undefined);
   }, []);
+
+  // Focus, not mount: the switch lives in Settings, and coming back from it
+  // must not leave the note saying what is no longer so.
+  useFocusEffect(
+    useCallback(() => {
+      void consents.get().then(setOutside).catch(() => undefined);
+    }, []),
+  );
 
   const ask = useCallback(
     async (text: string) => {
@@ -156,6 +166,16 @@ export default function AssistantScreen() {
           <>
             {thread.length === 0 && (
               <Text style={styles.lead}>{t('Всё, чем он отвечает, посчитано по вашим сменам — цифры он не выдумывает.')}</Text>
+            )}
+
+            {/* Who words the answers and what goes to them, said where the
+                question is typed: the question goes out exactly as written. */}
+            {outside !== null && (
+              <Text style={styles.stamp}>
+                {outside.model_wording && outside.model_available
+                  ? t('Ответы и разборы формулирует внешняя модель Google Gemini. Ей уходит ваш вопрос дословно, поэтому не пишите в нём того, что не сказали бы постороннему, и цифры периода: заработок, чистыми, налог, удержания, tip-out, часы и заработок по местам, прошлый период и ожидаемая выплата. Места уходят под метками, без названий. Выключается в настройках.')
+                  : t('Ответы считает и пишет сам Shifter. Ни вопросы, ни цифры внешним сервисам не отправляются.')}
+              </Text>
             )}
 
             {thread.map((message) => (

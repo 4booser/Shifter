@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api/http';
 import { todayKey } from '@/lib/calendar/calendar-date';
 import { useI18n } from '@/lib/i18n';
+import { briefWordsShown, maskIf } from '@/lib/settings/mask';
+import { useSettings } from '@/lib/settings/store';
 
 /** One line of a block: a sentence, sometimes a figure worth setting apart. */
 interface BriefLine {
@@ -35,6 +37,9 @@ interface Brief {
 /** The day in words, under the calendar where the page used to trail off. */
 export function DailyBrief() {
   const { t, lang } = useI18n();
+  // The sums arrive inside the server's sentences, out of the formatters'
+  // reach, so the eye is applied to the words here.
+  const shut = useSettings((state) => state.settings.hideAmounts);
   const [brief, setBrief] = useState<Brief | null>(null);
   const [blocks, setBlocks] = useState<BriefBlock[]>([]);
   const [failed, setFailed] = useState(false);
@@ -81,12 +86,20 @@ export function DailyBrief() {
         </span>
       </header>
 
-      <p className="relative text-[0.92rem] leading-relaxed text-muted">{brief.body}</p>
+      {briefWordsShown(shut, brief.source) ? (
+        <>
+          <p className="relative text-[0.92rem] leading-relaxed text-muted">{maskIf(shut, brief.body)}</p>
 
-      {brief.tip !== null && (
-        <p className="relative mt-2.5 rounded-(--radius) bg-surface-2/70 px-3 py-2 text-[0.88rem]">
-          <b className="text-(--accent-read)">{t('Today')}: </b>
-          {brief.tip}
+          {brief.tip !== null && (
+            <p className="relative mt-2.5 rounded-(--radius) bg-surface-2/70 px-3 py-2 text-[0.88rem]">
+              <b className="text-(--accent-read)">{t('Today')}: </b>
+              {maskIf(shut, brief.tip)}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="relative text-[0.92rem] leading-relaxed text-muted">
+          {t('The summary is hidden while amounts are: the model may write a sum in any shape.')}
         </p>
       )}
 
@@ -111,7 +124,7 @@ export function DailyBrief() {
                         line.tone === 'warn' ? 'text-warn-read' : line.tone === 'good' ? '' : 'text-muted'
                       }
                     >
-                      {line.text}
+                      {maskIf(shut, line.text)}
                     </span>
                     {line.value !== null && (
                       <span
@@ -119,7 +132,7 @@ export function DailyBrief() {
                           line.tone === 'good' ? 'text-good-read' : line.tone === 'warn' ? 'text-warn-read' : ''
                         }`}
                       >
-                        {line.value}
+                        {maskIf(shut, line.value)}
                       </span>
                     )}
                   </li>
@@ -142,9 +155,20 @@ export function DailyBrief() {
         </div>
       )}
 
+      {/* Who wrote the words and what they were written from, said under
+          them every time rather than once in a settings page nobody opens. */}
+      <p className="relative mt-3 text-[0.74rem] leading-snug text-faint">
+        {brief.source === 'model'
+          ? t('Worded by Google Gemini, an outside model. It was sent this month’s figures: earnings, shifts and hours, the goal and how far along, the forecast, the best day, the share of tips, the next payout, and when today’s shift is. Not the shift’s name, and not who you are.')
+          : t('Counted and written by Shifter. Nothing in this summary was sent to an outside service.')}{' '}
+        <Link href="/account#outside" className="font-semibold text-(--accent-read) hover:underline">
+          {t('Outside services')}
+        </Link>
+      </p>
+
       <Link
         href="/assistant"
-        className="relative mt-3 inline-flex items-center gap-1 text-[0.85rem] font-semibold text-(--accent-read) hover:underline"
+        className="relative mt-2 inline-flex items-center gap-1 text-[0.85rem] font-semibold text-(--accent-read) hover:underline"
       >
         {t('Ask about this')}
         <span aria-hidden>›</span>

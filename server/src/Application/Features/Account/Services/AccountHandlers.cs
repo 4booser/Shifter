@@ -33,7 +33,9 @@ public static class AccountRules
         // Stored as JSON because it is a list a person edits, not a schema:
         // unreadable text reads as "no palette yet" rather than as a crash.
         ReadPresets(user.ColourPresets),
-        user.DemoUntil is not null);
+        user.DemoUntil is not null,
+        user.ModelWording,
+        user.PhotoReading);
 
     private static string[] ReadPresets(string? stored)
     {

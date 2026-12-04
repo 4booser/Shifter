@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api, API_BASE } from '@/lib/api';
+import { Consents, consents } from '@/lib/consents';
 import { lockKind, LockKind, lockNameBy, lockStore, unlock } from '@/lib/lock';
 import { useSession } from '@/store/session';
 import { useEye } from '@/lib/eye';
@@ -46,6 +47,29 @@ export default function SettingsScreen() {
   const [locked, setLocked] = useState(false);
   const [kind, setKind] = useState<LockKind>(null);
   const [error, setError] = useState<string | null>(null);
+  const [outside, setOutside] = useState<Consents | null>(null);
+
+  useEffect(() => {
+    void consents.get().then(setOutside).catch(() => undefined);
+  }, []);
+
+  /** Shown switched at once, put back if the server would not take it. */
+  const flipOutside = (key: 'model_wording' | 'photo_reading', on: boolean) => {
+    if (outside === null) return;
+
+    const before = outside;
+
+    buzz.choose();
+    setOutside({ ...outside, [key]: on });
+
+    void consents
+      .set({ [key]: on })
+      .then(setOutside)
+      .catch(() => {
+        buzz.lost();
+        setOutside(before);
+      });
+  };
 
   useEffect(() => {
     void (async () => {
@@ -157,6 +181,39 @@ export default function SettingsScreen() {
           </View>
           <Switch value={eyeIsShut} onValueChange={(value) => useEye.getState().set(value)} />
         </View>
+
+        {/* What may leave for an outside service: off until switched on, and
+            offered only where this server has the service or it is on. */}
+        {outside !== null && (outside.model_available || outside.model_wording) && (
+          <View style={styles.row}>
+            <View style={styles.grow}>
+              <Text style={styles.rowTitle}>{t('Формулировать сводку и ответы моделью')}</Text>
+              <Text style={styles.rowHint}>
+                {t('Слова пишет Google Gemini. Для сводки ему отправляются цифры месяца: заработок, смены и часы, цель и прогресс, прогноз, лучший день, доля чаевых, ближайшая выплата и время сегодняшней смены. Для помощника — ваш вопрос дословно и цифры периода: заработок, чистыми, налог, удержания, tip-out, часы и заработок по местам (места под метками), прошлый период и ожидаемая выплата. Имя, логин, почта и телефон не уходят никогда. Выключено — те же цифры Shifter пишет своими словами.')}
+              </Text>
+            </View>
+            <Switch
+              value={outside.model_wording}
+              onValueChange={(value) => flipOutside('model_wording', value)}
+            />
+          </View>
+        )}
+
+        {outside !== null && (outside.photo_available || outside.photo_reading) && (
+          <View style={styles.row}>
+            <View style={styles.grow}>
+              <Text style={styles.rowTitle}>{t('Читать фото графиков и чеков')}</Text>
+              <Text style={styles.rowHint}>
+                {t('Фото читает внешний сервис. Он получает только саму картинку, без того, где, когда и на что она снята. Без этого импорт с фото сначала спросит.')}
+              </Text>
+            </View>
+            <Switch
+              value={outside.photo_reading}
+              onValueChange={(value) => flipOutside('photo_reading', value)}
+            />
+          </View>
+        )}
+        {/* The privacy policy's link goes here once its text is written. */}
       </View>
 
       <Text style={styles.section}>{t('Замок')}</Text>

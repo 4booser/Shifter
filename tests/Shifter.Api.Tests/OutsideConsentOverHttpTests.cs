@@ -1,0 +1,601 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+using Shifter.Application.Features.Brief;
+using Shifter.Domain.Entities;
+using Shifter.Infrastructure.Persistence.DbContexts;
+
+using Xunit;
+
+namespace Shifter.Api.Tests;
+
+/// <summary>
+/// Nothing about an account leaves for an outside service until its owner has
+/// said it may: not the month's money and the questions asked, to the model
+/// that words the brief and the assistant, and not a photographed rota or
+/// receipt, to the service that reads it.
+/// </summary>
+[Collection("api")]
+public sealed class OutsideConsentOverHttpTests(Api api)
+{
+    private const string ModelHost = "generativelanguage.googleapis.com";
+
+    private const string Place = "Ресторан «Сад»";
+    private const string Shift = "Сад — вечер";
+
+    /// <summary>A day in the past, so nothing here depends on when it runs.</summary>
+    private const string Day = "2026-07-15";
+
+    // ==== The model that words the brief and the assistant ====
+
+    [Fact]
+    public async Task A_new_account_has_agreed_to_nothing_and_its_profile_says_so()
+    {
+        var (client, _) = await api.SignInAsync("agreednothing");
+
+        var consents = await Read(await client.GetAsync("/shifter/v1/account/consents"));
+
+        Assert.False(consents.GetProperty("model_wording").GetBoolean());
+        Assert.False(consents.GetProperty("photo_reading").GetBoolean());
+
+        // The test server has neither key, and says so, so no client offers a
+        // switch that would change nothing.
+        Assert.False(consents.GetProperty("model_available").GetBoolean());
+        Assert.False(consents.GetProperty("photo_available").GetBoolean());
+
+        var profile = await Read(await client.GetAsync("/shifter/v1/account"));
+
+        Assert.False(profile.GetProperty("model_wording").GetBoolean());
+        Assert.False(profile.GetProperty("photo_reading").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Until_its_owner_agrees_the_brief_the_answer_and_the_report_are_worded_here_and_nothing_leaves()
+    {
+        // A server with the model's key set, as production has it: the only
+        // thing between this account and the model is that nobody agreed.
+        var (host, outside) = Keyed();
+
+        await using var served = host;
+
+        var (client, _) = await api.SignInAsync("notasked", host);
+
+        await WorkedDayAsync(client);
+
+        var brief = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
+        var answer = await AskAsync(client, "сколько я заработал?");
+        var report = await Read(await client.GetAsync("/shifter/v1/assistant/report?from=2026-07-01&to=2026-07-31"));
+
+        Assert.Equal("local", brief.GetProperty("source").GetString());
+        Assert.Equal("local", answer.GetProperty("source").GetString());
+        Assert.Equal("local", report.GetProperty("source").GetString());
+
+        // Written all the same: the words are this application's own.
+        Assert.NotEqual("", brief.GetProperty("body").GetString());
+        Assert.NotEqual("", answer.GetProperty("text").GetString());
+        Assert.NotEmpty(report.GetProperty("paragraphs").EnumerateArray());
+
+        Assert.Empty(outside.ToTheModel);
+    }
+
+    [Fact]
+    public async Task Once_agreed_the_model_words_all_three_and_learns_neither_the_shift_nor_the_place_by_name()
+    {
+        var (host, outside) = Keyed();
+
+        await using var served = host;
+
+        var (client, _) = await api.SignInAsync("agreed", host);
+
+        await WorkedDayAsync(client);
+
+        var consents = await Read(await client.PutAsJsonAsync(
+            "/shifter/v1/account/consents", new { model_wording = true }));
+
+        Assert.True(consents.GetProperty("model_wording").GetBoolean());
+        Assert.True(consents.GetProperty("model_available").GetBoolean());
+
+        // The brief: the model's paragraph under this application's headline.
+        outside.Wording = """{"body":"Месяц идёт ровно.","tip":"Берегите силы к вечеру.","mood":"🙂"}""";
+
+        var brief = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
+
+        Assert.Equal("model", brief.GetProperty("source").GetString());
+        Assert.Equal("Месяц идёт ровно.", brief.GetProperty("body").GetString());
+
+        // The headline names the shift, and is written here for that reason.
+        Assert.Contains(Shift, brief.GetProperty("headline").GetString());
+
+        var toldForBrief = Prompt(Assert.Single(outside.ToTheModel));
+
+        Assert.DoesNotContain("Сад", toldForBrief);
+        Assert.Contains("18:00", toldForBrief);
+
+        // An answer: the place goes out under a stand-in and comes back named.
+        outside.Wording = "Больше всего принесло МЕСТО_1.";
+
+        var answer = await AskAsync(client, "где я заработал больше всего?");
+
+        Assert.Equal("model", answer.GetProperty("source").GetString());
+        Assert.Equal($"Больше всего принесло {Place}.", answer.GetProperty("text").GetString());
+
+        var toldForAnswer = Prompt(outside.ToTheModel[1]);
+
+        Assert.DoesNotContain("Сад", toldForAnswer);
+        Assert.Contains("МЕСТО_1", toldForAnswer);
+
+        // The question itself goes as it was typed, which is what the screen
+        // says of it.
+        Assert.Contains("где я заработал больше всего?", toldForAnswer);
+
+        // The report, the same way.
+        outside.Wording = "Июль прошёл спокойно.\n\nПочти всё принесло МЕСТО_1.";
+
+        var report = await Read(await client.GetAsync("/shifter/v1/assistant/report?from=2026-07-01&to=2026-07-31"));
+
+        Assert.Equal("model", report.GetProperty("source").GetString());
+        Assert.Equal(
+            ["Июль прошёл спокойно.", $"Почти всё принесло {Place}."],
+            report.GetProperty("paragraphs").EnumerateArray().Select(one => one.GetString()));
+
+        Assert.Equal(3, outside.ToTheModel.Length);
+        Assert.DoesNotContain("Сад", Prompt(outside.ToTheModel[2]));
+    }
+
+    [Fact]
+    public async Task An_answer_that_bends_a_stand_in_out_of_shape_is_not_shown_and_ours_is()
+    {
+        var (host, outside) = Keyed();
+
+        await using var served = host;
+
+        var (client, _) = await api.SignInAsync("bent", host);
+
+        await WorkedDayAsync(client);
+        await Read(await client.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }));
+
+        outside.Wording = "Больше всего вы заработали в МЕСТЕ_1.";
+
+        var answer = await AskAsync(client, "где я заработал больше всего?");
+
+        // The model was asked, and what it said could not be traced back to a
+        // place: the reader gets the answer counted here, and no stand-in.
+        Assert.Single(outside.ToTheModel);
+        Assert.Equal("local", answer.GetProperty("source").GetString());
+        Assert.DoesNotContain("МЕСТ", answer.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task Taking_the_consent_back_takes_the_models_words_off_todays_brief()
+    {
+        var (host, outside) = Keyed();
+
+        await using var served = host;
+
+        var (client, _) = await api.SignInAsync("takenback", host);
+
+        await WorkedDayAsync(client);
+        await Read(await client.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }));
+
+        outside.Wording = """{"body":"Слова модели.","tip":"","mood":"🙂"}""";
+
+        var worded = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
+
+        Assert.Equal("model", worded.GetProperty("source").GetString());
+
+        await Read(await client.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = false }));
+
+        // The same day and the same money: before, that was reason enough to
+        // show what was kept.
+        var after = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
+
+        Assert.Equal("local", after.GetProperty("source").GetString());
+        Assert.NotEqual("Слова модели.", after.GetProperty("body").GetString());
+        Assert.Single(outside.ToTheModel);
+
+        // And given again, the day's brief does not wait for the month's
+        // total to move before the model is asked.
+        await Read(await client.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }));
+
+        var again = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
+
+        Assert.Equal("model", again.GetProperty("source").GetString());
+        Assert.Equal(2, outside.ToTheModel.Length);
+    }
+
+    [Theory]
+    [InlineData("ru")]
+    // A day keeps one brief in whichever language it was asked in first, so
+    // the model's words in Ukrainian stand in the way of the Russian ones.
+    [InlineData("uk")]
+    public async Task Words_the_model_wrote_before_anybody_was_asked_are_not_shown_to_an_account_that_has_not_agreed(string kept)
+    {
+        // Every account that opened its calendar on the day this was released
+        // is here: the model's words for today are already in the table, and
+        // the answer to "may it?" is the one every account starts with.
+        var (host, outside) = Keyed();
+
+        await using var served = host;
+
+        var (client, login) = await api.SignInAsync($"wordedbefore{kept}", host);
+        var ct = TestContext.Current.CancellationToken;
+
+        await WorkedDayAsync(client);
+
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+            var userId = await db.Users.Where(user => user.Login == login).Select(user => user.Id).SingleAsync(ct);
+
+            // Kept under the same day's money, which until now was the whole
+            // of the reason to show a kept brief again.
+            var month = await scope.ServiceProvider.GetRequiredService<BriefService>()
+                .GatherAsync(userId, DateOnly.Parse(Day), ct);
+
+            db.DailyBriefs.Add(new DailyBrief
+            {
+                UserId = userId,
+                Date = DateOnly.Parse(Day),
+                Headline = "Заголовок модели",
+                Body = "Слова модели.",
+                Source = "model",
+                Language = kept,
+                EarnedAtWriting = month.MonthEarned,
+            });
+
+            await db.SaveChangesAsync(ct);
+        }
+
+        var brief = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
+
+        Assert.Equal("local", brief.GetProperty("source").GetString());
+        Assert.NotEqual("Слова модели.", brief.GetProperty("body").GetString());
+        Assert.Empty(outside.ToTheModel);
+
+        // Not shown, and not kept for a later day either.
+        using (var scope = host.Services.CreateScope())
+        {
+            var left = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().DailyBriefs
+                .Where(row => row.User!.Login == login)
+                .Select(row => row.Source)
+                .ToArrayAsync(ct);
+
+            Assert.Equal(["local"], left);
+        }
+    }
+
+    // ==== The service that reads a photo ====
+
+    [Fact]
+    public async Task A_photo_is_read_only_for_an_account_that_agreed_and_leaves_as_the_picture_alone()
+    {
+        var (host, outside) = Keyed();
+
+        await using var served = host;
+
+        var (client, _) = await api.SignInAsync("photo", host);
+
+        // Not agreed: refused with a code the client answers by asking, and
+        // the photo goes nowhere.
+        foreach (var refused in new[]
+        {
+            await client.PostAsync("/shifter/v1/import/receipt?today=2026-11-28", Photo()),
+            await client.PostAsync("/shifter/v1/import/schedule", Photo(("employee", "Олена"), ("year", "2026"), ("month", "11"))),
+        })
+        {
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            Assert.Equal(
+                "consent.photo",
+                (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        }
+
+        Assert.Empty(outside.ToTheReader);
+
+        var consents = await Read(await client.PutAsJsonAsync(
+            "/shifter/v1/account/consents", new { photo_reading = true }));
+
+        // One was asked for and one was given.
+        Assert.True(consents.GetProperty("photo_reading").GetBoolean());
+        Assert.False(consents.GetProperty("model_wording").GetBoolean());
+
+        outside.Reading = """{"amount":"182.50","date":null,"merchant":"Сільпо","currency":"UAH"}""";
+
+        var receipt = await Read(await client.PostAsync("/shifter/v1/import/receipt?today=2026-11-28", Photo()));
+
+        Assert.Equal(182.50m, receipt.GetProperty("amount").GetDecimal());
+
+        outside.Reading = """{"days":[{"date":"2026-11-03","name":"Вечер","start":"18:00","end":"02:00"}]}""";
+
+        var rota = await Read(await client.PostAsync(
+            "/shifter/v1/import/schedule", Photo(("employee", "Олена"), ("year", "2026"), ("month", "11"))));
+
+        Assert.Single(rota.GetProperty("days").EnumerateArray());
+
+        // Both went out as the picture and nothing else: the camera's notes on
+        // where, on what and when are not in what the reader was sent, and the
+        // picture is byte for byte the one inside the upload.
+        Assert.Equal(2, outside.ToTheReader.Length);
+
+        foreach (var sent in outside.ToTheReader)
+        {
+            using var document = JsonDocument.Parse(sent);
+
+            var source = document.RootElement
+                .GetProperty("messages")[0].GetProperty("content")[0].GetProperty("source");
+
+            Assert.Equal("image/jpeg", source.GetProperty("media_type").GetString());
+            Assert.Equal(Jpeg, Convert.FromBase64String(source.GetProperty("data").GetString()!));
+        }
+    }
+
+    [Fact]
+    public async Task Agreeing_to_one_is_not_agreeing_to_the_other()
+    {
+        var (host, outside) = Keyed();
+
+        await using var served = host;
+
+        var (wording, _) = await api.SignInAsync("onlywording", host);
+
+        await Read(await wording.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }));
+
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (await wording.PostAsync("/shifter/v1/import/receipt?today=2026-11-28", Photo())).StatusCode);
+
+        var (reading, _) = await api.SignInAsync("onlyreading", host);
+
+        await Read(await reading.PutAsJsonAsync("/shifter/v1/account/consents", new { photo_reading = true }));
+
+        var brief = await Read(await reading.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
+
+        Assert.Equal("local", brief.GetProperty("source").GetString());
+
+        Assert.Empty(outside.ToTheReader);
+        Assert.Empty(outside.ToTheModel);
+
+        // A change that names one leaves the other where it was.
+        var both = await Read(await reading.PutAsJsonAsync(
+            "/shifter/v1/account/consents", new { model_wording = true }));
+
+        Assert.True(both.GetProperty("model_wording").GetBoolean());
+        Assert.True(both.GetProperty("photo_reading").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_server_with_no_reader_says_so_before_it_asks_anybody_to_agree()
+    {
+        // No key for the reader, as on a server where it was never set up.
+        // The clients read 404 as "not here" and hide the button; being asked
+        // to agree to something that is not there would be the wrong question.
+        var (client, _) = await api.SignInAsync("noreader");
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await client.PostAsync("/shifter/v1/import/receipt?today=2026-11-28", Photo())).StatusCode);
+    }
+
+    // ==== The pieces ====
+
+    /// <summary>
+    /// The outside services, none of which is there. What each was sent is
+    /// kept; the model and the reader answer with what a test chose, and
+    /// anything else that calls out is told its service is down.
+    /// </summary>
+    private sealed class Outside : IHttpClientFactory
+    {
+        private readonly List<(bool Model, string Body)> _seen = [];
+
+        /// <summary>The text the model answers every prompt with.</summary>
+        public string Wording { get; set; } = "";
+
+        /// <summary>The text the photo reader answers with.</summary>
+        public string Reading { get; set; } = "{}";
+
+        public string[] ToTheModel => Sent(model: true);
+
+        public string[] ToTheReader => Sent(model: false);
+
+        private string[] Sent(bool model)
+        {
+            lock (_seen) return _seen.Where(call => call.Model == model).Select(call => call.Body).ToArray();
+        }
+
+        public HttpClient CreateClient(string name) => new(new Handler(this));
+
+        private sealed class Handler(Outside outside) : HttpMessageHandler
+        {
+            protected override async Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request, CancellationToken ct)
+            {
+                var uri = request.RequestUri!;
+                var model = uri.Host == ModelHost;
+
+                // The reader is told apart by where its messages are posted.
+                if (!model && uri.AbsolutePath != "/v1/messages")
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+
+                var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
+
+                lock (outside._seen) outside._seen.Add((model, body));
+
+                object reply = model
+                    ? new { candidates = new[] { new { content = new { parts = new[] { new { text = outside.Wording } } } } } }
+                    : new { content = new[] { new { type = "text", text = outside.Reading } } };
+
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(reply) };
+            }
+        }
+    }
+
+    /// <summary>The same application with both keys set and the outside world replaced.</summary>
+    private (WebApplicationFactory<Program> Host, Outside Outside) Keyed()
+    {
+        var outside = new Outside();
+
+        var host = api.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Brief:ApiKey", "a-key-nobody-honours");
+            builder.UseSetting("Import:ApiKey", "a-key-nobody-honours");
+            builder.ConfigureTestServices(services => services.AddSingleton<IHttpClientFactory>(outside));
+        });
+
+        return (host, outside);
+    }
+
+    private static async Task<JsonElement> Read(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.True(
+            response.IsSuccessStatusCode,
+            $"{(int)response.StatusCode} {response.RequestMessage?.RequestUri}: {body}");
+
+        return JsonDocument.Parse(body).RootElement.Clone();
+    }
+
+    private static async Task<JsonElement> AskAsync(HttpClient client, string text)
+        => await Read(await client.PostAsJsonAsync("/shifter/v1/assistant/ask", new
+        {
+            text,
+            from = "2026-07-01",
+            to = "2026-07-31",
+            today = "2026-07-31",
+        }));
+
+    /// <summary>
+    /// The prompt as the model reads it. The facts inside are written as JSON,
+    /// which may spell a letter as \uXXXX; a name hidden only by that spelling
+    /// would not be hidden, so it is undone before anything is looked for.
+    /// </summary>
+    private static string Prompt(string sent)
+    {
+        using var document = JsonDocument.Parse(sent);
+
+        var text = document.RootElement
+            .GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!;
+
+        return Regex.Replace(
+            text,
+            @"\\u([0-9A-Fa-f]{4})",
+            match => ((char)Convert.ToInt32(match.Groups[1].Value, 16)).ToString());
+    }
+
+    /// <summary>A place, a shift at it named after it, and one worked day: enough for the brief to have a shift to name and the assistant a place.</summary>
+    private static async Task WorkedDayAsync(HttpClient client)
+    {
+        var place = await Read(await client.PostAsJsonAsync("/shifter/v1/locations", new
+        {
+            name = Place,
+            address = (string?)null,
+            colour = "#1F3A5F",
+            pay_period = "monthly",
+            pay_day = 10,
+            pay_anchor = (DateOnly?)null,
+            overtime_weekly_hours = 40d,
+            overtime_multiplier = 1.5m,
+            night_multiplier = 1m,
+            night_from = "22:00",
+            night_to = "06:00",
+            public_holiday_multiplier = 1m,
+            holiday_country = "",
+            tip_out_of_tips_percent = 0m,
+            tip_out_of_sales_percent = 0m,
+            meal_deduction = 0m,
+            tax_percent = 0m,
+            tax_tips = false,
+            holiday_percent = 0m,
+            currency = (string?)null,
+        }));
+
+        var shift = await Read(await client.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = Shift,
+            symbol = (string?)null,
+            location_id = place.GetProperty("id").GetInt32(),
+            start_time = "18:00",
+            end_time = "22:00",
+            salary_period = "hour",
+            salary_amount = 400m,
+            break_minutes = 0,
+        }));
+
+        await Read(await client.PutAsJsonAsync($"/shifter/v1/days/{Day}", new
+        {
+            shifts = new[]
+            {
+                new
+                {
+                    shift_id = shift.GetProperty("id").GetInt32(),
+                    worked = true,
+                    needs_cover = false,
+                    actual_start = (string?)null,
+                    actual_end = (string?)null,
+                    break_minutes = (int?)null,
+                    revenue = (decimal?)null,
+                },
+            },
+            sales = Array.Empty<object>(),
+            tips = (decimal?)null,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note = (string?)null,
+        }));
+    }
+
+    // An 8×6 picture as an ordinary encoder writes it, with nothing around the
+    // pixels: what a photo has to arrive at the reader as.
+    private static readonly byte[] Jpeg = Convert.FromBase64String(
+        "/9j/4AAQSkZJRgABAQAASABIAAD/wAARCAAGAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIE"
+        + "AwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNk"
+        + "ZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3"
+        + "+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHB"
+        + "CSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOk"
+        + "paanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9sAQwAJCQkJCQkQCQkQFhAQEBYeFhYWFh4mHh4eHh4m"
+        + "LiYmJiYmJi4uLi4uLi4uNzc3Nzc3QEBAQEBISEhISEhISEhI/9sAQwELDAwSERIfEREfSzMqM0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tL"
+        + "S0tLS0tLS0tLS0tLS0tLS0tLS0tL/90ABAAB/9oADAMBAAIRAxEAPwCDSPC1tx0rpP8AhFrb2qfSO1dJTpzfLuXluMrewj7x/9k=");
+
+    /// <summary>
+    /// The upload: that picture as a phone hands it over, with an EXIF block
+    /// and an XMP packet after the header, both naming the place, and whatever
+    /// fields the endpoint takes beside it.
+    /// </summary>
+    private static MultipartFormDataContent Photo(params (string Name, string Value)[] fields)
+    {
+        static byte[] Segment(string body)
+        {
+            var bytes = Encoding.Latin1.GetBytes(body);
+
+            return [0xFF, 0xE1, (byte)((bytes.Length + 2) >> 8), (byte)(bytes.Length + 2), .. bytes];
+        }
+
+        byte[] camera =
+        [
+            .. Jpeg[..20],
+            .. Segment("Exif\0\0MM\0*\0\0\0\u0008\0\0GPS 50 deg 27 min N, 30 deg 31 min E"),
+            .. Segment("http://ns.adobe.com/xap/1.0/\0<x:xmpmeta>GPS 50 deg 27 min N</x:xmpmeta>"),
+            .. Jpeg[20..],
+        ];
+
+        var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(camera);
+
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        form.Add(file, "photo", "photo.jpg");
+
+        foreach (var (name, value) in fields) form.Add(new StringContent(value), name);
+
+        return form;
+    }
+}

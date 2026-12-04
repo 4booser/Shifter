@@ -3,9 +3,9 @@
 import { useMemo, useRef, useState } from 'react';
 
 import { calendarApi } from '@/lib/api/calendar';
-import { readSession } from '@/lib/api/http';
 import { CalendarDayData } from '@/lib/calendar/models';
 import { hoursOn } from '@/lib/calendar/shift-hours';
+import { PhotoConsentNeeded, PhotoUnreadable, postPhoto } from '@/lib/import/photo';
 import { useCalendar, placeShifts } from '@/lib/store/calendar';
 import { useI18n } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/store';
@@ -13,6 +13,7 @@ import { fireConfetti } from '@/lib/fx';
 import { pushToast } from '@/lib/toast';
 import { Icon } from '@/components/ui/icon';
 import { Modal } from '@/components/ui/modal';
+import { PhotoConsent } from '@/components/dashboard/photo-consent';
 
 interface ParsedRow {
   date: string;
@@ -79,6 +80,8 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   /** Whether the server has said what stands on the days read off the photo. Nothing is offered for placing until it has. */
   const [checked, setChecked] = useState(false);
+  /** The server would not send the photo out before the account agreed to it; asked here, in place of the button. */
+  const [asking, setAsking] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const active = useMemo(() => templates.filter((item) => !item.archived), [templates]);
@@ -87,6 +90,7 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
     setFile(chosen);
     setDrafts(null);
     setChecked(false);
+    setAsking(false);
     setError(null);
     setPreview(URL.createObjectURL(chosen));
   };
@@ -107,17 +111,10 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
     setError(null);
 
     try {
-      const body = new FormData();
-
-      body.append('photo', file);
-      body.append('employee', settings.scheduleName.trim());
-      body.append('year', `${month.year}`);
-      body.append('month', `${month.month}`);
-
-      const response = await fetch('/shifter/v1/import/schedule', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${readSession()?.access_token ?? ''}` },
-        body,
+      const response = await postPhoto('/shifter/v1/import/schedule', file, {
+        employee: settings.scheduleName.trim(),
+        year: `${month.year}`,
+        month: `${month.month}`,
       });
 
       if (response.status === 404) {
@@ -127,9 +124,9 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
       }
 
       if (!response.ok) {
-        const detail = (await response.json().catch(() => null)) as { detail?: string; title?: string } | null;
+        const said = (await response.json().catch(() => null)) as { message?: string } | null;
 
-        setError(detail?.detail ?? detail?.title ?? t('Could not read the photo.'));
+        setError(said?.message ? t(said.message) : t('Could not read the photo.'));
 
         return;
       }
@@ -145,8 +142,10 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
           marked({ ...row, templateId: matchTemplate(row), conflict: false, kept: false }, standing ?? new Map()),
         ),
       );
-    } catch {
-      setError(t('Could not read the photo.'));
+    } catch (caught) {
+      if (caught instanceof PhotoConsentNeeded) setAsking(true);
+      else if (caught instanceof PhotoUnreadable) setError(t('This file does not open as a picture. Try a JPEG or a PNG.'));
+      else setError(t('Could not read the photo.'));
     } finally {
       setBusy(false);
     }
@@ -255,7 +254,15 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
 
         {error !== null && <p className="text-[0.85rem] text-danger-read">{error}</p>}
 
-        {drafts === null ? (
+        {drafts === null && asking ? (
+          <PhotoConsent
+            onAgreed={() => {
+              setAsking(false);
+              void recognise();
+            }}
+            onCancel={() => setAsking(false)}
+          />
+        ) : drafts === null ? (
           <button
             type="button"
             className="btn btn-primary"

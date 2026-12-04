@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError, upload } from '@/lib/api';
+import { askPhotoConsent, needsPhotoConsent } from '@/lib/consents';
 import { currentMonth, monthBounds, monthLabel } from '@/lib/calendar';
 import { CalendarDayData, DaysResponse, hoursOn, ShiftTemplate, toSavePayload } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -141,6 +142,16 @@ export default function ImportScreen() {
         })),
       );
     } catch (caught) {
+      // Asked rather than refused: the photo waits while the account says
+      // whether it may go out to be read, and goes once it has.
+      if (needsPhotoConsent(caught)) {
+        setBusy(false);
+
+        if (await askPhotoConsent()) await recognise();
+
+        return;
+      }
+
       setError(
         caught instanceof ApiError && caught.status === 404
           ? t('Чтение фото на этом сервере не включено.')

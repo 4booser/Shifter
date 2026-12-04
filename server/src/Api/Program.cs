@@ -150,7 +150,14 @@ try
 
     app.UseAuthorization();
 
-    app.MapControllers().RequireRateLimiting(HardeningExtensions.ApiPolicy);
+    // After authorization: only a request somebody is going to read the body
+    // of sets its bytes aside.
+    app.UseBodyBudget();
+
+    // No limit is named here. The general one covers every controller from
+    // inside the limiter itself, which leaves the name on a route free to mean
+    // the stricter limit that route asked for.
+    app.MapControllers();
 
     // Unauthenticated on purpose: a load balancer has no token to present.
     // It reports only whether each database answers, never why.

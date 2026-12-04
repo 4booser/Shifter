@@ -2,9 +2,7 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 
-using Shifter.Api.Extensions;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Health;
 
@@ -13,7 +11,6 @@ namespace Shifter.Api.Controllers;
 /// <summary>The record's own health: what is unfilled and what it costs.</summary>
 [Authorize]
 [Route("shifter/v1/health/records")]
-[EnableRateLimiting(HardeningExtensions.ApiPolicy)]
 public class HealthRecordsController : ControllerBase
 {
     private readonly RecordsHealthService _health;

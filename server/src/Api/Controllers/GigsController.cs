@@ -8,6 +8,7 @@ using Shifter.Api.Extensions;
 
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Gigs;
+using Shifter.Domain.Entities;
 
 namespace Shifter.Api.Controllers;
 
@@ -75,11 +76,16 @@ public class GigsController : ControllerBase
         [FromQuery] string? employment, CancellationToken ct)
         => Ok(await _gigs.BoardAsync(UserId(), from, to, category, city, employment, ct));
 
+    /// <summary>A listing travels with its photographs inside it, and a full set of them at the size each is allowed is more than a request may otherwise carry. The rest is for the words.</summary>
+    private const int SaveBytes = GigListing.MaxPhotos * GigListing.PhotoBudget + 80_000;
+
     [HttpPost]
+    [RequestSizeLimit(SaveBytes)]
     public async Task<IActionResult> Create([FromBody] GigSaveDto request, CancellationToken ct)
         => Ok(await _gigs.SaveAsync(UserId(), null, request, ct));
 
     [HttpPut("{id:int}")]
+    [RequestSizeLimit(SaveBytes)]
     public async Task<IActionResult> Update(int id, [FromBody] GigSaveDto request, CancellationToken ct)
         => Ok(await _gigs.SaveAsync(UserId(), id, request, ct));
 
@@ -114,13 +120,18 @@ public class GigsController : ControllerBase
     public async Task<IActionResult> PendingReviews(CancellationToken ct)
         => Ok(await _gigs.PendingReviewsAsync(UserId(), ct));
 
-    /// <summary>The people looking for work.</summary>
+    /// <summary>The people looking for work. A list of who they are; how to reach any one of them is the next route.</summary>
     [HttpGet("seekers")]
-    [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
     public async Task<IActionResult> Seekers(
         [FromQuery] string? category, [FromQuery] string? city,
         [FromQuery] string? employment, CancellationToken ct)
         => Ok(await _gigs.SeekersAsync(UserId(), category, city, employment, ct));
+
+    /// <summary>How to reach the person on one card.</summary>
+    [HttpGet("seekers/{id:int}/contact")]
+    [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
+    public async Task<IActionResult> SeekerContact(int id, CancellationToken ct)
+        => Ok(await _gigs.SeekerContactAsync(UserId(), id, ct));
 
     [HttpGet("seeker")]
     public async Task<IActionResult> MySeeker(CancellationToken ct)

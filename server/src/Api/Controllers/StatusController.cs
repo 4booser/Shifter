@@ -58,7 +58,7 @@ public class StatusController : ControllerBase
     /// <summary>One screen was opened.</summary>
     [HttpPost]
     [Route("seen")]
-    [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
+    [EnableRateLimiting(HardeningExtensions.SeenPolicy)]
     public async Task<IActionResult> Seen([FromBody] SeenDto request, CancellationToken ct)
     {
         var screen = (request.screen ?? string.Empty).Trim().ToLowerInvariant();

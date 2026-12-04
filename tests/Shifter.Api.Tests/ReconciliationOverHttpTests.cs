@@ -430,4 +430,41 @@ public sealed class ReconciliationOverHttpTests(Api api)
             Math.Round(earned / (10m * inside.Length), 2),
             worth.GetProperty("your_per_hour").GetDecimal());
     }
+
+    // ==== The payslip check ====
+
+    [Fact]
+    public async Task The_payslip_check_takes_a_period_apart_and_keeps_to_its_owner()
+    {
+        var (client, _) = await api.SignInAsync("payslip");
+        var (stranger, _) = await api.SignInAsync("payslipother");
+
+        var place = await PlaceAsync(client, "Бар", payDay: 1, tax: 10m, tipOut: 10m, meal: 30m);
+        var shift = await ShiftAsync(client, place, "hour", 200m);
+
+        await WorkAsync(client, shift, new DateOnly(2025, 5, 5), tips: 400m);
+        await WorkAsync(client, shift, new DateOnly(2025, 5, 6));
+
+        var check = await Read(await client.GetAsync($"/shifter/v1/payouts/check?location_id={place}&on=2025-05-20"));
+
+        Assert.Equal("2025-05-01", check.GetProperty("period_from").GetString());
+        Assert.Equal("2025-05-31", check.GetProperty("period_to").GetString());
+
+        var lines = check.GetProperty("lines").EnumerateArray()
+            .ToDictionary(line => line.GetProperty("kind").GetString()!, line => line.GetProperty("amount").GetDecimal());
+
+        // Sixteen hours at 200; 400 of tips less the 40 handed on; two meals;
+        // a tenth of the 3 200 wage withheld.
+        Assert.Equal(3_200m, lines["base"]);
+        Assert.Equal(400m, lines["tips"]);
+        Assert.Equal(40m, lines["tip_out"]);
+        Assert.Equal(60m, lines["meals"]);
+        Assert.Equal(320m, lines["tax"]);
+        Assert.Equal(3_180m, check.GetProperty("net").GetDecimal());
+
+        // Somebody else's place is not there to be checked.
+        var foreign = await stranger.GetAsync($"/shifter/v1/payouts/check?location_id={place}&on=2025-05-20");
+
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, foreign.StatusCode);
+    }
 }

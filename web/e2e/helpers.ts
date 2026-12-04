@@ -10,6 +10,13 @@ export interface E2eUser {
   token: string;
 }
 
+/** An address nobody else in the run has, in a range that is nobody's on the internet either. */
+export const someAddress = (): string => {
+  const part = (): number => Math.floor(Math.random() * 254) + 1;
+
+  return `10.${part()}.${part()}.${part()}`;
+};
+
 /** A brand-new account per run, so the specs never trip over old state. */
 export async function registerUser(): Promise<E2eUser> {
   const login = `e2-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
@@ -17,7 +24,14 @@ export async function registerUser(): Promise<E2eUser> {
 
   const response = await fetch(`${API}/auth/user/register`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      // Sign-ups are counted per address, and a run makes more of them in a
+      // minute than one address is allowed. Each account arrives from its
+      // own, which is what separate people look like to the server; nothing
+      // stands in front of the server here to write the header instead.
+      'X-Forwarded-For': someAddress(),
+    },
     body: JSON.stringify({ login, password, first_name: 'E2E', last_name: 'Probe' }),
   });
 

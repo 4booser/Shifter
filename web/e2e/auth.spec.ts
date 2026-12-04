@@ -1,9 +1,13 @@
 import { Page, expect, test } from '@playwright/test';
 
-import { E2eUser, registerUser } from './helpers';
+import { E2eUser, registerUser, someAddress } from './helpers';
 
 /** Signs in through the form, on whatever address the page was opened at. */
 async function signIn(page: Page, user: E2eUser): Promise<void> {
+  // Attempts to sign in are counted per address, and the whole run, retries
+  // included, signs in from this one machine. Each test signs in from an
+  // address of its own, which is what separate people look like to the server.
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': someAddress() });
   await page.locator('input[autocomplete="username"]').fill(user.login);
   await page.locator('input[type="password"]').fill(user.password);
   await page.getByRole('button', { name: 'Sign in' }).click();

@@ -147,7 +147,7 @@ function Schedule() {
   // colleague's busy Saturday matters. The hours and nothing else: whether it
   // is one night or a seat somewhere for good is theirs to tell.
   const outings = useMemo(() => {
-    const map = new Map<string, { start: string; end: string }>();
+    const map = new Map<string, { start: string; end: string; only_you?: boolean }>();
 
     for (const outing of rota?.gig_outings ?? []) map.set(`${outing.member_id}:${outing.date}`, outing);
 
@@ -620,8 +620,11 @@ function Schedule() {
                     <div className="flex flex-col items-center gap-0.5">
                       {outings.has(`${member.member_id}:${cell.key}`) && (
                         <span
-                          className="text-[0.7rem]"
-                          title={`${t('Out on a gig')} · ${outings.get(`${member.member_id}:${cell.key}`)!.start}–${outings.get(`${member.member_id}:${cell.key}`)!.end}`}
+                          /* Your own gig the crew is not shown: there for you, faded, and saying so. */
+                          className={`text-[0.7rem] ${outings.get(`${member.member_id}:${cell.key}`)!.only_you ? 'opacity-45' : ''}`}
+                          title={`${t('Out on a gig')} · ${outings.get(`${member.member_id}:${cell.key}`)!.start}–${outings.get(`${member.member_id}:${cell.key}`)!.end}${
+                            outings.get(`${member.member_id}:${cell.key}`)!.only_you ? ` · ${t('only you see this')}` : ''
+                          }`}
                         >
                           ✨
                         </span>
@@ -767,6 +770,20 @@ function Schedule() {
                 />
                 {t('Hide my shifts unless I show them')}
               </label>
+              <label className="flex items-center gap-2 text-[0.88rem]">
+                <input
+                  type="checkbox"
+                  checked={you.share_gigs === true}
+                  disabled={busy}
+                  onChange={(event) =>
+                    void run(teamApi.updateMembership(selected!, { share_gigs: event.target.checked }))
+                  }
+                />
+                {t('Show my gigs to this crew')}
+              </label>
+              <p className="field-hint">
+                {t('Only the day and the hours, and only gigs you said yes to yourself. Off: you alone see them here.')}
+              </p>
               {(you.hidden ?? 0) > 0 && (
                 <p className="field-hint">
                   {you.hidden} {t('of your shifts are hidden from the crew')}

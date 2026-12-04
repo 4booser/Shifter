@@ -2000,6 +2000,14 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime>("InviteCodeIssuedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("JoinApproval")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -2013,6 +2021,37 @@ namespace Shifter.Migrations.ShifterDb
                         .IsUnique();
 
                     b.ToTable("Teams");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.TeamJoinRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("TeamId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("TeamJoinRequests");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.TeamMember", b =>
@@ -2041,6 +2080,9 @@ namespace Shifter.Migrations.ShifterDb
                         .HasColumnType("boolean");
 
                     b.Property<bool>("ShareEarnings")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ShareGigs")
                         .HasColumnType("boolean");
 
                     b.Property<int>("TeamId")
@@ -3114,6 +3156,25 @@ namespace Shifter.Migrations.ShifterDb
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.TeamJoinRequest", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Team");
 
                     b.Navigation("User");
                 });

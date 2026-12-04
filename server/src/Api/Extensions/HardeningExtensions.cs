@@ -79,6 +79,15 @@ public static class HardeningExtensions
             options.KnownProxies.Clear();
         });
 
+        // Ten codes an hour that let nobody in, for one account and for one
+        // address whatever accounts are behind it. A code is a handful of
+        // characters, and the only way to learn one without being given it
+        // is to be wrong about it many times.
+        services.AddSingleton(_ => new JoinFailures(
+            Setting(configuration, "JoinFailuresPerHour", 10),
+            Setting(configuration, "JoinFailuresPerAddressPerHour", 10),
+            TimeSpan.FromHours(1)));
+
         services.AddRateLimiter(options =>
         {
             // 429 with a hint, in the same shape as every other error the API
@@ -258,6 +267,49 @@ public static class HardeningExtensions
                 pace.MinDataRate = budget.Pace;
 
             await next(context);
+        });
+    }
+
+    /// <summary>
+    /// Counts the invite codes that let nobody in, and turns the caller away
+    /// once there have been too many. It sits inside the limiter, so the
+    /// general limit and the route's own are passed first, and it reads the
+    /// answer rather than the request: whether a code was wrong is known only
+    /// once the handler has looked.
+    /// </summary>
+    public static IApplicationBuilder UseJoinFailures(this IApplicationBuilder app)
+    {
+        var failures = app.ApplicationServices.GetRequiredService<JoinFailures>();
+
+        return app.Use(async (HttpContext context, RequestDelegate next) =>
+        {
+            if (context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName != JoinPolicy)
+            {
+                await next(context);
+
+                return;
+            }
+
+            string account = ClientKey(context);
+            string address = Address(context);
+
+            if (failures.Wait(account, address) is { } wait)
+            {
+                await RefuseAsync(context, wait, context.RequestAborted);
+
+                return;
+            }
+
+            try
+            {
+                await next(context);
+            }
+            catch (Shifter.Application.Common.Exceptions.NotFoundException)
+            {
+                failures.Count(account, address);
+
+                throw;
+            }
         });
     }
 

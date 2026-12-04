@@ -2991,6 +2991,20 @@ const UK: Dictionary = {
     'Вони залишаться на цьому пристрої й підуть на сервер, коли ви знову ввійдете тут.',
   'Sign out anyway': 'Все одно вийти',
   'Send and sign out': 'Надіслати й вийти',
+  // Getting into a team, and what of your work elsewhere it sees
+  'Waiting to be let into': 'Чекаєте, коли впустять до',
+  'Take the request back': 'Відкликати заявку',
+  'Works until': 'Діє до',
+  'A code lasts a week; a new one starts a new week.': 'Код діє тиждень; новий код починає новий тиждень.',
+  'This code has run out. Issue a new one to let people in.': 'Термін коду минув. Випустіть новий, щоб впускати людей.',
+  'Let people in only once I or a manager says yes': 'Впускати лише після схвалення — мого або менеджера',
+  'Waiting to be let in': 'Проситься в команду',
+  'Let in': 'Впустити',
+  'Turn away': 'Відмовити',
+  'Request sent. You will see the rota once the owner or a manager lets you in.': 'Заявку надіслано. Графік відкриється, коли власник або менеджер вас впустить.',
+  'only you see this': 'бачите лише ви',
+  'Show my gigs to this crew': 'Показувати мої підробітки команді',
+  'Only the day and the hours, and only gigs you said yes to yourself. Off: you alone see them here.': 'Лише день і години, і лише підробітки, на які ви самі погодилися. Вимкнено — їх тут бачите лише ви.',
 };
 
 

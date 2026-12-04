@@ -36,7 +36,8 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
     private const string SignInLimit = "RateLimits:AuthPerMinute";
 
     /// <summary>Counted per address for every account behind it, and every account here is behind the one address a test host has.</summary>
-    private static readonly string[] PerAddress = ["RateLimits:ContactPerAddressPerHour", "RateLimits:JoinPerAddressPerHour", "RateLimits:EmailPerAddressPerHour"];
+    private static readonly string[] PerAddress =
+        ["RateLimits:ContactPerAddressPerHour", "RateLimits:JoinPerAddressPerHour", "RateLimits:JoinFailuresPerAddressPerHour", "RateLimits:EmailPerAddressPerHour"];
 
     private static readonly string[] Raised =
         ["RateLimits:ApiBurst", "RateLimits:ApiPerPeriod", SignInLimit, .. PerAddress];

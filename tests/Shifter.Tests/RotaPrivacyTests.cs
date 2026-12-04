@@ -166,11 +166,14 @@ public class RotaPrivacyTests
         // business, the date is yours. It is only ever set on your own row —
         // when your probation ends is between you and the place, and the
         // handler nulls it for everybody else.
+        //
+        // share_gigs is yours as well: whether the crew sees your gigs is a
+        // setting of yours, and the gigs themselves say the rest.
         Assert.Equal(
             [
                 "colour", "cover_requests", "days", "display_name", "earned",
                 "hidden", "hours", "is_you", "member_id", "private_by_default",
-                "shares_earnings", "trainee", "trial_ends_on",
+                "share_gigs", "shares_earnings", "trainee", "trial_ends_on",
             ],
             Fields(typeof(RotaMemberDto)));
     }
@@ -191,8 +194,11 @@ public class RotaPrivacyTests
         // Whether it is one night or a seat somewhere for good used to travel
         // with it, and a rota saying "starts a permanent job" beside a name is
         // the manager learning somebody is leaving before they have said so.
-        Assert.Equal(["date", "end", "member_id", "start"], Fields(typeof(RotaGigDto)));
-        Assert.Equal(["Date", "End", "Start", "UserId"], Fields(typeof(GigOuting)));
+        //
+        // only_you is not about the work either: it marks the reader's own
+        // outing that the crew is not shown, and is never true on anybody else's.
+        Assert.Equal(["date", "end", "member_id", "only_you", "start"], Fields(typeof(RotaGigDto)));
+        Assert.Equal(["Date", "End", "OnlyViewer", "Start", "UserId"], Fields(typeof(GigOuting)));
     }
 
     /// <summary>The row the database hands back.</summary>
@@ -238,19 +244,19 @@ public class RotaPrivacyTests
     private static readonly DateTime Then = new(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public void AnOutingThePersonAgreedToIsShownToACrewTheyShowTheirShiftsTo()
+    public void AnOutingThePersonAgreedToIsShownToACrewTheySaidMaySeeIt()
     {
         Assert.True(RotaVisibility.AllowsOuting(
-            ownerPrivateByDefault: false, acceptedAt: Then, openedAt: Then));
+            ownerSharesGigs: true, acceptedAt: Then, openedAt: Then));
     }
 
     [Fact]
-    public void SomebodyWhoKeepsTheirShiftsFromTheCrewKeepsTheirOutingsToo()
+    public void WithoutTheirSayAnOutingIsKeptFromTheCrew()
     {
-        // An outing has no switch of its own, so the member's default is the
-        // whole answer — and work somewhere else is what that default is for.
+        // Showing the crew one's shifts here says nothing about work taken
+        // somewhere else: that has a switch of its own, and it starts off.
         Assert.False(RotaVisibility.AllowsOuting(
-            ownerPrivateByDefault: true, acceptedAt: Then, openedAt: Then));
+            ownerSharesGigs: false, acceptedAt: Then, openedAt: Then));
     }
 
     [Fact]
@@ -258,15 +264,16 @@ public class RotaPrivacyTests
     {
         // Accepted by the venue, never opened by the person: they only asked.
         Assert.False(RotaVisibility.AllowsOuting(
-            ownerPrivateByDefault: false, acceptedAt: Then, openedAt: null));
+            ownerSharesGigs: true, acceptedAt: Then, openedAt: null));
+        Assert.False(RotaVisibility.IsOuting(acceptedAt: Then, openedAt: null));
     }
 
     [Fact]
     public void AReplyNobodyHasPickedIsNotAnOuting()
     {
         Assert.False(RotaVisibility.AllowsOuting(
-            ownerPrivateByDefault: false, acceptedAt: null, openedAt: Then));
+            ownerSharesGigs: true, acceptedAt: null, openedAt: Then));
         Assert.False(RotaVisibility.AllowsOuting(
-            ownerPrivateByDefault: false, acceptedAt: null, openedAt: null));
+            ownerSharesGigs: true, acceptedAt: null, openedAt: null));
     }
 }

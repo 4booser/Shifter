@@ -3010,6 +3010,20 @@ const RU: Dictionary = {
     'Они останутся на этом устройстве и уйдут на сервер, когда вы снова войдёте здесь.',
   'Sign out anyway': 'Всё равно выйти',
   'Send and sign out': 'Отправить и выйти',
+  // Getting into a team, and what of your work elsewhere it sees
+  'Waiting to be let into': 'Ждёте, когда впустят в',
+  'Take the request back': 'Отозвать заявку',
+  'Works until': 'Действует до',
+  'A code lasts a week; a new one starts a new week.': 'Код действует неделю; новый код начинает новую неделю.',
+  'This code has run out. Issue a new one to let people in.': 'Срок кода вышел. Выпустите новый, чтобы впускать людей.',
+  'Let people in only once I or a manager says yes': 'Впускать только после одобрения — моего или менеджера',
+  'Waiting to be let in': 'Просятся в команду',
+  'Let in': 'Впустить',
+  'Turn away': 'Отказать',
+  'Request sent. You will see the rota once the owner or a manager lets you in.': 'Заявка отправлена. График откроется, когда владелец или менеджер вас впустит.',
+  'only you see this': 'видно только вам',
+  'Show my gigs to this crew': 'Показывать мои подработки команде',
+  'Only the day and the hours, and only gigs you said yes to yourself. Off: you alone see them here.': 'Только день и часы, и только подработки, на которые вы сами согласились. Выключено — их здесь видите только вы.',
 };
 
 export default RU;

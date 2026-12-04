@@ -154,6 +154,10 @@ try
     // of sets its bytes aside.
     app.UseBodyBudget();
 
+    // Beside the limits above, which count every attempt: the invite codes
+    // that let nobody in are counted on their own.
+    app.UseJoinFailures();
+
     // No limit is named here. The general one covers every controller from
     // inside the limiter itself, which leaves the name on a route free to mean
     // the stricter limit that route asked for.

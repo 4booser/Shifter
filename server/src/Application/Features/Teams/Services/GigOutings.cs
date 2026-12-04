@@ -6,22 +6,25 @@ using Shifter.Infrastructure.Persistence.DbContexts;
 namespace Shifter.Application.Features.Teams.Services;
 
 /// <summary>One member's hours away on a gig. The hours and nothing else: not the venue, not the money, not whether it is one night or a seat for good.</summary>
-public sealed record GigOuting(int UserId, DateOnly Date, TimeOnly Start, TimeOnly End);
+/// <param name="OnlyViewer">The reader's own outing, which the crew is not shown.</param>
+public sealed record GigOuting(int UserId, DateOnly Date, TimeOnly Start, TimeOnly End, bool OnlyViewer = false);
 
 /// <summary>The gig-board outings a crew is told about. The rota and the asking panel both read them here, so neither can show one the other would not.</summary>
 public static class GigOutings
 {
+    /// <param name="viewerUserId">Whoever is reading, whose own outings are always included and marked where nobody else sees them. Null where the answer goes to the crew as a whole.</param>
     public static async Task<GigOuting[]> ForCrewAsync(
         ShifterDbContext db,
         IEnumerable<TeamMember> members,
         DateOnly from,
         DateOnly to,
-        CancellationToken ct)
+        CancellationToken ct,
+        int? viewerUserId = null)
     {
-        Dictionary<int, bool> keepsPrivate = members.ToDictionary(
-            member => member.UserId, member => member.PrivateByDefault);
+        Dictionary<int, bool> shares = members.ToDictionary(
+            member => member.UserId, member => member.ShareGigs);
 
-        int[] userIds = [.. keepsPrivate.Keys];
+        int[] userIds = [.. shares.Keys];
 
         var replies = await db.GigResponses
             .AsNoTracking()
@@ -42,8 +45,14 @@ public static class GigOutings
             .ToArrayAsync(ct);
 
         return [.. replies
-            .Where(reply => RotaVisibility.AllowsOuting(
-                keepsPrivate[reply.UserId], reply.AcceptedAt, reply.OpenedAt))
-            .Select(reply => new GigOuting(reply.UserId, reply.Date, reply.StartTime, reply.EndTime))];
+            .Select(reply => new
+            {
+                Reply = reply,
+                Shown = RotaVisibility.AllowsOuting(shares[reply.UserId], reply.AcceptedAt, reply.OpenedAt),
+                Own = reply.UserId == viewerUserId && RotaVisibility.IsOuting(reply.AcceptedAt, reply.OpenedAt),
+            })
+            .Where(row => row.Shown || row.Own)
+            .Select(row => new GigOuting(
+                row.Reply.UserId, row.Reply.Date, row.Reply.StartTime, row.Reply.EndTime, OnlyViewer: !row.Shown))];
     }
 }

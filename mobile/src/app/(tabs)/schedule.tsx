@@ -7,6 +7,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   useColorScheme,
@@ -28,6 +29,23 @@ interface Team {
   is_owner: boolean;
   member_count: number;
   invite_code: string | null;
+  /** How many wait at the door, for the owner and the managers; null or absent for everybody else. */
+  join_requests?: number | null;
+  /** True on joining a team that lets people in by hand: asked, not yet in. */
+  pending?: boolean;
+}
+
+/** Somebody waiting to be let into the team. */
+interface JoinRequest {
+  id: number;
+  display_name: string;
+  requested_at: string;
+}
+
+/** A team you asked to join and are waiting on. */
+interface Waiting {
+  team_id: number;
+  team_name: string;
 }
 
 interface Assignment {
@@ -62,6 +80,10 @@ interface RotaMember {
   display_name: string;
   is_you: boolean;
   colour: string;
+  /** Only on your own row. */
+  private_by_default?: boolean | null;
+  /** Only on your own row; absent from a server older than the switch. */
+  share_gigs?: boolean | null;
 }
 
 interface RotaEntry {
@@ -82,6 +104,8 @@ interface RotaGig {
   date: string;
   start: string;
   end: string;
+  /** Your own outing, which the crew is not shown. */
+  only_you?: boolean;
 }
 
 /** A swap in flight: two shifts and two agreements. */
@@ -167,20 +191,82 @@ export default function ScheduleScreen() {
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const [accepting, setAccepting] = useState<Assignment | null>(null);
+  const [requests, setRequests] = useState<JoinRequest[]>([]);
+  const [waiting, setWaiting] = useState<Waiting[]>([]);
+
+  const loadTeams = useCallback(async () => {
+    try {
+      const list = await api<Team[]>('/shifter/v1/teams');
+
+      setTeams(list);
+      setTeamId((current) => current ?? list[0]?.id ?? null);
+    } catch {
+      setTeams([]);
+      setError(t('Не дотянулись до сервера.'));
+    }
+
+    // A server from before the door existed has no such list, which is
+    // nobody waiting rather than something to complain about.
+    setWaiting(await api<Waiting[]>('/shifter/v1/teams/waiting').catch(() => []));
+  }, []);
 
   useEffect(() => {
-    void (async () => {
-      try {
-        const list = await api<Team[]>('/shifter/v1/teams');
+    void loadTeams();
+  }, [loadTeams]);
 
-        setTeams(list);
-        setTeamId((current) => current ?? list[0]?.id ?? null);
-      } catch {
-        setTeams([]);
-        setError(t('Не дотянулись до сервера.'));
-      }
-    })();
-  }, []);
+  // Who is at the door, for whoever can let them in.
+  const letsIn = (teams ?? []).find((team) => team.id === teamId)?.join_requests;
+
+  useEffect(() => {
+    if (teamId === null || letsIn === null || letsIn === undefined || letsIn === 0) {
+      setRequests([]);
+
+      return;
+    }
+
+    void api<JoinRequest[]>(`/shifter/v1/teams/${teamId}/requests`)
+      .then(setRequests)
+      .catch(() => setRequests([]));
+  }, [teamId, letsIn]);
+
+  /** Letting somebody in, or turning them away. */
+  const answerDoor = async (request: JoinRequest, letIn: boolean) => {
+    if (teamId === null) return;
+
+    try {
+      setRequests(
+        await api<JoinRequest[]>(
+          `/shifter/v1/teams/${teamId}/requests/${request.id}${letIn ? '/approve' : ''}`,
+          letIn ? { method: 'POST', body: {} } : { method: 'DELETE' },
+        ),
+      );
+      await loadTeams();
+      await load();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : t('Не сохранилось.'));
+    }
+  };
+
+  /** Your own say over what this crew sees of you. */
+  const saveMembership = async (changes: { private_by_default?: boolean; share_gigs?: boolean }) => {
+    if (teamId === null) return;
+
+    try {
+      await api(`/shifter/v1/teams/${teamId}/me`, { method: 'PATCH', body: changes });
+      await load();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : t('Не сохранилось.'));
+    }
+  };
+
+  const withdraw = async (row: Waiting) => {
+    try {
+      await api(`/shifter/v1/teams/${row.team_id}/me`, { method: 'DELETE' });
+      await loadTeams();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : t('Не получилось.'));
+    }
+  };
 
   const load = useCallback(async () => {
     if (teamId === null) return;
@@ -287,6 +373,7 @@ export default function ScheduleScreen() {
   const blockedDays = new Set((board?.blocked ?? []).filter((row) => row.mine).map((row) => row.date));
 
   const names = new Map((rota?.members ?? []).map((member) => [member.member_id, member]));
+  const you = rota?.members.find((member) => member.is_you) ?? null;
   const shiftsByDate = new Map<string, RotaEntry[]>();
   const gigsByDate = new Map<string, RotaGig[]>();
 
@@ -344,6 +431,19 @@ export default function ScheduleScreen() {
         </Press>
 
         {teams === null && <Loading colour={palette.backgroundElement} rows={2} height={150} />}
+
+        {waiting.map((row) => (
+          <View key={`waiting-${row.team_id}`} style={styles.offerBox}>
+            <View style={styles.offerRow}>
+              <Text style={[styles.offerWhat, styles.grow]}>
+                {t('Ждёте одобрения в')} «{row.team_name}»
+              </Text>
+              <Press style={styles.no} onPress={() => void withdraw(row)}>
+                <Text style={styles.noText}>{t('Отозвать')}</Text>
+              </Press>
+            </View>
+          </View>
+        ))}
 
         {teams !== null && teams.length === 0 && (
           <View style={styles.card}>
@@ -433,6 +533,23 @@ export default function ScheduleScreen() {
           </View>
         )}
 
+        {requests.length > 0 && (
+          <View style={styles.offerBox}>
+            <Text style={styles.offerTitle}>{t('Просятся в команду')}</Text>
+            {requests.map((row) => (
+              <View key={row.id} style={styles.offerRow}>
+                <Text style={[styles.offerWhen, styles.grow]}>{row.display_name}</Text>
+                <Press style={styles.yes} onPress={() => void answerDoor(row, true)}>
+                  <Text style={styles.yesText}>{t('Впустить')}</Text>
+                </Press>
+                <Press style={styles.no} onPress={() => void answerDoor(row, false)}>
+                  <Text style={styles.noText}>{t('Отказать')}</Text>
+                </Press>
+              </View>
+            ))}
+          </View>
+        )}
+
         {openSwaps.length > 0 && (
           <View style={styles.swapBox}>
             <Text style={styles.offerTitle}>{t('Обмены сменами')}</Text>
@@ -513,12 +630,17 @@ export default function ScheduleScreen() {
 
                       {/* A crew member going out on the board is not absent — they are working somewhere else, and the crew planning… */}
                       {outings.map((outing, at) => (
-                        <View key={`gig-${outing.member_id}-${at}`} style={styles.personRow}>
+                        <View
+                          key={`gig-${outing.member_id}-${at}`}
+                          style={[styles.personRow, outing.only_you === true && styles.onlyYou]}
+                        >
                           <View style={[styles.dot, { backgroundColor: palette.textSecondary }]} />
                           <Text style={styles.personName} numberOfLines={1}>
                             {names.get(outing.member_id)?.display_name ?? t('кто-то')}
                           </Text>
-                          <Text style={styles.outing}>{t('подработка')}</Text>
+                          <Text style={styles.outing}>
+                            {outing.only_you === true ? t('видно только вам') : t('подработка')}
+                          </Text>
                           <Text style={styles.personWhen}>
                             {outing.start}–{outing.end}
                           </Text>
@@ -529,6 +651,29 @@ export default function ScheduleScreen() {
                 </View>
               );
             })}
+
+            {you !== null && (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>{t('Что видит команда')}</Text>
+                <View style={styles.switchRow}>
+                  <Text style={[styles.lead, styles.grow]}>{t('Скрывать мои смены, пока я их не покажу')}</Text>
+                  <Switch
+                    value={you.private_by_default === true}
+                    onValueChange={(value) => void saveMembership({ private_by_default: value })}
+                  />
+                </View>
+                <View style={styles.switchRow}>
+                  <Text style={[styles.lead, styles.grow]}>{t('Показывать мои подработки команде')}</Text>
+                  <Switch
+                    value={you.share_gigs === true}
+                    onValueChange={(value) => void saveMembership({ share_gigs: value })}
+                  />
+                </View>
+                <Text style={styles.hint}>
+                  {t('Только день и часы, и только подработки, на которые вы сами согласились. Выключено — их здесь видите только вы.')}
+                </Text>
+              </View>
+            )}
           </>
         )}
       </ScrollView>
@@ -539,6 +684,15 @@ export default function ScheduleScreen() {
         onClose={() => setJoining(false)}
         onJoined={async (team) => {
           setJoining(false);
+
+          // Asked, not in: the team opens once somebody lets them in, and
+          // until then it is a request they are waiting on.
+          if (team.pending === true) {
+            await loadTeams();
+
+            return;
+          }
+
           setTeams((list) => [...(list ?? []), team]);
           setTeamId(team.id);
         }}
@@ -963,6 +1117,8 @@ const makeStyles = (palette: Palette) =>
       overflow: 'hidden',
     },
     personName: { color: palette.text, fontSize: 14, flex: 1 },
+    onlyYou: { opacity: 0.55 },
+    switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     personWhen: { color: palette.textSecondary, fontSize: 12 },
 
     backdrop: {

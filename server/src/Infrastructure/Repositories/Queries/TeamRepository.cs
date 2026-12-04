@@ -85,9 +85,13 @@ public class TeamRepository : ITeamRepository
 
                 if (handed == 0) throw new DbUpdateConcurrencyException("The team changed hands while it was being left.");
 
-                await _db.TeamMembers
+                // The heir has to be there still: one leaving at this moment
+                // would leave a team owned by somebody not in it.
+                int kept = await _db.TeamMembers
                     .Where(row => row.TeamId == team && row.UserId == heir)
                     .ExecuteUpdateAsync(set => set.SetProperty(row => row.IsManager, true), ct);
+
+                if (kept == 0) throw new DbUpdateConcurrencyException("The heir left while the team was being left.");
             }
 
             await _db.TeamMembers

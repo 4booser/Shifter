@@ -3042,6 +3042,8 @@ const UK: Dictionary = {
   'Only the owner deletes the team.': 'Видалити команду може лише власник.',
   'The team is yours already.': 'Команда й так ваша.',
   'That place does not exist.': 'Такого місця немає.',
+  'That time off is already over.': 'Ця відпустка вже минула.',
+  'The team changed in the meantime. Look again and try once more.': 'Поки ви це робили, команда змінилася. Оновіть сторінку і спробуйте ще раз.',
 };
 
 

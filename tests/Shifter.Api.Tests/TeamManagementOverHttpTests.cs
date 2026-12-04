@@ -428,6 +428,37 @@ public sealed class TeamManagementOverHttpTests(Api api)
     }
 
     [Fact]
+    public async Task The_owner_leaving_a_team_with_no_manager_passes_it_to_whoever_has_been_in_it_longest()
+    {
+        var today = Monday.AddDays(49);
+        var (host, pushes) = HostOn(today);
+
+        await using var _ = host;
+
+        var owner = await PersonAsync("eldestowner", host);
+        var first = await PersonAsync("eldestfirst", host);
+        var second = await PersonAsync("eldestsecond", host);
+
+        var team = await TeamAsync(owner);
+        var id = IdOf(team);
+
+        await JoinAsync(first, team, "Ольга");
+        await JoinAsync(second, team, "Ніна");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.Client.DeleteAsync($"/shifter/v1/teams/{id}/me")).StatusCode);
+
+        Assert.Equal(first.Id, await WithDbAsync(db => db.Teams.Where(row => row.Id == id).Select(row => row.OwnerUserId).SingleAsync(Ct)));
+        Assert.Contains("Команда теперь ваша", pushes.To(first.Id));
+        Assert.DoesNotContain("Команда теперь ваша", pushes.To(second.Id));
+
+        // Owning it, they plan it as well.
+        var people = (await MembersAsync(first, id)).EnumerateArray().ToArray();
+
+        Assert.Equal(2, people.Length);
+        Assert.True(people.Single(row => row.GetProperty("user_id").GetInt32() == first.Id).GetProperty("is_manager").GetBoolean());
+    }
+
+    [Fact]
     public async Task The_owner_renames_the_team_and_everybody_sees_the_new_name()
     {
         var (host, _) = HostOn(Monday.AddDays(56));
@@ -605,6 +636,51 @@ public sealed class TeamManagementOverHttpTests(Api api)
                 their_day_shift_id = ownerShift,
                 note = (string?)null,
             })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Binding_a_team_to_one_place_calls_off_what_was_put_up_through_it_from_the_others()
+    {
+        var day = Monday.AddDays(91);
+        var (host, pushes) = HostOn(day);
+
+        await using var _ = host;
+
+        var owner = await PersonAsync("bindowner", host);
+        var worker = await PersonAsync("bindworker", host);
+
+        var bar = await PlaceOfWorkAsync(worker.Client, "Бар");
+        var cafe = await PlaceOfWorkAsync(worker.Client, "Кав'ярня");
+        var atBar = await TemplateAsync(worker.Client, bar, name: "Бар");
+        var atCafe = await TemplateAsync(worker.Client, cafe, name: "Кава");
+
+        var team = await TeamAsync(owner);
+        var id = IdOf(team);
+
+        await JoinAsync(worker, team, "Віра");
+
+        // Put up while the team still saw every place.
+        var placed = await PlaceAsync(worker, day.AddDays(2), true, atCafe, atBar);
+        var ownerShift = (await PlaceAsync(owner, day.AddDays(3)))[0];
+
+        var cafeSwap = await ProposeAsync(worker, id, placed[0], ownerShift);
+        var cafeOffer = await OfferAsync(owner, id, placed[0]);
+        var barOffer = await OfferAsync(owner, id, placed[1]);
+
+        await Read(await worker.Client.PutAsJsonAsync($"/shifter/v1/teams/{id}/me/location", new { location_id = bar }));
+
+        Assert.Equal(
+            SwapStatus.Cancelled,
+            await WithDbAsync(db => db.ShiftSwaps.Where(row => row.Id == cafeSwap).Select(row => row.Status).SingleAsync(Ct)));
+        Assert.Contains("Обмен отменён", pushes.To(owner.Id));
+
+        Assert.False(await WithDbAsync(db => db.CoverOffers.AnyAsync(row => row.Id == cafeOffer, Ct)));
+        Assert.True(await WithDbAsync(db => db.CoverOffers.AnyAsync(row => row.Id == barOffer, Ct)));
+
+        // And the café shift is not to be had through the bar any more.
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await owner.Client.PostAsJsonAsync($"/shifter/v1/teams/{id}/cover/{placed[0]}", new { })).StatusCode);
     }
 
     // ==== A shift that left the calendar, or changed hands ====
@@ -846,6 +922,53 @@ public sealed class TeamManagementOverHttpTests(Api api)
         // A request still waiting is simply gone when its person takes it back.
         await Read(await other.Client.DeleteAsync($"{url}/{waiting}"));
         Assert.False(await WithDbAsync(db => db.LeaveRequests.AnyAsync(row => row.Id == waiting, Ct)));
+    }
+
+    [Fact]
+    public async Task Time_off_already_taken_is_neither_taken_back_nor_given_up()
+    {
+        var day = Monday.AddDays(161);
+        var (host, _) = HostOn(day);
+
+        await using var _ = host;
+
+        var (team, owner, asker, _) = await TrioAsync("leavepast", host);
+
+        var taken = await AskLeaveAsync(asker, team, day.AddDays(5), day.AddDays(6));
+        var lastDay = await AskLeaveAsync(asker, team, day.AddDays(15), day.AddDays(16));
+
+        await Read(await DecideAsync(owner, team, taken, approve: true));
+        await Read(await DecideAsync(owner, team, lastDay, approve: true));
+
+        // One was last week; the other ends today, so a day of it is still ahead.
+        await WithDbAsync(db => db.LeaveRequests
+            .Where(row => row.Id == taken)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.From, day.AddDays(-7)).SetProperty(row => row.To, day.AddDays(-6)), Ct));
+        await WithDbAsync(db => db.LeaveRequests
+            .Where(row => row.Id == lastDay)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.From, day.AddDays(-1)).SetProperty(row => row.To, day), Ct));
+
+        var url = $"/shifter/v1/teams/{team}/planner/leave";
+
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "leave.past"),
+            await RefusalAsync(await owner.Client.PostAsJsonAsync($"{url}/{taken}/revoke", new { note = "ревизия" })));
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "leave.past"),
+            await RefusalAsync(await asker.Client.DeleteAsync($"{url}/{taken}")));
+
+        Assert.Equal(
+            LeaveStatus.Approved,
+            await WithDbAsync(db => db.LeaveRequests.Where(row => row.Id == taken).Select(row => row.Status).SingleAsync(Ct)));
+
+        // Neither list offers what would be refused, and both still offer it for today's.
+        var planner = await LeaveListAsync(owner, team);
+        var own = await LeaveListAsync(asker, team);
+
+        Assert.False(Row(planner, taken).GetProperty("can_revoke").GetBoolean());
+        Assert.False(Row(own, taken).GetProperty("can_withdraw").GetBoolean());
+        Assert.True(Row(planner, lastDay).GetProperty("can_revoke").GetBoolean());
+        Assert.True(Row(own, lastDay).GetProperty("can_withdraw").GetBoolean());
     }
 
     [Fact]

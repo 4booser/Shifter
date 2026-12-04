@@ -26,6 +26,15 @@ public static class TeamRules
 
     public const string LeftCode = "team.left";
 
+    /// <summary>
+    /// What a hand-over is refused with when somebody else got to the team
+    /// first: the owner changed, or the person it was going to left. Nothing
+    /// was written; reading the team again shows how it stands.
+    /// </summary>
+    public const string ChangedMessage = "The team changed in the meantime. Look again and try once more.";
+
+    public const string ChangedCode = "team.changed";
+
     /// <summary>How long a code lets people in. Long enough to reach everybody it was meant for through a chat; short enough that a code left lying in one stops working on its own.</summary>
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromDays(7);
 
@@ -451,7 +460,18 @@ public static class TeamDeparture
             DateTime.SpecifyKind(now, DateTimeKind.Utc),
             clock.ZoneOr(zones.GetValueOrDefault(member.UserId))));
 
-        ShiftSwap[] calledOff = await teams.RemoveMemberAsync(member, now, today, ct, heir);
+        ShiftSwap[] calledOff;
+
+        try
+        {
+            calledOff = await teams.RemoveMemberAsync(member, now, today, ct, heir);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The team changed hands, or the heir left, while this one was
+            // leaving: the whole write rolled back, and the person tries again.
+            throw new ConflictException(TeamRules.ChangedMessage, TeamRules.ChangedCode);
+        }
 
         // Only once it is committed, and only to somebody still there to
         // read it: the other side of each swap learns it is off, rather than

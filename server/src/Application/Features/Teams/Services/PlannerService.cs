@@ -469,7 +469,7 @@ public sealed class PlannerService
                 || (entry.Status != LeaveStatus.Pending && entry.To < today))
             .ToArrayAsync(ct);
 
-        return Ordered(requests, team, await TeamNames.OfAsync(_db, team, ct), userId, plans);
+        return Ordered(requests, team, await TeamNames.OfAsync(_db, team, ct), userId, plans, today);
     }
 
     /// <summary>Asking for time off.</summary>
@@ -586,7 +586,10 @@ public sealed class PlannerService
         var note = LeaveRules.CleanReason(revoke?.note)
             ?? throw new ValidationException("Say why the time off is taken back.");
 
-        var now = DateTime.UtcNow;
+        var now = _clock.UtcNow;
+
+        if (LeaveRules.Over(request, DateOnly.FromDateTime(now)))
+            throw new ConflictException(LeaveRules.PastMessage, LeaveRules.PastCode);
 
         int revoked = await _db.LeaveRequests
             .Where(entry => entry.Id == request.Id && entry.Status == LeaveStatus.Approved)
@@ -652,6 +655,9 @@ public sealed class PlannerService
 
             case LeaveStatus.Approved:
             {
+                if (LeaveRules.Over(request, DateOnly.FromDateTime(_clock.UtcNow)))
+                    throw new ConflictException(LeaveRules.PastMessage, LeaveRules.PastCode);
+
                 int given = await _db.LeaveRequests
                     .Where(entry => entry.Id == request.Id && entry.Status == LeaveStatus.Approved)
                     .ExecuteUpdateAsync(set => set.SetProperty(entry => entry.Status, LeaveStatus.Withdrawn), ct);
@@ -707,9 +713,12 @@ public sealed class PlannerService
     }
 
     private static LeaveDto[] Ordered(
-        LeaveRequest[] requests, Team team, IReadOnlyDictionary<int, string> names, int userId, bool plans)
+        LeaveRequest[] requests, Team team, IReadOnlyDictionary<int, string> names, int userId, bool plans, DateOnly today)
     {
         bool Here(int who) => (team.Members ?? []).Any(member => member.UserId == who);
+
+        // Approved time off can be taken back only while some of it is still ahead.
+        bool Open(LeaveRequest entry) => entry.Status == LeaveStatus.Approved && !LeaveRules.Over(entry, today);
 
         return requests
             // Waiting first: that is the list somebody has to act on. Then by
@@ -732,8 +741,8 @@ public sealed class PlannerService
                 entry.UserId == userId,
                 // Nobody answers their own, however senior they are.
                 plans && entry.UserId != userId && entry.Status == LeaveStatus.Pending && Here(entry.UserId),
-                plans && entry.UserId != userId && entry.Status == LeaveStatus.Approved && Here(entry.UserId),
-                entry.UserId == userId && entry.Status is LeaveStatus.Pending or LeaveStatus.Approved))
+                plans && entry.UserId != userId && Open(entry) && Here(entry.UserId),
+                entry.UserId == userId && (entry.Status == LeaveStatus.Pending || Open(entry))))
             .ToArray();
     }
 

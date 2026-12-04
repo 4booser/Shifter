@@ -188,7 +188,16 @@ public class TransferOwnershipHandler : IRequestHandler<TransferOwnershipDto, Te
         heir.IsManager = true;
         previous.IsManager = false;
 
-        await _teams.SaveAsync(ct);
+        try
+        {
+            await _teams.SaveAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The heir left, or the team changed hands, in between: nothing
+            // was written, and reading the team again shows how it stands.
+            throw new ConflictException(TeamRules.ChangedMessage, TeamRules.ChangedCode);
+        }
 
         string name = team.Name;
 
@@ -229,11 +238,15 @@ public class SetPlaceHandler : IRequestHandler<SetPlaceDto, MembershipDto>
 {
     private readonly ITeamRepository _teams;
     private readonly ShifterDbContext _db;
+    private readonly AppClock _clock;
+    private readonly IPushNotifier _push;
 
-    public SetPlaceHandler(ITeamRepository teams, ShifterDbContext db)
+    public SetPlaceHandler(ITeamRepository teams, ShifterDbContext db, AppClock clock, IPushNotifier push)
     {
         _teams = teams;
         _db = db;
+        _clock = clock;
+        _push = push;
     }
 
     public async Task<MembershipDto> Handle(SetPlaceDto request, CancellationToken ct)
@@ -251,9 +264,81 @@ public class SetPlaceHandler : IRequestHandler<SetPlaceDto, MembershipDto>
             throw new NotFoundException("That place does not exist.");
         }
 
+        DateTime now = _clock.UtcNow;
+        int me = request.UserId;
+        int teamId = team.Id;
+
+        // Binding the team to one place also takes back what was already put
+        // up through it from the others: a swap still waiting on a shift of
+        // another place would show the team that shift and could still be
+        // agreed to, and an open offer to cover one could still be accepted.
+        // One write, so the binding never lands without them going.
+        ShiftSwap[] calledOff = await _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+            await _db.TeamMembers
+                .Where(row => row.Id == member.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.LocationId, request.LocationId), ct);
+
+            ShiftSwap[] swaps = [];
+
+            if (request.LocationId is int bound)
+            {
+                IQueryable<DayShift> elsewhere = _db.DayShifts
+                    .Where(entry => entry.Day!.UserId == me && entry.Shift!.LocationId != bound);
+
+                swaps = await _db.ShiftSwaps
+                    .AsNoTracking()
+                    .Where(swap => swap.TeamId == teamId && swap.Status == SwapStatus.Pending)
+                    .Where(swap =>
+                        (swap.ProposerUserId == me && elsewhere.Any(entry => entry.Id == swap.ProposerDayShiftId))
+                        || (swap.TargetUserId == me && elsewhere.Any(entry => entry.Id == swap.TargetDayShiftId)))
+                    .ToArrayAsync(ct);
+
+                int[] ids = swaps.Select(swap => swap.Id).ToArray();
+
+                await _db.ShiftSwaps
+                    .Where(swap => ids.Contains(swap.Id) && swap.Status == SwapStatus.Pending)
+                    .ExecuteUpdateAsync(
+                        set => set
+                            .SetProperty(swap => swap.Status, SwapStatus.Cancelled)
+                            .SetProperty(swap => swap.RespondedAt, now),
+                        ct);
+
+                await _db.CoverOffers
+                    .Where(offer => offer.TeamId == teamId && offer.OwnerUserId == me && offer.AcceptedAt == null)
+                    .Where(offer => elsewhere.Any(entry => entry.Id == offer.DayShiftId))
+                    .ExecuteDeleteAsync(ct);
+            }
+
+            await transaction.CommitAsync(ct);
+
+            return swaps;
+        });
+
         member.LocationId = request.LocationId;
 
-        await _teams.SaveAsync(ct);
+        // The other side of each swap learns it is off, rather than finding
+        // it closed with no word why.
+        foreach (ShiftSwap swap in calledOff)
+        {
+            bool proposed = swap.ProposerUserId == me;
+            int other = proposed ? swap.TargetUserId : swap.ProposerUserId;
+            DateOnly kept = proposed ? swap.TargetDate : swap.ProposerDate;
+            string who = member.DisplayName;
+
+            await _push.NotifyAsync(
+                other,
+                language => language switch
+                {
+                    "ru" => ("Обмен отменён", $"{who} теперь показывает команде смены только одного места. Ваша смена {kept:dd.MM} остаётся у вас."),
+                    "uk" => ("Обмін скасовано", $"{who} тепер показує команді зміни лише одного місця. Ваша зміна {kept:dd.MM} лишається у вас."),
+                    _ => ("Swap called off", $"{who} now shows the team the shifts of one place only. Your shift on {kept:dd.MM} stays with you."),
+                },
+                "/schedule",
+                ct);
+        }
 
         return new MembershipDto(
             member.Id,

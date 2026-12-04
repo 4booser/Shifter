@@ -3061,6 +3061,8 @@ const RU: Dictionary = {
   'Only the owner deletes the team.': 'Удалить команду может только владелец.',
   'The team is yours already.': 'Команда и так ваша.',
   'That place does not exist.': 'Такого места нет.',
+  'That time off is already over.': 'Этот отпуск уже прошёл.',
+  'The team changed in the meantime. Look again and try once more.': 'Пока вы это делали, команда изменилась. Обновите страницу и попробуйте ещё раз.',
 };
 
 export default RU;

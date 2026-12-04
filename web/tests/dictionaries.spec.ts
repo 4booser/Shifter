@@ -270,6 +270,8 @@ describe('the dictionaries', () => {
     'Only the owner deletes the team.',
     'The team is yours already.',
     'That place does not exist.',
+    'That time off is already over.',
+    'The team changed in the meantime. Look again and try once more.',
     // What a password may be: the hint and the two refusals are held in
     // constants every form shares, and the last is sign-in's own bound.
     'At least 8 characters, and no longer than 72 Latin letters or 36 Cyrillic ones.',

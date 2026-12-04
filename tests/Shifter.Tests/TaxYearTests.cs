@@ -57,6 +57,30 @@ public class TaxYearTests
     }
 
     [Fact]
+    public void ASmallIncomeAgainstALargeCeilingIsNotAReadingOfTheYearTenThousand()
+    {
+        // 357 a year against ten million is twenty eight thousand years away.
+        // There is no such date, and asking for one threw instead of saying
+        // the ceiling is not reached this year.
+        var reading = TaxYear.Read(Profile(limit: 10_091_049m), 357.05m, new DateOnly(2026, 12, 31));
+
+        Assert.Null(reading.LimitOn);
+        Assert.Equal(0m, reading.LimitUsed);
+    }
+
+    [Fact]
+    public void TheCeilingReachedOnTheLastDayOfTheYearIsStillThisYear()
+    {
+        // Half the ceiling by the 2nd of July, at the same pace the other half
+        // takes until the 31st of December.
+        var today = new DateOnly(2026, 7, 2);
+        var elapsed = today.DayNumber - new DateOnly(2026, 1, 1).DayNumber + 1;
+        var reading = TaxYear.Read(Profile(limit: 365m * 2), elapsed * 2m, today);
+
+        Assert.Equal(new DateOnly(2026, 12, 31), reading.LimitOn);
+    }
+
+    [Fact]
     public void ALastYearProfileCountsAllTwelveMonths()
     {
         var reading = TaxYear.Read(

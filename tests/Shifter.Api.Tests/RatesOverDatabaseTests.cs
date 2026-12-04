@@ -542,4 +542,76 @@ public sealed class RatesOverDatabaseTests(Api api)
 
         Assert.Equal(1_051.2m + (PayoutRateFiller.Batch + 1) * 100m, conversion.GetProperty("paid").GetDecimal());
     }
+
+    [Fact]
+    public async Task The_tax_year_counts_each_payment_in_its_own_currency_at_the_rate_of_the_day_it_arrived()
+    {
+        var bank = new Bank();
+        using var host = Host(bank);
+
+        await ForgetAsync(host, "PLN");
+        await ForgetAsync(host, "KZT");
+        await ForgetAsync(host, "MNT");
+
+        // The złoty's rate is remembered for the day its payment arrived, so
+        // the payment carries it; the tenge's is the bank's, asked for later.
+        await RememberAsync(host, "PLN", new DateOnly(2019, 12, 10), 11.0479m);
+        bank.Published[new DateOnly(2019, 12, 20)] = new() { ["KZT"] = 0.0812m, ["PLN"] = 11.1m };
+
+        var (client, _) = await api.SignInAsync("taxmixed", host);
+
+        var krakow = await PaidInAsync(client, "PLN", "2019-12-02");
+        var almaty = await PaidInAsync(client, "KZT", "2019-12-03");
+
+        async Task PayAsync(int place, decimal amount, string on) => (await client.PostAsJsonAsync("/shifter/v1/payouts", new
+        {
+            period_from = "2019-12-01",
+            period_to = "2019-12-31",
+            amount,
+            received_on = on,
+            location_id = place,
+        })).EnsureSuccessStatusCode();
+
+        await PayAsync(krakow, 240m, "2019-12-10");
+        await PayAsync(almaty, 16_000m, "2019-12-20");
+
+        (await client.PutAsJsonAsync("/shifter/v1/tax", new
+        {
+            name = "ФОП 3",
+            year = 2019,
+            percent = 5m,
+            fixed_monthly = (decimal?)null,
+            social_monthly = (decimal?)null,
+            annual_limit = 10_091_049m,
+            basis = "paid",
+        })).EnsureSuccessStatusCode();
+
+        var reading = await Read(await client.GetAsync("/shifter/v1/tax/2019?today=2019-12-31"));
+
+        // 240 × 11.0479 + 16 000 × 0.0812, not 16 240.
+        Assert.Equal(3_950.70m, reading.GetProperty("income").GetDecimal());
+        Assert.Equal(197.54m, reading.GetProperty("on_income").GetDecimal());
+        Assert.Equal(0.0004m, reading.GetProperty("limit_used").GetDecimal());
+        Assert.Equal("UAH", reading.GetProperty("currency").GetString());
+        Assert.Equal(["KZT", "PLN"], reading.GetProperty("currencies").EnumerateArray().Select(code => code.GetString()));
+        Assert.Empty(reading.GetProperty("unconverted").EnumerateArray());
+
+        // Counted in złoty for somebody whose app shows złoty: the tenge go
+        // through the złoty's rate of the same day.
+        var inZloty = await Read(await client.GetAsync("/shifter/v1/tax/2019?today=2019-12-31&base=PLN"));
+
+        Assert.Equal("PLN", inZloty.GetProperty("currency").GetString());
+        Assert.Equal(240m + 117.05m, inZloty.GetProperty("income").GetDecimal());
+
+        // Money in a currency with no rate at all is named, kept out of the
+        // income, and the share of the ceiling is not guessed at.
+        await PayAsync(await PaidInAsync(client, "MNT", "2019-12-04"), 800m, "2019-12-21");
+
+        var partial = await Read(await client.GetAsync("/shifter/v1/tax/2019?today=2019-12-31"));
+
+        Assert.Equal(3_950.70m, partial.GetProperty("income").GetDecimal());
+        Assert.Equal(["MNT"], partial.GetProperty("unconverted").EnumerateArray().Select(code => code.GetString()));
+        Assert.Equal(JsonValueKind.Null, partial.GetProperty("limit_used").ValueKind);
+        Assert.Equal(JsonValueKind.Null, partial.GetProperty("limit_on").ValueKind);
+    }
 }

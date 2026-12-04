@@ -1208,6 +1208,10 @@ const UK: Dictionary = {
   'By your own figures': 'За вашими ж цифрами',
   'Of your stated ceiling': 'Від зазначеного вами ліміту',
   'At this pace you reach it around': 'Такими темпами впертеся приблизно',
+  'Counted in {currency}: money in {codes} is converted at the National Bank rate of the day it arrived, and what the shifts came to at the rate of the last day of each month.':
+    'Пораховано в {currency}: гроші в {codes} перераховано за курсом НБУ на день, коли вони надійшли, а зароблене на змінах — за курсом останнього дня кожного місяця.',
+  'There is no rate for {codes}, so that money is left out of the figures above and the share of your ceiling is not shown.':
+    'Для {codes} курсу немає: ці гроші не ввійшли в цифри вище, і частку ліміту не показано.',
   'A straight line through the year so far, nothing cleverer.': 'Пряма лінія по тому, що вже є, — нічого розумнішого.',
   'You asked to count money received, and no payments are recorded for this year — this is what the shifts came to instead.':
     'Ви просили рахувати те, що надійшло, але за цей рік виплат не записано — тут те, у що вийшли зміни.',

@@ -680,6 +680,10 @@ const RU: Dictionary = {
   'By your own figures': 'По вашим же цифрам',
   'Of your stated ceiling': 'От указанного вами лимита',
   'At this pace you reach it around': 'Такими темпами упрётесь примерно',
+  'Counted in {currency}: money in {codes} is converted at the National Bank rate of the day it arrived, and what the shifts came to at the rate of the last day of each month.':
+    'Посчитано в {currency}: деньги в {codes} пересчитаны по курсу НБУ на день, когда они пришли, а заработанное на сменах — по курсу последнего дня каждого месяца.',
+  'There is no rate for {codes}, so that money is left out of the figures above and the share of your ceiling is not shown.':
+    'Для {codes} курса нет: эти деньги не вошли в цифры выше, и доля лимита не показана.',
   'A straight line through the year so far, nothing cleverer.': 'Прямая линия по тому, что уже есть, — ничего умнее.',
   'You asked to count money received, and no payments are recorded for this year — this is what the shifts came to instead.':
     'Вы просили считать пришедшее, но за этот год выплат не записано — здесь то, во что вышли смены.',

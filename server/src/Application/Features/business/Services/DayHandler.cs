@@ -212,7 +212,9 @@ public partial class DayHandler : IDayHandler
             paid == 0m ? 0m : paid - (totalEarned - tax),
             tipOut,
             deductions,
-            ByReason(days),
+            DeductionRule.ByReason(days)
+                .Select(fine => new DeductionReasonDto(fine.Reason, fine.Amount, fine.Days))
+                .ToArray(),
             RaiseHistory.Of(days, _clock.Today),
             ExpenseRules.ByKind(expenses),
             Kopecks.Round(expenses.Sum(expense => expense.Amount)),
@@ -890,24 +892,6 @@ public partial class DayHandler : IDayHandler
         _ => null
     };
 
-    /// <summary>Fines grouped by what caused them, largest first, over a range of days.</summary>
-    public static DeductionReasonDto[] ByReason(IEnumerable<Day> days)
-        => days
-            .Where(day => (day.Deductions ?? 0m) > 0m)
-            // Blank counts as unsaid. `?? "unsaid"` caught the null and let an
-            // empty string through as a group of its own, so a year's page
-            // drew two buckets that mean the same thing and could only name
-            // one of them: «Причина не записана — 3 000 ₴» over a nameless bar
-            // holding another 250.
-            .GroupBy(day => string.IsNullOrWhiteSpace(day.DeductionReason) ? "unsaid" : day.DeductionReason!)
-            .Select(group => new DeductionReasonDto(
-                group.Key,
-                Kopecks.Round(group.Sum(day => day.Deductions ?? 0m)),
-                group.Count()))
-            .OrderByDescending(entry => entry.amount)
-            .ThenBy(entry => entry.reason)
-            .ToArray();
-
     /// <summary>The zone as the wire writes it. "unset" is an answer, not a gap.</summary>
     private static string ZoneName(ShiftZone zone) => zone switch
     {
@@ -936,10 +920,8 @@ public partial class DayHandler : IDayHandler
     private static DayDto ToDto(Day day, Dictionary<int, Location> locations)
     {
         // Every amount leaves here rounded to the kopeck, and the day's own
-        // figures are the sums of those rounded lines, so a day reads the same
-        // added up by hand as it does from the server.
-        decimal tipOut = TipOutRule.For(day, locations);
-        decimal deductions = DeductionRule.For(day, locations);
+        // figures are the sums of those rounded lines.
+        DayTotals totals = DayTotals.Of(day, locations);
 
         DaySaleDto[] sales = (day.Sales ?? [])
             .Select(entry => new DaySaleDto(
@@ -976,10 +958,6 @@ public partial class DayHandler : IDayHandler
                 entry.AutoClosedAtUtc is not null))
             .ToArray();
 
-        decimal salesPay = sales.Sum(entry => entry.earned);
-        decimal workedPay = shifts.Where(s => s.worked).Sum(s => s.earned);
-        decimal plannedPay = shifts.Where(s => !s.worked).Sum(s => s.earned);
-
         return new DayDto(
             day.Date,
             shifts,
@@ -989,8 +967,8 @@ public partial class DayHandler : IDayHandler
             Kopecks.Round(day.Tips),
             Kopecks.Round(day.TipsCash),
             Kopecks.Round(day.TipPool),
-            tipOut,
-            deductions,
+            totals.TipOut,
+            totals.Deductions,
             day.DeductionReason,
             day.Note,
             // A day painted by hand wins; otherwise the first shift that says
@@ -1001,35 +979,13 @@ public partial class DayHandler : IDayHandler
                     .Select(entry => entry.Shift)
                     .FirstOrDefault(shift => shift is { PaintsDay: true })
                     ?.Colour,
-            BelowFloor(day, locations),
-            Math.Round(shifts.Where(s => s.worked).Sum(s => s.hours), 2),
-            workedPay + salesPay + Kopecks.Round(day.Tips ?? 0m) - tipOut - deductions,
-            plannedPay,
+            totals.BelowFloor,
+            totals.Hours,
+            totals.Earned,
+            totals.Planned,
             day.Version,
             Kopecks.Round(day.Deductions ?? 0m)
         );
-    }
-
-    /// <summary>Whether any worked shift on this day came out under the floor its place is set to.</summary>
-    private static bool BelowFloor(Day day, Dictionary<int, Location> locations)
-    {
-        foreach (var entry in day.Shifts ?? [])
-        {
-            if (!entry.Worked) continue;
-            if (entry.Shift?.LocationId is not int placeId) continue;
-            if (!locations.TryGetValue(placeId, out var place)) continue;
-            if (place.MinimumHourly <= 0m) continue;
-
-            var hours = (decimal)entry.PaidDuration.TotalHours;
-
-            // No hours means no rate to judge: a period wage lands on the
-            // range, not on the shift, and dividing by zero is not a verdict.
-            if (hours <= 0m) continue;
-
-            if (entry.Pay / hours < place.MinimumHourly) return true;
-        }
-
-        return false;
     }
 
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]

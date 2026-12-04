@@ -1,26 +1,107 @@
 name: Uptime
 
-# An outside pulse for the production box. GitHub emails the owner whenever a
-# scheduled workflow fails, which turns this into a free pager: three failed
-# probes in a row and the run goes red.
+# A second opinion on the production box, from outside it, that costs nothing
+# and needs no account anywhere: GitHub emails the owner whenever a scheduled
+# run fails.
+#
+# It is not the pager. The schedule below asks for every ten minutes and
+# GitHub runs it when it has the room — a few times a day in practice, with
+# gaps of many hours — and switches a public repository's schedules off
+# altogether after sixty days without activity. What tells the owner within
+# minutes is an outside monitor and the watch's own pings; README, «Алерты»,
+# says which and how. This stays because it is free, depends on nothing the
+# owner has to keep paid or logged in to, and still catches what a day-long
+# silence from everything else would hide.
 on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
 
+# Nothing by default: every job below asks for exactly what it uses.
+permissions: {}
+
 jobs:
   probe:
+    name: Both names answer
     # Pinned like every other job here: ubuntu-latest moves to a new release
     # on GitHub's schedule, not ours.
     runs-on: ubuntu-24.04
     steps:
+      # Each name on its own. One block of the Caddyfile serves both, so the
+      # application behind them is the same — but each has its own DNS record
+      # and its own certificate, and only one of the two used to be asked.
       - name: Probe /health
         run: |
-          for attempt in 1 2 3; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 https://www.shifter.ink/health || echo 000)
-            echo "attempt $attempt: $code"
-            [ "$code" = "200" ] && exit 0
-            sleep 20
+          down=0
+
+          for name in shifter.ink www.shifter.ink; do
+            for attempt in 1 2 3; do
+              # curl prints 000 by itself when there was no answer at all.
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "https://$name/health" || true)
+              echo "$name, attempt $attempt: $code"
+              [ "$code" = "200" ] && break
+              sleep 20
+            done
+
+            if [ "$code" != "200" ]; then
+              echo "::error::$name is down (last status: $code)"
+              down=1
+            fi
           done
-          echo "shifter.ink is down (last status: $code)"
+
+          exit "$down"
+
+  certificates:
+    name: Certificates with two weeks left
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Caddy renews by itself and tells nobody when it cannot. The probe
+      # above only notices on the day a certificate has already run out, and
+      # by then the site does not open; this goes red a fortnight earlier.
+      - name: Both names, fourteen days
+        run: bash scripts/certificate-check.sh 14 shifter.ink www.shifter.ink
+
+  server:
+    name: What the server reports
+    # Not while the deploy is paused (DEPLOY_PAUSED, see deploy.yml): that is
+    # the time there is no server to log in to, and the probe above is
+    # already saying that the site is down.
+    if: vars.DEPLOY_PAUSED != 'true'
+    runs-on: ubuntu-24.04
+    env:
+      WATCH_KEY_SET: ${{ secrets.WATCH_SSH_KEY != '' }}
+    steps:
+      # The server looks itself over every ten minutes (docker/watch.sh): the
+      # last backup and restore drill, the disk, the containers, how long ago
+      # the system was upgraded. This asks it whether there is anything to
+      # tell, and goes red when there is — and when it cannot be asked, or
+      # has stopped looking.
+      #
+      # Only that there is something, never what: this log is public. The
+      # findings are read on the server, with docker/watch.sh report.
+      #
+      # Asked with WATCH_SSH_KEY, a key the server lets ask this one question
+      # and do nothing else (README, «Алерты»), and never with the deploy
+      # key: that one can do anything the deploy user can, and a schedule
+      # would have it leave GitHub several times a day, every day.
+      - name: A key that can ask this and nothing else
+        if: env.WATCH_KEY_SET != 'true'
+        run: |
+          echo "::error::WATCH_SSH_KEY is not set, so nobody asks the server what it found (README, «Алерты»)"
           exit 1
+
+      - name: Ask the watch
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.WATCH_SSH_KEY }}
+          timeout: 30s
+          command_timeout: 2m
+          script: /opt/shifter/docker/watch.sh verdict

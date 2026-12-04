@@ -279,6 +279,35 @@ jobs:
       # migration guards, being text checks, never do.
       - run: dotnet test tests/Shifter.Api.Tests/Shifter.Api.Tests.csproj --nologo
 
+  # What the server runs for itself from cron — the nightly dump, the restore
+  # drills, the offsite copy, the watch — and the two scripts that set a
+  # server up and release onto it. Every release ships these and rewrites the
+  # crontab that runs them, and nothing had ever run one of them anywhere but
+  # on the server: a restore drill that passed a dump with no indexes in it,
+  # and an offsite hook that had never been called, were both found by
+  # reading.
+  #
+  # On a deploy as well as on a proposal: these are part of what is deployed.
+  backups:
+    name: The backup, restored
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Warnings and errors only. The notes below those change from one
+      # shellcheck to the next, and the runner's is not the newest.
+      - name: The host's scripts, read by shellcheck
+        run: shellcheck -x --severity=warning docker/*.sh scripts/host-check.sh scripts/certificate-check.sh
+
+      # The database of compose.prod.yaml, started by itself, with dumps made
+      # of it and then cut short, emptied, and loaded with statements that
+      # fail; a container stopped, killed and restarted under the watch.
+      # scripts/host-check.sh says what each case is.
+      - name: Dump, break, restore, watch
+        run: bash scripts/host-check.sh
+
   # Everything the deploy gates on beyond building and testing. The deploy had
   # checks of its own that nothing ran before a merge: Next 16 pushed two pages
   # over the weight budget, every check on the proposal was green, and the

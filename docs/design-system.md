@@ -205,7 +205,7 @@ Inter only. Hero figure 2.6rem/800/−0.03em, tile figure 1.5rem/800, table
 figure 0.95rem/600, all `tabular-nums`. `--accent` arrives from JS; series
 are `--s1…--s5` by entity; `good/danger/warn` are status and never a series.
 Locale stays: «₴21 572,88», «9,5 ч», «−720 ₴» with a real minus. No hex
-literals in a draft outside `:root`.
+literals outside `:root`.
 
 ### Charts on glass — one family
 

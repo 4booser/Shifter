@@ -2,6 +2,12 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## Before changing the app
+
+The app is on Expo SDK 57, and Expo's APIs change between SDK versions. Check
+every Expo API you use against the documentation for this exact version,
+https://docs.expo.dev/versions/v57.0.0/, rather than the latest docs or memory.
+
 ## Get started
 
 1. Install dependencies

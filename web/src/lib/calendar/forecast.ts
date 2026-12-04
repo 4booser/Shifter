@@ -2,8 +2,8 @@ import { CalendarDayData, DaysResponse } from './models';
 import { keysBetween, todayKey } from './calendar-date';
 
 /**
- * Money of a range that no single day carries: the weekly and monthly wage,
- * overtime and the night and holiday premiums. `earned` is what of it the
+ * Money of a range beyond its days' own: the weekly and monthly wage and the
+ * overtime, which the days carry beside `earned`. `earned` is what of it the
  * worked shifts have already brought; `planned` is the wage still to come
  * with the shifts booked ahead.
  */

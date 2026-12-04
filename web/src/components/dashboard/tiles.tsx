@@ -96,8 +96,8 @@ export function TileStrip() {
   const saving = useCalendar((state) => state.saving);
 
   const [windowDays, setWindowDays] = useState<CalendarDayData[]>([]);
-  // The month's own response, for the money its days do not carry (a wage,
-  // overtime, premiums) and its leave: the forecast is read off the whole of it.
+  // The month's own response, for the money its days do not carry (a wage
+  // and overtime) and its leave: the forecast is read off the whole of it.
   const [monthRange, setMonthRange] = useState<DaysResponse | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [schedule, setSchedule] = useState<Reconciliation | null>(null);

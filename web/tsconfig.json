@@ -50,6 +50,9 @@
       "@/lib/roster/rules": [
         "../shared/roster/roster-rules"
       ],
+      "@/lib/auth/session": [
+        "../shared/auth/session"
+      ],
       "@/lib/auth/password-rules": [
         "../shared/auth/password-rules"
       ],

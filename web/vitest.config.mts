@@ -26,6 +26,7 @@ export default defineConfig({
       { find: /^@\/lib\/mono\/spend-viz$/, replacement: shared('mono', 'spend-viz') },
       { find: /^@\/lib\/import\/ics$/, replacement: shared('calendar', 'ics') },
       { find: /^@\/lib\/roster\/rules$/, replacement: shared('roster', 'roster-rules') },
+      { find: /^@\/lib\/auth\/session$/, replacement: shared('auth', 'session') },
       { find: /^@\/lib\/auth\/password-rules$/, replacement: shared('auth', 'password-rules') },
       { find: /^@\/lib\/navigation\/own-path$/, replacement: shared('navigation', 'own-path') },
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },

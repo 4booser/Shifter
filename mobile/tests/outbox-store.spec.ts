@@ -17,6 +17,11 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 vi.mock('@/lib/api', () => ({
+  // Somebody is signed in: account 1, as the server would write it in the token.
+  getSession: () => ({
+    access_token: `x.${btoa(JSON.stringify({ 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier': '1' }))}.y`,
+    refresh_token: 'r',
+  }),
   ApiError: class extends Error {
     constructor(public status: number) {
       super(`HTTP ${status}`);

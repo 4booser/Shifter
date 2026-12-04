@@ -1812,8 +1812,7 @@ const UK: Dictionary = {
   'Holiday pay accrual, %': 'Відпускні нараховуються, %',
   'Tips are taxed here too': 'Чайові тут теж оподатковуються',
   'Currency, three letters': 'Валюта, три літери',
-  'Leave empty for your base currency from Settings, or hryvnia if none is chosen. Notifications, letters and the Telegram bot read an empty one as hryvnia.':
-    'Порожньо — базова валюта з налаштувань, а якщо її не вибрано — гривня. Сповіщення, листи й бот у Telegram читають порожній код як гривню.',
+  'Empty: the base currency from Settings.': 'Порожньо — базова валюта з налаштувань.',
   'Totals are converted at the National Bank of Ukraine rate; a currency it does not publish is shown as it is, not converted.':
     'Підсумки перераховуються за курсом НБУ; валюта, курсу якої НБУ не публікує, показується як є і не перераховується.',
   'Holiday pay is shown apart from earnings: it is owed later, not now.':

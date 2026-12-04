@@ -1,5 +1,5 @@
 import { api } from '@/lib/api/http';
-import { moneyParams, moneyQuery } from '@/lib/settings/money';
+import { moneyParams, moneyQuery } from '@/lib/settings/money-params';
 import type { Settings } from '@/lib/settings/settings';
 
 const BASE = '/shifter/v1/assistant';

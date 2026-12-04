@@ -37,8 +37,10 @@ const BUDGETS = {
   'roadmap': 702_464,
   // Positions, opening hours and working days: the settings dialog loads on
   // demand, but the person form's working days and own hours, the fill menu
-  // and the shared roster rules ride with the page (+40 kB).
-  'roster': 864_256,
+  // and the shared roster rules ride with the page (+40 kB). The money and
+  // shift-window rules the server and the phone are checked against, from
+  // shared/, ride with it too (+2 kB).
+  'roster': 866_304,
   'schedule': 1_147_904,
   'stats': 1_181_696,
   'status': 968_704,

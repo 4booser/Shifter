@@ -5,7 +5,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_STYLE, fractionDigits, MoneyStyle, moneyText, styleIn } from '@/lib/money/money';
-import { formatMoney, formatMoneyIn, moneyParams, moneyQuery } from '@/lib/settings/money';
+import { formatMoney, formatMoneyIn } from '@/lib/settings/money';
+import { moneyParams, moneyQuery } from '@/lib/settings/money-params';
 import { DEFAULT_SETTINGS, Settings } from '@/lib/settings/settings';
 
 interface MoneyCase {

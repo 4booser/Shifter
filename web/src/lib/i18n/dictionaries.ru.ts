@@ -1834,8 +1834,7 @@ const RU: Dictionary = {
   'Holiday pay accrual, %': 'Отпускные начисляются, %',
   'Tips are taxed here too': 'Чаевые тут тоже облагаются',
   'Currency, three letters': 'Валюта, три буквы',
-  'Leave empty for your base currency from Settings, or hryvnia if none is chosen. Notifications, letters and the Telegram bot read an empty one as hryvnia.':
-    'Пусто — базовая валюта из настроек, а если она не выбрана — гривна. Уведомления, письма и бот в Telegram читают пустой код как гривну.',
+  'Empty: the base currency from Settings.': 'Пусто — базовая валюта из настроек.',
   'Totals are converted at the National Bank of Ukraine rate; a currency it does not publish is shown as it is, not converted.':
     'Итоги пересчитываются по курсу НБУ; валюта, курса которой НБУ не публикует, показывается как есть и не пересчитывается.',
   'Holiday pay is shown apart from earnings: it is owed later, not now.':

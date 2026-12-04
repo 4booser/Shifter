@@ -7,7 +7,7 @@ import { api } from '@/lib/api/http';
 import { todayKey } from '@/lib/calendar/calendar-date';
 import { useI18n } from '@/lib/i18n';
 import { briefWordsShown, maskIf } from '@/lib/settings/mask';
-import { moneyQuery } from '@/lib/settings/money';
+import { moneyQuery } from '@/lib/settings/money-params';
 import { useSettings } from '@/lib/settings/store';
 
 /** One line of a block: a sentence, sometimes a figure worth setting apart. */

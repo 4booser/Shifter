@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { authApi } from '@/lib/api/auth';
+import { signOut } from '@/components/layout/sign-out';
 import { stagger } from '@/lib/fx';
 import { useDialogKeys } from '@/lib/a11y';
 import { useI18n } from '@/lib/i18n';
@@ -163,8 +163,8 @@ export function CommandPalette() {
         icon: 'logout',
         label: t('Sign out'),
         run: () => {
-          authApi.logout();
-          router.replace('/login');
+          setOpen(false);
+          void signOut('here');
         },
       },
     ];

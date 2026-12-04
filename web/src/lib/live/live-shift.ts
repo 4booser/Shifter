@@ -7,7 +7,7 @@ import { DayShiftEntry, DaySave, ShiftTemplate } from '../calendar/models';
 import { hoursOn } from '../calendar/shift-hours';
 import { rewriteDay, useCalendar } from '../store/calendar';
 import { FORGOTTEN_AFTER, clockOf, clockStanding, liveWindow, outForCover, planCloses, startSettled } from './auto-clock';
-import { remember } from '@/lib/api/http';
+import { onSessionChange, remember, sessionAccount } from '@/lib/api/http';
 
 /** A shift being worked right now. */
 
@@ -29,6 +29,8 @@ export interface LiveShift {
   placed?: boolean;
   /** Whether it counted on the close when it started. One started by hand on a shift told to keep out does not. */
   autoClock?: boolean;
+  /** The account whose shift it is. A clock outlives a session the server ended, for its owner's return, and nobody else is shown it. */
+  owner?: string;
 }
 
 interface LiveState {
@@ -44,6 +46,10 @@ function read(): LiveShift | null {
 
   try {
     const parsed = JSON.parse(raw) as { shiftId: number; date: string; startedAt: number } & Partial<LiveShift>;
+
+    // Somebody else's clock, left for them: not this account's to see or close.
+    // One kept before clocks said whose they were is taken as the reader's.
+    if (parsed.owner !== undefined && parsed.owner !== sessionAccount()) return null;
 
     // A shift forgotten for over a day is stale, not live.
     if (Date.now() - parsed.startedAt > 26 * 3600_000) {
@@ -62,6 +68,7 @@ function read(): LiveShift | null {
       breakUntil: parsed.breakUntil ?? null,
       placed: parsed.placed ?? false,
       autoClock: parsed.autoClock ?? false,
+      owner: parsed.owner,
     };
   } catch {
     return null;
@@ -72,7 +79,7 @@ export const useLive = create<LiveState>(() => ({ live: read() }));
 
 function write(live: LiveShift | null): void {
   if (live === null) localStorage.removeItem(STORAGE_KEY);
-  else remember(STORAGE_KEY, JSON.stringify(live));
+  else remember(STORAGE_KEY, JSON.stringify({ ...live, owner: sessionAccount() ?? undefined }));
 
   useLive.setState({ live });
 }
@@ -81,6 +88,9 @@ function write(live: LiveShift | null): void {
 export function syncLive(): void {
   useLive.setState({ live: read() });
 }
+
+// Whose clock is shown follows whoever is signed in.
+onSessionChange(syncLive);
 
 /** The placement a running clock belongs to, where the day is held. */
 export function liveEntry(live: LiveShift): DayShiftEntry | undefined {

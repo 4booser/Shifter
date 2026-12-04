@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { Profile, accountApi, authApi } from '@/lib/api/auth';
@@ -10,6 +9,8 @@ import { passwordProblem } from '@/lib/auth/password-rules';
 import { useI18n } from '@/lib/i18n';
 import { useReveal } from '@/lib/fx';
 import { Shell } from '@/components/layout/shell';
+import { signOut } from '@/components/layout/sign-out';
+import { offlineQueue } from '@/lib/store/offline';
 import { DocumentsPanel } from '@/components/dashboard/documents-panel';
 import { AvatarSection } from '@/components/account/avatar-section';
 import { CardSection } from '@/components/account/card-section';
@@ -30,7 +31,6 @@ export default function AccountPage() {
 /** Everything about the account rather than the calendar: who you are, how you sign in, and the two irreversible… */
 function Account() {
   const revealHost = useReveal<HTMLDivElement>();
-  const router = useRouter();
   const { t, lang } = useI18n();
 
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -239,9 +239,10 @@ function Account() {
               onClick={() => {
                 setBusy(true);
 
-                void authApi
-                  .logoutEverywhere()
-                  .then(() => router.replace('/login'))
+                void signOut('everywhere')
+                  .then((how) => {
+                    if (how === 'asked') setBusy(false);
+                  })
                   .catch((caught) => {
                     setError(apiErrorMessage(caught));
                     setBusy(false);
@@ -311,9 +312,12 @@ function Account() {
 
                   void accountApi
                     .remove(profile.has_password ? deletePassword : null, confirmLogin)
-                    .then(() => {
-                      authApi.logout();
-                      router.replace('/login');
+                    .then(async () => {
+                      // The account is gone, and with it whatever of it was
+                      // waiting on this device to be sent.
+                      await offlineQueue.forget();
+                      await authApi.logout();
+                      location.assign('/login');
                     })
                     .catch((caught) => {
                       setError(apiErrorMessage(caught));

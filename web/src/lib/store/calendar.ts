@@ -345,7 +345,10 @@ export async function loadClockDays(): Promise<boolean> {
 async function readDay(key: string): Promise<{ day: CalendarDayData | undefined; pending: PendingDay | undefined }> {
   const [{ days }, queued] = await Promise.all([calendarApi.days(key, key, { fresh: true }), offlineQueue.all()]);
 
-  return { day: days.find((item) => item.date === key), pending: queued.find((item) => item.date === key) };
+  return {
+    day: days.find((item) => item.date === key),
+    pending: queued.find((item) => item.date === key && item.dead !== true),
+  };
 }
 
 /** Lets a read into the store, unless the store already knows better. */
@@ -855,9 +858,13 @@ async function colour({ days, was }: ColourAction): Promise<Done> {
 
 const isConflict = (error: unknown): boolean => error instanceof HttpError && error.status === 409;
 
-/** Turned away before anybody looked at it: over a limit, or timed out on the way in. Nothing was decided about the day. */
+/** Turned away before anybody looked at it: over a limit, timed out on the way in, or a server not taking requests, which is also what renewing a session says when it could not be done just now. Nothing was decided about the day. */
 const askedToWait = (error: unknown): error is HttpError =>
-  error instanceof HttpError && (error.status === 429 || error.status === 408);
+  error instanceof HttpError && (error.status === 429 || error.status === 408 || error.status === 503);
+
+/** Turned down for good: the shift is gone, the day is not this account's to write, or the write itself is wrong. Sent again it gets the same answer. */
+const turnedDown = (error: unknown): boolean =>
+  error instanceof HttpError && (error.status === 400 || error.status === 403 || error.status === 404);
 
 function isOffline(error: unknown): boolean {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
@@ -1058,7 +1065,9 @@ async function drain(key: string, lane: Lane, quietConflict: boolean): Promise<S
   if (get().pendingOffline > 0) {
     const queued = (await offlineQueue.all()).find((item) => item.date === key);
 
-    if (queued?.queuedAt === lane.carries) await offlineQueue.remove(key);
+    // A copy turned down for good goes once the person has saved the day
+    // afresh: what they have now said of it is what stands.
+    if (queued?.queuedAt === lane.carries || queued?.dead === true) await offlineQueue.remove(key);
     else if (queued !== undefined) statusOf(key, 'queued');
 
     set({ pendingOffline: (await offlineQueue.all()).length });
@@ -1169,6 +1178,14 @@ async function refused(
     // put the cell back, rather than leave the day looking saved.
   }
 
+  // A queued copy the server will never take stays for its owner to see, and
+  // stops going out on every page load: only a retry by hand sends it again.
+  if (lane.carries !== undefined && turnedDown(error)) {
+    const queued = (await offlineQueue.all()).find((item) => item.date === key);
+
+    if (queued?.queuedAt === lane.carries && queued.dead !== true) await offlineQueue.put({ ...queued, dead: true });
+  }
+
   rollBack(key, lane.rollback);
   statusOf(key, 'failed');
   set({ error: apiErrorMessage(error) });
@@ -1256,15 +1273,17 @@ export async function rewriteDay(
   }
 }
 
-/** Sends everything waiting, oldest first. A date that cannot go holds up no other; only a dead network or a server asking for a pause ends the run. */
-export async function flushOffline(): Promise<void> {
+/** Sends everything waiting, oldest first. A date that cannot go holds up no other; only a dead network or a server asking for a pause ends the run. A copy the server turned down for good goes only when the person asks, `byHand`. */
+export async function flushOffline({ byHand = false }: { byHand?: boolean } = {}): Promise<void> {
   const pending = await offlineQueue.all();
   let sent = 0;
 
   // A save that lands looks here before it tidies the queue up.
   set({ pendingOffline: pending.length });
 
-  for (const { date } of [...pending].sort((a, b) => a.queuedAt - b.queuedAt)) {
+  for (const { date, dead } of [...pending].sort((a, b) => a.queuedAt - b.queuedAt)) {
+    if (dead === true && !byHand) continue;
+
     const outcome = await sendQueuedDay(date);
 
     if (outcome === 'landed') sent += 1;
@@ -1273,8 +1292,8 @@ export async function flushOffline(): Promise<void> {
 
   const left = await offlineQueue.all();
 
-  for (const { date } of left) {
-    if (!get().dayStatus.has(date) && get().conflict?.date !== date) statusOf(date, 'queued');
+  for (const { date, dead } of left) {
+    if (!get().dayStatus.has(date) && get().conflict?.date !== date) statusOf(date, dead === true ? 'failed' : 'queued');
   }
 
   set({ pendingOffline: left.length });
@@ -2333,7 +2352,9 @@ function laidOver(key: string, day: CalendarDayData | undefined, pending: Pendin
 
 /** A day for showing, with what is still queued for it put back: the server has not heard it, and a day read without it would be sent whole without it. Never for deciding on: the read itself says what the day is. */
 function withQueued(key: string, day: CalendarDayData | undefined, queued: PendingDay[]): CalendarDayData | undefined {
-  const pending = queued.find((item) => item.date === key);
+  // One the server turned down for good is not laid over the day: every save
+  // built on it would carry what was turned down and be turned down again.
+  const pending = queued.find((item) => item.date === key && item.dead !== true);
 
   // Put to the person already: what the conflict shows as theirs stays theirs
   // until they answer.

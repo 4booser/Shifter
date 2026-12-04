@@ -1,0 +1,301 @@
+{
+  "location_id": "Бар",
+  "location_name": "Бар",
+  "currency": "UAH",
+  "period_from": "2025-10-10",
+  "period_to": "2025-11-09",
+  "hours": 101.17,
+  "days_worked": 11,
+  "lines": [
+    {
+      "kind": "base",
+      "amount": 19670.00,
+      "formula": "93.67 ч × 210",
+      "hours": 93.67,
+      "deducted": false
+    },
+    {
+      "kind": "base",
+      "amount": 752.62,
+      "formula": "7.5 ч × 100.35",
+      "hours": 7.5,
+      "deducted": false
+    },
+    {
+      "kind": "extras",
+      "amount": 11659.13,
+      "formula": "оклад, переработки и надбавки",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "revenue",
+      "amount": 562.5,
+      "formula": "процент с продаж",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "tips",
+      "amount": 18480.12,
+      "formula": "чаевые, как их записали",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "tip_out",
+      "amount": 1983.01,
+      "formula": "10% с чаевых + 2% с выручки",
+      "hours": 0,
+      "deducted": true
+    },
+    {
+      "kind": "meals",
+      "amount": 495,
+      "formula": "11 × 45",
+      "hours": 0,
+      "deducted": true
+    },
+    {
+      "kind": "fines",
+      "amount": 150,
+      "formula": "штрафы и недостачи",
+      "hours": 0,
+      "deducted": true
+    },
+    {
+      "kind": "tax",
+      "amount": 1632.21,
+      "formula": "5% удержания",
+      "hours": 0,
+      "deducted": true
+    }
+  ],
+  "gross": 51124.37,
+  "net": 46864.15,
+  "holiday_accrued": 2566.54
+}
+{
+  "location_id": "Бар",
+  "location_name": "Бар",
+  "currency": "UAH",
+  "period_from": "2025-11-10",
+  "period_to": "2025-12-09",
+  "hours": 74.93,
+  "days_worked": 8,
+  "lines": [
+    {
+      "kind": "base",
+      "amount": 15736.00,
+      "formula": "74.93 ч × 210",
+      "hours": 74.93,
+      "deducted": false
+    },
+    {
+      "kind": "extras",
+      "amount": 8823.69,
+      "formula": "оклад, переработки и надбавки",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "revenue",
+      "amount": 450.0,
+      "formula": "процент с продаж",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "tips",
+      "amount": 22380,
+      "formula": "чаевые, как их записали",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "tip_out",
+      "amount": 2346.0,
+      "formula": "10% с чаевых + 2% с выручки",
+      "hours": 0,
+      "deducted": true
+    },
+    {
+      "kind": "meals",
+      "amount": 360,
+      "formula": "8 × 45",
+      "hours": 0,
+      "deducted": true
+    },
+    {
+      "kind": "tax",
+      "amount": 1250.48,
+      "formula": "5% удержания",
+      "hours": 0,
+      "deducted": true
+    }
+  ],
+  "gross": 47389.69,
+  "net": 43433.21,
+  "holiday_accrued": 1964.78
+}
+{
+  "location_id": "Кафе",
+  "location_name": "Кафе",
+  "currency": "UAH",
+  "period_from": "2025-10-06",
+  "period_to": "2025-10-12",
+  "hours": 16,
+  "days_worked": 2,
+  "lines": [
+    {
+      "kind": "extras",
+      "amount": 7000.00,
+      "formula": "оклад, переработки и надбавки",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "tips",
+      "amount": 1230.86,
+      "formula": "чаевые, как их записали",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "fines",
+      "amount": 34.78,
+      "formula": "штрафы и недостачи",
+      "hours": 0,
+      "deducted": true
+    }
+  ],
+  "gross": 8230.86,
+  "net": 8196.08,
+  "holiday_accrued": 0
+}
+{
+  "location_id": "Офис",
+  "location_name": "Офис",
+  "currency": "UAH",
+  "period_from": "2025-11-01",
+  "period_to": "2025-11-30",
+  "hours": 32,
+  "days_worked": 4,
+  "lines": [
+    {
+      "kind": "extras",
+      "amount": 30000,
+      "formula": "оклад, переработки и надбавки",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "tax",
+      "amount": 5400,
+      "formula": "18% удержания",
+      "hours": 0,
+      "deducted": true
+    }
+  ],
+  "gross": 30000,
+  "net": 24600,
+  "holiday_accrued": 0
+}
+{
+  "location_id": "Варшава",
+  "location_name": "Варшава",
+  "currency": "EUR",
+  "period_from": "2025-11-01",
+  "period_to": "2025-11-15",
+  "hours": 22.5,
+  "days_worked": 3,
+  "lines": [
+    {
+      "kind": "base",
+      "amount": 706.50,
+      "formula": "22.5 ч × 31.4",
+      "hours": 22.5,
+      "deducted": false
+    },
+    {
+      "kind": "extras",
+      "amount": 235.50,
+      "formula": "оклад, переработки и надбавки",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "tips",
+      "amount": 34.40,
+      "formula": "чаевые, как их записали",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "tip_out",
+      "amount": 1.72,
+      "formula": "5% с чаевых",
+      "hours": 0,
+      "deducted": true
+    },
+    {
+      "kind": "tax",
+      "amount": 116.96,
+      "formula": "12% удержания",
+      "hours": 0,
+      "deducted": true
+    }
+  ],
+  "gross": 976.40,
+  "net": 857.72,
+  "holiday_accrued": 0.00
+}
+{
+  "location_id": "Варшава",
+  "location_name": "Варшава",
+  "currency": "EUR",
+  "period_from": "2025-12-16",
+  "period_to": "2025-12-31",
+  "hours": 30,
+  "days_worked": 4,
+  "lines": [
+    {
+      "kind": "base",
+      "amount": 942.0,
+      "formula": "30 ч × 31.4",
+      "hours": 30,
+      "deducted": false
+    },
+    {
+      "kind": "extras",
+      "amount": 235.50,
+      "formula": "оклад, переработки и надбавки",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "tips",
+      "amount": 68.51,
+      "formula": "чаевые, как их записали",
+      "hours": 0,
+      "deducted": false
+    },
+    {
+      "kind": "tip_out",
+      "amount": 3.43,
+      "formula": "5% с чаевых",
+      "hours": 0,
+      "deducted": true
+    },
+    {
+      "kind": "tax",
+      "amount": 149.11,
+      "formula": "12% удержания",
+      "hours": 0,
+      "deducted": true
+    }
+  ],
+  "gross": 1246.01,
+  "net": 1093.48,
+  "holiday_accrued": 0.00
+}

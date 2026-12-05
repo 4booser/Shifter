@@ -43,6 +43,8 @@ test('the bank example walks in, shows a living month, and leaves cleanly', asyn
   await cell.click();
   await expect(page.getByText('The card, this day')).toBeVisible();
 
+  // The bank sits under «More» now, one level down from the four everyday pages.
+  await page.getByRole('button', { name: 'More' }).first().click();
   await page.getByRole('link', { name: 'Bank' }).first().click();
   await expect(page.getByText('This is an example', { exact: false }).first()).toBeVisible();
 

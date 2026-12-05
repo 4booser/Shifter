@@ -3152,6 +3152,14 @@ const RU: Dictionary = {
   'That one is yours.': 'Это ваше.',
   'The gig board is closed to this account.': 'Биржа для этого аккаунта закрыта.',
   'Gig does not exist.': 'Такой вакансии нет.',
+  // The first level of navigation and what sits under «More»
+  'More': 'Ещё',
+  'Tab bar': 'Панель вкладок',
+  'Main sections': 'Главные разделы',
+  'About you': 'О себе',
+  'Service': 'Служебное',
+  Filters: 'Фильтры',
+  'Open the day': 'Открыть день',
 };
 
 export default RU;

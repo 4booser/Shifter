@@ -5,11 +5,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { calendarApi } from '@/lib/api/calendar';
 import { todayKey } from '@/lib/calendar/calendar-date';
 import { HeatCell, heatGrid } from '@/lib/stats/year-heat';
+import { heatEntry, heatTarget } from '@/lib/stats/heat-keys';
 import { useRouter } from 'next/navigation';
 
 import { calendarActions, useCalendar } from '@/lib/store/calendar';
 import { useMoney } from '@/lib/settings/money';
 import { useI18n } from '@/lib/i18n';
+import { Icon } from '@/components/ui/icon';
 import { Panel } from './panel';
 
 /** The year as a strip of week columns — where the season fed the wallet and where it starved it. */
@@ -19,7 +21,11 @@ export function YearHeat() {
 
   const router = useRouter();
   const [days, setDays] = useState<{ date: string; earned: number }[] | null>(null);
-  const [picked, setPicked] = useState<HeatCell | null>(null);
+  /** The day under the pointer, named in the line under the grid while it is there. */
+  const [hover, setHover] = useState<HeatCell | null>(null);
+  /** The day chosen with a tap, a click or the arrows: named under the grid, with the way to it. */
+  const [chosen, setChosen] = useState<HeatCell | null>(null);
+  const picked = hover ?? chosen;
 
   useEffect(() => {
     const today = todayKey();
@@ -62,7 +68,31 @@ export function YearHeat() {
       strip.current.scrollLeft = strip.current.scrollWidth;
   }, [grid]);
 
+  const dates = useMemo(() => grid?.weeks.flat().map((cell) => cell.date) ?? [], [grid]);
+  const entry = heatEntry(dates, chosen?.date ?? null, todayKey());
+
   if (grid === null || days === null || days.length < 30) return null;
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const from = (event.target as HTMLElement).dataset['date'];
+
+    if (from === undefined) return;
+
+    const to = heatTarget(dates, from, event.key);
+
+    if (to === null) return;
+
+    event.preventDefault();
+    event.currentTarget.querySelector<HTMLElement>(`[data-date="${to}"]`)?.focus();
+  };
+
+  const open = (cell: HeatCell) => {
+    useCalendar.setState({
+      month: { year: Number(cell.date.slice(0, 4)), month: Number(cell.date.slice(5, 7)) },
+    });
+    calendarActions.select(cell.date);
+    router.push('/dashboard');
+  };
 
   const monthName = (month: number) =>
     new Date(2026, month - 1, 15).toLocaleDateString(lang, { month: 'short' });
@@ -100,12 +130,21 @@ export function YearHeat() {
     >
       {/* Клетка была ровно одиннадцать пикселей, и полсотни недель занимали семьсот из тысячи девятисот — половина… */}
       {/* Клетка тянется под ширину карточки, но не больше 26 px: год из двадцати девяти недель занимал половину… */}
+      {/* On a phone never narrower than 20px a cell with 4px between, so a
+          finger lands on the day it meant: squeezed, cells were five pixels
+          and a tap opened the neighbour. The strip scrolls instead. */}
       <div ref={strip} className="overflow-x-auto pb-1">
-        <div className="mx-auto" style={{ maxWidth: `${grid.weeks.length * 26 + (grid.weeks.length - 1) * 4 + 32}px` }}>
+        <div
+          className="mx-auto"
+          style={{
+            maxWidth: `${grid.weeks.length * 26 + (grid.weeks.length - 1) * 4 + 32}px`,
+            minWidth: `calc(var(--heat-min) * ${grid.weeks.length} + ${(grid.weeks.length - 1) * 4 + 3}px + 2rem)`,
+          }}
+        >
           {/* Подписи стоят в той же сетке, что и клетки. */}
           <div
             className="ml-8 grid h-4 gap-[4px] text-[0.62rem] text-faint"
-            style={{ gridTemplateColumns: `repeat(${grid.weeks.length}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: `repeat(${grid.weeks.length}, minmax(var(--heat-min), 1fr))` }}
           >
             {grid.months.map((month) => (
               <span
@@ -131,8 +170,11 @@ export function YearHeat() {
 
             {/* Шестнадцать пикселей вместо одиннадцати: полсотни недель занимают тысячу с небольшим и заполняют карточку, а… */}
             <div
+              role="group"
+              aria-label={t('The year in squares')}
               className="grid flex-1 gap-[4px]"
-              style={{ gridTemplateColumns: `repeat(${grid.weeks.length}, minmax(0, 1fr))` }}
+              style={{ gridTemplateColumns: `repeat(${grid.weeks.length}, minmax(var(--heat-min), 1fr))` }}
+              onKeyDown={onKeyDown}
             >
             {grid.weeks.map((week, index) => (
               <div key={index} className="grid gap-[4px]">
@@ -140,21 +182,20 @@ export function YearHeat() {
                   <button
                     key={cell.date}
                     type="button"
+                    data-date={cell.date}
+                    // One stop for the whole year; the arrows do the rest.
+                    tabIndex={cell.date === entry ? 0 : -1}
                     aria-label={say(cell)}
+                    aria-current={chosen?.date === cell.date ? 'date' : undefined}
                     /* Числа в клетках не печатаются — при пятидесяти трёх колонках они нечитаемы. */
                     title={say(cell)}
-                    onMouseEnter={() => setPicked(cell)}
-                    onFocus={() => setPicked(cell)}
-                    onMouseLeave={() => setPicked(null)}
-                    onClick={() => {
-                      // The hover already names the date; a click owes the
-                      // reader the day itself.
-                      useCalendar.setState({
-                        month: { year: Number(cell.date.slice(0, 4)), month: Number(cell.date.slice(5, 7)) },
-                      });
-                      calendarActions.select(cell.date);
-                      router.push('/dashboard');
-                    }}
+                    onMouseEnter={() => setHover(cell)}
+                    onMouseLeave={() => setHover(null)}
+                    onFocus={() => setChosen(cell)}
+                    // A tap chooses the day and names it; leaving the page is
+                    // the button under the grid. One touch used to open the
+                    // calendar, and the day it opened was often the neighbour.
+                    onClick={() => setChosen(cell)}
                     className="aspect-square w-full rounded-[3px] border"
                     style={
                       cell.level === null
@@ -173,7 +214,16 @@ export function YearHeat() {
         </div>
       </div>
 
-      <p className="mt-2 min-h-[1rem] text-[0.72rem] text-muted">{picked !== null ? say(picked) : ''}</p>
+      <p className="mt-2 flex min-h-[1.75rem] flex-wrap items-center gap-x-2 text-[0.72rem] text-muted">
+        {picked !== null ? say(picked) : ''}
+        {/* Only while the line names the chosen day: under a pointer resting on another, the button would open a day the line is not about. */}
+        {chosen !== null && (hover === null || hover.date === chosen.date) && (
+          <button type="button" className="btn btn-quiet btn-sm" onClick={() => open(chosen)}>
+            {t('Open the day')}
+            <Icon name="chevron-right" size={13} />
+          </button>
+        )}
+      </p>
     </Panel>
   );
 }

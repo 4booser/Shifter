@@ -31,15 +31,11 @@ import { Icon } from '@/components/ui/icon';
 import { useMono } from '@/lib/mono/store';
 import { markOf, fromMinor } from '@/lib/mono/mono';
 
+import { NARROW_QUERY, TILE_IDS, TileId, tileOrder } from './tile-set';
+
+export { TILE_IDS, type TileId } from './tile-set';
+
 /** The command-centre strip over the calendar: this month at a glance, one fact per tile. */
-
-export const TILE_IDS = [
-  'today', 'pace', 'goal', 'payday', 'bank', 'streak', 'best', 'hours', 'tips', 'heat',
-  'hourly', 'nights', 'overtime', 'planned', 'places', 'weekday', 'deductions', 'week',
-  'guests', 'rest',
-] as const;
-
-export type TileId = (typeof TILE_IDS)[number];
 
 /** Where a tile leads: every fact opens the page that explains it. */
 const TILE_LINKS: Partial<Record<TileId, string>> = {
@@ -87,6 +83,24 @@ const TILE_NAMES: Record<TileId, string> = {
   rest: 'Shortest rest',
 };
 
+/** Whether the strip is on a phone, asked once at mount and again when the width crosses the line. The shell draws nothing before the browser has it, so the first answer is already the real one. */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => typeof matchMedia === 'function' && matchMedia(NARROW_QUERY).matches);
+
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+
+    const query = matchMedia(NARROW_QUERY);
+    const changed = () => setNarrow(query.matches);
+
+    query.addEventListener('change', changed);
+
+    return () => query.removeEventListener('change', changed);
+  }, []);
+
+  return narrow;
+}
+
 export function TileStrip() {
   const { t } = useI18n();
   const tiles = useSettings((state) => state.settings.dashboardTiles);
@@ -96,6 +110,9 @@ export function TileStrip() {
   const saving = useCalendar((state) => state.saving);
 
   const [windowDays, setWindowDays] = useState<CalendarDayData[]>([]);
+  /** Whether the window has been read once. Until it has, nobody knows which tiles are empty, and the default strip waits rather than show twenty and take fourteen back. */
+  const [windowRead, setWindowRead] = useState(false);
+  const narrow = useNarrow();
   // The month's own response, for the money its days do not carry (a wage
   // and overtime) and its leave: the forecast is read off the whole of it.
   const [monthRange, setMonthRange] = useState<DaysResponse | null>(null);
@@ -106,7 +123,15 @@ export function TileStrip() {
 
   const today = todayKey();
   const bounds = monthBounds(today);
-  const paceShown = ((tiles as TileId[] | undefined) ?? TILE_IDS).includes('pace');
+  // Twelve weeks back and the month ahead: a worked day anywhere in them is
+  // enough for the zeros to have become figures.
+  const worked = windowDays.some((day) => day.shifts.some((entry) => entry.worked));
+  const order = tileOrder(tiles, narrow, worked);
+  // What the picker switches from: the whole default for this width, so a
+  // switch flipped before the first worked day does not freeze the short set
+  // and keep the other tiles away for good.
+  const base = tileOrder(tiles, narrow, true);
+  const paceShown = base.includes('pace');
 
   // The tiles' own window: six weeks back for streaks, the month for totals.
   // Re-fetched after every save, debounced so a burst of painting is one call.
@@ -114,8 +139,12 @@ export function TileStrip() {
     const handle = setTimeout(() => {
       void calendarApi
         .days(shiftDays(bounds.from, -84), bounds.to)
-        .then((response) => setWindowDays(response.days))
-        .catch(() => undefined);
+        .then((response) => {
+          setWindowDays(response.days);
+          setWindowRead(true);
+        })
+        // Unread for good: the strip shows what it can rather than nothing.
+        .catch(() => setWindowRead(true));
     }, 400);
 
     return () => clearTimeout(handle);
@@ -155,10 +184,10 @@ export function TileStrip() {
     [windowDays, bounds.from, bounds.to],
   );
 
-  const order: TileId[] = (tiles as TileId[] | undefined) ?? [...TILE_IDS];
-  const visible = order.filter((id): id is TileId => (TILE_IDS as readonly string[]).includes(id));
+  const visible = order;
 
   if (visible.length === 0 && !customising) return null;
+  if (tiles == null && !windowRead) return null;
 
   return (
     <section aria-label={t('Overview')} data-tour="tiles">
@@ -175,7 +204,7 @@ export function TileStrip() {
             <Icon name="sliders" size={13} />
             {t('Tiles')}
           </button>
-          {customising && <TilePicker order={order} setCustomising={setCustomising} />}
+          {customising && <TilePicker order={base} setCustomising={setCustomising} />}
         </div>
       </div>
 

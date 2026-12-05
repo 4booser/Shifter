@@ -3133,6 +3133,14 @@ const UK: Dictionary = {
   'That one is yours.': 'Це ваше.',
   'The gig board is closed to this account.': 'Біржа для цього акаунта закрита.',
   'Gig does not exist.': 'Такої вакансії немає.',
+  // The first level of navigation and what sits under «More»
+  'More': 'Ще',
+  'Tab bar': 'Панель вкладок',
+  'Main sections': 'Головні розділи',
+  'About you': 'Про себе',
+  'Service': 'Службове',
+  Filters: 'Фільтри',
+  'Open the day': 'Відкрити день',
 };
 
 

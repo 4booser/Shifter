@@ -2,10 +2,11 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
-import { formatDayLabelShort, fromKey, keysBetween } from '@/lib/calendar/calendar-date';
+import { formatDayLabelShort, fromKey, keysBetween, todayKey } from '@/lib/calendar/calendar-date';
 import { CHART_H, CHART_W, Column, PAD, PLOT_H, PLOT_W, Tick, niceCeiling, niceFloor, smoothPath } from '@/lib/charts/math';
 import { useI18n } from '@/lib/i18n';
 import { useMoney } from '@/lib/settings/money';
+import { heatEntry, heatTarget } from '@/lib/stats/heat-keys';
 
 /* The chart kit, following the dataviz method: thin marks with 4px rounded data-ends, one axis, recessive grid… */
 
@@ -400,10 +401,13 @@ export function Heatmap({
   to,
   fill = false,
   labels = false,
+  label,
 }: {
   values: ReadonlyMap<string, number>;
   from: string;
   to: string;
+  /** What the grid is called to a screen reader, which enters it as one group. */
+  label?: string;
   /** Тянуть недели по всей ширине родителя, а не стоять квадратами в 16 px. */
   fill?: boolean;
   /** Дни недели слева и месяцы сверху: без них колонка — просто колонка. */
@@ -412,6 +416,9 @@ export function Heatmap({
   const { format } = useMoney();
   const { lang } = useI18n();
   const [hover, setHover] = useState<{ key: string; value: number } | null>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  /** The day the keyboard was last on, where the grid's one tab stop stays. */
+  const [at, setAt] = useState<string | null>(null);
 
   const { weeks, months } = useMemo(() => {
     const keys = keysBetween(from, to);
@@ -457,9 +464,44 @@ export function Heatmap({
     return { weeks: columns, months: marks };
   }, [values, from, to, lang]);
 
+  const dates = useMemo(
+    () => weeks.flatMap((week) => week.flatMap((day) => (day === null ? [] : [day.key]))),
+    [weeks],
+  );
+  // The one tab stop: the day the keyboard was last on, else the newest that
+  // is not in the future.
+  const entry = heatEntry(dates, at, todayKey());
+
+  // On a phone the strip scrolls rather than shrinking its cells, and opens
+  // on the stretch of the year that has just happened.
+  useEffect(() => {
+    const box = strip.current;
+    const cell = entry === null ? null : box?.querySelector<HTMLElement>(`[data-date="${entry}"]`);
+
+    if (box === null || cell === null || cell === undefined || box.scrollWidth <= box.clientWidth) return;
+
+    box.scrollLeft = cell.offsetLeft - box.clientWidth + cell.offsetWidth * 4;
+    // Once, when the grid arrives: following every hover would drag the strip under the pointer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weeks]);
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const from = (event.target as HTMLElement).dataset['date'];
+
+    if (from === undefined) return;
+
+    const to = heatTarget(dates, from, event.key);
+
+    if (to === null) return;
+
+    event.preventDefault();
+    event.currentTarget.querySelector<HTMLElement>(`[data-date="${to}"]`)?.focus();
+  };
+
   /* Неделя — колонка, и колонки тянутся под ширину карточки: раньше здесь стояли квадраты ровно в десять… */
+  /* On a phone never under 20px with 4px between, so a finger lands on the day it meant; the strip scrolls instead of shrinking to six pixels. */
   const template = fill
-    ? `repeat(${weeks.length}, minmax(6px, 1fr))`
+    ? `repeat(${weeks.length}, minmax(max(6px, var(--heat-min)), 1fr))`
     : `repeat(${weeks.length}, 16px)`;
   const cell = fill ? 'aspect-square w-full' : 'h-4 w-4';
   // Высота подписи месяцев, на которую надо опустить колонку дней недели.
@@ -484,7 +526,7 @@ export function Heatmap({
             </div>
           </div>
         )}
-        <div className="min-w-0 flex-1 overflow-x-auto pb-1">
+        <div ref={strip} className="min-w-0 flex-1 overflow-x-auto pb-1">
           {labels && months.length > 0 && (
             <div
               aria-hidden
@@ -507,8 +549,11 @@ export function Heatmap({
             </div>
           )}
           <div
+            role="group"
+            aria-label={label}
             className="mx-auto grid gap-[4px]"
             style={{ gridTemplateColumns: template }}
+            onKeyDown={onKeyDown}
           >
             {weeks.map((week, weekIndex) => (
               <div key={weekIndex} className="fade-in grid gap-[4px]" style={{ ['--i' as string]: weekIndex % 30 }}>
@@ -520,6 +565,9 @@ export function Heatmap({
                     <button
                       type="button"
                       key={day.key}
+                      data-date={day.key}
+                      // One stop for the whole year; the arrows walk it.
+                      tabIndex={day.key === entry ? 0 : -1}
                       className={`${cell} rounded-[3px]`}
                       style={{ background: HEAT_LEVELS[day.level] }}
                       // Клетка в шесть пикселей не может нести число внутри
@@ -527,7 +575,10 @@ export function Heatmap({
                       title={`${formatDayLabelShort(day.key, lang)} · ${format(day.value)}`}
                       aria-label={`${formatDayLabelShort(day.key, lang)} · ${format(day.value)}`}
                       onPointerEnter={() => setHover({ key: day.key, value: day.value })}
-                      onFocus={() => setHover({ key: day.key, value: day.value })}
+                      onFocus={() => {
+                        setAt(day.key);
+                        setHover({ key: day.key, value: day.value });
+                      }}
                     />
                   ),
                 )}

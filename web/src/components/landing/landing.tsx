@@ -293,7 +293,7 @@ export function Landing() {
             телефон, веб и виджет никогда не спорят о цифре.
           </p>
 
-          <div className="grid gap-3 md:grid-cols-6">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-6">
             {[
               { icon: 'clock', title: 'Живая смена', text: 'Нажали «начал» — тикают часы и деньги: на экране, на локскрине, в виджете. Можно назначить час — смена стартует сама.', span: 'md:col-span-3' },
               { icon: 'calendar', title: 'Календарь одним касанием', text: 'Шаблоны смен красят дни как кисть. Фото графика из рабочего чата? Импорт разберёт снимок и расставит смены сам.', span: 'md:col-span-3' },
@@ -319,7 +319,10 @@ export function Landing() {
             Не верьте скриншотам — потрогайте. Это настоящие механики Shifter со случайными
             данными: песочница, кликайте смело.
           </p>
-          <div className="grid gap-3 md:grid-cols-2">
+          {/* One column of its own width on a phone. An implicit column grew to the
+              widest card's least width — the gig rows, 452px — and took the
+              page sideways with it on every phone. */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <CalendarDemo />
             <StretchWeekDemo />
             <WhatIfDemo />
@@ -335,12 +338,12 @@ export function Landing() {
             разницу и с какого периода она тянется. А вкладка «Банк» видит выписку и говорит,
             дотянете ли вы до следующих денег.
           </p>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <BankForecastDemo />
             <ReceiptDemo />
           </div>
 
-          <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
             {[
               { icon: 'wallet', title: 'Сверка выплат', text: 'Каждый период: ожидалось, пришло, разница. Недоплату видно сразу, а не в конце месяца.' },
               { icon: 'shield', title: 'Банк без сервера', text: 'Выписка monobank подтягивается прямо в браузер. Токен не покидает устройство — серверу он не отправляется вовсе.' },
@@ -360,7 +363,7 @@ export function Landing() {
         {/* ==== Понедельник · The crew ==== */}
         <section className="pb-16">
           <Hour time="ПН">Вся смена, не только вы</Hour>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {[
               { icon: 'users', title: 'Общий график без чужих денег', text: 'Коллеги видят, кто когда работает. Заработок — только у тех, кто сам включил «делиться». Приватность не настройка, а конструкция.' },
               { icon: 'swap', title: 'Подмены в два тапа', text: '«Нужна подмена» — и предложение уходит команде. Менеджерская доска публикует неделю целиком.' },
@@ -380,7 +383,7 @@ export function Landing() {
         {/* ==== Год · The long game ==== */}
         <section className="pb-16">
           <Hour time="ГОД">Работа складывается в историю</Hour>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
             {[
               { icon: 'chart', title: 'Статистика без таблиц', text: 'Форма недели, лучший час, сезоны и «что-если» с ползунками — сколько добавит ещё одна смена.' },
               { icon: 'trophy', title: 'Твой год', text: 'Годовая история как wrapped: серии, рекорды, места — можно поделиться карточкой без сумм.' },
@@ -499,7 +502,7 @@ export function Landing() {
               вся история →
             </Link>
           </div>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
             {[
               { icon: '🏦', date: 'август 2026', title: 'Вкладка «Банк»', text: 'Выписка monobank прямо в браузере, прогноз «до следующих денег», зарплата находит себя в выписке сама.' },
               { icon: '📄', date: 'август 2026', title: 'Бумаги', text: 'Справка о доходе PDF, CSV бухгалтеру, приватная хроника мест и полный zip всего аккаунта.' },
@@ -571,7 +574,7 @@ export function Landing() {
               Вопрос, баг, идея или «а сделайте для нашей кухни» — пишите любым способом, отвечаем живьём.
             </p>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {CONTACTS.map((entry) => (
                 <ContactCard key={entry.label} entry={entry} />
               ))}

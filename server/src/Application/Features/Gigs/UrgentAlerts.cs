@@ -10,8 +10,17 @@ namespace Shifter.Application.Features.Gigs;
 /// <summary>Telling the right few people that somebody has not turned up.</summary>
 public sealed class UrgentAlerts
 {
-    /// <summary>Nobody is told about more than this many at once, however busy a night gets.</summary>
+    /// <summary>Nobody is told about more than this many in one evening, however busy a night gets.</summary>
     private const int MostPerDay = 2;
+
+    /// <summary>How far back an evening's alerts are counted.</summary>
+    private static readonly TimeSpan Evening = TimeSpan.FromHours(12);
+
+    /// <summary>How long a sent alert is kept: long enough to be counted, and nothing anybody needs after that.</summary>
+    private static readonly TimeSpan Kept = TimeSpan.FromDays(2);
+
+    /// <summary>The advisory lock every count and the alerts it allows are written under: a key of its own, in the single-key space no two-key lock shares.</summary>
+    private const long Counting = 0x5568_6966_7447_6967;
 
     private readonly ShifterDbContext _db;
     private readonly IPushNotifier _push;
@@ -64,22 +73,16 @@ public sealed class UrgentAlerts
             .Distinct()
             .ToArrayAsync(ct);
 
-        // Two an evening, and no more. The count is of alerts already sent
-        // today for listings on this date.
-        DateTime since = _clock.UtcNow.AddHours(-12);
+        int[] free = wanted.Except(busy).ToArray();
 
-        int[] alreadyTold = await _db.GigListings
-            .AsNoTracking()
-            .Where(other => other.Urgent && other.AlertedAt >= since && other.Id != gig.Id)
-            .Select(other => other.OwnerUserId)
-            .ToArrayAsync(ct);
+        if (free.Length == 0) return;
+
+        int[] told = await CountedInAsync(free, ct);
 
         string when = $"{gig.StartTime:HH\\:mm}";
 
-        foreach (int userId in wanted.Except(busy))
+        foreach (int userId in told)
         {
-            if (alreadyTold.Count(id => id == userId) >= MostPerDay) continue;
-
             await _push.NotifyAsync(
                 userId,
                 language => language switch
@@ -92,4 +95,52 @@ public sealed class UrgentAlerts
                 ct);
         }
     }
+
+    /// <summary>Of these people, the ones still under the evening's allowance, written down as told before anybody is.</summary>
+    /// <remarks>
+    /// Counted per person who was told. A count of the listings that went out
+    /// says nothing about who heard of them, and a seeker in a busy city heard
+    /// of every one. The count and the rows it allows are one step under a
+    /// lock: two listings going up at once would otherwise both find room for
+    /// the same person. An urgent listing is a rare thing, so one lock for all
+    /// of them costs nothing. Written before the pushes go, so a push that
+    /// fails still counts: better one alert short than one too many.
+    /// </remarks>
+    private Task<int[]> CountedInAsync(int[] people, CancellationToken ct)
+        => _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            DateTime now = _clock.UtcNow;
+            DateTime since = now - Evening;
+            DateTime forgotten = now - Kept;
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+            await _db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({Counting})", ct);
+
+            Dictionary<int, int> already = await _db.GigUrgentAlerts
+                .AsNoTracking()
+                .Where(alert => people.Contains(alert.UserId) && alert.SentAt >= since)
+                .GroupBy(alert => alert.UserId)
+                .Select(group => new { UserId = group.Key, Count = group.Count() })
+                .ToDictionaryAsync(row => row.UserId, row => row.Count, ct);
+
+            int[] room = people.Where(user => already.GetValueOrDefault(user) < MostPerDay).ToArray();
+
+            if (room.Length > 0)
+            {
+                // Straight to the table: nothing of this belongs in the
+                // context the listing was saved through.
+                await _db.Database.ExecuteSqlInterpolatedAsync(
+                    $"""INSERT INTO "GigUrgentAlerts" ("UserId", "SentAt") SELECT unnest({room}), {now}""",
+                    ct);
+            }
+
+            await _db.GigUrgentAlerts
+                .Where(alert => alert.SentAt < forgotten)
+                .ExecuteDeleteAsync(ct);
+
+            await transaction.CommitAsync(ct);
+
+            return room;
+        });
 }

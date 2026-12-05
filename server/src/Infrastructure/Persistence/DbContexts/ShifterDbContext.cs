@@ -42,6 +42,7 @@ public class ShifterDbContext : DbContext
     public DbSet<GigReview> GigReviews => Set<GigReview>();
     public DbSet<GigReport> GigReports => Set<GigReport>();
     public DbSet<GigBlock> GigBlocks => Set<GigBlock>();
+    public DbSet<GigUrgentAlert> GigUrgentAlerts => Set<GigUrgentAlert>();
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
     public DbSet<ShiftSwap> ShiftSwaps => Set<ShiftSwap>();
     public DbSet<DailyBrief> DailyBriefs => Set<DailyBrief>();
@@ -233,6 +234,15 @@ public class ShifterDbContext : DbContext
         modelBuilder.Entity<GigBlock>()
             .Property(block => block.Label)
             .HasMaxLength(GigBlock.LabelMax);
+
+        // Read as "how many has this person been told about lately", and gone
+        // with the person.
+        modelBuilder.Entity<GigUrgentAlert>()
+            .HasOne(alert => alert.User).WithMany()
+            .HasForeignKey(alert => alert.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<GigUrgentAlert>()
+            .HasIndex(alert => new { alert.UserId, alert.SentAt });
 
         // One row per token, however many phones a person signs in on.
         modelBuilder.Entity<DeviceToken>()

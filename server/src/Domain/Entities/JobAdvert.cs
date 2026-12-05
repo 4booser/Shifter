@@ -17,6 +17,10 @@ public static class JobAdvert
         /// <summary>Minutes of unpaid break, where the advert states one.</summary>
         int? BreakMinutes);
 
+    // The patterns run without backtracking, so a pasted wall of text costs
+    // time in proportion to its length and nothing more. The limit stays as a
+    // net; under a busy machine it used to be what decided whether a long
+    // advert kept its wage.
     private static readonly TimeSpan Timeout = TimeSpan.FromMilliseconds(200);
 
     /// <summary>A match, or nothing, but never an exception.</summary>
@@ -37,7 +41,7 @@ public static class JobAdvert
     /// <summary>"10:00–22:00", "з 10.00 до 22.00", "10-22".</summary>
     private static readonly Regex Span = new(
         @"(?<h1>[0-2]?\d)[:.](?<m1>[0-5]\d)\s*(?:-|–|—|до|to|по)\s*(?<h2>[0-2]?\d)[:.](?<m2>[0-5]\d)",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled, Timeout);
+        RegexOptions.IgnoreCase | RegexOptions.NonBacktracking, Timeout);
 
     /// <summary>The wage and what it is per.</summary>
     private static readonly Regex Pay = new(
@@ -49,17 +53,17 @@ public static class JobAdvert
         + @"(?:грн|₴|uah|zł|pln|€|eur|\$|usd)?\s*"
         + @"(?:/|за|на|в|per)?\s*"
         + @"(?<unit>годину|годин|година|год|час(?:ов|а)?|hour|hr|зміну|зміна|смену|смена|shift|день|day|місяць|месяц|month)",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled, Timeout);
+        RegexOptions.IgnoreCase | RegexOptions.NonBacktracking, Timeout);
 
     /// <summary>A share of the till, and only that.</summary>
     private static readonly Regex Share = new(
         @"(?<percent>\d{1,2}(?:[.,]\d)?)\s*%[^.\n]{0,30}?"
         + @"(?:продаж|прода[её]|вируч|выруч|товарооб|обіг|оборот|бар\b|бару|кухн|чек|каси|касс|sales|turnover|revenue|bar\b)",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled, Timeout);
+        RegexOptions.IgnoreCase | RegexOptions.NonBacktracking, Timeout);
 
     private static readonly Regex Break = new(
         @"(?:перерв\w*|перерыв\w*|обід\w*|обед\w*|break)\D{0,20}?(?<minutes>\d{2,3})\s*(?:хв|мин|min)",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled, Timeout);
+        RegexOptions.IgnoreCase | RegexOptions.NonBacktracking, Timeout);
 
     public static Read Parse(string? text)
     {

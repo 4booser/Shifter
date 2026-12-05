@@ -259,6 +259,7 @@ namespace Shifter.Migrations.ShifterDb
                         .HasColumnType("integer");
 
                     b.Property<int>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
@@ -421,6 +422,9 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.HasIndex("DayId", "ShiftId")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "DayId" }, "IX_DayShifts_Open")
+                        .HasFilter("NOT \"Worked\" AND NOT \"NeedsCover\" AND \"AutoClosedAtUtc\" IS NULL");
 
                     b.ToTable("DayShifts");
                 });
@@ -926,6 +930,8 @@ namespace Shifter.Migrations.ShifterDb
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AuthorUserId");
 
                     b.HasIndex("TargetUserId");
 
@@ -2796,9 +2802,21 @@ namespace Shifter.Migrations.ShifterDb
 
             modelBuilder.Entity("Shifter.Domain.Entities.GigReview", b =>
                 {
+                    b.HasOne("Shifter.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Shifter.Domain.Entities.GigListing", "Listing")
                         .WithMany()
                         .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shifter.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -3168,6 +3186,18 @@ namespace Shifter.Migrations.ShifterDb
 
             modelBuilder.Entity("Shifter.Domain.Entities.ShiftSwap", b =>
                 {
+                    b.HasOne("Shifter.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ProposerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shifter.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Shifter.Domain.Entities.Team", "Team")
                         .WithMany()
                         .HasForeignKey("TeamId")
@@ -3293,6 +3323,15 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("EnteredBy");
 
                     b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.TelegramLink", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.WebhookDelivery", b =>

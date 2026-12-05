@@ -72,6 +72,41 @@ public class ShifterDbContext : DbContext
             .HasIndex(link => link.UserId)
             .IsUnique();
 
+        // The columns that name a person by id and used to have no key behind
+        // them. The account delete clears them by hand and still does; the
+        // keys are there for whatever removes a person some other way, which
+        // the demonstration sweep once did, leaving chats, reviews and swaps
+        // naming nobody. A chat, a review and a swap go with the person.
+        modelBuilder.Entity<TelegramLink>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(link => link.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<GigReview>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(review => review.AuthorUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<GigReview>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(review => review.TargetUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ShiftSwap>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(swap => swap.ProposerUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ShiftSwap>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(swap => swap.TargetUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         /* What happens to a child row when its parent goes is a rule, not a detail — and it belongs here, once, for… */
         modelBuilder.Entity<Break>()
             .HasOne(rest => rest.Shift)
@@ -564,6 +599,25 @@ public class ShifterDbContext : DbContext
         modelBuilder.Entity<Day>()
             .HasIndex(day => new { day.UserId, day.Date })
             .IsUnique();
+
+        // Every write of a day lands only on the version it read. Two saves
+        // that read the same version used to both pass the check and the later
+        // one buried the earlier without a word; now the later one finds the
+        // row moved and either answers 409 or, where the caller sent no
+        // version, reads the day again and writes over what is there now. A
+        // concurrency token is checked by the UPDATE itself, so it costs no
+        // query of its own on a path somebody is typing into.
+        modelBuilder.Entity<Day>()
+            .Property(day => day.Version)
+            .IsConcurrencyToken();
+
+        // The close job asks every minute for the placements nobody has
+        // finished with, near today, for everybody. Those are a few weeks of
+        // plans against years of worked history, so without an index of their
+        // own the whole table was read each minute to find them.
+        modelBuilder.Entity<DayShift>()
+            .HasIndex(entry => entry.DayId, "IX_DayShifts_Open")
+            .HasFilter("NOT \"Worked\" AND NOT \"NeedsCover\" AND \"AutoClosedAtUtc\" IS NULL");
 
         // The same position recorded twice on one day would double-count.
         modelBuilder.Entity<DaySale>()

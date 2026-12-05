@@ -37,7 +37,11 @@ const refusals = (): string[] => {
     ];
   });
 
-  return [...new Set(codes)].sort();
+  // And the one the server gives any write that met another at the same moment.
+  const middleware = read('server', 'src', 'Api', 'Middlewares', 'GlobalExceptionMiddleware.cs');
+  const answered = [...middleware.matchAll(/const string \w+ = "([a-z]+(?:\.[a-z]+)+)"/g)].map((match) => match[1]);
+
+  return [...new Set([...codes, ...answered])].sort();
 };
 
 describe('a refused answer reads in the person’s language', () => {
@@ -52,6 +56,7 @@ describe('a refused answer reads in the person’s language', () => {
         'cover.gone',
         'team.left',
         'leave.answered',
+        'conflict.duplicate',
       ]),
     );
   });

@@ -63,13 +63,13 @@ public sealed class TeamLeavingOverHttpTests(Api api)
     }
 
     /// <summary>The application on a day the test names, with the pushes it would have sent kept instead.</summary>
-    private (WebApplicationFactory<Program> Host, Pushes Pushes) HostOn(DateOnly today, Breaker? breaker = null)
+    private (WebApplicationFactory<Program> Host, Pushes Pushes) HostOn(DateOnly today, Breaker? breaker = null, DateTime? at = null)
     {
         var pushes = new Pushes();
 
         void Arrange(IServiceCollection services)
         {
-            services.AddSingleton(new AppClock(time: new Hands(Noon(today))));
+            services.AddSingleton(new AppClock(time: new Hands(at ?? Noon(today))));
             services.AddSingleton<IPushNotifier>(pushes);
         }
 
@@ -881,6 +881,78 @@ public sealed class TeamLeavingOverHttpTests(Api api)
 
         // Told once, by the attempt that landed.
         Assert.Single(pushes.To(mate.Id), title => title == "Обмен отменён");
+    }
+
+    // ==== The owner and the heir at the same moment ====
+
+    [Fact]
+    public async Task The_owner_closing_their_account_while_the_heir_leaves_waits_its_turn()
+    {
+        var today = Wednesday.AddDays(182);
+        var breaker = new Breaker();
+        var (host, _) = HostOn(today, breaker);
+
+        await using var __ = host;
+
+        var crew = await CrewAsync("leaverace", host);
+        var (team, owner, heir, mate) = (crew.Team, crew.Owner, crew.Leaver, crew.Mate);
+        var login = await WithDbAsync(db => db.Users.Where(row => row.Id == owner.Id).Select(row => row.Login).SingleAsync(Ct));
+
+        Task<HttpResponseMessage>? closing = null;
+
+        // The heir's leaving has claimed the team and is about to take its own
+        // member row. The owner's account going now used to take the heir's
+        // row first, to make them the owner, and then wait for the team: each
+        // held what the other wanted next, until the database gave up on one.
+        breaker.Before("DELETE FROM \"TeamMembers\"", async () =>
+        {
+            closing = owner.Client.SendAsync(
+                new HttpRequestMessage(HttpMethod.Delete, "/shifter/v1/account")
+                {
+                    Content = JsonContent.Create(new { password = "Integration1@x", confirm_login = login }),
+                },
+                Ct);
+
+            await Task.WhenAny(closing, Task.Delay(TimeSpan.FromMilliseconds(500), Ct));
+        });
+
+        Assert.Equal(HttpStatusCode.NoContent, (await LeaveAsync(heir, team)).StatusCode);
+        Assert.NotNull(closing);
+        Assert.Equal(HttpStatusCode.NoContent, (await closing).StatusCode);
+        Assert.Equal(0, breaker.Deadlocks);
+
+        // The account waited for the leaving and then found the heir gone:
+        // the team is the colleague's who stayed, and they run it.
+        var (owned, members) = await WithDbAsync(async db => (
+            await db.Teams.Where(row => row.Id == team).Select(row => row.OwnerUserId).SingleAsync(Ct),
+            await db.TeamMembers.Where(row => row.TeamId == team).Select(row => new { row.UserId, row.IsManager }).ToArrayAsync(Ct)));
+
+        Assert.Equal(mate.Id, owned);
+        Assert.Equal(mate.Id, Assert.Single(members).UserId);
+        Assert.True(members[0].IsManager);
+    }
+
+    [Fact]
+    public async Task My_assignments_after_midnight_start_from_the_day_that_has_begun()
+    {
+        var today = Wednesday.AddDays(196);
+
+        // Half past midnight in Kyiv: still yesterday by the calendar in UTC.
+        var (host, _) = HostOn(today, at: AppClock.ToUtc(today.ToDateTime(new TimeOnly(0, 30)), KyivZone));
+
+        await using var __ = host;
+
+        var crew = await CrewAsync("minemidnight", host);
+        var member = crew.Leaver;
+
+        await StrayAssignmentAsync(crew.Team, member, today.AddDays(-1), AssignmentStatus.Published);
+        await StrayAssignmentAsync(crew.Team, member, today, AssignmentStatus.Published);
+
+        var mine = await Read(await member.Client.GetAsync($"/shifter/v1/teams/{crew.Team}/planner/mine"));
+
+        Assert.Equal(
+            [Iso(today)],
+            mine.EnumerateArray().Select(row => row.GetProperty("date").GetString()).ToArray());
     }
 
     // ==== The owner ====

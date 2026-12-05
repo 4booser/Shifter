@@ -342,7 +342,18 @@ public sealed class GigService
             me.ContactTelegram = telegram ?? me.ContactTelegram;
         }
 
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        // Two replies from one person at the same moment both pass the check
+        // above, and the unique index decides between them: the one that lost
+        // is told what it would have been told a moment later.
+        catch (DbUpdateException error)
+            when (error.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            throw new ConflictException("You already answered this one.");
+        }
 
         await _push.NotifyAsync(
             gig.OwnerUserId,

@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Time;
@@ -11,9 +10,7 @@ using Shifter.Application.Features.Auth.DTOs;
 using Shifter.Application.Features.Auth.Services.Interfaces;
 using Shifter.Application.Features.Demo;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure;
 using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Infrastructure.Repositories.Interfaces;
 
 namespace Shifter.Api.Controllers;
 
@@ -24,23 +21,17 @@ public sealed class DemoController : ControllerBase
 {
     private readonly ShifterDbContext _db;
     private readonly IAuthTokenIssuer _issuer;
-    private readonly ITokenCommand _tokens;
-    private readonly SessionGate _gate;
     private readonly AppClock _clock;
     private readonly ILogger<DemoController> _logger;
 
     public DemoController(
         ShifterDbContext db,
         IAuthTokenIssuer issuer,
-        ITokenCommand tokens,
-        SessionGate gate,
         AppClock clock,
         ILogger<DemoController> logger)
     {
         _db = db;
         _issuer = issuer;
-        _tokens = tokens;
-        _gate = gate;
         _clock = clock;
         _logger = logger;
     }
@@ -58,7 +49,8 @@ public sealed class DemoController : ControllerBase
     {
         Allow(HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
 
-        await SweepAsync(ct);
+        // Yesterday's visitors are not swept here any more: DemoSweeper does
+        // it every hour, through the account delete.
 
         DateTime now = DateTime.UtcNow;
 
@@ -118,31 +110,5 @@ public sealed class DemoController : ControllerBase
                 "Too many demonstration accounts from here. Try again in a quarter of an hour.",
                 Window);
         }
-    }
-
-    /// <summary>Yesterday's visitors, removed.</summary>
-    private async Task SweepAsync(CancellationToken ct)
-    {
-        DateTime now = DateTime.UtcNow;
-
-        var stale = await _db.Users
-            .Where(row => row.DemoUntil != null && row.DemoUntil < now)
-            .Take(20)
-            .ToListAsync(ct);
-
-        if (stale.Count == 0) return;
-
-        // The tokens live in a database of their own with no key back to the
-        // account, so nothing removes them with it. Taken first, as an
-        // account delete does: a sweep that fails halfway leaves a
-        // demonstration without sessions, not sessions without an account.
-        foreach (var user in stale) await _tokens.DeleteAllAsync(user.Id, ct);
-
-        _db.Users.RemoveRange(stale);
-        await _db.SaveChangesAsync(ct);
-
-        foreach (var user in stale) _gate.ForgetUser(user.Id);
-
-        _logger.LogInformation("Swept {Count} expired demonstration accounts.", stale.Count);
     }
 }

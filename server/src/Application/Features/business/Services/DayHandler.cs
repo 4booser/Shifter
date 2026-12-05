@@ -152,22 +152,6 @@ public partial class DayHandler : IDayHandler
 
         request = DayRules.Rounded(request);
 
-        // Two devices, one day: whoever saves over a version they never saw
-        // gets stopped, not merged. The day is always sent whole, so a stale
-        // echo means the whole other edit would be buried. Old clients send
-        // no version and keep last-write-wins — they cannot be asked.
-        if (request.version is int seen)
-        {
-            // No row yet reads as version zero — the same zero a client sees
-            // on an empty day — so creating a day both devices thought empty
-            // conflicts only for the second one, which is the truth.
-            var current = await _shifterQuery.GetDayVersionAsync(userId, date, ct) ?? 0;
-
-            if (current != seen)
-                throw new ConflictException(
-                    "The day was changed on another device. Reload it, look at both versions, and decide.");
-        }
-
         // The hours a shift is paid for are real hours where its owner is, so
         // a save on the night the clocks change prices nine hours or seven.
         // Asked only where there are shifts to measure: a typed tip is spared.
@@ -203,7 +187,16 @@ public partial class DayHandler : IDayHandler
             Colour = NormaliseColour(request.colour)
         };
 
-        Day saved = (await _shifterCommand.UpsertDayAsync(incoming, ct)).InZone(zone);
+        // Two devices, one day: whoever saves over a version they never saw
+        // gets stopped, not merged. The day is always sent whole, so a stale
+        // echo means the whole other edit would be buried. Old clients send
+        // no version and keep last-write-wins — they cannot be asked. The
+        // version is compared where the day is written, so two saves that
+        // read the same one cannot both get past it.
+        Day saved = (await _shifterCommand.UpsertDayAsync(incoming, request.version, ct)
+            ?? throw new ConflictException(
+                "The day was changed on another device. Reload it, look at both versions, and decide."))
+            .InZone(zone);
 
         // Earned money just moved, so a goal may have been crossed. Asked for
         // here and answered elsewhere: pricing three periods and pushing to

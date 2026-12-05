@@ -4,9 +4,13 @@ using System.Text.Json;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shifter.Application.Common.Time;
+using Shifter.Application.Features.Demo;
+using Shifter.Domain.Entities;
+using Shifter.Infrastructure.Persistence.DbContexts;
 
 using Xunit;
 
@@ -274,5 +278,101 @@ public sealed class DemoOverHttpTests(Api api)
 
             Assert.True(earned == Math.Round(earned, 2), row);
         }
+    }
+
+    // ==== When the example is over ====
+
+    /// <summary>A visitor of their own, from an address of their own: the example is rationed by address.</summary>
+    private async Task<(HttpClient Client, int Id)> VisitorAsync()
+    {
+        var client = api.CreateClient();
+
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", Api.SomeAddress());
+
+        var started = await Read(await client.PostAsync("/shifter/v1/demo", null));
+
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer", started.GetProperty("access_token").GetString());
+
+        var login = (await Read(await client.GetAsync("/shifter/v1/account"))).GetProperty("login").GetString();
+
+        return (client, await WithDbAsync(db => db.Users.Where(user => user.Login == login).Select(user => user.Id).SingleAsync(Ct)));
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private async Task<T> WithDbAsync<T>(Func<ShifterDbContext, Task<T>> work)
+    {
+        using var scope = api.Services.CreateScope();
+
+        return await work(scope.ServiceProvider.GetRequiredService<ShifterDbContext>());
+    }
+
+    [Fact]
+    public async Task An_expired_example_leaves_the_way_a_closed_account_does_with_nobody_pressing_the_button()
+    {
+        var (crewed, crewedId) = await VisitorAsync();
+        var (alone, aloneId) = await VisitorAsync();
+
+        // A team the visitor made and handed the code of to a real colleague,
+        // and one nobody else came to.
+        var team = await Read(await crewed.PostAsJsonAsync("/shifter/v1/teams", new { name = "Пример" }));
+        var empty = await Read(await alone.PostAsJsonAsync("/shifter/v1/teams", new { name = "Пусто" }));
+
+        var (colleague, colleagueLogin) = await api.SignInAsync("democolleague");
+
+        await Read(await colleague.PostAsJsonAsync("/shifter/v1/teams/join", new
+        {
+            invite_code = team.GetProperty("invite_code").GetString(),
+            display_name = "Коллега",
+        }));
+
+        var colleagueId = await WithDbAsync(db => db.Users.Where(user => user.Login == colleagueLogin).Select(user => user.Id).SingleAsync(Ct));
+
+        // And a Telegram chat bound to the example.
+        await WithDbAsync(db =>
+        {
+            db.TelegramLinks.Add(new TelegramLink { UserId = crewedId, ChatId = 7_500_000_000L + crewedId });
+
+            return db.SaveChangesAsync(Ct);
+        });
+
+        // Their time is up, and nobody asks for a new example after them.
+        await WithDbAsync(db => db.Users
+            .Where(user => user.Id == crewedId || user.Id == aloneId)
+            .ExecuteUpdateAsync(set => set.SetProperty(user => user.DemoUntil, DateTime.UtcNow.AddMinutes(-1)), Ct));
+
+        using (var scope = api.Services.CreateScope())
+        {
+            Assert.True(await DemoSweeper.SweepAsync(scope.ServiceProvider, DateTime.UtcNow, Ct) >= 2);
+        }
+
+        Assert.False(await WithDbAsync(db => db.Users.AnyAsync(user => user.Id == crewedId || user.Id == aloneId, Ct)));
+
+        // The team is the colleague's to run, the empty one is gone, and the
+        // chat went with the account.
+        var handed = await WithDbAsync(db => db.Teams.AsNoTracking().Include(row => row.Members)
+            .SingleAsync(row => row.Id == team.GetProperty("id").GetInt32(), Ct));
+
+        Assert.Equal(colleagueId, handed.OwnerUserId);
+        Assert.True(Assert.Single(handed.Members!).IsManager);
+        Assert.False(await WithDbAsync(db => db.Teams.AnyAsync(row => row.Id == empty.GetProperty("id").GetInt32(), Ct)));
+        Assert.False(await WithDbAsync(db => db.TelegramLinks.AnyAsync(link => link.UserId == crewedId, Ct)));
+
+        // The colleague can change the code now; an owner nobody could be
+        // was the reason it could never change.
+        Assert.True((await colleague.PostAsync($"/shifter/v1/teams/{handed.Id}/code", null)).IsSuccessStatusCode);
+
+        // Nothing anywhere names somebody who is not there.
+        Assert.Equal(
+            (0, 0, 0, 0),
+            await WithDbAsync(async db => (
+                await db.Teams.CountAsync(row => !db.Users.Any(user => user.Id == row.OwnerUserId), Ct),
+                await db.TelegramLinks.CountAsync(row => !db.Users.Any(user => user.Id == row.UserId), Ct),
+                await db.GigReviews.CountAsync(row => !db.Users.Any(user => user.Id == row.AuthorUserId)
+                    || !db.Users.Any(user => user.Id == row.TargetUserId), Ct),
+                await db.ShiftSwaps.CountAsync(row => !db.Users.Any(user => user.Id == row.ProposerUserId)
+                    || !db.Users.Any(user => user.Id == row.TargetUserId), Ct))));
     }
 }

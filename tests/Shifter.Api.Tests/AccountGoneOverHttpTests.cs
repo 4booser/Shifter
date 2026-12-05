@@ -116,12 +116,12 @@ public sealed class AccountGoneOverHttpTests(Api api)
 
         Assert.True(await TokenRowsAsync(id) > 0);
 
-        // The next visitor sweeps yesterday's.
-        var next = api.CreateClient();
-
-        next.DefaultRequestHeaders.Add("X-Forwarded-For", Api.SomeAddress());
-
-        Assert.True((await next.PostAsync("/shifter/v1/demo", null, Ct)).IsSuccessStatusCode);
+        // The hourly sweep takes yesterday's, whether or not anybody asks for
+        // a new one.
+        using (var scope = api.Services.CreateScope())
+        {
+            await Shifter.Application.Features.Demo.DemoSweeper.SweepAsync(scope.ServiceProvider, DateTime.UtcNow, Ct);
+        }
 
         Assert.Equal(0, await TokenRowsAsync(id));
         Assert.Equal(HttpStatusCode.Unauthorized, await api.ProfileAsync(pair.Access));

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Infrastructure.Repositories.Interfaces;
@@ -217,7 +218,13 @@ public class ShifterCommand : IShifterCommand
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task<Day[]> ApplyColourAsync(
+    public Task<Day[]> ApplyColourAsync(
+        int userId,
+        Dictionary<DateOnly, string?> colours,
+        CancellationToken ct)
+        => OnceMoreAsync(() => PaintColoursAsync(userId, colours, ct), () => { });
+
+    private async Task<Day[]> PaintColoursAsync(
         int userId,
         Dictionary<DateOnly, string?> colours,
         CancellationToken ct)
@@ -247,6 +254,13 @@ public class ShifterCommand : IShifterCommand
                 await _db.Days.AddAsync(day, ct);
                 byDate[date] = day;
             }
+            else if (day.Colour != colour)
+            {
+                // A colour is a change to the day like any other. Left where
+                // it was, a screen holding the day from before saved it whole
+                // and quietly put the old colour back.
+                day.Version++;
+            }
 
             day.Colour = colour;
             touched.Add(day);
@@ -257,7 +271,16 @@ public class ShifterCommand : IShifterCommand
         return touched.ToArray();
     }
 
-    public async Task<StruckDay[]> ApplyShiftAsync(
+    public Task<StruckDay[]> ApplyShiftAsync(
+        int userId,
+        DateOnly[] dates,
+        Shift shift,
+        bool add,
+        DateTime now,
+        CancellationToken ct)
+        => OnceMoreAsync(() => StrokeAsync(userId, dates, shift, add, now, ct), () => { });
+
+    private async Task<StruckDay[]> StrokeAsync(
         int userId,
         DateOnly[] dates,
         Shift shift,
@@ -276,6 +299,8 @@ public class ShifterCommand : IShifterCommand
 
         foreach (DateOnly date in dates.Distinct())
         {
+            bool made = false;
+
             if (!byDate.TryGetValue(date, out Day? day))
             {
                 // Removing from a day that does not exist is a no-op rather
@@ -283,6 +308,7 @@ public class ShifterCommand : IShifterCommand
                 if (!add) continue;
 
                 day = new Day { UserId = userId, Date = date, Shifts = [] };
+                made = true;
 
                 await _db.Days.AddAsync(day, ct);
                 byDate[date] = day;
@@ -314,7 +340,7 @@ public class ShifterCommand : IShifterCommand
             // version saves the day whole, and would take the paint off again
             // with no 409 to stop it. A stroke that lands on nothing moves
             // nothing, and a row made here starts at one like any other.
-            if (changed) day.Version++;
+            if (changed && !made) day.Version++;
 
             touched.Add(new StruckDay(day, changed));
         }
@@ -344,7 +370,15 @@ public class ShifterCommand : IShifterCommand
         }
     }
 
-    public async Task<Day> MergeDaySalesAsync(
+    public Task<Day> MergeDaySalesAsync(
+        int userId,
+        DaySalesMerge incoming,
+        CancellationToken ct)
+        => OnceMoreAsync(
+            () => WriteDaySalesAsync(userId, incoming, ct),
+            () => incoming.Sales.ForEach(Fresh));
+
+    private async Task<Day> WriteDaySalesAsync(
         int userId,
         DaySalesMerge incoming,
         CancellationToken ct)
@@ -407,7 +441,17 @@ public class ShifterCommand : IShifterCommand
         return day;
     }
 
-    public async Task<Day> MergeDayShiftAsync(
+    public Task<Day> MergeDayShiftAsync(
+        int userId,
+        DateOnly date,
+        DayShift placement,
+        MergeTerms terms,
+        CancellationToken ct)
+        => OnceMoreAsync(
+            () => WriteDayShiftAsync(userId, date, placement, terms, ct),
+            () => Fresh(placement));
+
+    private async Task<Day> WriteDayShiftAsync(
         int userId,
         DateOnly date,
         DayShift placement,
@@ -509,12 +553,14 @@ public class ShifterCommand : IShifterCommand
     /// <summary>Moves the version when a merge left the day other than it was read.</summary>
     // What arrives through a merge is somebody's word about the day, and a
     // panel holding the old version would bury it with its next save, which
-    // carries the day whole. A new row counts: no row reads as version zero,
-    // so a day opened at zero would stop nobody. A sender repeating itself
-    // changes nothing and moves nothing, or a retry would hand a 409 to a
-    // panel nobody touched. Only the close job stays out of this.
+    // carries the day whole. A new row already starts at one, which is past
+    // the zero an empty date reads as. A sender repeating itself changes
+    // nothing and moves nothing, or a retry would hand a 409 to a panel
+    // nobody touched. Only the close job stays out of this.
     private void BumpIfChanged(Day day)
     {
+        if (_db.Entry(day).State == EntityState.Added) return;
+
         bool changed = _db.ChangeTracker.Entries()
             .Any(row => row.State != EntityState.Unchanged && row.Entity switch
             {
@@ -525,6 +571,79 @@ public class ShifterCommand : IShifterCommand
             });
 
         if (changed) day.Version++;
+    }
+
+    /// <summary>
+    /// One more go for a write that met another on the same day. Each write
+    /// here lands only on the version it read and only where no row was made
+    /// in the meantime, so the one that lost finds out at its save: it lets go
+    /// of the day it read, reads the day as it is now and writes again. The
+    /// second go meeting yet another write is left to answer for itself.
+    /// </summary>
+    private async Task<T> OnceMoreAsync<T>(Func<Task<T>> write, Action fresh)
+    {
+        try
+        {
+            return await write();
+        }
+        catch (DbUpdateException error) when (MetAnotherWrite(error))
+        {
+            ForgetDays();
+            fresh();
+
+            return await write();
+        }
+    }
+
+    /// <summary>Whether a save failed because another write reached the same day first: it moved the version this one read, or made the row, the placement or the line this one was making.</summary>
+    private static bool MetAnotherWrite(DbUpdateException error)
+        => error is DbUpdateConcurrencyException
+            || error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
+    /// <summary>Lets go of every day this context holds, with its placements and sales, so the next read is the database's rather than what a failed save left behind.</summary>
+    private void ForgetDays()
+    {
+        foreach (var entry in _db.ChangeTracker.Entries().ToList())
+        {
+            // Taken out of the collections that still hold them as well: a
+            // template the request read keeps its placements in a list, and
+            // a placement left there would be found again by the next save
+            // and written a second time.
+            switch (entry.Entity)
+            {
+                case DayShift placed:
+                    placed.Shift?.Placements?.Remove(placed);
+                    break;
+
+                case Day day:
+                    day.User?.CalendarDays?.Remove(day);
+                    break;
+
+                case DaySale:
+                    break;
+
+                default:
+                    continue;
+            }
+
+            entry.State = EntityState.Detached;
+        }
+    }
+
+    /// <summary>A placement as the caller built it, before a failed save gave it a row and a day.</summary>
+    private static void Fresh(DayShift placement)
+    {
+        placement.Id = 0;
+        placement.DayId = 0;
+        placement.Day = null;
+    }
+
+    /// <summary>A sold line as the caller built it, before a failed save gave it a row and a day.</summary>
+    private static void Fresh(DaySale line)
+    {
+        line.Id = 0;
+        line.DayId = 0;
+        line.Day = null;
     }
 
     /// <summary>The day with its contents attached, tracked, created if this is the first thing to land on it.</summary>
@@ -544,7 +663,38 @@ public class ShifterCommand : IShifterCommand
         return day;
     }
 
-    public async Task<Day> UpsertDayAsync(Day incoming, CancellationToken ct)
+    /// <summary>How many times a save that named no version is tried against writes landing beside it. Each failed try means another write went in, so this many covers that many devices saving one day at once.</summary>
+    private const int LastWordTries = 5;
+
+    public async Task<Day?> UpsertDayAsync(Day incoming, int? seen, CancellationToken ct)
+    {
+        for (int tried = 1; ; tried++)
+        {
+            try
+            {
+                return await WriteDayAsync(incoming, seen, ct);
+            }
+            catch (DbUpdateException error) when (MetAnotherWrite(error) && (seen is not null || tried < LastWordTries))
+            {
+                ForgetDays();
+
+                // Another write landed between the read and this save. Whoever
+                // named the version they saw did not see that one: the answer
+                // is the conflict the check would have given a moment later.
+                if (seen is not null) return null;
+
+                // Whoever named none keeps the last word they always had, over
+                // the day as it is now rather than the one read before.
+                incoming.Id = 0;
+                incoming.Version = 1;
+                incoming.User = null;
+                (incoming.Shifts ?? []).ForEach(Fresh);
+                (incoming.Sales ?? []).ForEach(Fresh);
+            }
+        }
+    }
+
+    private async Task<Day?> WriteDayAsync(Day incoming, int? seen, CancellationToken ct)
     {
         Day? existing = await _db.Days
             .Include(d => d.Shifts)
@@ -552,6 +702,13 @@ public class ShifterCommand : IShifterCommand
             .FirstOrDefaultAsync(
                 d => d.UserId == incoming.UserId && d.Date == incoming.Date,
                 ct);
+
+        // Read with the day rather than on its own beforehand, and held to
+        // by the save: the row is written only while it still carries the
+        // version compared here. No row reads as version zero — the same zero
+        // a client sees on an empty day — so creating a day both devices
+        // thought empty conflicts only for the second one, which is the truth.
+        if (seen is int expected && (existing?.Version ?? 0) != expected) return null;
 
         if (existing is null)
         {

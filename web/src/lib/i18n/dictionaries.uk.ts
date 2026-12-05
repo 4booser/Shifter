@@ -3108,6 +3108,7 @@ const UK: Dictionary = {
   'That place does not exist.': 'Такого місця немає.',
   'That time off is already over.': 'Ця відпустка вже минула.',
   'The team changed in the meantime. Look again and try once more.': 'Поки ви це робили, команда змінилася. Оновіть сторінку і спробуйте ще раз.',
+  'Something else changed this at the same moment. Reload and try again.': 'Тієї ж миті це змінили в іншому місці. Оновіть сторінку і спробуйте ще раз.',
 };
 
 

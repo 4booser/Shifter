@@ -41,6 +41,13 @@ public class UserCommand : IUserCommand
 
     private async Task RemoveAsync(User user, CancellationToken ct)
     {
+        // The account's row first, the way binding a Telegram chat to it takes
+        // it: a code typed into the bot at this moment is either written before
+        // the chats below are cleared, or waits and finds no account to bind.
+        // Taken the other way round, the two each held what the other wanted.
+        await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"""SELECT 1 FROM "Users" WHERE "Id" = {user.Id} FOR NO KEY UPDATE""", ct);
+
         // A team outlives its owner. Deleting the crew's whole rota because one
         // person closed their account would be the wrong answer, and leaving
         // the team pointing at a user who no longer exists was worse: the
@@ -74,6 +81,20 @@ public class UserCommand : IUserCommand
     /// <summary>Passes on every team this person owns, or removes the ones nobody is left to run.</summary>
     private async Task HandOverTeamsAsync(int userId, CancellationToken ct)
     {
+        // Every team this person is in is claimed before any of its people,
+        // lowest id first: the team's row, then the member rows, is the order
+        // every write that changes who is in a team takes them in. Taken the
+        // other way round here, an owner closing their account and the heir
+        // leaving at the same moment each held what the other wanted next,
+        // until the database gave up on one of them a second later.
+        await _db.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT 1 FROM "Teams"
+            WHERE "OwnerUserId" = {userId}
+               OR "Id" IN (SELECT "TeamId" FROM "TeamMembers" WHERE "UserId" = {userId})
+            ORDER BY "Id"
+            FOR NO KEY UPDATE
+            """, ct);
+
         // The member rows of the person leaving go first, before any team is
         // loaded. They used to go last, by a statement the change tracker
         // never saw: the same rows had come in with their teams, removing the

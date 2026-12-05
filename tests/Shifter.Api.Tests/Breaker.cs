@@ -25,10 +25,17 @@ public sealed class Breaker : DbCommandInterceptor
 
     private sealed record Watch(string Fragment, TaskCompletionSource Sent);
 
+    private sealed record CommitGap(string Fragment, Func<Task> Meanwhile)
+    {
+        /// <summary>The transaction that ran the statement, once one has.</summary>
+        public volatile DbTransaction? Seen;
+    }
+
     private volatile string? _fragment;
     private volatile bool _once;
     private volatile Watch? _watch;
     private Gap? _gap;
+    private CommitGap? _commitGap;
     private int _tripped;
     private int _deadlocks;
 
@@ -62,6 +69,10 @@ public sealed class Breaker : DbCommandInterceptor
     public void Before(string fragment, Func<Task> meanwhile)
         => Volatile.Write(ref _gap, new Gap(fragment, meanwhile));
 
+    /// <summary>Once, just before the transaction that runs a statement holding this text commits: the last moment of a request that has made up its mind, which no statement of its own marks.</summary>
+    public void BeforeCommitOf(string fragment, Func<Task> meanwhile)
+        => Volatile.Write(ref _commitGap, new CommitGap(fragment, meanwhile));
+
     /// <summary>Completes when the next statement holding this text is on its way to the database, which is how a test tells how far a request has got.</summary>
     public Task Sent(string fragment)
     {
@@ -77,7 +88,7 @@ public sealed class Breaker : DbCommandInterceptor
         WebApplicationFactory<Program> api, Action<IServiceCollection>? more = null)
         => api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            services.ConfigureDbContext<ShifterDbContext>(options => options.AddInterceptors(this));
+            services.ConfigureDbContext<ShifterDbContext>(options => options.AddInterceptors(this, new Commits(this)));
 
             more?.Invoke(services);
         }));
@@ -88,6 +99,13 @@ public sealed class Breaker : DbCommandInterceptor
         {
             _watch = null;
             watch.Sent.TrySetResult();
+        }
+
+        if (Volatile.Read(ref _commitGap) is { Seen: null } commitGap
+            && command.Transaction is not null
+            && command.CommandText.Contains(commitGap.Fragment, StringComparison.Ordinal))
+        {
+            commitGap.Seen = command.Transaction;
         }
 
         Gap? gap = Volatile.Read(ref _gap);
@@ -116,6 +134,38 @@ public sealed class Breaker : DbCommandInterceptor
         }
 
         throw new InvalidOperationException($"The test asked for this statement to fail: {fragment}");
+    }
+
+    private async ValueTask CommittingAsync(DbTransaction transaction)
+    {
+        CommitGap? gap = Volatile.Read(ref _commitGap);
+
+        if (gap is not null
+            && ReferenceEquals(gap.Seen, transaction)
+            && Interlocked.CompareExchange(ref _commitGap, null, gap) == gap)
+        {
+            await gap.Meanwhile();
+        }
+    }
+
+    /// <summary>Where commits are seen; a command interceptor never is.</summary>
+    private sealed class Commits(Breaker breaker) : DbTransactionInterceptor
+    {
+        public override InterceptionResult TransactionCommitting(
+            DbTransaction transaction, TransactionEventData eventData, InterceptionResult result)
+        {
+            breaker.CommittingAsync(transaction).AsTask().GetAwaiter().GetResult();
+
+            return base.TransactionCommitting(transaction, eventData, result);
+        }
+
+        public override async ValueTask<InterceptionResult> TransactionCommittingAsync(
+            DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken ct = default)
+        {
+            await breaker.CommittingAsync(transaction);
+
+            return await base.TransactionCommittingAsync(transaction, eventData, result, ct);
+        }
     }
 
     private void Check(DbCommand command) => CheckAsync(command).AsTask().GetAwaiter().GetResult();

@@ -12,12 +12,12 @@ public class OrphanColumnTests
     /// <summary>A column is answered for when its entity carries a navigation to <see cref="User"/> — that is what makes EF…</summary>
     private static readonly Dictionary<string, string> HandledByHand = new()
     {
-        ["TelegramLink.UserId"] = "cleared explicitly before the account row goes",
-        ["GigReview.AuthorUserId"] = "cleared explicitly: a review names two people",
-        ["GigReview.TargetUserId"] = "cleared explicitly: a review names two people",
-        ["ShiftSwap.ProposerUserId"] = "cleared explicitly: a swap names two people",
-        ["ShiftSwap.TargetUserId"] = "cleared explicitly: a swap names two people",
-        ["Team.OwnerUserId"] = "handed to the longest-standing member, or the team goes",
+        ["TelegramLink.UserId"] = "cleared explicitly before the account row goes, and a key cascades it",
+        ["GigReview.AuthorUserId"] = "cleared explicitly, and a key cascades it: a review names two people",
+        ["GigReview.TargetUserId"] = "cleared explicitly, and a key cascades it: a review names two people",
+        ["ShiftSwap.ProposerUserId"] = "cleared explicitly, and a key cascades it: a swap names two people",
+        ["ShiftSwap.TargetUserId"] = "cleared explicitly, and a key cascades it: a swap names two people",
+        ["Team.OwnerUserId"] = "handed to the longest-standing member, or the team goes; no key yet, since the release before still removes demonstrations straight from the users table",
         ["TeamMember.UserId"] = "the member row is removed with the account",
         ["User.InvitedByUserId"] = "self-referential; a referrer leaving is not the invitee's problem",
         ["JwtToken.UserId"] = "a different database entirely; every session is revoked before the account row goes",

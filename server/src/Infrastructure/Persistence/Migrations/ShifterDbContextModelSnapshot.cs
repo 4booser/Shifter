@@ -739,6 +739,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Label")
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
@@ -750,7 +753,7 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.HasIndex("BlockedUserId");
 
-                    b.HasIndex("UserId", "BlockedUserId")
+                    b.HasIndex("UserId", "BlockedUserId", "Kind")
                         .IsUnique();
 
                     b.ToTable("GigBlocks");

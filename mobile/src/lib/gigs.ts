@@ -165,3 +165,8 @@ export const reportRequest = (
 
   return block ? { path: '/shifter/v1/gigs/blocks', body: { kind: 'gig', id: gigId } } : null;
 };
+
+/** A repeated complaint answers 409 with gig.reported, but the hiding asked for with it still happened on the server. */
+export function hiddenAnyway(code: string | null | undefined, block: boolean): boolean {
+  return block && code === 'gig.reported';
+}

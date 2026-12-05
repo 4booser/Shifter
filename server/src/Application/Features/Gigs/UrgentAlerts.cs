@@ -30,10 +30,13 @@ public sealed class UrgentAlerts
             .Where(seeker => seeker.IsActive
                 && seeker.UserId != gig.OwnerUserId
                 && seeker.City.ToLower() == gig.City.ToLower()
-                // Nobody hears about a listing the board would not show
-                // them: one of the two blocked the other.
+                // A card the board no longer shows is nobody waiting for work.
+                && seeker.HiddenAt == null
+                && seeker.User!.GigBannedAt == null
+                // Nobody hears about a listing the board would not show them:
+                // the venue blocked them, or they hid the venue's listings.
                 && !_db.GigBlocks.Any(block =>
-                    (block.UserId == seeker.UserId && block.BlockedUserId == gig.OwnerUserId)
+                    (block.UserId == seeker.UserId && block.BlockedUserId == gig.OwnerUserId && block.Kind != GigReportKind.Seeker)
                     || (block.UserId == gig.OwnerUserId && block.BlockedUserId == seeker.UserId)))
             .ToArrayAsync(ct);
 

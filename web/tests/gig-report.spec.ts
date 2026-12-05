@@ -16,7 +16,8 @@ vi.stubGlobal('localStorage', {
 });
 
 const { SeekerCard } = await import('@/components/gigs/seekers');
-const { ReportModal } = await import('@/components/gigs/report');
+const { ReportModal, hiddenAnyway } = await import('@/components/gigs/report');
+const { HttpError } = await import('@/lib/api/http');
 const { REPORT_REASONS, moderationApi } = await import('@/lib/api/gigs');
 
 import type { Seeker } from '@/lib/api/gigs';
@@ -64,6 +65,16 @@ describe('a way to complain on the board', () => {
     expect(html).toContain('Hide this person');
     // Nothing chosen yet, nothing to send.
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Send the complaint<\/button>/);
+  });
+});
+
+describe('a complaint made twice', () => {
+  it('still counts the person as hidden when hiding was asked for', () => {
+    const twice = new HttpError(409, 'You already reported this.', 'gig.reported');
+
+    expect(hiddenAnyway(twice, true)).toBe(true);
+    expect(hiddenAnyway(twice, false)).toBe(false);
+    expect(hiddenAnyway(new HttpError(404, 'Gig does not exist.'), true)).toBe(false);
   });
 });
 

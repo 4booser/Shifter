@@ -48,6 +48,7 @@ namespace Shifter.src.Infrastructure.Persistence.Migrations
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     UserId = table.Column<int>(type: "integer", nullable: false),
                     BlockedUserId = table.Column<int>(type: "integer", nullable: false),
+                    Kind = table.Column<int>(type: "integer", nullable: false),
                     Label = table.Column<string>(type: "character varying(80)", maxLength: 80, nullable: true),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
@@ -106,9 +107,9 @@ namespace Shifter.src.Infrastructure.Persistence.Migrations
                 column: "BlockedUserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_GigBlocks_UserId_BlockedUserId",
+                name: "IX_GigBlocks_UserId_BlockedUserId_Kind",
                 table: "GigBlocks",
-                columns: new[] { "UserId", "BlockedUserId" },
+                columns: new[] { "UserId", "BlockedUserId", "Kind" },
                 unique: true);
 
             migrationBuilder.CreateIndex(

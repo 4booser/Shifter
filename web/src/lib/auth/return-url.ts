@@ -31,3 +31,12 @@ export function safeReturnUrl(
     return fallback;
   }
 }
+
+/**
+ * The sign-in page for somebody sent away from this page, with the way back.
+ * The query goes along: a link that asks for something on the page, such as a
+ * complaint from a listing's public page, still asks for it after signing in.
+ */
+export function loginFor(pathname: string, search: string = ''): string {
+  return `/login?returnUrl=${encodeURIComponent(pathname + search)}`;
+}

@@ -62,6 +62,9 @@ public sealed class GigBlock
     public int BlockedUserId { get; set; }
     public User? Blocked { get; set; }
 
+    /// <summary>What the block was made from. The blocked person loses sight of everything of the blocker's; the blocker loses sight only of that kind of thing of theirs — a venue blocked from its listing still has its owner's card on the board, because a card vanishing at the same moment would tell the blocker whose venue it was.</summary>
+    public GigReportKind Kind { get; set; }
+
     /// <summary>What the person saw them under when they chose this — a venue, or a name on a card — so the list of blocks can say who is on it without telling anybody who posted a listing.</summary>
     public string? Label { get; set; }
 

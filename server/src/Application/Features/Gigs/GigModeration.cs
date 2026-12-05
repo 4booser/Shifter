@@ -54,14 +54,25 @@ public sealed class GigModeration
         var kind = ParseKind(request.kind);
         var reason = ParseReason(request.reason);
         var text = GigRules.CleanOptional(request.text, GigReport.TextMax, "Text");
-        var (targetId, ownerId, label) = await ResolveAsync(kind, request.id, request.slug, ct);
+
+        // An account the board is closed to has no complaints to make on it.
+        if (await _db.Users.AnyAsync(user => user.Id == userId && user.GigBannedAt != null, ct))
+            throw new ForbiddenException("The gig board is closed to this account.", Closed);
+
+        var (targetId, ownerId, label) = await ResolveAsync(userId, kind, request.id, request.slug, ct);
 
         if (ownerId == userId)
             throw new ValidationException("That one is yours.");
 
         if (await _db.GigReports.AnyAsync(
                 row => row.ReporterUserId == userId && row.Kind == kind && row.TargetId == targetId, ct))
+        {
+            // The complaint was already made; hiding the person, asked for
+            // with it this time, still happens.
+            if (request.block) await BlockUserAsync(userId, ownerId, kind, label, ct);
+
             throw new ConflictException("You already reported this.", Reported);
+        }
 
         var report = new GigReport
         {
@@ -89,7 +100,7 @@ public sealed class GigModeration
 
         bool hidden = await HideIfEnoughAsync(kind, targetId, ct);
 
-        if (request.block) await BlockUserAsync(userId, ownerId, label, ct);
+        if (request.block) await BlockUserAsync(userId, ownerId, kind, label, ct);
 
         int open = await _db.GigReports.CountAsync(
             row => row.Kind == kind && row.TargetId == targetId && row.ResolvedAt == null, ct);
@@ -111,12 +122,12 @@ public sealed class GigModeration
     public async Task BlockAsync(int userId, GigBlockSaveDto request, CancellationToken ct)
     {
         var kind = ParseKind(request.kind);
-        var (_, ownerId, label) = await ResolveAsync(kind, request.id, request.slug, ct);
+        var (_, ownerId, label) = await ResolveAsync(userId, kind, request.id, request.slug, ct);
 
         if (ownerId == userId)
             throw new ValidationException("That one is yours.");
 
-        await BlockUserAsync(userId, ownerId, label, ct);
+        await BlockUserAsync(userId, ownerId, kind, label, ct);
     }
 
     /// <summary>The people this account chose not to see, by the name it saw them under. Their ids stay on the server: a listing never told anybody who posted it.</summary>
@@ -133,15 +144,17 @@ public sealed class GigModeration
             .Where(block => block.Id == blockId && block.UserId == userId)
             .ExecuteDeleteAsync(ct);
 
-    private async Task BlockUserAsync(int userId, int otherUserId, string label, CancellationToken ct)
+    private async Task BlockUserAsync(int userId, int otherUserId, GigReportKind kind, string label, CancellationToken ct)
     {
-        if (await _db.GigBlocks.AnyAsync(block => block.UserId == userId && block.BlockedUserId == otherUserId, ct))
+        if (await _db.GigBlocks.AnyAsync(
+                block => block.UserId == userId && block.BlockedUserId == otherUserId && block.Kind == kind, ct))
             return;
 
         _db.GigBlocks.Add(new GigBlock
         {
             UserId = userId,
             BlockedUserId = otherUserId,
+            Kind = kind,
             Label = label.Length > GigBlock.LabelMax ? label[..GigBlock.LabelMax] : label,
         });
 
@@ -156,21 +169,27 @@ public sealed class GigModeration
         }
     }
 
-    /// <summary>The thing a complaint or a block is about, whose it is, and what the person saw it called.</summary>
+    /// <summary>The thing a complaint or a block is about, whose it is, and what the person saw it called — and only a thing this person has actually been shown. Anything else answers as not there, so neither a complaint nor a block can be used to learn what is behind an id.</summary>
     private async Task<(int TargetId, int OwnerId, string Label)> ResolveAsync(
-        GigReportKind kind, int? id, string? slug, CancellationToken ct)
+        int userId, GigReportKind kind, int? id, string? slug, CancellationToken ct)
     {
         switch (kind)
         {
             case GigReportKind.Listing:
             {
-                // By slug from the public page, where nobody is shown an id.
+                // By slug from the public page: twelve characters nobody can
+                // guess, so holding one is having been shown the listing. By
+                // id, a listing on the board, or one this person answered.
                 string? wanted = string.IsNullOrWhiteSpace(slug) ? null : slug.Trim();
 
                 var gig = await _db.GigListings
                     .AsNoTracking()
-                    .Where(row => wanted != null ? row.ShareSlug == wanted : row.Id == id)
-                    .Select(row => new { row.Id, row.OwnerUserId, row.Venue, row.Title })
+                    .Where(row => wanted != null
+                        ? row.ShareSlug == wanted
+                        : row.Id == id
+                            && ((row.Status != GigStatus.Closed && row.HiddenAt == null)
+                                || row.Responses!.Any(reply => reply.UserId == userId)))
+                    .Select(row => new { row.Id, row.OwnerUserId, row.Venue })
                     .FirstOrDefaultAsync(ct)
                     ?? throw new NotFoundException("Gig does not exist.");
 
@@ -179,9 +198,10 @@ public sealed class GigModeration
 
             case GigReportKind.Seeker:
             {
+                // A card on the board, where its name is already shown to all.
                 var seeker = await _db.GigSeekers
                     .AsNoTracking()
-                    .Where(row => row.Id == id)
+                    .Where(row => row.Id == id && row.IsActive && row.HiddenAt == null && row.User!.GigBannedAt == null)
                     .Select(row => new { row.Id, row.UserId, row.User!.FirstName, row.User.LastName })
                     .FirstOrDefaultAsync(ct)
                     ?? throw new NotFoundException("Card does not exist.");
@@ -191,9 +211,11 @@ public sealed class GigModeration
 
             default:
             {
+                // A review is complained about by the person it is about: the
+                // one it hurts, and the one shown its author's name already.
                 var review = await _db.GigReviews
                     .AsNoTracking()
-                    .Where(row => row.Id == id)
+                    .Where(row => row.Id == id && row.TargetUserId == userId)
                     .Select(row => new { row.Id, row.AuthorUserId })
                     .FirstOrDefaultAsync(ct)
                     ?? throw new NotFoundException("Review does not exist.");
@@ -214,17 +236,19 @@ public sealed class GigModeration
     {
         if (_options.HideAfterReports <= 0 || kind == GigReportKind.Review) return false;
 
-        // Only accounts that have been around, and never a demonstration: an
-        // account costs one request to make, and three made a minute ago are
-        // one person with three tabs open. Only complaints nobody has dealt
-        // with yet: a listing the team put back has been looked at.
-        var established = DateTime.UtcNow.AddDays(-Math.Max(0, _options.NewAccountDays));
+        // Only accounts that had been around when they complained, and never
+        // a demonstration: an account costs one request to make, and three
+        // made a minute ago are one person with three tabs open — still one
+        // person a week later, when the same three accounts are old. Only
+        // complaints nobody has dealt with yet: a listing the team put back
+        // has been looked at.
+        double days = Math.Max(0, _options.NewAccountDays);
 
         int voices = await _db.GigReports
             .Where(row => row.Kind == kind
                 && row.TargetId == targetId
                 && row.ResolvedAt == null
-                && row.Reporter!.CreatedAt <= established
+                && row.Reporter!.CreatedAt <= row.CreatedAt.AddDays(-days)
                 && row.Reporter.DemoUntil == null)
             .Select(row => row.ReporterUserId)
             .Distinct()
@@ -318,7 +342,7 @@ public sealed class GigModeration
             .Select(group => new { group.Key.Kind, group.Key.TargetId, Count = group.Count() })
             .ToDictionaryAsync(entry => (entry.Kind, entry.TargetId), entry => entry.Count, ct);
 
-        var established = DateTime.UtcNow.AddDays(-Math.Max(0, _options.NewAccountDays));
+        double days = Math.Max(0, _options.NewAccountDays);
 
         return rows.Select(row =>
         {
@@ -336,7 +360,7 @@ public sealed class GigModeration
             };
 
             bool reporterEstablished = users.TryGetValue(row.ReporterUserId, out var reporter)
-                && reporter.CreatedAt <= established
+                && reporter.CreatedAt <= row.CreatedAt.AddDays(-days)
                 && reporter.DemoUntil is null;
 
             return new GigReportRowDto(

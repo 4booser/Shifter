@@ -4,7 +4,7 @@ import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Press } from '@/components/motion';
 import { Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
-import { REPORT_REASONS, ReportReason, reportRequest } from '@/lib/gigs';
+import { REPORT_REASONS, ReportReason, hiddenAnyway, reportRequest } from '@/lib/gigs';
 import { t } from '@/lib/i18n';
 
 /**
@@ -67,6 +67,13 @@ export function GigReport({
       if (block) onHidden();
       else setSent(true);
     } catch (caught) {
+      // Complained already: the complaint stands, and the hiding asked for
+      // this time went through on the server all the same.
+      if (caught instanceof ApiError && hiddenAnyway(caught.code, block)) {
+        onHidden();
+        return;
+      }
+
       setFailed(
         caught instanceof ApiError && caught.status === 409
           ? t('Вы уже жаловались на это объявление.')

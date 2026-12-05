@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { REPORT_REASONS, reportRequest } from '@/lib/gigs';
+import { REPORT_REASONS, hiddenAnyway, reportRequest } from '@/lib/gigs';
 import { UK } from '@/lib/i18n/uk';
 
 describe('a complaint about a listing', () => {
@@ -37,5 +37,13 @@ describe('a complaint about a listing', () => {
       expect(server).toContain(`"${reason.id}" =>`);
       expect(UK[reason.label]).toBeTruthy();
     }
+  });
+});
+
+describe('a complaint made twice', () => {
+  it('still counts the poster as hidden when hiding was asked for', () => {
+    expect(hiddenAnyway('gig.reported', true)).toBe(true);
+    expect(hiddenAnyway('gig.reported', false)).toBe(false);
+    expect(hiddenAnyway(null, true)).toBe(false);
   });
 });

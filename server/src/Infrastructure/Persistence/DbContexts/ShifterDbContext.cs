@@ -226,7 +226,7 @@ public class ShifterDbContext : DbContext
             .HasForeignKey(block => block.BlockedUserId)
             .OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<GigBlock>()
-            .HasIndex(block => new { block.UserId, block.BlockedUserId })
+            .HasIndex(block => new { block.UserId, block.BlockedUserId, block.Kind })
             .IsUnique();
         modelBuilder.Entity<GigBlock>()
             .HasIndex(block => block.BlockedUserId);

@@ -32,8 +32,10 @@ public sealed class MarketService
                 && listing.Category == category
                 && listing.Date >= since
                 && listing.PayAmount > 0m
-                // A listing taken down for what it promised is not a wage.
-                && listing.HiddenAt == null)
+                // A listing taken down for what it promised is not a wage, and
+                // neither is one from an account the board is closed to.
+                && listing.HiddenAt == null
+                && listing.Owner!.GigBannedAt == null)
             .Select(listing => new
             {
                 listing.OwnerUserId,

@@ -89,6 +89,14 @@ function Gigs() {
 
   useEffect(refresh, [refresh]);
 
+  // Somebody just went out of sight: the board looks again, and so does the
+  // list of the people hidden, which would otherwise not know until a reload.
+  const [hiddenCount, setHiddenCount] = useState(0);
+  const hidden = useCallback(() => {
+    setHiddenCount((count) => count + 1);
+    refresh();
+  }, [refresh]);
+
   const step = (delta: number) => {
     const date = new Date(`${anchor}T00:00:00`);
 
@@ -290,7 +298,7 @@ function Gigs() {
               focusDay={focusDay}
               onFocus={setFocusDay}
               onRespond={setResponding}
-              onHidden={refresh}
+              onHidden={hidden}
               onWithdraw={(gig) => {
                 void gigApi.withdraw(gig.id).then(refresh).catch((caught) => setError(apiErrorMessage(caught)));
               }}
@@ -310,7 +318,7 @@ function Gigs() {
                 </h2>
                 <div className="grid items-start gap-2 md:grid-cols-2 xl:grid-cols-3">
                   {gigs.map((gig) => (
-                    <GigCard key={gig.id} gig={gig} onHidden={refresh} onRespond={() => setResponding(gig)} onWithdraw={() => {
+                    <GigCard key={gig.id} gig={gig} onHidden={hidden} onRespond={() => setResponding(gig)} onWithdraw={() => {
                       void gigApi.withdraw(gig.id).then(refresh).catch((caught) => setError(apiErrorMessage(caught)));
                     }} />
                   ))}
@@ -319,7 +327,7 @@ function Gigs() {
             ))
           )}
 
-          <BlockedPeople onChanged={refresh} />
+          <BlockedPeople version={hiddenCount} onChanged={refresh} />
         </>
       )}
 
@@ -374,7 +382,7 @@ function Gigs() {
           )}
           {replies.map((gig) => (
             <div key={gig.id} className="flex flex-col gap-1">
-              <GigCard gig={gig} onHidden={refresh} onRespond={() => setResponding(gig)} onWithdraw={() => {
+              <GigCard gig={gig} onHidden={hidden} onRespond={() => setResponding(gig)} onWithdraw={() => {
                 void gigApi.withdraw(gig.id).then(refresh).catch((caught) => setError(apiErrorMessage(caught)));
               }} />
               <ContactAudit gig={gig} />
@@ -397,7 +405,7 @@ function Gigs() {
           onDone={() => {
             setReportSlug(null);
             window.history.replaceState(null, '', window.location.pathname);
-            refresh();
+            hidden();
           }}
         />
       )}

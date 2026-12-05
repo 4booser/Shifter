@@ -218,6 +218,7 @@ public sealed class GigService
     {
         var rows = await _db.GigListings
             .AsNoTracking()
+            .Include(gig => gig.Owner)
             .Include(gig => gig.Responses)!
             .ThenInclude(reply => reply.User)
             .Where(gig => gig.OwnerUserId == userId)
@@ -288,8 +289,17 @@ public sealed class GigService
             .Take(100)
             .ToArrayAsync(ct);
 
+        // A listing the board no longer shows them leaves their replies too:
+        // taken down, its owner closed out, or one of the two blocked the
+        // other. Its contacts and its address are not theirs to keep reading.
+        var ids = rows.Select(reply => reply.ListingId).ToArray();
+        var shown = (await Shown(_db.GigListings, userId)
+            .Where(gig => ids.Contains(gig.Id))
+            .Select(gig => gig.Id)
+            .ToArrayAsync(ct)).ToHashSet();
+
         return rows
-            .Where(reply => reply.Listing is not null)
+            .Where(reply => reply.Listing is not null && shown.Contains(reply.ListingId))
             .Select(reply => ToDto(reply.Listing!, userId) with
             {
                 // Where their contacts went, attached to their own reply and
@@ -393,6 +403,8 @@ public sealed class GigService
     public async Task<GigResponseDto> AcceptAsync(
         int userId, int gigId, int replyId, GigAcceptDto? request, CancellationToken ct)
     {
+        await EnsureOpenToAsync(userId, ct);
+
         var gig = await _db.GigListings
             .Include(row => row.Responses)!
             .ThenInclude(reply => reply.User)
@@ -404,6 +416,15 @@ public sealed class GigService
 
         if (reply.AcceptedAt is null)
         {
+            // Taken down, it books nobody new: the person would be told
+            // "you are in" by a listing the team pulled for what it promised.
+            if (gig.HiddenAt is not null)
+                throw new ConflictException("This gig is no longer taking replies.");
+
+            // Nor between two people one of whom blocked the other.
+            if (await ApartAsync(userId, reply.UserId, ct))
+                throw new NotFoundException("Reply does not exist.");
+
             reply.AcceptedAt = DateTime.UtcNow;
 
             // The venue's half of the exchange. Optional, because a venue that
@@ -448,8 +469,10 @@ public sealed class GigService
     /// <summary>The person's own yes: the contacts they held back now go to the venue.</summary>
     public async Task<GigDto> OpenAsync(int userId, int gigId, GigRespondDto request, CancellationToken ct)
     {
-        var gig = await _db.GigListings
-            .Include(row => row.Responses)
+        await EnsureOpenToAsync(userId, ct);
+
+        // Contacts go only to a listing the board still shows this person.
+        var gig = await Shown(_db.GigListings.Include(row => row.Responses), userId)
             .FirstOrDefaultAsync(row => row.Id == gigId, ct)
             ?? throw new NotFoundException("Gig does not exist.");
 
@@ -698,6 +721,8 @@ public sealed class GigService
         if (request.rating is < 1 or > 5)
             throw new ValidationException("Rating is one to five stars.");
 
+        await EnsureOpenToAsync(userId, ct);
+
         var gig = await _db.GigListings
             .Include(row => row.Responses)
             .FirstOrDefaultAsync(row => row.Id == listingId, ct)
@@ -746,16 +771,21 @@ public sealed class GigService
         _db.GigReviews.Add(review);
         await _db.SaveChangesAsync(ct);
 
-        await _push.NotifyAsync(
-            request.target_user_id,
-            language => language switch
-            {
-                "ru" => ("Новый отзыв ⭐", $"{review.Rating}/5 за «{gig.Title}»."),
-                "uk" => ("Новий відгук ⭐", $"{review.Rating}/5 за «{gig.Title}»."),
-                _ => ("A new review ⭐", $"{review.Rating}/5 for “{gig.Title}”."),
-            },
-            "/gigs",
-            ct);
+        // The shift was worked and the review stands, but somebody who
+        // blocked the author is not pinged by them.
+        if (!await ApartAsync(userId, request.target_user_id, ct))
+        {
+            await _push.NotifyAsync(
+                request.target_user_id,
+                language => language switch
+                {
+                    "ru" => ("Новый отзыв ⭐", $"{review.Rating}/5 за «{gig.Title}»."),
+                    "uk" => ("Новий відгук ⭐", $"{review.Rating}/5 за «{gig.Title}»."),
+                    _ => ("A new review ⭐", $"{review.Rating}/5 for “{gig.Title}”."),
+                },
+                "/gigs",
+                ct);
+        }
 
         var author = await _db.Users.AsNoTracking().FirstAsync(user => user.Id == userId, ct);
 
@@ -1204,18 +1234,19 @@ public sealed class GigService
         {
             // Told to the owner only: the board does not show it to anybody
             // else, and they are the one who needs to know why nobody answers.
-            hidden = gig.OwnerUserId == userId && gig.HiddenAt is not null,
+            hidden = gig.OwnerUserId == userId && (gig.HiddenAt is not null || gig.Owner?.GigBannedAt is not null),
         };
     }
 
     // ==== What the board shows whom ====
 
-    /// <summary>The listings the board shows this reader: not taken down, not posted by an account the board is closed to, and not between two people one of whom blocked the other.</summary>
+    /// <summary>The listings the board shows this reader: not taken down, not posted by an account the board is closed to, not from somebody who blocked the reader, and not from somebody whose listings the reader hid.</summary>
+    /// <remarks>Somebody who hid a person's card still sees that person's listings, and the other way round: if hiding a venue also took its owner's card away, the card vanishing would tell the reader whose venue it was.</remarks>
     private IQueryable<GigListing> Shown(IQueryable<GigListing> query, int userId)
         => query.Where(gig => gig.HiddenAt == null
             && gig.Owner!.GigBannedAt == null
             && !_db.GigBlocks.Any(block =>
-                (block.UserId == userId && block.BlockedUserId == gig.OwnerUserId)
+                (block.UserId == userId && block.BlockedUserId == gig.OwnerUserId && block.Kind != GigReportKind.Seeker)
                 || (block.UserId == gig.OwnerUserId && block.BlockedUserId == userId)));
 
     /// <summary>The same rule for the cards of people looking for work.</summary>
@@ -1223,7 +1254,7 @@ public sealed class GigService
         => query.Where(seeker => seeker.HiddenAt == null
             && seeker.User!.GigBannedAt == null
             && !_db.GigBlocks.Any(block =>
-                (block.UserId == userId && block.BlockedUserId == seeker.UserId)
+                (block.UserId == userId && block.BlockedUserId == seeker.UserId && block.Kind != GigReportKind.Listing)
                 || (block.UserId == seeker.UserId && block.BlockedUserId == userId)));
 
     /// <summary>Whether either of the two blocked the other.</summary>

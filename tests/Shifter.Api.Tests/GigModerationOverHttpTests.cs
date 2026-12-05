@@ -402,9 +402,192 @@ public sealed class GigModerationOverHttpTests(Api api)
         Assert.DoesNotContain(gig, await BoardAsync(reader, city));
         Assert.DoesNotContain(card, await SeekersAsync(reader, city));
 
+        // Nor complain on the board it is closed out of.
+        int readerGig = (await PostGigAsync(reader, city)).GetProperty("id").GetInt32();
+        var complaint = await ReportAsync(owner, "gig", readerGig);
+
+        Assert.Equal(HttpStatusCode.Forbidden, complaint.StatusCode);
+
         Assert.Equal(HttpStatusCode.NoContent, (await team.DeleteAsync($"/shifter/v1/admin/gigs/users/{ownerId}/ban", Ct)).StatusCode);
         Assert.Contains(gig, await BoardAsync(reader, city));
         Assert.Contains(card, await SeekersAsync(reader, city));
+    }
+
+    [Fact]
+    public async Task A_complaint_or_a_block_reaches_only_what_the_person_was_shown()
+    {
+        string city = SomeCity();
+        var (owner, _) = await api.SignInAsync("modseen");
+        var (reader, _) = await api.SignInAsync("modseenr");
+        var (replier, _) = await api.SignInAsync("modseenw");
+
+        int gig = (await PostGigAsync(owner, city)).GetProperty("id").GetInt32();
+
+        Assert.Equal(HttpStatusCode.OK, (await RespondAsync(replier, gig)).StatusCode);
+        await Read(await owner.PutAsJsonAsync($"/shifter/v1/gigs/{gig}/status", new { status = "closed" }, Ct));
+
+        // A closed listing is off the board: an id is not a way to reach it,
+        // and its owner's name does not come back in the list of the hidden.
+        Assert.Equal(HttpStatusCode.NotFound, (await ReportAsync(reader, "gig", gig)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await reader.PostAsJsonAsync("/shifter/v1/gigs/blocks", new { kind = "gig", id = gig }, Ct)).StatusCode);
+
+        // Somebody who answered it saw it, and can still complain.
+        Assert.Equal(HttpStatusCode.OK, (await ReportAsync(replier, "gig", gig)).StatusCode);
+
+        // A card that is not on the board gives no name either.
+        var (quiet, _) = await api.SignInAsync("modseenq");
+        int card = await CardAsync(quiet, city);
+
+        await Read(await quiet.PutAsJsonAsync("/shifter/v1/gigs/seeker", new
+        {
+            categories = new[] { "bartender" }, employment = "any", city,
+            about = (string?)null, availability = (string?)null,
+            phone = (string?)null, telegram = (string?)null, is_active = false,
+        }, Ct));
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await reader.PostAsJsonAsync("/shifter/v1/gigs/blocks", new { kind = "seeker", id = card }, Ct)).StatusCode);
+        Assert.Empty((await Read(await reader.GetAsync("/shifter/v1/gigs/blocks", Ct))).EnumerateArray());
+
+        // A review is complained about by the person it is about, and nobody else.
+        Assert.Equal(HttpStatusCode.NotFound, (await ReportAsync(reader, "review", 1)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Hiding_a_venue_leaves_its_owner_s_card_where_it_was()
+    {
+        string city = SomeCity();
+        var (venue, _) = await api.SignInAsync("modkind");
+        var (reader, _) = await api.SignInAsync("modkindr");
+
+        int gig = (await PostGigAsync(venue, city)).GetProperty("id").GetInt32();
+        int venueCard = await CardAsync(venue, city);
+        int readerCard = await CardAsync(reader, city);
+
+        Assert.Equal(HttpStatusCode.OK, (await RespondAsync(reader, gig)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await reader.PostAsJsonAsync("/shifter/v1/gigs/blocks", new { kind = "gig", id = gig }, Ct)).StatusCode);
+
+        // The venue is gone, and with it the reply the reader had sent it…
+        Assert.DoesNotContain(gig, await BoardAsync(reader, city));
+        var replies = await Read(await reader.GetAsync("/shifter/v1/gigs/replies", Ct));
+        Assert.DoesNotContain(replies.EnumerateArray(), row => row.GetProperty("id").GetInt32() == gig);
+
+        // …but the owner's card stays: its vanishing would tell whose venue it was.
+        Assert.Contains(venueCard, await SeekersAsync(reader, city));
+
+        // The person hidden loses sight of the one who hid them, whole.
+        Assert.DoesNotContain(readerCard, await SeekersAsync(venue, city));
+
+        // Hiding the card as well is a second line, and then it goes too.
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await reader.PostAsJsonAsync("/shifter/v1/gigs/blocks", new { kind = "seeker", id = venueCard }, Ct)).StatusCode);
+        Assert.DoesNotContain(venueCard, await SeekersAsync(reader, city));
+        Assert.Equal(2, (await Read(await reader.GetAsync("/shifter/v1/gigs/blocks", Ct))).GetArrayLength());
+    }
+
+    [Fact]
+    public async Task A_complaint_counts_by_how_old_the_account_was_when_it_made_it()
+    {
+        string city = SomeCity();
+        var (owner, ownerLogin) = await api.SignInAsync("modlate");
+
+        await AgeAsync(ownerLogin, 30);
+
+        int gig = (await PostGigAsync(owner, city)).GetProperty("id").GetInt32();
+        var (reader, _) = await api.SignInAsync("modlater");
+
+        // Three accounts made a minute ago complain…
+        for (int i = 0; i < 3; i++)
+        {
+            var (fresh, freshLogin) = await api.SignInAsync($"modlate{i}");
+
+            Assert.Equal(HttpStatusCode.OK, (await ReportAsync(fresh, "gig", gig)).StatusCode);
+
+            // …and a month goes by, for the account and for its complaint alike.
+            await PassAsync(freshLogin, 30);
+        }
+
+        // An established account complains now. The three are old by now, but
+        // were a minute old when they spoke: one voice, not four.
+        var (old, oldLogin) = await api.SignInAsync("modlateold");
+
+        await AgeAsync(oldLogin, 30);
+        Assert.Equal(HttpStatusCode.OK, (await ReportAsync(old, "gig", gig)).StatusCode);
+        Assert.Contains(gig, await BoardAsync(reader, city));
+    }
+
+    [Fact]
+    public async Task A_second_complaint_that_asks_to_hide_the_person_still_hides_them()
+    {
+        string city = SomeCity();
+        var (owner, _) = await api.SignInAsync("modagain");
+        var (reader, _) = await api.SignInAsync("modagainr");
+        int gig = (await PostGigAsync(owner, city)).GetProperty("id").GetInt32();
+
+        Assert.Equal(HttpStatusCode.OK, (await ReportAsync(reader, "gig", gig)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await ReportAsync(reader, "gig", gig, block: true)).StatusCode);
+        Assert.DoesNotContain(gig, await BoardAsync(reader, city));
+    }
+
+    [Fact]
+    public async Task A_listing_taken_down_stops_working_for_those_who_already_answered()
+    {
+        string city = SomeCity();
+        var (_, adminLogin) = await api.SignInAsync("moddownadm");
+        int adminId = await IdOfAsync(adminLogin);
+
+        using var host = WithAdmins(adminId);
+
+        var team = await TeamClientAsync(host, adminLogin);
+        var (owner, _) = await api.SignInAsync("moddown", host);
+        var (worker, _) = await api.SignInAsync("moddownw", host);
+
+        int gig = (await PostGigAsync(owner, city)).GetProperty("id").GetInt32();
+
+        Assert.Equal(HttpStatusCode.OK, (await worker.PostAsJsonAsync(
+            $"/shifter/v1/gigs/{gig}/respond",
+            new { message = "Спрошу", phone = (string?)null, telegram = (string?)null, quiet = true },
+            Ct)).StatusCode);
+
+        var mine = await Read(await owner.GetAsync("/shifter/v1/gigs/mine", Ct));
+        int reply = mine.EnumerateArray()
+            .Single(row => row.GetProperty("gig").GetProperty("id").GetInt32() == gig)
+            .GetProperty("replies")[0].GetProperty("id").GetInt32();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await team.PostAsync($"/shifter/v1/admin/gigs/listings/{gig}/hide", null, Ct)).StatusCode);
+
+        // The worker's list lets it go, and their contacts do not go to it.
+        var replies = await Read(await worker.GetAsync("/shifter/v1/gigs/replies", Ct));
+
+        Assert.DoesNotContain(replies.EnumerateArray(), row => row.GetProperty("id").GetInt32() == gig);
+        Assert.Equal(HttpStatusCode.NotFound, (await worker.PostAsJsonAsync(
+            $"/shifter/v1/gigs/{gig}/respond/open",
+            new { message = (string?)null, phone = "+380501234567", telegram = (string?)null, quiet = false },
+            Ct)).StatusCode);
+
+        // And the owner books nobody new through it.
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (await owner.PostAsJsonAsync($"/shifter/v1/gigs/{gig}/replies/{reply}/accept", new { }, Ct)).StatusCode);
+    }
+
+    /// <summary>Time going by for an account and everything it complained about: both are as many days older.</summary>
+    private async Task PassAsync(string login, int days)
+    {
+        using var scope = api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+        int id = await db.Users.Where(user => user.Login == login).Select(user => user.Id).SingleAsync(Ct);
+
+        await db.Users.Where(user => user.Id == id)
+            .ExecuteUpdateAsync(row => row.SetProperty(user => user.CreatedAt, user => user.CreatedAt.AddDays(-days)), Ct);
+        await db.GigReports.Where(report => report.ReporterUserId == id)
+            .ExecuteUpdateAsync(row => row.SetProperty(report => report.CreatedAt, report => report.CreatedAt.AddDays(-days)), Ct);
     }
 
     /// <summary>A client on the given host signed in as an account that already exists.</summary>

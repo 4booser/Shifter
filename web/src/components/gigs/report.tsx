@@ -2,13 +2,18 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { apiErrorMessage } from '@/lib/api/http';
+import { HttpError, apiErrorMessage } from '@/lib/api/http';
 import { BlockedPerson, REPORT_REASONS, ReportReason, ReportTarget, moderationApi } from '@/lib/api/gigs';
 import { useI18n } from '@/lib/i18n';
 import { pushToast } from '@/lib/toast';
 import { Alert } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
 import { Modal } from '@/components/ui/modal';
+
+/** A repeated complaint answers 409, but the hiding asked for with it still happened on the server. */
+export function hiddenAnyway(caught: unknown, block: boolean): boolean {
+  return block && caught instanceof HttpError && caught.code === 'gig.reported';
+}
 
 /** A complaint about a listing or a card, and, if the person wants, never seeing whoever posted it again. */
 export function ReportModal({
@@ -51,6 +56,14 @@ export function ReportModal({
       });
       onDone(block);
     } catch (caught) {
+      // Complained already: the complaint stands, and the hiding asked for
+      // this time went through on the server all the same.
+      if (hiddenAnyway(caught, block)) {
+        pushToast({ icon: '🙈', title: t('Hidden'), text: t('You will not see each other on the board any more.') });
+        onDone(true);
+        return;
+      }
+
       setError(apiErrorMessage(caught));
     } finally {
       setBusy(false);
@@ -145,7 +158,14 @@ export function ReportButton({
 }
 
 /** The people the reader chose not to see, and the way to see them again. Nothing at all while there are none. */
-export function BlockedPeople({ onChanged }: { onChanged: () => void }) {
+export function BlockedPeople({
+  version = 0,
+  onChanged,
+}: {
+  /** Goes up each time somebody is hidden elsewhere on the page, so the list reads itself again. */
+  version?: number;
+  onChanged: () => void;
+}) {
   const { t } = useI18n();
   const [people, setPeople] = useState<BlockedPerson[]>([]);
 
@@ -153,7 +173,7 @@ export function BlockedPeople({ onChanged }: { onChanged: () => void }) {
     void moderationApi.blocks().then(setPeople).catch(() => setPeople([]));
   }, []);
 
-  useEffect(load, [load]);
+  useEffect(load, [load, version]);
 
   if (people.length === 0) return null;
 

@@ -12,7 +12,7 @@ using Shifter.Infrastructure.Persistence.DbContexts;
 namespace Shifter.src.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ShifterDbContext))]
-    [Migration("20261205142758_GigBoardComplaintsAndBlocks")]
+    [Migration("20261205144853_GigBoardComplaintsAndBlocks")]
     partial class GigBoardComplaintsAndBlocks
     {
         /// <inheritdoc />
@@ -742,6 +742,9 @@ namespace Shifter.src.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Label")
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
@@ -753,7 +756,7 @@ namespace Shifter.src.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BlockedUserId");
 
-                    b.HasIndex("UserId", "BlockedUserId")
+                    b.HasIndex("UserId", "BlockedUserId", "Kind")
                         .IsUnique();
 
                     b.ToTable("GigBlocks");

@@ -526,7 +526,9 @@ public sealed class PushScheduler : BackgroundService
         CancellationToken ct)
     {
         var documents = services.GetRequiredService<DocumentHandler>();
-        var mine = await documents.ListAsync(subscription.UserId, ct);
+        // Counted from the date this browser's clock says, the one the
+        // morning slot was opened by.
+        var mine = await documents.ListAsync(subscription.UserId, today, ct);
 
         var worst = mine
             .Where(document => document.state is "expired" or "urgent" or "soon")

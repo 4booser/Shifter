@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
+using Shifter.Application.Common.Time;
 using Shifter.Application.Features.business.DTOs;
 using Shifter.Application.Features.business.Services.Interfaces;
 using Shifter.Application.Features.Push;
@@ -351,5 +352,86 @@ public sealed class PushPassOverDatabaseTests(Api api)
         Assert.Null(marks[failed]);
         Assert.Equal(endpoints.Order(), all.Order());
         Assert.Null(thrown);
+    }
+
+    /// <summary>A clock that stays where it is put.</summary>
+    private sealed class Stopped(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task A_document_reminder_counts_the_days_left_on_the_clock_of_the_browser_it_goes_to()
+    {
+        // Seven past ten in the morning on Kiritimati, fourteen hours ahead of
+        // UTC, when the document notice goes out there. In New York, in Kyiv
+        // and in UTC it is still the day before, so only the browser's own
+        // clock gives the date the notice is about.
+        var islandMorning = new DateTimeOffset(2031, 8, 19, 20, 7, 0, TimeSpan.Zero);
+        var clock = new Stopped(islandMorning);
+
+        await using var host = Host(services => services.AddSingleton(new AppClock(time: clock)));
+
+        var (_, login) = await api.SignInAsync("pushpapers", host);
+        int user = await InDbAsync(host, db => db.Users.Where(row => row.Login == login).Select(row => row.Id).SingleAsync(Ct));
+        string endpoint = $"https://fcm.googleapis.com/fcm/send/{Guid.NewGuid():N}";
+
+        await InDbAsync(host, db =>
+        {
+            // A week left on the island's date, eight anywhere else.
+            db.Documents.Add(new WorkDocument { UserId = user, Name = "Медкнижка", ExpiresOn = new DateOnly(2031, 8, 27) });
+
+            db.PushSubscriptions.Add(new PushSubscription
+            {
+                UserId = user,
+                Endpoint = endpoint,
+                P256dh = "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+                Auth = "tBHItJI5svbpez7KI4CCXg",
+                TimeZone = "Pacific/Kiritimati",
+                Language = "ru",
+                NotifyDocuments = true,
+                NotifyAt = "19:00",
+                CreatedAt = DateTime.UtcNow,
+            });
+
+            // The newest phone is in New York, and it is the zone the person
+            // is otherwise taken to be in.
+            db.DeviceTokens.Add(new DeviceToken
+            {
+                UserId = user,
+                Token = $"ExponentPushToken[{Guid.NewGuid():N}]",
+                Platform = "ios",
+                TimeZone = "America/New_York",
+                LastSeenAt = DateTime.UtcNow,
+            });
+
+            return db.SaveChangesAsync(Ct);
+        });
+
+        var wire = new Wire(request => request.RequestUri!.ToString(), "", HttpStatusCode.Created) { Mine = [endpoint] };
+
+        VapidDetails keys = VapidHelper.GenerateVapidKeys();
+
+        using var sender = new PushSender(
+            Options.Create(new PushOptions { PublicKey = keys.PublicKey, PrivateKey = keys.PrivateKey }),
+            NullLogger<PushSender>.Instance,
+            wire);
+
+        var scheduler = new PushScheduler(
+            host.Services.GetRequiredService<IServiceScopeFactory>(), sender, NullLogger<PushScheduler>.Instance);
+
+        // The morning before, eight days are left there: nothing to say.
+        clock.Now = islandMorning.AddDays(-1);
+        await scheduler.PassAsync(clock.Now, Ct);
+
+        Assert.DoesNotContain(endpoint, wire.Sent);
+
+        // The morning a week is left there, the browser there is told.
+        clock.Now = islandMorning;
+        await scheduler.PassAsync(clock.Now, Ct);
+
+        Assert.Single(wire.Sent, sent => sent == endpoint);
     }
 }

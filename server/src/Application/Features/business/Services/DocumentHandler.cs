@@ -23,14 +23,19 @@ public class DocumentHandler
     }
 
     public async Task<DocumentDto[]> ListAsync(int userId, CancellationToken ct)
+        => await ListAsync(userId, await _today.OfAsync(userId, ct), ct);
+
+    /// <summary>The documents with the days left counted from a date the caller already has.</summary>
+    /// <remarks>For a reminder: the day it goes out is chosen on the clock of the device it goes to, and "one day
+    /// left" has to be counted on that same clock. Counted on the newest phone's instead, a browser in another zone
+    /// was told on the wrong day or not at all.</remarks>
+    public async Task<DocumentDto[]> ListAsync(int userId, DateOnly today, CancellationToken ct)
     {
         WorkDocument[] documents = await _db.Documents
             .AsNoTracking()
             .Where(document => document.UserId == userId)
             .OrderBy(document => document.ExpiresOn)
             .ToArrayAsync(ct);
-
-        DateOnly today = await _today.OfAsync(userId, ct);
 
         return documents.Select(document => ToDto(document, today)).ToArray();
     }

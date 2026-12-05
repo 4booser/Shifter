@@ -275,4 +275,191 @@ public sealed class UserTodayOverHttpTests(Api api)
 
         Assert.Equal(Today, from);
     }
+
+    /// <summary>Somebody whose phone says New York: at <see cref="HalfPastMidnight"/> their date is still <see cref="Yesterday"/>.</summary>
+    private async Task<(HttpClient Client, string Login)> NewYorkerAsync(WebApplicationFactory<Program> host, string who)
+    {
+        var (client, login) = await api.SignInAsync(who, host);
+        int id = await IdOfAsync(login);
+
+        await WithDbAsync(async db =>
+        {
+            db.DeviceTokens.Add(new DeviceToken
+            {
+                UserId = id,
+                Token = $"ny-{login}",
+                Platform = "ios",
+                TimeZone = "America/New_York",
+                LastSeenAt = DateTime.UtcNow,
+            });
+
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        return (client, login);
+    }
+
+    /// <summary>A shift template from eight to eight, at a place of its own when asked for one.</summary>
+    private static async Task<int> TemplateAsync(HttpClient client, string period, decimal amount, bool placed = false)
+    {
+        int? place = null;
+
+        if (placed)
+        {
+            place = (await Read(await client.PostAsJsonAsync("/shifter/v1/locations", new
+            {
+                name = "Ресторан",
+                address = (string?)null,
+                colour = "#1F3A5F",
+                pay_period = "monthly",
+                pay_day = 10,
+                pay_anchor = (DateOnly?)null,
+                overtime_weekly_hours = 80d,
+                overtime_multiplier = 1.5m,
+                night_multiplier = 1m,
+                night_from = "22:00",
+                night_to = "06:00",
+                public_holiday_multiplier = 1m,
+                holiday_country = "",
+                tip_out_of_tips_percent = 0m,
+                tip_out_of_sales_percent = 0m,
+                meal_deduction = 0m,
+                tax_percent = 0m,
+                tax_tips = false,
+                holiday_percent = 0m,
+                currency = (string?)null,
+            }, Ct))).GetProperty("id").GetInt32();
+        }
+
+        return (await Read(await client.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = "Зміна",
+            symbol = (string?)null,
+            location_id = place,
+            start_time = "08:00",
+            end_time = "20:00",
+            salary_period = period,
+            salary_amount = amount,
+            break_minutes = 0,
+        }, Ct))).GetProperty("id").GetInt32();
+    }
+
+    private static async Task DayAsync(HttpClient client, DateOnly date, int shift, bool worked)
+        => await Read(await client.PutAsJsonAsync($"/shifter/v1/days/{date:yyyy-MM-dd}", new
+        {
+            shifts = new[] { new { shift_id = shift, worked } },
+            sales = Array.Empty<object>(),
+        }, Ct));
+
+    [Fact]
+    public async Task A_month_of_days_in_New_York_shares_its_wage_from_the_New_York_date()
+    {
+        var (host, _, _) = HostAt(HalfPastMidnight);
+        var (client, _) = await NewYorkerAsync(host, "todaydays");
+
+        int shift = await TemplateAsync(client, "month", 3000m);
+
+        // Worked earlier in the month, and planned for this evening in New
+        // York, which is still ahead of them though Kyiv's date has moved on.
+        await DayAsync(client, Today.AddDays(-5), shift, worked: true);
+        await DayAsync(client, Yesterday, shift, worked: false);
+
+        var month = await Read(await client.GetAsync("/shifter/v1/days?from=2033-01-01&to=2033-01-31", Ct));
+
+        Assert.Equal(1500m, month.GetProperty("period_earned").GetDecimal());
+    }
+
+    [Fact]
+    public async Task The_board_judges_a_listing_against_the_readers_last_three_months_on_their_own_date()
+    {
+        var (host, _, _) = HostAt(HalfPastMidnight);
+        string city = $"Місто{Random.Shared.Next(100_000, 999_999)}";
+        var (reader, _) = await NewYorkerAsync(host, "todayhours");
+
+        int shift = await TemplateAsync(reader, "hour", 100m);
+
+        // Three months back from New York's date, the first of the two is
+        // inside the window; from Kyiv's it is a day outside, and twelve
+        // hours alone is too few to compare a listing against.
+        await DayAsync(reader, Yesterday.AddMonths(-3), shift, worked: true);
+        await DayAsync(reader, new DateOnly(2032, 11, 1), shift, worked: true);
+
+        var (owner, _) = await api.SignInAsync("todayboard", host);
+
+        await Read(await owner.PostAsJsonAsync("/shifter/v1/gigs", new
+        {
+            venue = "Бар на розі",
+            category = "bartender",
+            employment = "freelance",
+            photos = new[] { Pixel, Pixel, Pixel },
+            schedule = (string?)null,
+            title = "Бармен на вечір",
+            details = (string?)null,
+            date = Today.AddDays(5).ToString("yyyy-MM-dd"),
+            start = "18:00",
+            end = "23:00",
+            pay_amount = 200m,
+            pay_period = "hour",
+            pay_percent = (decimal?)null,
+            city,
+            slots = 1,
+            urgent = false,
+        }, Ct));
+
+        var board = await Read(await reader.GetAsync(
+            $"/shifter/v1/gigs?from={Yesterday:yyyy-MM-dd}&to={Today.AddDays(10):yyyy-MM-dd}&employment=freelance&city={Uri.EscapeDataString(city)}",
+            Ct));
+
+        var worth = board.EnumerateArray().Single().GetProperty("worth");
+
+        Assert.Equal(JsonValueKind.Object, worth.ValueKind);
+        Assert.Equal(100m, worth.GetProperty("your_per_hour").GetDecimal());
+    }
+
+    [Fact]
+    public async Task The_case_for_a_raise_counts_its_year_back_from_the_New_York_date()
+    {
+        var (host, _, _) = HostAt(HalfPastMidnight);
+        var (client, _) = await NewYorkerAsync(host, "todayraise");
+
+        int shift = await TemplateAsync(client, "hour", 100m, placed: true);
+
+        // A year back from New York's date is inside the record; from Kyiv's
+        // it is a day outside, and the place would look seven months old.
+        await DayAsync(client, Yesterday.AddYears(-1), shift, worked: true);
+        await DayAsync(client, new DateOnly(2032, 6, 1), shift, worked: true);
+
+        var cases = await Read(await client.GetAsync("/shifter/v1/assistant/raise", Ct));
+
+        Assert.Equal(12, cases.EnumerateArray().Single().GetProperty("months_here").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_public_record_runs_to_its_owners_date()
+    {
+        var (host, _, _) = HostAt(HalfPastMidnight);
+        var (client, _) = await NewYorkerAsync(host, "todaycard");
+
+        int shift = await TemplateAsync(client, "hour", 100m, placed: true);
+
+        // Tonight in New York, and a shift already written down for
+        // tomorrow, which is Kyiv's today.
+        await DayAsync(client, Yesterday, shift, worked: true);
+        await DayAsync(client, Today, shift, worked: true);
+
+        var card = await Read(await client.PutAsJsonAsync(
+            "/shifter/v1/account/card", new { on = true, show_places = true, show_money = false }, Ct));
+        string slug = card.GetProperty("slug").GetString()!;
+
+        // Read by a stranger, who has no zone at all.
+        using var stranger = host.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/c/{slug}");
+
+        request.Headers.Add("Accept-Language", "ru-RU,ru;q=0.9");
+
+        var page = await (await stranger.SendAsync(request, Ct)).Content.ReadAsStringAsync(Ct);
+
+        Assert.Contains("· 1 смена ·", page);
+        Assert.DoesNotContain("2 смены", page);
+    }
 }

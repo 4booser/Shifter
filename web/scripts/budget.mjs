@@ -40,7 +40,7 @@ const BUDGETS = {
   // and the shared roster rules ride with the page (+40 kB). The money and
   // shift-window rules the server and the phone are checked against, from
   // shared/, ride with it too (+2 kB).
-  'roster': 866_304,
+  'roster': 868_352,
   'schedule': 1_147_904,
   'stats': 1_181_696,
   'status': 968_704,

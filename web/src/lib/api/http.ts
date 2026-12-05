@@ -133,23 +133,31 @@ const RENEWAL_LOCK = 'shifter-refresh';
  * session in storage, and so one refresh token: two of them spending it at
  * once would have the second offer a spent token, which the server answers by
  * refusing it. A browser without Web Locks runs it as it is, one renewal per
- * tab, which is how every tab behaved before.
+ * tab, which is how every tab behaved before, and tells it so: it may be the
+ * second of two.
  */
-function inTurn(renew: () => Promise<Renewal>): Promise<Renewal> {
+function inTurn(renew: (inLock: boolean) => Promise<Renewal>): Promise<Renewal> {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
 
-  if (locks === undefined || typeof locks.request !== 'function') return renew();
+  if (locks === undefined || typeof locks.request !== 'function') return renew(false);
 
-  return locks.request(RENEWAL_LOCK, renew) as Promise<Renewal>;
+  return locks.request(RENEWAL_LOCK, () => renew(true)) as Promise<Renewal>;
 }
+
+/** How long a tab renewing without the lock waits, once refused, for a pair another tab may be storing. */
+const SPENT_WAIT_MS = 2_000;
 
 /**
  * Renews the session that `used` belongs to: the access token the request that
  * was refused went out with. Read again once it is this tab's turn, since
  * another tab may have renewed it meanwhile, and then this one only has to go
  * again with what that tab stored.
+ *
+ * Without the lock, another tab may have spent the same token a moment ago and
+ * not yet stored what it got for it, so a refusal is held a little before it
+ * ends the session.
  */
-async function renew(used: string | null): Promise<Renewal> {
+async function renew(used: string | null, inLock: boolean): Promise<Renewal> {
   const session = readSession();
 
   if (session === null) return { outcome: 'ended' };
@@ -183,11 +191,11 @@ async function renew(used: string | null): Promise<Renewal> {
       return { outcome: 'later', error };
     }
 
-    return renewedElsewhere(session) ? { outcome: 'renewed' } : { outcome: 'ended' };
+    return (await renewedElsewhere(session, inLock)) ? { outcome: 'renewed' } : { outcome: 'ended' };
   } catch {
     // Nothing came back, or nothing that could be read. The request may
     // have been answered all the same, and the token with it.
-    return renewedElsewhere(session) ? { outcome: 'renewed' } : { outcome: 'ended' };
+    return (await renewedElsewhere(session, inLock)) ? { outcome: 'renewed' } : { outcome: 'ended' };
   }
 }
 
@@ -196,11 +204,40 @@ async function renew(used: string | null): Promise<Renewal> {
  * Web Locks, or in a tab of the build before them, two tabs can offer one
  * token; the second is refused, and signing out for it would take away the
  * pair the first one just stored for both.
+ *
+ * The refusal can come back before the first tab's answer does. A tab that
+ * renewed without the lock therefore waits up to `SPENT_WAIT_MS` for storage
+ * to say the session changed, which another tab's write does through the
+ * `storage` event. A tab that held the lock has nobody to wait for: every
+ * other tab of this build stores its pair before letting the lock go.
  */
-function renewedElsewhere(offered: AuthResponse): boolean {
-  const now = readSession();
+async function renewedElsewhere(offered: AuthResponse, inLock: boolean): Promise<boolean> {
+  const moved = (): boolean => {
+    const now = readSession();
 
-  return now !== null && now.refresh_token !== offered.refresh_token;
+    return now !== null && now.refresh_token !== offered.refresh_token;
+  };
+
+  if (moved() || inLock || typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+    return moved();
+  }
+
+  return new Promise<boolean>((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer);
+      window.removeEventListener('storage', heard);
+      resolve(moved());
+    };
+
+    const heard = (event: StorageEvent): void => {
+      // A key of null is storage cleared as a whole: signed out elsewhere.
+      if (event.key === SESSION_KEY || event.key === null) done();
+    };
+
+    const timer = setTimeout(done, SPENT_WAIT_MS);
+
+    window.addEventListener('storage', heard);
+  });
 }
 
 async function refreshOnce(used: string | null): Promise<Renewal> {
@@ -214,10 +251,10 @@ async function refreshOnce(used: string | null): Promise<Renewal> {
 
   inFlightRefresh ??= (async (): Promise<Renewal> => {
     try {
-      return await inTurn(() => renew(used));
+      return await inTurn((inLock) => renew(used, inLock));
     } catch {
       // The lock itself failed, which says nothing about the token.
-      return renew(used);
+      return renew(used, false);
     } finally {
       // Cleared on the next tick so the callers sharing this promise all read
       // it before a new refresh can start.

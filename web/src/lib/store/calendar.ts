@@ -113,10 +113,17 @@ export interface UndoStep {
   actions: Action[];
 }
 
-/** What came of an action: whether all of it went through, and what takes back the part that did. */
+/**
+ * What came of an action: whether all of it went through, what takes back the
+ * part that did, and what is left of it to do, to be asked again. A day whose
+ * refusal was put to the person leaves nothing to do: they have chosen a side
+ * of it, and doing the action again would write over the side they chose.
+ * Neither does a shift that is no longer where the action expects it.
+ */
 interface Done {
   ok: boolean;
   back?: Action;
+  rest?: Action;
 }
 
 interface CalendarState {
@@ -543,9 +550,14 @@ export function patternTemplateFor(key: string): ShiftTemplate | null {
 
 const UNDO_DEPTH = 20;
 
+/** Fresh changes remembered so far, so an undo still on its way can tell that one has ended the redo. */
+let remembered = 0;
+
 /** Keeps what takes a change back. Any fresh change ends what could be redone. */
 function rememberStep(label: string, actions: Action[]): void {
   if (actions.length === 0) return;
+
+  remembered += 1;
 
   set((state) => ({
     undoStack: [...state.undoStack.slice(-(UNDO_DEPTH - 1)), { label, actions }],
@@ -582,17 +594,29 @@ function rememberEdit(lane: Lane): void {
   rememberStep('Edited a day', [lane.edit]);
 }
 
-/** Does a step, and answers with the step that takes it back: made of what actually went through, so that taking it back touches nothing else. */
-async function applyStep(step: UndoStep): Promise<UndoStep> {
+/**
+ * Does a step, and answers with the step that takes it back, made of what
+ * actually went through, so that taking it back touches nothing else, and with
+ * what is left of it to do: the part of the action that fell short and every
+ * action after it. Nothing is left where the action that fell short cannot be
+ * asked again.
+ */
+async function applyStep(step: UndoStep): Promise<{ back: UndoStep; rest: UndoStep }> {
   const back: Action[] = [];
+  const rest: Action[] = [];
 
   set({ saving: true, error: null });
 
-  for (const action of step.actions) {
+  for (const [at, action] of step.actions.entries()) {
     const done = await perform(action);
 
     if (done.back !== undefined) back.unshift(done.back);
-    if (!done.ok) break;
+
+    if (!done.ok) {
+      if (done.rest !== undefined) rest.push(done.rest, ...step.actions.slice(at + 1));
+
+      break;
+    }
   }
 
   set({ saving: lanes.size > 0 });
@@ -602,7 +626,7 @@ async function applyStep(step: UndoStep): Promise<UndoStep> {
 
   void loadSummary();
 
-  return { label: step.label, actions: back };
+  return { back: { label: step.label, actions: back }, rest: { label: step.label, actions: rest } };
 }
 
 function perform(action: Action): Promise<Done> {
@@ -621,23 +645,40 @@ function perform(action: Action): Promise<Done> {
 /** Undo and redo one at a time: a second press waits for the first, which is still reading what to send. */
 let stepping: Promise<unknown> = Promise.resolve();
 
+/**
+ * Takes the newest step off a stack and does it. It stays on the stack while it
+ * is on its way, and is then replaced by whatever of it is left to do, so a
+ * press that went nowhere can be pressed again. Where a fresh change has ended
+ * the redo meanwhile, what is left of a redo goes with it, and an undo leaves
+ * nothing to redo.
+ */
 function takeStep(from: 'undoStack' | 'redoStack'): Promise<void> {
   const run = stepping.then(async () => {
     const step = get()[from].at(-1);
 
     if (step === undefined) return;
 
-    set((state) => (from === 'undoStack' ? { undoStack: state.undoStack.slice(0, -1) } : { redoStack: state.redoStack.slice(0, -1) }));
+    const before = remembered;
+    const { back, rest } = await applyStep(step);
 
-    const back = await applyStep(step);
+    // A fresh change made meanwhile has ended the redo, this undo's with it:
+    // redone, it would go over that change.
+    if (from === 'undoStack' && remembered !== before) back.actions = [];
 
-    if (back.actions.length === 0) return;
+    set((state) => {
+      const stack = state[from];
+      const at = stack.lastIndexOf(step);
+      const left =
+        at === -1
+          ? stack
+          : [...stack.slice(0, at), ...(rest.actions.length > 0 ? [rest] : []), ...stack.slice(at + 1)];
 
-    set((state) =>
-      from === 'undoStack'
-        ? { redoStack: [...state.redoStack, back] }
-        : { undoStack: [...state.undoStack.slice(-(UNDO_DEPTH - 1)), back], undoVisible: true },
-    );
+      if (back.actions.length === 0) return { [from]: left };
+
+      return from === 'undoStack'
+        ? { undoStack: left, redoStack: [...state.redoStack, back] }
+        : { redoStack: left, undoStack: [...state.undoStack.slice(-(UNDO_DEPTH - 1)), back], undoVisible: true };
+    });
   });
 
   stepping = run.catch(() => undefined);
@@ -659,7 +700,9 @@ export function redo(): Promise<void> {
  * written over. A day the page has moved away from is read for what the redo
  * will need, never guessed at.
  */
-async function putDay({ date, payload, after }: DayAction): Promise<Done> {
+async function putDay(action: DayAction): Promise<Done> {
+  const { date, payload, after } = action;
+
   await daySettled(date);
 
   let now = get().days.get(date);
@@ -674,15 +717,25 @@ async function putDay({ date, payload, after }: DayAction): Promise<Done> {
     } catch (error) {
       set({ error: apiErrorMessage(error) });
 
-      return { ok: false };
+      return mayGoThrough(error) ? { ok: false, rest: action } : { ok: false };
     }
   }
 
+  refusals.delete(date);
+
   const outcome = await saveDay(date, { ...payload, version }, { undoable: false });
 
-  if (outcome !== 'landed') return { ok: false };
+  // Put to the person, who has chosen a side of the day by now.
+  if (outcome === 'conflict') return { ok: false };
+  // A save of the person's own behind this one can have been what was refused,
+  // which this one has no part in, and then nothing says it is worth another go.
+  if (outcome === 'failed') return afterFailed(date, action);
 
-  return { ok: true, back: { kind: 'day', date, payload: toSavePayload(now), after: get().days.get(date)?.version } };
+  // Held in the queue, it goes out by itself. Like an edit queued the same way,
+  // taking it back goes out on whatever version the page holds by then.
+  const landedOn = outcome === 'landed' ? get().days.get(date)?.version : undefined;
+
+  return { ok: true, back: { kind: 'day', date, payload: toSavePayload(now), after: landedOn } };
 }
 
 /** Whether a shift's record says more than a stroke putting it back would: the stroke puts on the template as it stands, and the rest has to follow by hand. */
@@ -740,7 +793,7 @@ async function strike(action: StrokeAction, read?: ReadonlyMap<string, CalendarD
       } catch (error) {
         set({ error: apiErrorMessage(error) });
 
-        return { ok: false };
+        return mayGoThrough(error) ? { ok: false, rest: action } : { ok: false };
       }
     }
 
@@ -755,6 +808,8 @@ async function strike(action: StrokeAction, read?: ReadonlyMap<string, CalendarD
   const plain = dates.filter((date) => !recorded.includes(date));
   const changed: string[] = [];
   let ok = true;
+  // Whether what fell short can be asked again: not a day whose refusal was put to the person.
+  let again = true;
 
   for (let at = 0; ok && at < plain.length; at += STROKE_DATES) {
     try {
@@ -778,6 +833,7 @@ async function strike(action: StrokeAction, read?: ReadonlyMap<string, CalendarD
     } catch (error) {
       set({ error: apiErrorMessage(error) });
       ok = false;
+      again = mayGoThrough(error);
     }
   }
 
@@ -787,6 +843,9 @@ async function strike(action: StrokeAction, read?: ReadonlyMap<string, CalendarD
     if (!ok) break;
 
     const record = action.records?.[date] as ShiftRecord;
+
+    refusals.delete(date);
+
     const outcome = await rewriteDay(date, (payload) => {
       if (payload.shifts.some((entry) => entry.shift_id === templateId)) return false;
 
@@ -796,15 +855,25 @@ async function strike(action: StrokeAction, read?: ReadonlyMap<string, CalendarD
     });
 
     if (outcome === 'landed' || outcome === 'queued') changed.push(date);
-    else if (outcome !== 'left') ok = false;
+    else if (outcome !== 'left') {
+      ok = false;
+      // Nothing was read to write on, which is worth another go; a refusal is as it was.
+      again = outcome === 'unread' || (outcome === 'failed' && mayGoThrough(refusals.get(date)));
+      refusals.delete(date);
+    }
   }
 
   changed.sort();
 
-  if (changed.length === 0) return { ok };
+  // The stroke again over what it has not done yet: the server's stroke leaves
+  // a date already as asked alone, and a record goes on only where the shift is missing.
+  const rest = ok || !again ? undefined : stillToStrike(action, changed);
+
+  if (changed.length === 0) return { ok, rest };
 
   return {
     ok,
+    rest,
     back:
       mode === 'add'
         ? { kind: 'stroke', templateId, dates: changed, mode: 'remove' }
@@ -816,6 +885,21 @@ async function strike(action: StrokeAction, read?: ReadonlyMap<string, CalendarD
             records: Object.fromEntries(changed.flatMap((date) => (records[date] === undefined ? [] : [[date, records[date]]]))),
           },
   };
+}
+
+/** What of a stroke is left once the given dates are done. */
+function stillToStrike(action: StrokeAction, done: string[]): StrokeAction | undefined {
+  const dates = [...new Set(action.dates)].filter((date) => !done.includes(date));
+
+  if (dates.length === 0) return undefined;
+
+  const kept = action.records;
+  const records =
+    kept === undefined
+      ? undefined
+      : Object.fromEntries(dates.flatMap((date) => (kept[date] === undefined ? [] : [[date, kept[date]]])));
+
+  return { ...action, dates, records };
 }
 
 /** Sets colours by the server's own stroke, showing them at once, and answers with the colours put back. */
@@ -842,6 +926,7 @@ async function colour({ days, was }: ColourAction): Promise<Done> {
   });
 
   const painted = new Set<string>();
+  let again = true;
 
   for (let at = 0; at < days.length; at += STROKE_DATES) {
     const run = days.slice(at, at + STROKE_DATES);
@@ -864,15 +949,20 @@ async function colour({ days, was }: ColourAction): Promise<Done> {
         return { days: next, error: apiErrorMessage(error) };
       });
 
+      again = mayGoThrough(error);
+
       break;
     }
   }
 
-  if (painted.size === 0) return { ok: false };
-
   const done = (list: DayColour[]) => list.filter(({ date }) => painted.has(date));
+  const left = (list: DayColour[]) => list.filter(({ date }) => !painted.has(date));
+  const rest: ColourAction | undefined =
+    painted.size === days.length || !again ? undefined : { kind: 'colour', days: left(days), was: left(was) };
 
-  return { ok: painted.size === days.length, back: { kind: 'colour', days: done(was), was: done(days) } };
+  if (painted.size === 0) return { ok: false, rest };
+
+  return { ok: painted.size === days.length, rest, back: { kind: 'colour', days: done(was), was: done(days) } };
 }
 
 // ==== Writes ====
@@ -886,6 +976,31 @@ const askedToWait = (error: unknown): error is HttpError =>
 /** Turned down for good: the shift is gone, the day is not this account's to write, or the write itself is wrong. Sent again it gets the same answer. */
 const turnedDown = (error: unknown): boolean =>
   error instanceof HttpError && (error.status === 400 || error.status === 403 || error.status === 404);
+
+/**
+ * Whether an undo or a redo that ran into this is worth pressing again: a
+ * request that got no answer, or a server that could not take it just now.
+ * Not one turned down for good, which would stand at the top of the stack
+ * and be turned down on every press, nor one put to the person, nor a session
+ * that has ended. Unknown is no.
+ */
+const mayGoThrough = (error: unknown): boolean =>
+  error !== undefined &&
+  !isConflict(error) &&
+  !turnedDown(error) &&
+  !(error instanceof HttpError && error.status === 401);
+
+/** Why the last save of a date was refused, for an undo to tell whether asking again could go through. */
+const refusals = new Map<string, unknown>();
+
+/** What a write by `rewriteDay` or `saveDay` that came back failed leaves to do: `rest` where asking again could go through. */
+function afterFailed(date: string, rest: Action): Done {
+  const why = refusals.get(date);
+
+  refusals.delete(date);
+
+  return mayGoThrough(why) ? { ok: false, rest } : { ok: false };
+}
 
 function isOffline(error: unknown): boolean {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
@@ -1199,6 +1314,8 @@ async function refused(
   error: unknown,
   quietConflict: boolean,
 ): Promise<SaveOutcome> {
+  refusals.set(key, error);
+
   // Another device got there first.
   if (isConflict(error)) {
     if (quietConflict) {
@@ -1746,17 +1863,30 @@ function replace<T extends { id: number }>(list: T[], item: T): T[] {
  * section. A copy is a second evening and takes only whether it was worked and
  * whether it needs cover. The shift leaves its day only once it has landed on
  * the other.
+ *
+ * The record is taken with whatever waits in the offline queue for its day laid
+ * over it, the way the day itself is written once the shift leaves it: hours
+ * typed without a network are on the shift in the queue and nowhere else, and
+ * the day left behind is written without the shift.
  */
 async function carry(from: string, to: string, shiftId: number, copy: boolean): Promise<Done> {
+  const again: CarryAction = { kind: 'carry', from, to, shiftId };
   let record: ShiftRecord | undefined;
 
   try {
     await daySettled(from);
-    record = toSavePayload((await readDay(from)).day).shifts.find((entry) => entry.shift_id === shiftId);
+
+    const { day, pending } = await readDay(from);
+    const queued = pending === undefined ? undefined : laidOver(from, day, pending);
+    // A queued copy at odds with the server is the person's to settle; until
+    // then the day goes by what the server says, as it does in rewriteDay.
+    const payload = queued !== undefined && !queued.contested ? queued.edits : toSavePayload(day);
+
+    record = payload.shifts.find((entry) => entry.shift_id === shiftId);
   } catch (error) {
     set({ error: apiErrorMessage(error) });
 
-    return { ok: false };
+    return mayGoThrough(error) ? { ok: false, rest: again } : { ok: false };
   }
 
   // Taken off on another device since it was picked up.
@@ -1764,6 +1894,8 @@ async function carry(from: string, to: string, shiftId: number, copy: boolean): 
 
   const carried: ShiftRecord = copy ? { shift_id: shiftId, worked: record.worked, needs_cover: record.needs_cover } : { ...record };
   let there = false;
+
+  refusals.delete(to);
 
   const landed = await rewriteDay(to, (payload) => {
     there = payload.shifts.some((entry) => entry.shift_id === shiftId);
@@ -1782,11 +1914,15 @@ async function carry(from: string, to: string, shiftId: number, copy: boolean): 
     return { ok: false };
   }
 
-  if (landed !== 'landed' && landed !== 'queued') return { ok: false };
+  if (landed === 'conflict') return { ok: false };
+  if (landed === 'failed') return afterFailed(to, again);
+  if (landed !== 'landed' && landed !== 'queued') return { ok: false, rest: again };
 
   const lifted: Action = { kind: 'stroke', templateId: shiftId, dates: [to], mode: 'remove' };
 
   if (copy) return { ok: true, back: lifted };
+
+  refusals.delete(from);
 
   const left = await rewriteDay(from, (payload) => {
     const before = payload.shifts.length;
@@ -1796,8 +1932,15 @@ async function carry(from: string, to: string, shiftId: number, copy: boolean): 
     return payload.shifts.length !== before;
   });
 
-  // Still on the day it came from: undo takes off the one put on.
-  if (left !== 'landed' && left !== 'queued' && left !== 'left') return { ok: false, back: lifted };
+  // Still on the day it came from: undo takes off the one put on, and what is
+  // left to do is to take it off there. Carried again, it would find itself
+  // already on the other day and stop.
+  if (left === 'conflict') return { ok: false, back: lifted };
+  if (left !== 'landed' && left !== 'queued' && left !== 'left') {
+    const lift: Action = { kind: 'stroke', templateId: shiftId, dates: [from], mode: 'remove' };
+
+    return { ...(left === 'failed' ? afterFailed(from, lift) : { ok: false, rest: lift }), back: lifted };
+  }
 
   return { ok: true, back: { kind: 'carry', from: to, to: from, shiftId } };
 }

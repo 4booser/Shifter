@@ -9,6 +9,7 @@ import { useSettings } from '@/lib/settings/store';
 import {
   applyScheme,
   applyToDates,
+  catalogueActions,
   clearShifts,
   copyPreviousWeek,
   fillPattern,
@@ -945,5 +946,235 @@ describe('undoing an edit of one day', () => {
     expect(on(SHOWN)).toMatchObject({ tips: 200, note: 'theirs' });
     expect(entryOn(SHOWN, 7)).toEqual(worked(7));
     expect(useCalendar.getState().conflict?.date).toBe(SHOWN);
+  });
+});
+
+describe('an undo that does not go through', () => {
+  const busy = () => new HttpError(503, 'Service unavailable.');
+
+  /** The next read of the server itself, past any copy, is answered with this instead. */
+  const nextFreshRead = (error: Error) => {
+    const answer = api.days.getMockImplementation() as typeof calendarApi.days;
+    let thrown = false;
+
+    api.days.mockImplementation(async (from, to, options) => {
+      if (!thrown && options?.fresh === true) {
+        thrown = true;
+
+        throw error;
+      }
+
+      return answer(from, to, options);
+    });
+  };
+
+  it('stays on the stack when its first request is answered 503, and goes through when pressed again', async () => {
+    server.set(SHOWN, day(SHOWN, [3]));
+    show(SHOWN);
+
+    await applyToDates([SHOWN], template(7));
+    await settle();
+
+    expect(shiftsOn(SHOWN)).toEqual([3, 7]);
+
+    nextFreshRead(busy());
+    await undo();
+    await settle();
+
+    // The shift is still there, and so is the way to take it off.
+    expect(shiftsOn(SHOWN)).toEqual([3, 7]);
+    expect(useCalendar.getState().undoStack).toHaveLength(1);
+    expect(useCalendar.getState().redoStack).toHaveLength(0);
+
+    await undo();
+
+    expect(shiftsOn(SHOWN)).toEqual([3]);
+    expect(useCalendar.getState().undoStack).toHaveLength(0);
+    expect(useCalendar.getState().redoStack).toHaveLength(1);
+
+    await settle();
+    await redo();
+
+    expect(shiftsOn(SHOWN)).toEqual([3, 7]);
+  });
+
+  it('keeps on the stack what is left of it where it falls short halfway, and takes back what went through', async () => {
+    // Worked as a past shift is by default, so each goes back by the stroke alone.
+    server.set(SHOWN, day(SHOWN, [entry(7, { worked: true }), entry(8, { worked: true })], { tips: 500 }));
+    show(SHOWN);
+
+    await clearShifts([SHOWN]);
+    await settle();
+
+    expect(shiftsOn(SHOWN)).toEqual([]);
+    expect(useCalendar.getState().undoStack.at(-1)?.actions).toHaveLength(2);
+
+    const answer = api.bulk.getMockImplementation() as typeof calendarApi.bulk;
+    let thrown = false;
+
+    // The second of the two strokes runs into a server that is not taking requests.
+    api.bulk.mockImplementation(async (dates, shiftId, mode) => {
+      if (!thrown && shiftId === 7 && mode === 'add') {
+        thrown = true;
+
+        throw busy();
+      }
+
+      return answer(dates, shiftId, mode);
+    });
+
+    await undo();
+    await settle();
+
+    expect(shiftsOn(SHOWN)).toEqual([8]);
+
+    const { undoStack, redoStack } = useCalendar.getState();
+
+    expect(undoStack).toHaveLength(1);
+    expect(undoStack[0].actions).toEqual([expect.objectContaining({ kind: 'stroke', templateId: 7, dates: [SHOWN], mode: 'add' })]);
+    expect(redoStack).toHaveLength(1);
+    expect(redoStack[0].actions).toEqual([expect.objectContaining({ kind: 'stroke', templateId: 8, mode: 'remove' })]);
+
+    await undo();
+
+    expect(shiftsOn(SHOWN)?.sort()).toEqual([7, 8]);
+    expect(on(SHOWN)).toMatchObject({ tips: 500 });
+    expect(useCalendar.getState().undoStack).toHaveLength(0);
+    expect(useCalendar.getState().redoStack).toHaveLength(2);
+
+    await settle();
+    await redo();
+    await settle();
+    await redo();
+
+    expect(shiftsOn(SHOWN)).toEqual([]);
+  });
+
+  it('is not kept where the server turns it down for good', async () => {
+    server.set(SHOWN, day(SHOWN, [3]));
+    show(SHOWN);
+
+    await applyToDates([SHOWN], template(7));
+    await settle();
+
+    // The shift has been deleted since: every press would get the same answer
+    // and keep every older step out of reach.
+    api.bulk.mockRejectedValueOnce(new HttpError(404, 'Shift does not exist.'));
+
+    await undo();
+    await settle();
+
+    expect(useCalendar.getState().error).toBe('Shift does not exist.');
+    expect(useCalendar.getState().undoStack).toHaveLength(0);
+    expect(useCalendar.getState().redoStack).toHaveLength(0);
+  });
+
+  it('leaves nothing to redo where a fresh change was made while it was on its way', async () => {
+    const next = shiftDays(SHOWN, 1);
+
+    server.set(SHOWN, day(SHOWN, [3]));
+    show(SHOWN, next);
+
+    await applyToDates([SHOWN], template(7));
+    await settle();
+
+    const answer = api.bulk.getMockImplementation() as typeof calendarApi.bulk;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+
+    api.bulk.mockImplementationOnce(async (dates, shiftId, mode) => {
+      await held;
+
+      return answer(dates, shiftId, mode);
+    });
+
+    const undoing = undo();
+
+    await settle();
+    await applyToDates([next], template(8));
+
+    release();
+    await undoing;
+    await settle();
+
+    expect(shiftsOn(SHOWN)).toEqual([3]);
+    expect(shiftsOn(next)).toEqual([8]);
+    // Redone, the stroke would go over the change made after it was undone.
+    expect(useCalendar.getState().redoStack).toHaveLength(0);
+    expect(useCalendar.getState().undoStack.map((step) => step.actions)).toEqual([
+      [expect.objectContaining({ kind: 'stroke', templateId: 8, dates: [next], mode: 'remove' })],
+    ]);
+  });
+
+  it('is not put back where it was refused over a day changed since, and the person chose a side', async () => {
+    server.set(SHOWN, day(SHOWN, [], { tips: 100, version: 4 }));
+    show(SHOWN);
+
+    await saveDay(SHOWN, { ...toSavePayload(on(SHOWN)), version: 4, tips: 200 });
+
+    elsewhere(SHOWN, { note: 'theirs' });
+
+    await undo();
+    await settle();
+
+    expect(useCalendar.getState().conflict?.date).toBe(SHOWN);
+
+    // Theirs is kept. Pressed again, the undo would write over what was chosen.
+    await catalogueActions.dropConflict();
+    await settle();
+
+    expect(useCalendar.getState().undoStack).toHaveLength(0);
+    expect(useCalendar.getState().redoStack).toHaveLength(0);
+
+    const sent = api.saveDay.mock.calls.length;
+
+    await undo();
+
+    expect(api.saveDay).toHaveBeenCalledTimes(sent);
+    expect(on(SHOWN)).toMatchObject({ tips: 200, note: 'theirs' });
+  });
+
+  it('counts an undo of an edit held in the queue as done, to be redone from there', async () => {
+    server.set(SHOWN, day(SHOWN, [], { tips: 100, version: 4 }));
+    show(SHOWN);
+
+    await saveDay(SHOWN, { ...toSavePayload(on(SHOWN)), version: 4, tips: 200 });
+
+    api.saveDay.mockRejectedValueOnce(busy());
+
+    await undo();
+    await settle();
+
+    // It goes out by itself once the server takes requests again.
+    expect(queue.put).toHaveBeenCalledWith(expect.objectContaining({ date: SHOWN, body: expect.objectContaining({ tips: 100 }) }));
+    expect(useCalendar.getState().undoStack).toHaveLength(0);
+    expect(useCalendar.getState().redoStack).toHaveLength(1);
+  });
+});
+
+describe('carrying a shift whose day waits in the offline queue', () => {
+  const target = shiftDays(SHOWN, 2);
+
+  it('takes the hours and the takings typed without a network along with it', async () => {
+    server.set(SHOWN, day(SHOWN, [7], { version: 3 }));
+    server.set(target, day(target, [8], { version: 2 }));
+    show(SHOWN, target);
+
+    // Typed with no network: the evening's hours and takings, and the tips.
+    const base = toSavePayload(on(SHOWN));
+    const typed: DaySave = { ...base, version: 3, tips: 250, shifts: [worked(7)] };
+
+    queue.all.mockResolvedValue([{ date: SHOWN, body: typed, queuedAt: 1, base }]);
+    useCalendar.setState({ pendingOffline: 1 });
+
+    await moveShift(SHOWN, target, 7, false);
+    await settle();
+
+    expect(entryOn(target, 7)).toEqual(worked(7));
+    expect(shiftsOn(target)).toEqual([8, 7]);
+    expect(shiftsOn(SHOWN)).toEqual([]);
+    // What else was typed on the day it left lands with it, and the copy is done with.
+    expect(on(SHOWN)).toMatchObject({ tips: 250 });
+    expect(queue.remove).toHaveBeenCalledWith(SHOWN);
   });
 });

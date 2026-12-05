@@ -23,8 +23,17 @@ SELECT "Id", 'Seeded bar', '#4488CC' FROM "Users" WHERE "Login" = 'seed-one';
 INSERT INTO "Shifts" ("UserId", "Name", "StartTime", "EndTime", "SalaryPeriod", "SalaryAmount", "Archived")
 SELECT "Id", 'Seeded shift', '18:00', '02:00', 0, 100, false FROM "Users" WHERE "Login" = 'seed-one';
 
-INSERT INTO "Days" ("UserId", "Date")
-SELECT "Id", DATE '2026-01-05' FROM "Users" WHERE "Login" = 'seed-one';
+-- The version a day is written at: zero, the way the released code wrote
+-- them, while the migration that moves such days to one is still to run;
+-- one once the released schema has it, since nothing would move them then.
+SELECT CASE WHEN EXISTS (
+         SELECT 1 FROM "__EFMigrationsHistory"
+         WHERE "MigrationId" = '20261205125031_DaysStartAtOneAndOpenShiftsHaveAnIndex') THEN 1 ELSE 0 END
+       AS day_version
+\gset
+
+INSERT INTO "Days" ("UserId", "Date", "Version")
+SELECT "Id", DATE '2026-01-05', :day_version FROM "Users" WHERE "Login" = 'seed-one';
 
 -- Tied to the seeded rows by name, not «any day crossed with any shift,
 -- take the first». On an empty database those are the same thing; on one
@@ -103,10 +112,11 @@ WHERE r."Title" = 'Seeded roster' AND p."Name" IN ('Толик', 'Женя');
 INSERT INTO "Users" ("Login", "PasswordHash", "FirstName", "LastName", "CreatedAt")
 VALUES ('Seed-One', 'x', 'Seed', 'Upper', TIMESTAMPTZ '2026-01-01 10:00:00+00');
 
--- A day at version zero, the way days coloured or imported before every
--- new day started at one were left, and one well past it.
+-- A day at the version above (zero before the migration that moves such
+-- days to one, the way days coloured or imported before every new day started
+-- at one were left), and one well past it.
 INSERT INTO "Days" ("UserId", "Date", "Version", "Tips", "Note")
-SELECT "Id", DATE '2026-01-06', 0, 250, 'coloured, never saved' FROM "Users" WHERE "Login" = 'seed-two';
+SELECT "Id", DATE '2026-01-06', :day_version, 250, 'coloured, never saved' FROM "Users" WHERE "Login" = 'seed-two';
 
 INSERT INTO "Days" ("UserId", "Date", "Version", "Colour")
 SELECT "Id", DATE '2026-01-07', 3, '#AA3344' FROM "Users" WHERE "Login" = 'seed-two';

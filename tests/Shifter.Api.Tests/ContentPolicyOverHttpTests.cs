@@ -129,8 +129,11 @@ public sealed class ContentPolicyOverHttpTests(Api api) : IDisposable
     [Fact]
     public async Task A_shared_listing_and_a_work_card_run_nothing()
     {
-        var (client, _) = await api.SignInAsync("cspg");
+        var (client, login) = await api.SignInAsync("cspg");
         var ct = TestContext.Current.CancellationToken;
+
+        // A listing has a public page once its account has been around a week.
+        await api.AgeAsync(login, 30);
 
         var gig = await Json(await client.PostAsJsonAsync(
             "/shifter/v1/gigs",

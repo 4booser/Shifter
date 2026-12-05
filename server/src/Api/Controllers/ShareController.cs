@@ -22,8 +22,32 @@ namespace Shifter.Api.Controllers;
 public class ShareController : ControllerBase
 {
     private readonly ShifterDbContext _db;
+    private readonly ModerationOptions _moderation;
 
-    public ShareController(ShifterDbContext db) => _db = db;
+    public ShareController(ShifterDbContext db, Microsoft.Extensions.Options.IOptions<ModerationOptions> moderation)
+    {
+        _db = db;
+        _moderation = moderation.Value;
+    }
+
+    /// <summary>The listing behind a public link, when it may have a public page at all.</summary>
+    private Task<GigListing?> PublicAsync(string slug, CancellationToken ct)
+    {
+        // Nobody reviews a listing before it goes up, so a page anybody can
+        // open, with the text and the photos served from this domain, waits
+        // until the account behind it has been around for a while. Taken
+        // down, or posted by an account the board is closed to, it is not
+        // there either. Inside the app the board shows it from the start.
+        DateTime established = DateTime.UtcNow.AddDays(-Math.Max(0, _moderation.NewAccountDays));
+
+        return _db.GigListings
+            .AsNoTracking()
+            .FirstOrDefaultAsync(row => row.ShareSlug == slug
+                && row.Status != GigStatus.Closed
+                && row.HiddenAt == null
+                && row.Owner!.GigBannedAt == null
+                && row.Owner.CreatedAt <= established, ct);
+    }
 
     /// <summary>A numeric link is no longer a preview.</summary>
     [HttpGet("{id:int}")]
@@ -32,9 +56,7 @@ public class ShareController : ControllerBase
     [HttpGet("{slug:length(12)}")]
     public async Task<IActionResult> Preview(string slug, CancellationToken ct)
     {
-        var gig = await _db.GigListings
-            .AsNoTracking()
-            .FirstOrDefaultAsync(row => row.ShareSlug == slug && row.Status != GigStatus.Closed, ct);
+        var gig = await PublicAsync(slug, ct);
 
         if (gig is null) return Redirect("/gigs");
 
@@ -97,6 +119,7 @@ public class ShareController : ControllerBase
             <h1>{Escape(title)}</h1>
             <p class="lede">{Escape(description)}</p>
             <p><a href="/gigs">{(uk ? "Відкрити на біржі Shifter" : "Открыть на бирже Shifter")} →</a></p>
+            <p class="roles"><a href="/gigs?report={Escape(gig.ShareSlug)}" rel="nofollow">{(uk ? "Поскаржитися на вакансію" : "Пожаловаться на вакансию")}</a></p>
             """;
 
         return Content(
@@ -109,9 +132,7 @@ public class ShareController : ControllerBase
     [HttpGet("{slug:length(12)}/photo")]
     public async Task<IActionResult> Photo(string slug, CancellationToken ct)
     {
-        var gig = await _db.GigListings
-            .AsNoTracking()
-            .FirstOrDefaultAsync(row => row.ShareSlug == slug && row.Status != GigStatus.Closed, ct);
+        var gig = await PublicAsync(slug, ct);
 
         if (gig is null) return NotFound();
 

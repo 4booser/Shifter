@@ -70,7 +70,10 @@ public sealed class PublicCardOverHttpTests(Api api)
     [Fact]
     public async Task The_shared_listing_answers_in_the_readers_language()
     {
-        var (client, _) = await api.SignInAsync("giglang");
+        var (client, login) = await api.SignInAsync("giglang");
+
+        // A listing has a public page once its account has been around a week.
+        await api.AgeAsync(login, 30);
 
         var posted = await client.PostAsJsonAsync(
             "/shifter/v1/gigs",

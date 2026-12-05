@@ -33,5 +33,8 @@ public sealed class GigSeeker
 
     public bool IsActive { get; set; } = true;
 
+    /// <summary>Taken off the board by the team, or by enough complaints; apart from IsActive, which is the person's own.</summary>
+    public DateTime? HiddenAt { get; set; }
+
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

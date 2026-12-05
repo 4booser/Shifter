@@ -57,7 +57,9 @@ public sealed class CityCompareService
                     .Where(listing => listing.City == group.Key
                         && listing.Category == trade
                         && listing.Date >= since
-                        && listing.PayAmount > 0m)
+                        && listing.PayAmount > 0m
+                        // A listing taken down for what it promised is not a wage.
+                        && listing.HiddenAt == null)
                     .Select(listing => new
                     {
                         listing.OwnerUserId,

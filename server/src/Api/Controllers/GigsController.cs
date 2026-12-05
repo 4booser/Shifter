@@ -20,12 +20,14 @@ public class GigsController : ControllerBase
     private readonly GigService _gigs;
     private readonly MarketService _market;
     private readonly CityCompareService _cities;
+    private readonly GigModeration _moderation;
 
-    public GigsController(GigService gigs, MarketService market, CityCompareService cities)
+    public GigsController(GigService gigs, MarketService market, CityCompareService cities, GigModeration moderation)
     {
         _gigs = gigs;
         _market = market;
         _cities = cities;
+        _moderation = moderation;
     }
 
     /// <summary>What the board pays for a job in a city, and where the caller sits in it.</summary>
@@ -172,6 +174,34 @@ public class GigsController : ControllerBase
     public async Task<IActionResult> Accept(
         int id, int replyId, [FromBody] GigAcceptDto? request, CancellationToken ct)
         => Ok(await _gigs.AcceptAsync(UserId(), id, replyId, request, ct));
+
+    /// <summary>A complaint about a listing, a card or a review, and with it, if asked, a block on whoever posted it.</summary>
+    [HttpPost("reports")]
+    [EnableRateLimiting(HardeningExtensions.ReportPolicy)]
+    public async Task<IActionResult> Report([FromBody] GigReportSaveDto request, CancellationToken ct)
+        => Ok(await _moderation.ReportAsync(UserId(), request, ct));
+
+    /// <summary>Stops seeing whoever posted a listing or a card, and stops them seeing the caller.</summary>
+    [HttpPost("blocks")]
+    [EnableRateLimiting(HardeningExtensions.ReportPolicy)]
+    public async Task<IActionResult> Block([FromBody] GigBlockSaveDto request, CancellationToken ct)
+    {
+        await _moderation.BlockAsync(UserId(), request, ct);
+
+        return NoContent();
+    }
+
+    [HttpGet("blocks")]
+    public async Task<IActionResult> Blocks(CancellationToken ct)
+        => Ok(await _moderation.BlocksAsync(UserId(), ct));
+
+    [HttpDelete("blocks/{id:int}")]
+    public async Task<IActionResult> Unblock(int id, CancellationToken ct)
+    {
+        await _moderation.UnblockAsync(UserId(), id, ct);
+
+        return NoContent();
+    }
 
     private int UserId()
     {

@@ -47,6 +47,9 @@ public static class HardeningExtensions
     /// <summary>Bot link codes for an account.</summary>
     public const string TelegramPolicy = "telegram";
 
+    /// <summary>Complaints about the gig board, and blocks.</summary>
+    public const string ReportPolicy = "gig-report";
+
     public const string CorsPolicy = "spa";
 
     /// <summary>The most a request may carry where its route does not name a size of its own. Everything the clients send as JSON is a small fraction of this; the routes that take a file or photographs say how much they take.</summary>
@@ -244,6 +247,12 @@ public static class HardeningExtensions
             // before it, so a person needs one or two; past that it is
             // somebody collecting them.
             Window(TelegramPolicy, "TelegramCodesPerHour", 10, TimeSpan.FromHours(1));
+
+            // Ten complaints or blocks an hour for one account: a person who
+            // runs into a bad listing reports it and maybe two more like it.
+            // Each counts once per thing anyway, and a new account's never
+            // takes anything down on its own.
+            Window(ReportPolicy, "ReportPerHour", 10, TimeSpan.FromHours(1));
         });
 
         string[] origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];

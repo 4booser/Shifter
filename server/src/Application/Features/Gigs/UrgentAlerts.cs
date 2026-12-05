@@ -29,7 +29,12 @@ public sealed class UrgentAlerts
             .AsNoTracking()
             .Where(seeker => seeker.IsActive
                 && seeker.UserId != gig.OwnerUserId
-                && seeker.City.ToLower() == gig.City.ToLower())
+                && seeker.City.ToLower() == gig.City.ToLower()
+                // Nobody hears about a listing the board would not show
+                // them: one of the two blocked the other.
+                && !_db.GigBlocks.Any(block =>
+                    (block.UserId == seeker.UserId && block.BlockedUserId == gig.OwnerUserId)
+                    || (block.UserId == gig.OwnerUserId && block.BlockedUserId == seeker.UserId)))
             .ToArrayAsync(ct);
 
         int[] wanted = seekers

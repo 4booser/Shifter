@@ -31,7 +31,9 @@ public sealed class MarketService
             .Where(listing => listing.City == city
                 && listing.Category == category
                 && listing.Date >= since
-                && listing.PayAmount > 0m)
+                && listing.PayAmount > 0m
+                // A listing taken down for what it promised is not a wage.
+                && listing.HiddenAt == null)
             .Select(listing => new
             {
                 listing.OwnerUserId,

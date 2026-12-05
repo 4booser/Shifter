@@ -129,7 +129,7 @@ export function CalendarDemo() {
   const total = worked.reduce((sum, day) => sum + PRESETS[shiftOf(day)!].pay, 0);
 
   return (
-    <div className="card reveal flex h-full flex-col !p-4">
+    <div className="card reveal flex h-full min-w-0 flex-col !p-4">
       <header className="mb-2 flex items-baseline justify-between">
         <b className="text-[0.95rem]">Смена описывается один раз</b>
         <button
@@ -214,7 +214,7 @@ export function WhatIfDemo() {
   const result = whatIfProject(perShift, shiftsPerWeek, target, 0);
 
   return (
-    <div className="card reveal flex h-full flex-col gap-3 !p-4">
+    <div className="card reveal flex h-full min-w-0 flex-col gap-3 !p-4">
       <b className="text-[0.95rem]">«А если брать больше смен?»</b>
       <label className="block">
         <span className="field-hint flex justify-between">
@@ -273,36 +273,40 @@ export function GigsDemo() {
   const [sent, setSent] = useState<Set<number>>(new Set());
 
   return (
-    <div className="card reveal flex h-full flex-col gap-2 !p-4">
+    <div className="card reveal flex h-full min-w-0 flex-col gap-2 !p-4">
       <b className="text-[0.95rem]">Биржа: «Я выйду» в один тап</b>
       {DEMO_GIGS.map((gig, index) => {
         const trade = GIG_CATEGORIES.find((entry) => entry.id === gig.category);
         const isSent = sent.has(index);
 
         return (
-          <div key={gig.title} className="flex items-center gap-2.5 rounded-(--radius) border border-border bg-surface p-2.5">
+          // The price and the button take a line of their own when the title
+          // would otherwise be squeezed to «М…» on a 320px phone.
+          <div key={gig.title} className="flex flex-wrap items-center gap-2.5 rounded-(--radius) border border-border bg-surface p-2.5">
             <span className="text-[1.3rem]">{trade?.emoji}</span>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-[9rem] flex-1">
               <b className="block truncate text-[0.88rem] leading-tight">{gig.title}</b>
               <span className="field-hint block truncate">{gig.venue} · {gig.slot}</span>
             </span>
-            <b className="whitespace-nowrap text-[0.85rem] tabular text-(--accent-read)">{gig.pay}</b>
-            <button
-              type="button"
-              className={`btn btn-sm whitespace-nowrap ${isSent ? '!border-good !text-good-read' : 'btn-primary'}`}
-              onClick={() =>
-                setSent((current) => {
-                  const next = new Set(current);
+            <span className="ml-auto flex items-center gap-2.5">
+              <b className="whitespace-nowrap text-[0.85rem] tabular text-(--accent-read)">{gig.pay}</b>
+              <button
+                type="button"
+                className={`btn btn-sm whitespace-nowrap ${isSent ? '!border-good !text-good-read' : 'btn-primary'}`}
+                onClick={() =>
+                  setSent((current) => {
+                    const next = new Set(current);
 
-                  if (isSent) next.delete(index);
-                  else next.add(index);
+                    if (isSent) next.delete(index);
+                    else next.add(index);
 
-                  return next;
-                })
-              }
-            >
-              {isSent ? '✓ Отправлено' : 'Я выйду'}
-            </button>
+                    return next;
+                  })
+                }
+              >
+                {isSent ? '✓ Отправлено' : 'Я выйду'}
+              </button>
+            </span>
           </div>
         );
       })}
@@ -333,7 +337,7 @@ export function StretchWeekDemo() {
 
   return (
     <div
-      className="card reveal flex h-full flex-col !p-4"
+      className="card reveal flex h-full min-w-0 flex-col !p-4"
       onPointerMove={(event) => onMove(event.clientY)}
       onPointerUp={() => (drag.current = null)}
       onPointerLeave={() => (drag.current = null)}

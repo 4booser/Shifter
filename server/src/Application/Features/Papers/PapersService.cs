@@ -21,15 +21,15 @@ public sealed class PapersService
 {
     private readonly ShifterDbContext _db;
     private readonly IShifterQuery _query;
-    private readonly AppClock _clock;
+    private readonly UserToday _today;
 
     static PapersService() => QuestPDF.Settings.License = LicenseType.Community;
 
-    public PapersService(ShifterDbContext db, IShifterQuery query, AppClock? clock = null)
+    public PapersService(ShifterDbContext db, IShifterQuery query, UserToday today)
     {
         _db = db;
         _query = query;
-        _clock = clock ?? new AppClock();
+        _today = today;
     }
 
     /// <summary>One month in one currency: the places paid in it, and what arrived in it.</summary>
@@ -61,7 +61,12 @@ public sealed class PapersService
         // still in the period.
         var places = (await _query.GetLocationsAsync(userId, true, ct)).ToDictionary(place => place.Id);
 
-        var rows = Earnings.ByMonth(days, places, from, to, _clock.Today)
+        // A running month's wage is shared out to the person's own date, as
+        // the calendar shares it, or the paper and the screen disagree for
+        // the hours their evening and Kyiv's are on different days.
+        var today = await _today.OfAsync(userId, ct);
+
+        var rows = Earnings.ByMonth(days, places, from, to, today)
             .Select(month => new MonthRow(
                 month.Month, month.Currency, month.Days, month.Hours, month.Earned, month.Tips, 0m))
             .ToList();

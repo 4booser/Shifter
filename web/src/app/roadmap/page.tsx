@@ -146,7 +146,7 @@ export default function RoadmapPage() {
 
         <section className="reveal rounded-[calc(var(--radius)*1.6)] bg-(--accent) p-7 text-center text-(--accent-ink)">
           <h2 className="text-[1.3rem] font-extrabold">Чего-то не хватает?</h2>
-          <p className="mx-auto mt-1 max-w-sm text-white/85">
+          <p className="mx-auto mt-1 max-w-sm text-(--accent-ink)/85">
             План растёт из настоящих болей смены. Напишите нам — и пункт появится здесь.
           </p>
           <Link href="/register" className="mt-4 inline-block rounded-(--radius) bg-white px-6 py-2.5 font-bold text-(--accent-read)">

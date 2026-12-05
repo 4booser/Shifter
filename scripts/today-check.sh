@@ -1,12 +1,15 @@
 #!/bin/sh
-# Nobody's "today" read off the machine.
+# Nobody's "today" read off the machine, or off Kyiv's wall for somebody else.
 #
 # The date in UTC is still yesterday for the first two or three hours of a
 # night in Kyiv, and a clock made on the spot is one no test can stop. Both
 # slipped in one call at a time: an urgent gig created at one in the morning
 # quietly stopped being urgent, and a spreadsheet's shift for today landed as a
-# plan. A person's date comes from UserToday, the app's from the AppClock the
-# container hands out.
+# plan. The app's own date and wall clock, AppClock.Today and AppClock.Now, are
+# Kyiv's, and for somebody in New York half past midnight there is the evening
+# before: a stroke across their tomorrow painted it worked, money and all. A
+# person's date and hour come from UserToday, the app's instant from the
+# AppClock the container hands out.
 #
 # What is left is listed below, each with the reason UTC or a clock of its own
 # is right there. An entry that no longer matches anything fails the check as
@@ -17,7 +20,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-PATTERN='DateOnly\.FromDateTime\(DateTime\.(UtcNow|Now)|new ([A-Za-z]+\.)*AppClock\(\)'
+PATTERN='DateOnly\.FromDateTime\(DateTime\.(UtcNow|Now)|new ([A-Za-z]+\.)*AppClock\(\)|DateOnly\.FromDateTime\([A-Za-z_.]*[cC]lock\.UtcNow|[cC]lock\.(Today|Now)([^A-Za-z0-9_]|$)'
 DIRS='server/src/Application server/src/Api'
 
 # path|text on the line|why. A path of * stands for any file.
@@ -31,6 +34,18 @@ server/src/Application/Features/Gigs/CityCompareService.cs|DateOnly.FromDateTime
 server/src/Application/Features/Teams/Services/TeamHandlers.cs|DateOnly.FromDateTime(DateTime.UtcNow).AddYears(|a sanity range years wide, not a day anybody lives in
 server/src/Application/Features/Import/PhotoImportService.cs|DateOnly.FromDateTime(DateTime.UtcNow.Date):yyyyMMdd|the key of a daily allowance, which turns over at one moment for everybody
 *|clock ?? new AppClock();|a constructor's default for unit tests; the container always passes the app's one clock
+*|_today is null ? Task.FromResult(_clock.Today)|the date for unit tests built around fakes; the container always passes UserToday
+*|_today is null ? Task.FromResult(_clock.Now)|the hour for unit tests built around fakes; the container always passes UserToday
+server/src/Application/Features/Money/PayoutRates.cs|var today = DateOnly.FromDateTime(_clock.UtcNow);|rates: the same "no rate yet" line RateService draws
+server/src/Application/Features/Gigs/GigService.cs|var today = DateOnly.FromDateTime(_clock.UtcNow);|whether a taken shift is behind a venue, for a count of them, where a day either way is nothing
+server/src/Application/Features/Gigs/GigService.cs|DateOnly earliest = DateOnly.FromDateTime(_clock.UtcNow).AddDays(-1);|a bound a day wide of everybody's today, not anybody's own
+server/src/Api/Controllers/BriefController.cs|var ours = DateOnly.FromDateTime(clock.UtcNow);|the reference a person's date is checked against, a day either way
+server/src/Application/Features/Teams/Services/PlannerService.cs|var today = _clock.Today;|a team's rota keeps one day for the whole crew, the app's
+server/src/Application/Features/Teams/Services/PlannerService.cs|LeaveRules.Over(request, _clock.Today)|a team's leave keeps one day for the whole crew, the app's
+server/src/Application/Features/Mail/MonthlyLetterService.cs|FactsAsync(query, user.Id, from, to, clock.Today, ct)|a letter about last month, sent once for everybody once it is over in the app's zone
+server/src/Api/Controllers/DemoController.cs|DemoWorld.SeedAsync(_db, user, _clock.Today, ct)|a demonstration account made this second has said nowhere yet, so its day is the app's
+server/src/Api/Controllers/StatusController.cs|var day = _clock.Today;|counts of screens opened across the app, one day for everybody
+server/src/Api/Controllers/StatusController.cs|var today = _clock.Today;|counts of screens opened across the app, one day for everybody
 EOF
 }
 

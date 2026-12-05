@@ -14,13 +14,13 @@ public sealed class ChronicleService
 {
     private readonly ShifterDbContext _db;
     private readonly IShifterQuery _query;
-    private readonly AppClock _clock;
+    private readonly UserToday _today;
 
-    public ChronicleService(ShifterDbContext db, IShifterQuery query, AppClock? clock = null)
+    public ChronicleService(ShifterDbContext db, IShifterQuery query, UserToday today)
     {
         _db = db;
         _query = query;
-        _clock = clock ?? new AppClock();
+        _today = today;
     }
 
     public sealed record Chapter(
@@ -53,8 +53,9 @@ public sealed class ChronicleService
         // calendar said it brought.
         var days = await _query.GetDaysInRangeAsync(userId, DateOnly.MinValue, DateOnly.MaxValue, ct);
 
-        // The app's own day, as the calendar reads it, not the date in UTC.
-        var today = _clock.Today;
+        // The person's own day, as the calendar reads it: not the date in UTC,
+        // and not Kyiv's for somebody whose evening is somewhere else.
+        var today = await _today.OfAsync(userId, ct);
 
         var earned = PlaceTotals.Of(days, rules, days, today)
             .ToDictionary(total => total.LocationId, total => total.Earned);

@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { EVERYWHERE } from '@/components/layout/nav';
 import { signOut } from '@/components/layout/sign-out';
 import { stagger } from '@/lib/fx';
 import { useDialogKeys } from '@/lib/a11y';
@@ -93,15 +94,9 @@ export function CommandPalette() {
     };
 
     const list: Command[] = [
-      { id: 'nav-dashboard', icon: 'calendar', label: t('Calendar'), run: go('/dashboard') },
-      { id: 'nav-schedule', icon: 'users', label: t('Schedule'), run: go('/schedule') },
-      { id: 'nav-roster', icon: 'users', label: t('Schedule for a team'), run: go('/roster') },
-      { id: 'nav-payouts', icon: 'wallet', label: t('Payouts'), run: go('/payouts') },
-      { id: 'nav-stats', icon: 'chart', label: t('Statistics'), run: go('/stats') },
-      { id: 'nav-wrapped', icon: 'trophy', label: t('Your year'), run: go('/wrapped') },
-      { id: 'nav-report', icon: 'note', label: t('Monthly report'), run: go('/report') },
-      { id: 'nav-compare', icon: 'swap', label: t('Compare periods'), run: go('/compare') },
-      { id: 'nav-whats-new', icon: 'spark', label: t('What’s new'), run: go('/whats-new') },
+      // Every page the navigation reaches, the ones under «More» included: the
+      // palette is the second way to each of them.
+      ...EVERYWHERE.map((item) => ({ id: `nav-${item.href}`, icon: item.icon, label: t(item.label), run: go(item.href) })),
       {
         id: 'tour',
         icon: 'spark',
@@ -114,9 +109,6 @@ export function CommandPalette() {
           setTimeout(() => dispatchEvent(new CustomEvent('shifter:tour')), 400);
         },
       },
-      { id: 'nav-contract', icon: 'note', label: t('Questions to ask before you sign'), run: go('/contract') },
-      { id: 'nav-account', icon: 'user', label: t('Account'), run: go('/account') },
-      { id: 'nav-webhooks', icon: 'swap', label: t('Webhooks'), run: go('/webhooks') },
       { id: 'today', icon: 'spark', label: t('Go to today'), run: emit('today') },
       { id: 'search', icon: 'search', label: t('Search days'), hint: '⌘F', run: emit('search') },
       {

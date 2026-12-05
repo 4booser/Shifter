@@ -543,6 +543,7 @@ function Wrapped() {
             <Heatmap
               fill
               labels
+              label={t('The shape of the year')}
               values={heatValues}
               from={(() => {
                 const first = [...heatValues.keys()].sort()[0];

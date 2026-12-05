@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
 
-import { apiPut, createShiftTemplate, registerUser, signIn } from './helpers';
+import { apiPost, apiPut, createShiftTemplate, registerUser, signIn } from './helpers';
 
 /** The screens, looked at. */
 const SCREENS = [
@@ -249,6 +249,104 @@ test.describe('screens', () => {
           maxDiffPixelRatio: 0.02,
           animations: 'disabled',
         });
+    });
+  }
+
+  /*
+   * A phone. Every shot above is 1280 wide, and the tab bar, the calendar's
+   * first screen and the payout rows had come apart at 320–390 with nobody
+   * looking.
+   */
+  for (const theme of ['light', 'dark'] as const) {
+    test(`phone screens in ${theme}`, async ({ page }) => {
+      const user = await registerUser();
+
+      // A place that pays on the 10th and a shift that belongs to it, so the
+      // calendar is past its first run.
+      const place = (await apiPost(user.token, '/locations', {
+        name: 'Кофейня на Прорезной',
+        address: null,
+        colour: '#4f46e5',
+        pay_period: 'monthly',
+        pay_day: 10,
+        pay_anchor: null,
+        overtime_weekly_hours: 40,
+        overtime_multiplier: 1.5,
+        night_multiplier: 1,
+        night_from: '22:00',
+        night_to: '06:00',
+        public_holiday_multiplier: 1,
+        holiday_country: 'UA',
+        tip_out_of_tips_percent: 0,
+        tip_out_of_sales_percent: 0,
+        meal_deduction: 0,
+        tax_percent: 0,
+        tax_tips: false,
+        holiday_percent: 0,
+        currency: null,
+      })) as { id: number };
+
+      const shift = (await apiPost(user.token, '/shifts', {
+        name: 'Bar',
+        symbol: '🍸',
+        location_id: place.id,
+        colour: null,
+        start_time: '11:00',
+        end_time: '19:00',
+        salary_period: 'hour',
+        salary_amount: 100,
+        break_minutes: 0,
+        auto_clock: false,
+      })) as { id: number };
+
+      const put = (day: string, worked: boolean) =>
+        apiPut(user.token, `/days/${day}`, {
+          shifts: [{ shift_id: shift.id, worked, needs_cover: false, actual_start: null, actual_end: null, break_minutes: null, revenue: null }],
+          sales: [],
+          tips: null,
+          tips_cash: null,
+          deductions: 0,
+          deduction_reason: null,
+          note: null,
+        });
+
+      // Somebody just out of the first run: a few shifts planned, none worked.
+      for (const day of ['2026-09-18', '2026-09-20', '2026-09-23']) await put(day, false);
+
+      await signIn(page, user);
+      await holdStill(page);
+      await page.addInitScript((mode) => {
+        localStorage.setItem('shifter.settings', JSON.stringify({ theme: mode, language: 'ru' }));
+      }, theme);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+
+      // The newcomer's first screen of the calendar: the month has to be on
+      // it, under no wall of empty tiles.
+      await page.goto('/dashboard');
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(600);
+
+      const heading = (await page.locator('[data-day]').first().locator('xpath=ancestor::*[.//h2][1]').locator('h2').first().boundingBox())!;
+
+      expect(heading.y).toBeLessThanOrEqual(600);
+      await expect(page).toHaveScreenshot(`calendar-phone-${theme}.png`, { maxDiffPixelRatio: 0.02, animations: 'disabled' });
+
+      // Then a month worked and not paid for: August is owed since the 10th.
+      for (const day of ['2026-08-12', '2026-08-13', '2026-09-05']) await put(day, true);
+
+      await page.goto('/payouts');
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(600);
+      await expect(page).toHaveScreenshot(`payouts-phone-${theme}.png`, { fullPage: true, maxDiffPixelRatio: 0.02, animations: 'disabled' });
+
+      // The tab bar alone, at the narrowest phone anybody still carries.
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.waitForTimeout(300);
+      await expect(page.locator('nav[aria-label]').last()).toHaveScreenshot(`tab-bar-320-${theme}.png`, {
+        maxDiffPixelRatio: 0.02,
+        animations: 'disabled',
+      });
     });
   }
 });

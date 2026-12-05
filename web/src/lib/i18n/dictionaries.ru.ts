@@ -3168,6 +3168,14 @@ const RU: Dictionary = {
   'Enter all six digits, or the eight of a backup code.': 'Введите все шесть цифр или восемь цифр резервного кода.',
   'Search the statement': 'Поиск по выписке',
   'Monthly limit': 'Лимит на месяц',
+  // The first level of navigation and what sits under «More»
+  'More': 'Ещё',
+  'Tab bar': 'Панель вкладок',
+  'Main sections': 'Главные разделы',
+  'About you': 'О себе',
+  'Service': 'Служебное',
+  Filters: 'Фильтры',
+  'Open the day': 'Открыть день',
 };
 
 export default RU;

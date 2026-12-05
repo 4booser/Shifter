@@ -548,7 +548,11 @@ function PeriodRow({
   return (
     <li className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-(--radius) border px-3 py-2 ${tone}`}>
       <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: row.colour }} />
-      <span className="min-w-0 flex-1">
+      {/* A floor under the words. With none, the figure and the buttons took the
+          row and left the text twenty pixels: «Кофейня на Прорезной» stood one
+          word to a line, and an overdue row on a phone was 276px tall. Now on a
+          narrow row the figure and the buttons give way to a line of their own. */}
+      <span className="min-w-[min(12.5rem,100%)] flex-1" data-testid="period-text">
         <span className="flex flex-wrap items-center gap-1.5 text-[0.88rem] font-medium">
           {row.location_name}
           {streamChip(row) && <span className="chip">{streamChip(row)}</span>}
@@ -599,52 +603,55 @@ function PeriodRow({
         )}
       </span>
 
-      {(row.status === 'due' || row.status === 'overdue' || row.status === 'partial') && (
-        <button type="button" className="btn btn-sm" onClick={() => onRecord(row)}>
-          {t('Record')}
-        </button>
-      )}
-
-      {/* Not only on a short period: the point is to find the line that is wrong, and a period that adds up to the… */}
-      {row.location_id > 0 && (
-        <button type="button" className="btn btn-quiet btn-sm" onClick={() => onCheck(row)}>
-          {t('Check')}
-        </button>
-      )}
-
-      {/* Closing moves live behind one dot-menu: the audit counted four
-          text buttons per row shouting over the figures. */}
-      {(chaseable || row.settled !== null) && (
-        <span ref={menuHost} className="relative">
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm !px-2"
-            aria-label={t('Close the question')}
-            onClick={() => setMenuFor(menuFor === rowKey ? null : rowKey)}
-          >
-            ···
+      {/* The actions keep together, so on a phone «···» does not end up on a third line of its own. */}
+      <span className="ml-auto flex items-center gap-x-3 empty:hidden">
+        {(row.status === 'due' || row.status === 'overdue' || row.status === 'partial') && (
+          <button type="button" className="btn btn-sm" onClick={() => onRecord(row)}>
+            {t('Record')}
           </button>
-          {menuFor === rowKey && (
-            <span className="absolute right-0 top-full z-20 mt-1 flex w-52 flex-col rounded-(--radius) border border-border bg-surface p-1 shadow-lg">
-              {chaseable && (
-                <>
-                  <button type="button" className="btn btn-quiet btn-sm justify-start" onClick={() => { setMenuFor(null); onSettle(row, 'paid'); }}>
-                    {t('Got it in cash')}
+        )}
+
+        {/* Not only on a short period: the point is to find the line that is wrong, and a period that adds up to the… */}
+        {row.location_id > 0 && (
+          <button type="button" className="btn btn-quiet btn-sm" onClick={() => onCheck(row)}>
+            {t('Check')}
+          </button>
+        )}
+
+        {/* Closing moves live behind one dot-menu: the audit counted four
+            text buttons per row shouting over the figures. */}
+        {(chaseable || row.settled !== null) && (
+          <span ref={menuHost} className="relative">
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm !px-2"
+              aria-label={t('Close the question')}
+              onClick={() => setMenuFor(menuFor === rowKey ? null : rowKey)}
+            >
+              ···
+            </button>
+            {menuFor === rowKey && (
+              <span className="absolute right-0 top-full z-20 mt-1 flex w-52 flex-col rounded-(--radius) border border-border bg-surface p-1 shadow-lg">
+                {chaseable && (
+                  <>
+                    <button type="button" className="btn btn-quiet btn-sm justify-start" onClick={() => { setMenuFor(null); onSettle(row, 'paid'); }}>
+                      {t('Got it in cash')}
+                    </button>
+                    <button type="button" className="btn btn-quiet btn-sm justify-start !text-danger-read" onClick={() => { setMenuFor(null); onSettle(row, 'written-off'); }}>
+                      {t('Let it go')}
+                    </button>
+                  </>
+                )}
+                {row.settled !== null && (
+                  <button type="button" className="btn btn-quiet btn-sm justify-start" onClick={() => { setMenuFor(null); onSettle(row, null); }}>
+                    {t('Chase it again')}
                   </button>
-                  <button type="button" className="btn btn-quiet btn-sm justify-start !text-danger-read" onClick={() => { setMenuFor(null); onSettle(row, 'written-off'); }}>
-                    {t('Let it go')}
-                  </button>
-                </>
-              )}
-              {row.settled !== null && (
-                <button type="button" className="btn btn-quiet btn-sm justify-start" onClick={() => { setMenuFor(null); onSettle(row, null); }}>
-                  {t('Chase it again')}
-                </button>
-              )}
-            </span>
-          )}
-        </span>
-      )}
+                )}
+              </span>
+            )}
+          </span>
+        )}
+      </span>
     </li>
   );
 }

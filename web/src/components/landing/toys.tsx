@@ -64,7 +64,7 @@ export function BankForecastDemo() {
     .join(' ');
 
   return (
-    <div className="card !p-5 text-left">
+    <div className="card min-w-0 !p-5 text-left">
       <p className="mb-1 text-[0.8rem] font-bold uppercase tracking-wider text-faint">Вкладка «Банк» · демо</p>
       <h3 className="mb-1 text-[1.05rem] font-bold">До следующих денег</h3>
       <p className="mb-3 text-[0.85rem] text-muted">
@@ -186,7 +186,7 @@ export function ReceiptDemo() {
   }, [run]);
 
   return (
-    <div ref={host} className="card !p-5 text-left">
+    <div ref={host} className="card min-w-0 !p-5 text-left">
       <p className="mb-1 text-[0.8rem] font-bold uppercase tracking-wider text-faint">Бумаги · демо</p>
       <h3 className="mb-1 text-[1.05rem] font-bold">Справка печатается из ваших смен</h3>
       <p className="mb-3 text-[0.85rem] text-muted">

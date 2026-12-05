@@ -22,12 +22,20 @@ public class ReconciliationHandler : IReconciliationHandler
 
     private readonly IShifterQuery _shifterQuery;
     private readonly AppClock _clock;
+    private readonly UserToday? _today;
 
-    public ReconciliationHandler(IShifterQuery shifterQuery, AppClock? clock = null)
+    // The person's date is optional so the unit tests, which build this by
+    // hand around fakes, need nothing that reads a database.
+    public ReconciliationHandler(IShifterQuery shifterQuery, AppClock? clock = null, UserToday? today = null)
     {
         _shifterQuery = shifterQuery;
         _clock = clock ?? new AppClock();
+        _today = today;
     }
+
+    /// <summary>The date on the person's own clock; the app's when nothing here can ask where they are.</summary>
+    private Task<DateOnly> TodayAsync(int userId, CancellationToken ct)
+        => _today is null ? Task.FromResult(_clock.Today) : _today.OfAsync(userId, ct);
 
     public async Task<ReconciliationDto> BuildAsync(
         int userId,
@@ -80,7 +88,10 @@ public class ReconciliationHandler : IReconciliationHandler
         Dictionary<(int, DateOnly, string), PeriodSettlement> lines = closed.ToDictionary(
             entry => (entry.LocationId, entry.PeriodFrom, entry.Stream));
 
-        DateOnly today = _clock.Today;
+        // Whether a period is still running, due or late, and how much of a
+        // running month's wage is earned so far, all turn on the person's own
+        // date: the evening in New York is not over because Kyiv's is.
+        DateOnly today = await TodayAsync(userId, ct);
         List<PayPeriodDto> rows = [];
 
         foreach (Location place in places)
@@ -482,7 +493,7 @@ public class ReconciliationHandler : IReconciliationHandler
             .ToArray();
 
         LocationTotalDto total = LocationTotals
-            .Of(days, byId, around, _clock.Today)
+            .Of(days, byId, around, await TodayAsync(userId, ct))
             .FirstOrDefault(entry => entry.location_id == place.Id)
             ?? new LocationTotalDto(
                 place.Id, place.Name, place.Colour, 0, 0m, 0,

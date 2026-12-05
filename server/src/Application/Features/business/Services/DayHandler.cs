@@ -51,6 +51,10 @@ public partial class DayHandler : IDayHandler
     private Task<DateOnly> TodayAsync(int userId, CancellationToken ct)
         => _today is null ? Task.FromResult(_clock.Today) : _today.OfAsync(userId, ct);
 
+    /// <summary>The wall clock where the person is; the app's when nothing here can ask where they are.</summary>
+    private Task<DateTime> NowAsync(int userId, CancellationToken ct)
+        => _today is null ? Task.FromResult(_clock.Now) : _today.NowAsync(userId, ct);
+
     public async Task<DaysDto> ListAsync(
         int userId,
         DateOnly from,
@@ -254,8 +258,11 @@ public partial class DayHandler : IDayHandler
         if (shifts.Length == 0)
             throw new NotFoundException("Shift does not exist.");
 
+        // Worked or planned is decided on the painter's own clock: half past
+        // midnight in Kyiv is the evening before in New York, and a shift put
+        // on tomorrow there is still a plan, with no money on it yet.
         StruckDay[] touched = await _shifterCommand.ApplyShiftAsync(
-            userId, request.dates, shifts[0], add, _clock.Now, ct);
+            userId, request.dates, shifts[0], add, await NowAsync(userId, ct), ct);
 
         Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
         Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);

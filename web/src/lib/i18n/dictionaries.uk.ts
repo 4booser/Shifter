@@ -3149,6 +3149,14 @@ const UK: Dictionary = {
   'Enter all six digits, or the eight of a backup code.': 'Введіть усі шість цифр або вісім цифр резервного коду.',
   'Search the statement': 'Пошук у виписці',
   'Monthly limit': 'Ліміт на місяць',
+  // The first level of navigation and what sits under «More»
+  'More': 'Ще',
+  'Tab bar': 'Панель вкладок',
+  'Main sections': 'Головні розділи',
+  'About you': 'Про себе',
+  'Service': 'Службове',
+  Filters: 'Фільтри',
+  'Open the day': 'Відкрити день',
 };
 
 

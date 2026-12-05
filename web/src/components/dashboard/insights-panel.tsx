@@ -54,7 +54,8 @@ export function InsightsPanel() {
   if (insights.length === 0) return null;
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    /* Under the calendar on a phone, as the tips ribbon is. */
+    <div className="grid gap-2 max-sm:order-1 sm:grid-cols-2 lg:grid-cols-3">
       {insights.map((insight, index) => (
         <div key={insight.id} className="insight reveal" data-tone={insight.tone} style={stagger(index + 8)}>
           <span className="text-[1.1rem] leading-none">{insight.icon}</span>

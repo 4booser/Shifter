@@ -75,7 +75,7 @@ public interface IShifterCommand
         MergeTerms terms,
         CancellationToken ct);
 
-    /// <summary>Adds or removes one template across many dates, creating the missing days, in a single save. The time is the wall clock where the work happens. Every day it reached comes back, each with whether the stroke changed it.</summary>
+    /// <summary>Adds or removes one template across many dates, creating the missing days, in a single save. The time is the wall clock where the person is. Every day it reached comes back, each with whether the stroke changed it.</summary>
     Task<StruckDay[]> ApplyShiftAsync(
         int userId,
         DateOnly[] dates,

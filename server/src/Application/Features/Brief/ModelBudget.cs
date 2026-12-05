@@ -59,6 +59,25 @@ public sealed class ModelBudget
         }
     }
 
+    /// <summary>
+    /// Hands back a call that was taken and never answered: the model refused it, was busy, or was not reached. Only
+    /// an answer is paid for, and an hour spent on a model that was down would leave the account on our own words
+    /// for the rest of it after the model came back.
+    /// </summary>
+    public void GiveBack(int userId)
+    {
+        lock (_gate)
+        {
+            if (!_accounts.TryGetValue(userId, out var mine) || mine.Taken == 0) return;
+
+            _accounts[userId] = (mine.OpenedAt, mine.Taken - 1);
+
+            // A day that turned in between has started its count afresh, and
+            // there is nothing of it to hand back.
+            if (_takenToday > 0) _takenToday -= 1;
+        }
+    }
+
     /// <summary>Drops the accounts whose hour is over. An hour that has ended holds nothing a new one would not, and without this the table would keep one entry for everybody who ever asked.</summary>
     private void Forget(long now)
     {

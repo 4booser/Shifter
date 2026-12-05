@@ -104,6 +104,24 @@ public class ModelBudgetTests
     }
 
     [Fact]
+    public void A_call_given_back_can_be_taken_again_by_the_account_and_by_everybody()
+    {
+        var budget = Budget(new HandClock(), perAccount: 1, forEverybody: 1);
+
+        Assert.True(budget.TryTake(1));
+        Assert.False(budget.TryTake(1));
+
+        budget.GiveBack(1);
+
+        Assert.True(budget.TryTake(1));
+
+        // Giving back what was never taken makes nothing.
+        budget.GiveBack(2);
+        budget.GiveBack(2);
+        Assert.False(budget.TryTake(2));
+    }
+
+    [Fact]
     public void A_ceiling_of_nothing_asks_the_model_for_nothing()
     {
         Assert.False(Budget(new HandClock(), perAccount: 0).TryTake(1));

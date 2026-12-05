@@ -10,13 +10,8 @@ namespace Shifter.Application.Features.Brief;
 public sealed class GeminiBriefClient
 {
     private readonly GeminiClient _gemini;
-    private readonly ModelBudget _budget;
 
-    public GeminiBriefClient(GeminiClient gemini, ModelBudget budget)
-    {
-        _gemini = gemini;
-        _budget = budget;
-    }
+    public GeminiBriefClient(GeminiClient gemini) => _gemini = gemini;
 
     public bool Enabled => _gemini.Enabled;
 
@@ -55,10 +50,6 @@ public sealed class GeminiBriefClient
 
         if (!Enabled) return null;
 
-        // Asked for here, at the one place a call is made, so that no route
-        // to this method is a way around the count.
-        if (!_budget.TryTake(userId)) return null;
-
         var prompt = $"""
             Ты — спокойный помощник в приложении учёта смен для работников общепита.
             Ниже готовые факты. НЕ считай ничего сам, не выдумывай цифр и не добавляй тех,
@@ -74,7 +65,7 @@ public sealed class GeminiBriefClient
             {JsonSerializer.Serialize(Told(facts, lang), new JsonSerializerOptions { WriteIndented = true })}
             """;
 
-        var answer = await _gemini.GenerateAsync(prompt, Call, ct);
+        var answer = await _gemini.GenerateAsync(userId, prompt, Call, ct);
 
         if (answer is null) return null;
 

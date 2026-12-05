@@ -209,6 +209,14 @@ public sealed class OutsideConsentOverHttpTests(Api api)
         Assert.Equal("local", wrong.GetProperty("source").GetString());
         Assert.DoesNotContain("2\u00A0600", wrong.GetProperty("text").GetString());
 
+        // A guess in the question is not a fact either: agreed with, it would
+        // read as the app confirming it.
+        outside.Wording = "Да, за месяц вы заработали 9\u00A0000 ₴.";
+
+        var echoed = await AskAsync(client, "я заработал 9 000?");
+
+        Assert.Equal("local", echoed.GetProperty("source").GetString());
+
         // The report, the same way.
         outside.Wording = "Месяц прошёл спокойно.\n\nВсего 1\u00A0700 ₴.";
 

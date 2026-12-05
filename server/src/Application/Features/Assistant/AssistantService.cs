@@ -75,7 +75,7 @@ public sealed class AssistantService
         // an account that asked for its wording; otherwise the answer is the
         // one counted and worded here, and nothing leaves.
         var dressed = await OutsideConsent.ModelWordingAsync(_db, userId, ct)
-            ? Checked(await _model.AnswerAsync(userId, trimmed, facts, ct), facts, local, trimmed)
+            ? Checked(await _model.AnswerAsync(userId, trimmed, facts, ct), facts, local)
             : null;
 
         var answer = new AssistantMessage
@@ -140,8 +140,12 @@ public sealed class AssistantService
 
     /// <summary>
     /// The model's words, or null where a number in them is not one it was given: not in the facts, not in our own
-    /// text of the same facts, not in the question. The reader then gets our own text, marked as ours.
+    /// text of the same facts. The reader then gets our own text, marked as ours.
     /// </summary>
+    /// <remarks>
+    /// The question is not a source. «Did I make 90 000?» answered «yes, 90 000» would pass on the strength of the
+    /// person's own guess, and read as the app agreeing with it.
+    /// </remarks>
     private static string? Checked(string? dressed, AssistantFacts facts, params string[] ours)
     {
         if (dressed is null) return null;

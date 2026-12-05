@@ -8,13 +8,8 @@ namespace Shifter.Application.Features.Assistant;
 public sealed class GeminiAssistantClient
 {
     private readonly GeminiClient _gemini;
-    private readonly ModelBudget _budget;
 
-    public GeminiAssistantClient(GeminiClient gemini, ModelBudget budget)
-    {
-        _gemini = gemini;
-        _budget = budget;
-    }
+    public GeminiAssistantClient(GeminiClient gemini) => _gemini = gemini;
 
     public bool Enabled => _gemini.Enabled;
 
@@ -100,11 +95,9 @@ public sealed class GeminiAssistantClient
 
     private async Task<string?> AskAsync(string prompt, int cap, GeminiCall call, int userId, CancellationToken ct)
     {
-        // The same count the brief draws on: one account's hour of the model
-        // is one number, whichever screen spends it.
-        if (!_budget.TryTake(userId)) return null;
-
-        var answer = await _gemini.GenerateAsync(prompt, call, ct);
+        // Counted by the client, from the same hour the brief draws on: one
+        // account's hour of the model is one number, whichever screen spends it.
+        var answer = await _gemini.GenerateAsync(userId, prompt, call, ct);
 
         // An answer stopped at the ceiling is not shown: it ends mid-word, and
         // it may end inside a stand-in, where МЕСТО_12 cut short reads as

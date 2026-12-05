@@ -32,9 +32,9 @@ public class ModelNumbersTests
         => Assert.False(ModelNumbers.Agree(said, Facts));
 
     [Fact]
-    public void Our_own_text_and_the_question_count_as_sources()
+    public void Our_own_text_counts_as_a_source()
     {
-        Assert.True(ModelNumbers.Agree("За 3 месяца на 15% больше.", Facts, "На 15% больше, чем в прошлый раз.", "что за 3 месяца?"));
+        Assert.True(ModelNumbers.Agree("На 15% больше, чем в прошлый раз.", Facts, "На 15% больше, чем в прошлый раз."));
     }
 
     [Fact]

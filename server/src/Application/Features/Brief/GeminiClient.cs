@@ -28,9 +28,16 @@ public sealed record GeminiText(string Text, bool CutShort);
 /// only in what they ask and how they read the answer.
 /// </summary>
 /// <remarks>
+/// <para>
+/// The account's call is taken from <see cref="ModelBudget"/> here, at the one place a call is made, so that no route
+/// to the model is a way around the count; and given back here when no answer came of it, since only an answer is
+/// paid for. A call the person walked away from is kept: it was made.
+/// </para>
+/// <para>
 /// The key goes in the <c>x-goog-api-key</c> header, never in the address. An address is what ends up in traces,
 /// proxy logs and exception messages, and whether a key in its query is kept out of them depends on settings nobody
 /// is looking at.
+/// </para>
 /// </remarks>
 public sealed class GeminiClient
 {
@@ -38,21 +45,30 @@ public sealed class GeminiClient
 
     private readonly IHttpClientFactory _http;
     private readonly BriefOptions _options;
+    private readonly ModelBudget _budget;
     private readonly ILogger<GeminiClient> _logger;
 
-    public GeminiClient(IHttpClientFactory http, IOptions<BriefOptions> options, ILogger<GeminiClient> logger)
+    public GeminiClient(
+        IHttpClientFactory http, IOptions<BriefOptions> options, ModelBudget budget, ILogger<GeminiClient> logger)
     {
         _http = http;
         _options = options.Value;
+        _budget = budget;
         _logger = logger;
     }
 
     public bool Enabled => !string.IsNullOrWhiteSpace(_options.ApiKey);
 
-    /// <summary>The model's text, or null where there is none to use: no key, a refusal, no answer in time, an empty one.</summary>
-    public async Task<GeminiText?> GenerateAsync(string prompt, GeminiCall call, CancellationToken ct)
+    /// <summary>The model's text, or null where there is none to use: no key, the account's calls spent, a refusal, no answer in time, an empty one.</summary>
+    public async Task<GeminiText?> GenerateAsync(int userId, string prompt, GeminiCall call, CancellationToken ct)
     {
         if (!Enabled) return null;
+
+        if (!_budget.TryTake(userId)) return null;
+
+        // Set once the model has answered: from there on the call is paid
+        // for, whatever comes of reading it.
+        var answered = false;
 
         try
         {
@@ -90,9 +106,12 @@ public sealed class GeminiClient
             if (!response.IsSuccessStatusCode)
             {
                 Refused(call, response.StatusCode, body);
+                _budget.GiveBack(userId);
 
                 return null;
             }
+
+            answered = true;
 
             using var document = JsonDocument.Parse(body);
             var candidate = document.RootElement.GetProperty("candidates")[0];
@@ -116,6 +135,8 @@ public sealed class GeminiClient
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
             _logger.LogWarning(exception, "Gemini could not be asked for {Purpose}", call.Purpose);
+
+            if (!answered) _budget.GiveBack(userId);
 
             return null;
         }

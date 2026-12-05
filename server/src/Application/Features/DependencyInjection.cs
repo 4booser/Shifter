@@ -178,6 +178,10 @@ public static class DependencyInjection
         services.AddSingleton(new Shifter.Application.Common.Time.AppClock(
             configuration["App:TimeZone"]));
 
+        // And one answer to what date it is for the person asking, read once
+        // a request, for every window that ends on their today.
+        services.AddScoped<Shifter.Application.Common.Time.UserToday>();
+
         services.AddScoped<IShiftHandler, ShiftHandler>();
         services.AddScoped<ISalesHandler, SalesHandler>();
         services.AddScoped<IDayHandler, DayHandler>();

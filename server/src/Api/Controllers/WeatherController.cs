@@ -17,10 +17,11 @@ public class WeatherController : ControllerBase
     public WeatherController(WeatherService weather) => _weather = weather;
 
     [HttpGet("effect")]
-    public async Task<IActionResult> Effect([FromQuery] DateOnly? today, CancellationToken ct)
+    public async Task<IActionResult> Effect(
+        [FromQuery] DateOnly? today, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
     {
         var readings = await _weather.ReadAsync(
-            UserId(), today ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+            UserId(), today ?? await userToday.OfAsync(UserId(), ct), ct);
 
         return Ok(new
         {

@@ -13,11 +13,13 @@ public class DocumentHandler
 {
     private readonly ShifterDbContext _db;
     private readonly AppClock _clock;
+    private readonly UserToday _today;
 
-    public DocumentHandler(ShifterDbContext db, AppClock? clock = null)
+    public DocumentHandler(ShifterDbContext db, AppClock? clock = null, UserToday? today = null)
     {
         _db = db;
         _clock = clock ?? new AppClock();
+        _today = today ?? new UserToday(db, _clock);
     }
 
     public async Task<DocumentDto[]> ListAsync(int userId, CancellationToken ct)
@@ -28,7 +30,7 @@ public class DocumentHandler
             .OrderBy(document => document.ExpiresOn)
             .ToArrayAsync(ct);
 
-        DateOnly today = _clock.Today;
+        DateOnly today = await _today.OfAsync(userId, ct);
 
         return documents.Select(document => ToDto(document, today)).ToArray();
     }
@@ -64,7 +66,7 @@ public class DocumentHandler
 
         await _db.SaveChangesAsync(ct);
 
-        return ToDto(document, _clock.Today);
+        return ToDto(document, await _today.OfAsync(userId, ct));
     }
 
     public async Task DeleteAsync(int userId, int id, CancellationToken ct)

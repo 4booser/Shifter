@@ -21,11 +21,11 @@ public class ExportController : ControllerBase
     public ExportController(TakeoutService takeout) => _takeout = takeout;
 
     [HttpGet]
-    public async Task<IActionResult> Everything(CancellationToken ct)
+    public async Task<IActionResult> Everything([FromServices] Shifter.Application.Common.Time.UserToday today, CancellationToken ct)
         => File(
             await _takeout.BuildAsync(UserId(), ct),
             "application/zip",
-            $"shifter-export-{DateOnly.FromDateTime(DateTime.UtcNow.Date):yyyy-MM-dd}.zip");
+            $"shifter-export-{await today.OfAsync(UserId(), ct):yyyy-MM-dd}.zip");
 
     private int UserId()
     {

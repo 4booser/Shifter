@@ -14,22 +14,29 @@ public sealed class GoalHandler : IGoalHandler
     private readonly IShifterQuery _shifterQuery;
     private readonly IShifterCommand _shifterCommand;
     private readonly AppClock _clock;
+    private readonly UserToday? _today;
 
     public GoalHandler(
         IShifterQuery shifterQuery,
         IShifterCommand shifterCommand,
-        AppClock? clock = null)
+        AppClock? clock = null,
+        UserToday? today = null)
     {
         _shifterQuery = shifterQuery;
         _shifterCommand = shifterCommand;
         _clock = clock ?? new AppClock();
+        _today = today;
     }
+
+    /// <summary>The date on the person's own clock; the app's when nothing here can ask where they are.</summary>
+    private Task<DateOnly> TodayAsync(int userId, CancellationToken ct)
+        => _today is null ? Task.FromResult(_clock.Today) : _today.OfAsync(userId, ct);
 
     public async Task<GoalItemDto[]> ListAsync(int userId, CancellationToken ct)
     {
         Goal[] goals = await _shifterQuery.GetGoalsAsync(userId, ct);
 
-        DateOnly today = _clock.Today;
+        DateOnly today = await TodayAsync(userId, ct);
 
         return goals.Select(goal => ToDto(goal, today)).ToArray();
     }
@@ -60,7 +67,7 @@ public sealed class GoalHandler : IGoalHandler
             existing.Note = note;
             await _shifterCommand.UpdateGoalAsync(existing, ct);
 
-            return ToDto(existing, _clock.Today);
+            return ToDto(existing, await TodayAsync(userId, ct));
         }
 
         Goal goal = new Goal
@@ -75,7 +82,7 @@ public sealed class GoalHandler : IGoalHandler
         if (!await _shifterCommand.AddGoalAsync(goal, ct))
             throw new ForbiddenException("Can`t add goal.");
 
-        return ToDto(goal, _clock.Today);
+        return ToDto(goal, await TodayAsync(userId, ct));
     }
 
     public async Task DeleteAsync(int userId, int id, CancellationToken ct)

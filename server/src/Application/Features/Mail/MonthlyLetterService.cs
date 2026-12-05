@@ -63,7 +63,7 @@ public sealed class MonthlyLetterService : BackgroundService
 
         var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
         var query = scope.ServiceProvider.GetRequiredService<IShifterQuery>();
-        var clock = scope.ServiceProvider.GetService<AppClock>() ?? new AppClock();
+        var clock = scope.ServiceProvider.GetRequiredService<AppClock>();
         var month = MonthFor(now);
 
         var waiting = await db.Users

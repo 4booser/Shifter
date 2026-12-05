@@ -49,13 +49,15 @@ public class FeedController : ControllerBase
 
         if (user is null) return NotFound();
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.Date);
+        // The window is counted from the person's own today, the zone that
+        // places every event in the feed being read first anyway.
+        var zone = await UserZones.OfAsync(_db, _clock, user.Id, ct);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(_clock.UtcNow, zone));
         var from = today.AddDays(-Range.Back);
         var to = today.AddDays(Range.Ahead);
 
         var days = await _days.ListAsync(user.Id, from, to, ct);
         var events = await _events.ListAsync(user.Id, from, to, ct);
-        var zone = await UserZones.OfAsync(_db, _clock, user.Id, ct);
 
         return File(
             Encoding.UTF8.GetBytes(Build(days.days, events, zone, _clock.UtcNow)),

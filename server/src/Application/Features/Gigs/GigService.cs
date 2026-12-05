@@ -19,13 +19,16 @@ public sealed class GigService
     private readonly IPushNotifier _push;
     private readonly UrgentAlerts? _alerts;
     private readonly AppClock _clock;
+    private readonly UserToday _today;
 
-    public GigService(ShifterDbContext db, IPushNotifier push, UrgentAlerts? alerts = null, AppClock? clock = null)
+    public GigService(
+        ShifterDbContext db, IPushNotifier push, UrgentAlerts? alerts = null, AppClock? clock = null, UserToday? today = null)
     {
         _db = db;
         _push = push;
         _alerts = alerts;
         _clock = clock ?? new AppClock();
+        _today = today ?? new UserToday(db, _clock);
     }
 
     public async Task<GigDto[]> BoardAsync(
@@ -86,8 +89,10 @@ public sealed class GigService
         var trusted = await TrustedAsync(
             rows.Select(gig => gig.OwnerUserId).Distinct().ToArray(), ct);
 
+        var urgent = await StillUrgentAsync(rows, ct);
+
         return rows
-            .Select(gig => ToDto(gig, userId, employerRatings, mine, history, trusted))
+            .Select(gig => ToDto(gig, userId, urgent, employerRatings, mine, history, trusted))
             .ToArray();
     }
 
@@ -156,10 +161,12 @@ public sealed class GigService
 
         // Only a shift that starts today can be an emergency. Marking next
         // Friday urgent would teach people to ignore the word, and the word is
-        // the entire mechanism.
+        // the entire mechanism. Today on the owner's clock, the one their
+        // screen offered the box by: an hour past midnight in Kyiv the date in
+        // UTC is still yesterday's.
         gig.Urgent = request.urgent
             && gig.Employment == GigEmployment.Freelance
-            && gig.Date == DateOnly.FromDateTime(DateTime.UtcNow);
+            && gig.Date == await _today.OfAsync(userId, ct);
 
         await _db.SaveChangesAsync(ct);
 
@@ -167,12 +174,12 @@ public sealed class GigService
         // times it is edited afterwards.
         if (gig.Urgent && gig.AlertedAt is null && _alerts is not null)
         {
-            gig.AlertedAt = DateTime.UtcNow;
+            gig.AlertedAt = _clock.UtcNow;
             await _db.SaveChangesAsync(ct);
             await _alerts.RaiseAsync(gig, ct);
         }
 
-        return ToDto(gig, userId);
+        return ToDto(gig, userId, await StillUrgentAsync([gig], ct));
     }
 
     public async Task<GigDto> SetStatusAsync(int userId, int id, string? status, CancellationToken ct)
@@ -192,7 +199,7 @@ public sealed class GigService
 
         await _db.SaveChangesAsync(ct);
 
-        return ToDto(gig, userId);
+        return ToDto(gig, userId, await StillUrgentAsync([gig], ct));
     }
 
     /// <summary>One reply as its listing's owner may see it.</summary>
@@ -236,8 +243,10 @@ public sealed class GigService
         // the number out of the database.
         await NoteContactsSeenAsync(rows.SelectMany(gig => gig.Responses ?? []), ct);
 
+        var urgent = await StillUrgentAsync(rows, ct);
+
         return rows.Select(gig => new GigWithResponsesDto(
-            ToDto(gig, userId),
+            ToDto(gig, userId, urgent),
             (gig.Responses ?? [])
                 .OrderBy(reply => reply.CreatedAt)
                 .Select(reply => Seen(reply, workerRatings))
@@ -298,9 +307,14 @@ public sealed class GigService
             .Select(gig => gig.Id)
             .ToArrayAsync(ct)).ToHashSet();
 
-        return rows
+        var visible = rows
             .Where(reply => reply.Listing is not null && shown.Contains(reply.ListingId))
-            .Select(reply => ToDto(reply.Listing!, userId) with
+            .ToArray();
+
+        var urgent = await StillUrgentAsync(visible.Select(reply => reply.Listing!).ToArray(), ct);
+
+        return visible
+            .Select(reply => ToDto(reply.Listing!, userId, urgent) with
             {
                 // Where their contacts went, attached to their own reply and
                 // nowhere else. Nobody has to go looking for this.
@@ -387,7 +401,7 @@ public sealed class GigService
             "/my-listings",
             ct);
 
-        return ToDto(gig, userId);
+        return ToDto(gig, userId, await StillUrgentAsync([gig], ct));
     }
 
     public async Task WithdrawAsync(int userId, int id, CancellationToken ct)
@@ -514,7 +528,7 @@ public sealed class GigService
                 ct);
         }
 
-        return ToDto(gig, userId);
+        return ToDto(gig, userId, await StillUrgentAsync([gig], ct));
     }
 
     /// <summary>Venues whose history vouches for them.</summary>
@@ -522,7 +536,7 @@ public sealed class GigService
     {
         if (ownerIds.Length == 0) return [];
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(_clock.UtcNow);
 
         // Shifts that were taken and whose day has come and gone. A listing
         // somebody accepted for next Friday has not yet vouched for anybody.
@@ -731,7 +745,9 @@ public sealed class GigService
             .FirstOrDefaultAsync(row => row.Id == listingId, ct)
             ?? throw new NotFoundException("Gig does not exist.");
 
-        if (gig.Date >= DateOnly.FromDateTime(DateTime.UtcNow.Date).AddDays(1))
+        // The reviewer's own today: the evening has been worked once its date
+        // has come on their clock, whatever UTC still says.
+        if (gig.Date > await _today.OfAsync(userId, ct))
             throw new ConflictException("Review after the shift, not before.");
 
         var accepted = (gig.Responses ?? []).Where(reply => reply.AcceptedAt is not null).ToArray();
@@ -882,7 +898,7 @@ public sealed class GigService
     /// <summary>The verdicts the caller still owes, both hats at once.</summary>
     public async Task<PendingReviewDto[]> PendingReviewsAsync(int userId, CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.Date);
+        var today = await _today.OfAsync(userId, ct);
         var written = await _db.GigReviews
             .AsNoTracking()
             .Where(review => review.AuthorUserId == userId)
@@ -1160,9 +1176,33 @@ public sealed class GigService
         return LocationTotals.Of(days, places.ToDictionary(place => place.Id), around, today);
     }
 
+    /// <summary>The listings among these still urgent: marked so, and dated today on their owner's clock.</summary>
+    /// <remarks>The owner's, not the reader's: the emergency is the venue's evening, and it ends when that evening's
+    /// date does where the venue is. Only a listing marked urgent on a date that can still be somebody's today costs a
+    /// read, so a board with no emergency on it asks nothing more.</remarks>
+    private async Task<HashSet<int>> StillUrgentAsync(IReadOnlyCollection<GigListing> gigs, CancellationToken ct)
+    {
+        // No zone is more than a day behind UTC, so a date before yesterday's
+        // in UTC is nobody's today.
+        DateOnly earliest = DateOnly.FromDateTime(_clock.UtcNow).AddDays(-1);
+
+        GigListing[] marked = gigs.Where(gig => gig.Urgent && gig.Date >= earliest).ToArray();
+
+        if (marked.Length == 0) return [];
+
+        var todays = await _today.OfAsync(marked.Select(gig => gig.OwnerUserId).ToArray(), ct);
+
+        return marked
+            .Where(gig => gig.Date == todays[gig.OwnerUserId])
+            .Select(gig => gig.Id)
+            .ToHashSet();
+    }
+
     private static GigDto ToDto(
         GigListing gig,
         int userId,
+        /// <summary>The listings still urgent, from <see cref="StillUrgentAsync"/>.</summary>
+        HashSet<int> urgent,
         Dictionary<int, (double Avg, int Count)>? employerRatings = null,
         LocationTotalDto[]? mineByPlace = null,
         /// <summary>The reader's own history with each employer, by owner id.</summary>
@@ -1234,7 +1274,7 @@ public sealed class GigService
             // Urgent only while it is still today and the shift has not
             // started. A board full of yesterday's emergencies is a board
             // nobody checks, and the word stops meaning anything.
-            gig.Urgent && gig.Date == DateOnly.FromDateTime(DateTime.UtcNow),
+            urgent.Contains(gig.Id),
             // Their own history with this venue. Somebody else's average is a
             // stranger's opinion; four evenings of their own is evidence.
             history?.GetValueOrDefault(gig.OwnerUserId).Times ?? 0,

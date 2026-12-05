@@ -20,11 +20,13 @@ public sealed class RosterService
 
     private readonly ShifterDbContext _db;
     private readonly AppClock _clock;
+    private readonly UserToday _today;
 
-    public RosterService(ShifterDbContext db, AppClock clock)
+    public RosterService(ShifterDbContext db, AppClock clock, UserToday today)
     {
         _db = db;
         _clock = clock;
+        _today = today;
     }
 
     // ==== Access ====
@@ -60,13 +62,8 @@ public sealed class RosterService
             ?? throw new NotFoundException("Position does not exist.");
 
     /// <summary>The date on the owner's clock, the way the link page reads it. Fill, clear and restamp go by it, so the days already lived through stay as they were.</summary>
-    private async Task<DateOnly> OwnersTodayAsync(int userId, CancellationToken ct)
-    {
-        var zones = await UserZones.OfAsync(_db, [userId], ct);
-
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(
-            _clock.UtcNow, _clock.ZoneOr(zones.GetValueOrDefault(userId))));
-    }
+    private Task<DateOnly> OwnersTodayAsync(int userId, CancellationToken ct)
+        => _today.OfAsync(userId, ct);
 
     /// <summary>One more go where two saves met on the unique key or one removed what the other was changing: the second read sees the first's work, and the later write wins. A statement meets the key with the database's own error rather than EF's.</summary>
     private async Task<T> RetriedAsync<T>(Func<Task<T>> write)

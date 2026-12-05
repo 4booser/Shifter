@@ -17,8 +17,8 @@ public interface IUserCommand
     /// <summary>The colours this person saved to reuse, as a JSON array.</summary>
     public Task SetColourPresetsAsync(int userId, string presets, CancellationToken ct);
 
-    /// <summary>A share of tips to put aside, and what for.</summary>
-    public Task SetTipJarAsync(int userId, decimal percent, decimal goal, CancellationToken ct);
+    /// <summary>A share of tips to put aside, and what for, counted from <paramref name="today"/> when it first starts.</summary>
+    public Task SetTipJarAsync(int userId, decimal percent, decimal goal, DateOnly today, CancellationToken ct);
 
     /// <summary>Persists changes to a user the query layer handed back tracked.</summary>
     public Task SaveAsync(CancellationToken ct);

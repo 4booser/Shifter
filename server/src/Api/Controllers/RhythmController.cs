@@ -40,10 +40,10 @@ public class RhythmController : ControllerBase
 
     /// <summary>Null-shaped honesty: too little data answers 204, not zeros.</summary>
     [HttpGet("fatigue")]
-    public async Task<IActionResult> Fatigue(CancellationToken ct)
+    public async Task<IActionResult> Fatigue([FromServices] Shifter.Application.Common.Time.UserToday today, CancellationToken ct)
     {
         var verdict = await _rhythm.FatigueAsync(
-            UserId(), DateOnly.FromDateTime(DateTime.UtcNow), ct);
+            UserId(), await today.OfAsync(UserId(), ct), ct);
 
         if (verdict is null) return NoContent();
 

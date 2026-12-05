@@ -19,6 +19,9 @@ public sealed class AppClock
 
     public DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
 
+    /// <summary>The time this clock reads, for a wait that has to pass on it rather than on the machine's own.</summary>
+    public TimeProvider Time => _time;
+
     /// <summary>The wall clock, where the work happens.</summary>
     public DateTime Now => TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _zone).DateTime;
 

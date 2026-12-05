@@ -64,7 +64,7 @@ public sealed class GeminiClient
     {
         if (!Enabled) return null;
 
-        if (!_budget.TryTake(userId)) return null;
+        if (!_budget.TryTake(userId, out var taking)) return null;
 
         // Set once the model has answered: from there on the call is paid
         // for, whatever comes of reading it.
@@ -106,7 +106,7 @@ public sealed class GeminiClient
             if (!response.IsSuccessStatusCode)
             {
                 Refused(call, response.StatusCode, body);
-                _budget.GiveBack(userId);
+                _budget.GiveBack(taking);
 
                 return null;
             }
@@ -136,7 +136,7 @@ public sealed class GeminiClient
         {
             _logger.LogWarning(exception, "Gemini could not be asked for {Purpose}", call.Purpose);
 
-            if (!answered) _budget.GiveBack(userId);
+            if (!answered) _budget.GiveBack(taking);
 
             return null;
         }

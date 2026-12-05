@@ -205,6 +205,15 @@ const expand = (
     weekdays = [weekdayOf(first)];
   }
 
+  // Weeks of a WEEKLY rule are counted from the week start (WKST, Monday
+  // unless said otherwise) of the week holding the first date, not from the
+  // first date itself: «every other week, Mondays and Wednesdays» from a
+  // Wednesday has its next Monday twelve days later, not five.
+  const weekStart = BYDAY[parts.get('WKST') ?? 'MO'];
+
+  if (weekStart === undefined) return null;
+
+  const firstWeek = first - ((weekdayOf(first) - weekStart + 7) % 7);
   const period = freq === 'DAILY' ? interval : 7 * interval;
   const stop = Math.min(until ?? Infinity, window.to);
 
@@ -227,7 +236,9 @@ const expand = (
 
     const day = first + step;
     const inSet = weekdays === null || weekdays.includes(weekdayOf(day));
-    const onInterval = Math.floor(step / (freq === 'DAILY' ? 1 : 7)) % interval === 0;
+    const onInterval = freq === 'DAILY'
+      ? step % interval === 0
+      : Math.floor((day - firstWeek) / 7) % interval === 0;
 
     if (inSet && onInterval) {
       produced += 1;

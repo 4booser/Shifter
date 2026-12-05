@@ -50,6 +50,34 @@ describe('the small ICS reader', () => {
     expect(read.occurrences[0].start).toBe('19:00');
   });
 
+  it('counts the weeks of an every-other-week rule from the week start, Monday unless WKST says otherwise', () => {
+    // From Wednesday the 2nd, Mondays and Wednesdays every other week: the
+    // Monday of the first week is before the start, the next one is the 14th.
+    const monday = readIcs(wrap(event([
+      'SUMMARY:Склад',
+      'DTSTART;TZID=Europe/Kyiv:20260902T090000',
+      'DTEND;TZID=Europe/Kyiv:20260902T180000',
+      'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=4',
+    ])), { today: '2026-09-01' });
+
+    expect(monday.occurrences.map((o) => o.date)).toEqual([
+      '2026-09-02', '2026-09-14', '2026-09-16', '2026-09-28',
+    ]);
+
+    // Weeks from Sunday: Monday the 7th and Sunday the 13th fall in
+    // different weeks, and the 13th is in an off one.
+    const sunday = readIcs(wrap(event([
+      'SUMMARY:Склад',
+      'DTSTART;TZID=Europe/Kyiv:20260907T090000',
+      'DTEND;TZID=Europe/Kyiv:20260907T180000',
+      'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=SU;COUNT=4',
+    ])), { today: '2026-09-01' });
+
+    expect(sunday.occurrences.map((o) => o.date)).toEqual([
+      '2026-09-07', '2026-09-20', '2026-09-21', '2026-10-04',
+    ]);
+  });
+
   it('unrolls a daily rule with COUNT', () => {
     const read = readIcs(wrap(event([
       'SUMMARY:Заезд',

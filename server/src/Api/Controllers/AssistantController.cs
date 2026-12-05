@@ -98,11 +98,12 @@ public class AssistantController : ControllerBase
 
     [HttpPost("ask")]
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
-    public async Task<IActionResult> Ask([FromBody] AskDto request, CancellationToken ct)
+    public async Task<IActionResult> Ask(
+        [FromBody] AskDto request, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
     {
         // The client sends its own dates: a month is a local idea, and asking
         // about "this month" in UTC is asking about the wrong one twice a year.
-        var today = request.today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = request.today ?? await userToday.OfAsync(UserId(), ct);
         var from = request.from ?? new DateOnly(today.Year, today.Month, 1);
         var to = request.to ?? today;
 
@@ -126,9 +127,9 @@ public class AssistantController : ControllerBase
 
     [HttpGet("gaps")]
     public async Task<IActionResult> Gaps(
-        [FromQuery] DateOnly? today, [FromQuery] string? lang, CancellationToken ct)
+        [FromQuery] DateOnly? today, [FromQuery] string? lang, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
         => Ok(await _assistant.GapsAsync(
-            UserId(), today ?? DateOnly.FromDateTime(DateTime.UtcNow), ct, lang));
+            UserId(), today ?? await userToday.OfAsync(UserId(), ct), ct, lang));
 
     [HttpPost("gaps")]
     public async Task<IActionResult> AnswerGap([FromBody] GapAnswerDto request, CancellationToken ct)

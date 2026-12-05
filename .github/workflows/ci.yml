@@ -71,6 +71,11 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # Nobody's date read off the machine's clock, in the server: the list
+      # of exceptions and why each one stands is in the script.
+      - name: Today read from one clock
+        run: sh scripts/today-check.sh
+
       - run: dotnet test Shifter.sln --configuration Release
 
       - uses: actions/setup-node@v7

@@ -149,7 +149,7 @@ public class UserCommand : IUserCommand
             .ExecuteUpdateAsync(set => set.SetProperty(user => user.ColourPresets, presets), ct);
     }
 
-    public async Task SetTipJarAsync(int userId, decimal percent, decimal goal, CancellationToken ct)
+    public async Task SetTipJarAsync(int userId, decimal percent, decimal goal, DateOnly today, CancellationToken ct)
     {
         var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == userId, ct);
 
@@ -157,8 +157,9 @@ public class UserCommand : IUserCommand
 
         // The day is stamped when the rule first starts and left alone after.
         // Changing the share should not restart the count and lose what has
-        // been put aside so far; turning it off and on again should.
-        if (percent > 0 && user.TipSavePercent <= 0) user.TipSaveFrom = DateOnly.FromDateTime(DateTime.UtcNow);
+        // been put aside so far; turning it off and on again should. The day
+        // is the person's own, so tonight's tips after midnight count.
+        if (percent > 0 && user.TipSavePercent <= 0) user.TipSaveFrom = today;
         if (percent <= 0) user.TipSaveFrom = null;
 
         user.TipSavePercent = percent;

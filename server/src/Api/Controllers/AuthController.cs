@@ -273,6 +273,7 @@ public class AuthController : Controller
     public async Task<IActionResult> SetTipJar(
         [FromBody] TipJarDto request,
         [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserCommand users,
+        [FromServices] Shifter.Application.Common.Time.UserToday today,
         CancellationToken ct)
     {
         if (request.percent is < 0 or > 100)
@@ -283,7 +284,8 @@ public class AuthController : Controller
             throw new Shifter.Application.Common.Exceptions.ValidationException(
                 "A goal cannot be negative.");
 
-        await users.SetTipJarAsync(CurrentUserId(), request.percent, request.goal, ct);
+        await users.SetTipJarAsync(
+            CurrentUserId(), request.percent, request.goal, await today.OfAsync(CurrentUserId(), ct), ct);
 
         return Ok(new { percent = request.percent, goal = request.goal });
     }
@@ -306,12 +308,13 @@ public class AuthController : Controller
     public async Task<ActionResult<TipJarStateDto>> GetTipJar(
         [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserQuery users,
         [FromServices] Shifter.Application.Features.business.Services.Interfaces.IDayHandler days,
+        [FromServices] Shifter.Application.Common.Time.UserToday userToday,
         CancellationToken ct)
     {
         var user = await users.GetByIdAsync(CurrentUserId(), ct)
             ?? throw new UnauthorizedException("Token is missing the required claims.");
 
-        var today = new Shifter.Application.Common.Time.AppClock().Today;
+        var today = await userToday.OfAsync(CurrentUserId(), ct);
 
         if (user.TipSavePercent <= 0 || user.TipSaveFrom is not DateOnly from)
         {

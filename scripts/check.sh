@@ -9,6 +9,11 @@ set -e
 
 cd "$(dirname "$0")/.."
 
+echo "── today"
+# A second off and nothing to build: before everything slower. What it
+# forbids and what it lets stand, with the reasons, is in the script.
+sh scripts/today-check.sh
+
 echo "── server"
 dotnet test tests/Shifter.Tests/Shifter.Tests.csproj --nologo --verbosity quiet
 

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
+using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Push;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
@@ -14,11 +15,13 @@ public sealed class UrgentAlerts
 
     private readonly ShifterDbContext _db;
     private readonly IPushNotifier _push;
+    private readonly AppClock _clock;
 
-    public UrgentAlerts(ShifterDbContext db, IPushNotifier push)
+    public UrgentAlerts(ShifterDbContext db, IPushNotifier push, AppClock clock)
     {
         _db = db;
         _push = push;
+        _clock = clock;
     }
 
     public async Task RaiseAsync(GigListing gig, CancellationToken ct)
@@ -63,7 +66,7 @@ public sealed class UrgentAlerts
 
         // Two an evening, and no more. The count is of alerts already sent
         // today for listings on this date.
-        DateTime since = DateTime.UtcNow.AddHours(-12);
+        DateTime since = _clock.UtcNow.AddHours(-12);
 
         int[] alreadyTold = await _db.GigListings
             .AsNoTracking()

@@ -18,10 +18,14 @@ public class TaxController : ControllerBase
 
     [HttpGet("{year:int}")]
     public async Task<IActionResult> Read(
-        int year, [FromQuery] DateOnly? today, [FromQuery(Name = "base")] string? baseCurrency, CancellationToken ct)
+        int year,
+        [FromQuery] DateOnly? today,
+        [FromQuery(Name = "base")] string? baseCurrency,
+        [FromServices] Shifter.Application.Common.Time.UserToday userToday,
+        CancellationToken ct)
     {
         var reading = await _tax.ReadAsync(
-            UserId(), year, today ?? DateOnly.FromDateTime(DateTime.UtcNow), ct, baseCurrency);
+            UserId(), year, today ?? await userToday.OfAsync(UserId(), ct), ct, baseCurrency);
 
         // No profile is not an empty profile. A client shown zeroes would draw
         // a tax bill of nothing for somebody who has told us nothing.

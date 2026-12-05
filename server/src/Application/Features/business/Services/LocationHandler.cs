@@ -15,16 +15,23 @@ public partial class LocationHandler : ILocationHandler
     private readonly IShifterCommand _shifterCommand;
     private readonly IShifterQuery _shifterQuery;
     private readonly AppClock _clock;
+    private readonly UserToday? _today;
 
     public LocationHandler(
         IShifterCommand shifterCommand,
         IShifterQuery shifterQuery,
-        AppClock? clock = null)
+        AppClock? clock = null,
+        UserToday? today = null)
     {
         _shifterCommand = shifterCommand;
         _shifterQuery = shifterQuery;
         _clock = clock ?? new AppClock();
+        _today = today;
     }
+
+    /// <summary>The date on the person's own clock; the app's when nothing here can ask where they are.</summary>
+    private Task<DateOnly> TodayAsync(int userId, CancellationToken ct)
+        => _today is null ? Task.FromResult(_clock.Today) : _today.OfAsync(userId, ct);
 
     public async Task<LocationDto[]> ListAsync(
         int userId,
@@ -33,7 +40,7 @@ public partial class LocationHandler : ILocationHandler
     {
         Location[] locations = await _shifterQuery.GetLocationsAsync(userId, includeArchived, ct);
 
-        DateOnly today = _clock.Today;
+        DateOnly today = await TodayAsync(userId, ct);
 
         return locations.Select(place => ToDto(place, today)).ToArray();
     }
@@ -50,7 +57,7 @@ public partial class LocationHandler : ILocationHandler
         if (! await _shifterCommand.AddLocationAsync(location, ct))
             throw new ForbiddenException("Can`t add location.");
 
-        return ToDto(location);
+        return ToDto(location, await TodayAsync(userId, ct));
     }
 
     public async Task<LocationDto> UpdateAsync(
@@ -68,7 +75,7 @@ public partial class LocationHandler : ILocationHandler
 
         await _shifterCommand.SaveAsync(ct);
 
-        return ToDto(location);
+        return ToDto(location, await TodayAsync(userId, ct));
     }
 
     public async Task<LocationDto> SetArchivedAsync(
@@ -85,7 +92,7 @@ public partial class LocationHandler : ILocationHandler
 
         await _shifterCommand.SaveAsync(ct);
 
-        return ToDto(location);
+        return ToDto(location, await TodayAsync(userId, ct));
     }
 
     public async Task DeleteAsync(int userId, int id, bool detach, CancellationToken ct)
@@ -283,12 +290,11 @@ public partial class LocationHandler : ILocationHandler
         location.Currency = currency;
     }
 
-    internal static LocationDto ToDto(Location location, DateOnly? today = null)
+    internal static LocationDto ToDto(Location location, DateOnly today)
     {
         // The date is handed in rather than read from the machine: "today" is
         // a local question, and UTC answers it wrong for three hours a night.
-        var (from, to) = PayPeriodCalculator.PeriodFor(
-            location, today ?? new AppClock().Today);
+        var (from, to) = PayPeriodCalculator.PeriodFor(location, today);
 
         return new LocationDto(
             location.Id,

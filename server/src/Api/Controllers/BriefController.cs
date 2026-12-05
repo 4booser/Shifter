@@ -27,12 +27,15 @@ public class BriefController : ControllerBase
         [FromQuery] DateOnly? date,
         [FromQuery] string? lang,
         [FromQuery] MoneyQuery money,
+        [FromServices] Shifter.Application.Common.Time.UserToday userToday,
+        [FromServices] Shifter.Application.Common.Time.AppClock clock,
         CancellationToken ct)
     {
         // The client sends its own local date: a brief about "today" written
-        // in UTC is about yesterday for half the planet.
-        var ours = DateOnly.FromDateTime(DateTime.UtcNow);
-        var today = date ?? ours;
+        // in UTC is about yesterday for half the planet. One that sends none
+        // gets the date where they said they are.
+        var ours = DateOnly.FromDateTime(clock.UtcNow);
+        var today = date ?? await userToday.OfAsync(UserId(), ct);
 
         // Nobody's today is further than a day from ours, whatever their time
         // zone. A date beyond that is a clock set wrong or a question about
@@ -60,14 +63,16 @@ public class BriefController : ControllerBase
         [FromQuery] DateOnly? date,
         [FromQuery] string? lang,
         [FromQuery] MoneyQuery money,
+        [FromServices] Shifter.Application.Common.Time.UserToday userToday,
         CancellationToken ct)
         => Ok(await _briefs.BlocksAsync(
-            UserId(), date ?? DateOnly.FromDateTime(DateTime.UtcNow), ct, lang, money.ToStyle(lang)));
+            UserId(), date ?? await userToday.OfAsync(UserId(), ct), ct, lang, money.ToStyle(lang)));
 
     /// <summary>The facts the brief was written from — the "show your work" button.</summary>
     [HttpGet("facts")]
-    public async Task<IActionResult> Facts([FromQuery] DateOnly? date, CancellationToken ct)
-        => Ok(await _briefs.GatherAsync(UserId(), date ?? DateOnly.FromDateTime(DateTime.UtcNow), ct));
+    public async Task<IActionResult> Facts(
+        [FromQuery] DateOnly? date, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
+        => Ok(await _briefs.GatherAsync(UserId(), date ?? await userToday.OfAsync(UserId(), ct), ct));
 
     private int UserId()
     {

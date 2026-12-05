@@ -23,6 +23,7 @@ public class BusinessController : ControllerBase
     private readonly ILocationHandler _locationHandler;
     private readonly IEventHandler _eventHandler;
     private readonly IEventTemplateHandler _eventTemplateHandler;
+    private readonly Shifter.Application.Common.Time.UserToday _today;
 
     public BusinessController(
         IShiftHandler shiftHandler,
@@ -31,8 +32,10 @@ public class BusinessController : ControllerBase
         IPayoutHandler payoutHandler,
         ILocationHandler locationHandler,
         IEventHandler eventHandler,
-        IEventTemplateHandler eventTemplateHandler)
+        IEventTemplateHandler eventTemplateHandler,
+        Shifter.Application.Common.Time.UserToday today)
     {
+        _today = today;
         _shiftHandler = shiftHandler;
         _salesHandler = salesHandler;
         _dayHandler = dayHandler;
@@ -204,7 +207,7 @@ public class BusinessController : ControllerBase
     public async Task<ActionResult<ExpenseRuleDto[]>> ExpenseRules(
         [FromServices] IExpenseHandler expenses,
         CancellationToken ct)
-        => Ok(await expenses.RulesAsync(CurrentUserId(), Today, ct));
+        => Ok(await expenses.RulesAsync(CurrentUserId(), await TodayAsync(ct), ct));
 
     [HttpPost]
     [Route("expenses/rules")]
@@ -212,7 +215,7 @@ public class BusinessController : ControllerBase
         [FromServices] IExpenseHandler expenses,
         [FromBody] ExpenseRuleSaveDto request,
         CancellationToken ct)
-        => Ok(await expenses.CreateRuleAsync(request, CurrentUserId(), Today, ct));
+        => Ok(await expenses.CreateRuleAsync(request, CurrentUserId(), await TodayAsync(ct), ct));
 
     [HttpPut]
     [Route("expenses/rules/{id:int}")]
@@ -221,7 +224,7 @@ public class BusinessController : ControllerBase
         int id,
         [FromBody] ExpenseRuleSaveDto request,
         CancellationToken ct)
-        => Ok(await expenses.UpdateRuleAsync(request, CurrentUserId(), id, Today, ct));
+        => Ok(await expenses.UpdateRuleAsync(request, CurrentUserId(), id, await TodayAsync(ct), ct));
 
     /// <summary>One month off, one button.</summary>
     [HttpPut]
@@ -232,7 +235,7 @@ public class BusinessController : ControllerBase
         [FromQuery] DateOnly day,
         [FromQuery] bool skipped,
         CancellationToken ct)
-        => Ok(await expenses.SkipAsync(CurrentUserId(), id, day, skipped, Today, ct));
+        => Ok(await expenses.SkipAsync(CurrentUserId(), id, day, skipped, await TodayAsync(ct), ct));
 
     [HttpDelete]
     [Route("expenses/rules/{id:int}")]
@@ -263,11 +266,10 @@ public class BusinessController : ControllerBase
     [Route("history")]
     public async Task<ActionResult<WorkHistoryDto>> WorkHistory(
         [FromServices] IShifterQuery query,
-        [FromServices] Shifter.Application.Common.Time.AppClock clock,
         [FromQuery] bool money,
         CancellationToken ct)
     {
-        DateOnly today = clock.Today;
+        DateOnly today = await TodayAsync(ct);
 
         Day[] days = await query.GetDaysInRangeAsync(
             CurrentUserId(), new DateOnly(2000, 1, 1), today, ct);
@@ -335,7 +337,7 @@ public class BusinessController : ControllerBase
         var streak = Shifter.Domain.Entities.GoalStreaks.Weekly(
             cheers.Where(cheer => cheer.Period == Shifter.Domain.Entities.GoalPeriod.Week)
                 .Select(cheer => cheer.PeriodFrom),
-            DateOnly.FromDateTime(DateTime.UtcNow));
+            await TodayAsync(ct));
 
         return Ok(new
         {
@@ -552,8 +554,8 @@ public class BusinessController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>The day here rather than in UTC.</summary>
-    private static DateOnly Today => new Shifter.Application.Common.Time.AppClock().Today;
+    /// <summary>The day where the person asking is, rather than in UTC or in Kyiv.</summary>
+    private Task<DateOnly> TodayAsync(CancellationToken ct) => _today.OfAsync(CurrentUserId(), ct);
 
     /// <summary>Read from the token, never from the request.</summary>
     private int CurrentUserId()

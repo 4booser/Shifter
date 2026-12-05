@@ -18,9 +18,9 @@ public class HealthRecordsController : ControllerBase
     public HealthRecordsController(RecordsHealthService health) => _health = health;
 
     [HttpGet]
-    public async Task<IActionResult> Read(CancellationToken ct)
+    public async Task<IActionResult> Read([FromServices] Shifter.Application.Common.Time.UserToday today, CancellationToken ct)
         => Ok((await _health.ReadAsync(
-                UserId(), DateOnly.FromDateTime(DateTime.UtcNow), ct))
+                UserId(), await today.OfAsync(UserId(), ct), ct))
             .Select(gap => new
             {
                 kind = gap.Kind,

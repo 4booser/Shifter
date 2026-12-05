@@ -148,7 +148,7 @@ public class ImportController : ControllerBase
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
     [RequestSizeLimit(MaxBytes + 1024)]
     public async Task<ActionResult> Receipt(
-        [FromForm] IFormFile photo, [FromQuery] DateOnly? today, CancellationToken ct)
+        [FromForm] IFormFile photo, [FromQuery] DateOnly? today, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
     {
         if (!_service.Enabled) return NotFound();
 
@@ -172,7 +172,7 @@ public class ImportController : ControllerBase
             stream.ToArray(),
             // The client's own date: a receipt read at 01:00 in Kyiv is not
             // from yesterday, whatever the server's clock says.
-            today ?? DateOnly.FromDateTime(DateTime.UtcNow),
+            today ?? await userToday.OfAsync(CurrentUserId(), ct),
             ct);
 
         return Ok(new

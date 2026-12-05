@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Time;
 using Shifter.Application.Features.business.DTOs;
 using Shifter.Application.Features.business.Services;
 using Shifter.Domain.Entities;
@@ -13,8 +14,13 @@ namespace Shifter.Application.Features.Import;
 public sealed class CsvImportService
 {
     private readonly ShifterDbContext _db;
+    private readonly UserToday _today;
 
-    public CsvImportService(ShifterDbContext db) => _db = db;
+    public CsvImportService(ShifterDbContext db, UserToday today)
+    {
+        _db = db;
+        _today = today;
+    }
 
     /// <summary>Rows shown before anybody commits to anything.</summary>
     public const int PreviewRows = 20;
@@ -230,6 +236,11 @@ public sealed class CsvImportService
             .Select(day => day.Date)
             .ToListAsync(ct);
 
+        // Their own today, the line between worked and planned: past midnight
+        // in Kyiv the date in UTC is still yesterday, and today's shift from
+        // the file would land as a plan.
+        DateOnly today = await _today.OfAsync(userId, ct);
+
         var taken = existing.ToHashSet();
 
         var templates = await _db.Shifts
@@ -317,7 +328,7 @@ public sealed class CsvImportService
                         // behind us was worked, one ahead is a plan. A file
                         // containing next month's rota would otherwise land as
                         // money already earned.
-                        Worked = date <= DateOnly.FromDateTime(DateTime.UtcNow),
+                        Worked = date <= today,
                         SalaryPeriod = SalaryPeriod.Day,
                         // The file's own figure, not a rate multiplied back
                         // out. Whatever the other app paid, this day paid.

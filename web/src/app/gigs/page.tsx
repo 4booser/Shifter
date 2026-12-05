@@ -53,6 +53,8 @@ function Gigs() {
   const [anchor, setAnchor] = useState(todayKey());
   const [category, setCategory] = useState<string | null>(null);
   const [city, setCity] = useState('');
+  /** Whether a phone shows the filters. Thirty-seven trades, a city and four pay steps stood between the tabs and the first gig: two screens of them. */
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [board, setBoard] = useState<Gig[]>([]);
   const [mine, setMine] = useState<{ gig: Gig; replies: GigReply[] }[]>([]);
   const [replies, setReplies] = useState<Gig[]>([]);
@@ -122,6 +124,13 @@ function Gigs() {
   /** "Worth at least as much as my usual hour." A board full of rates tells nobody anything: 250 an hour is… */
   const [least, setLeast] = useState<number | null>(null);
 
+  /** How many filters narrow the board, for the folded button to say so. */
+  const filtersSet =
+    (employment !== 'freelance' ? 1 : 0)
+    + (category !== null ? 1 : 0)
+    + (city.trim() !== '' ? 1 : 0)
+    + (least !== null ? 1 : 0);
+
   const byDate = useMemo(() => {
     const map = new Map<string, Gig[]>();
 
@@ -180,45 +189,62 @@ function Gigs() {
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
           {view === 'board' && (
             <>
-              <Segmented
-                value={employment}
-                options={[
-                  { value: 'freelance', label: t('Freelance') },
-                  { value: 'permanent', label: t('Full-time') },
-                ]}
-                onChange={(value) => {
-                  setEmployment(value);
-                  if (value === 'permanent') setLook('list');
-                }}
-              />
-              {employment === 'freelance' && (
+              {/* On a phone the filters fold into one button; from 640px up they stand where they always stood. */}
+              <span className={`${filtersOpen ? 'flex' : 'hidden'} flex-wrap items-center gap-1.5 sm:flex`}>
                 <Segmented
-                  value={look}
+                  value={employment}
                   options={[
-                    { value: 'list', label: t('List') },
-                    { value: 'calendar', label: t('Calendar') },
+                    { value: 'freelance', label: t('Freelance') },
+                    { value: 'permanent', label: t('Full-time') },
                   ]}
                   onChange={(value) => {
-                    setLook(value);
-                    if (value === 'calendar') setSpan('month');
+                    setEmployment(value);
+                    if (value === 'permanent') setLook('list');
                   }}
                 />
-              )}
-              <Segmented
-                value={span}
-                options={[
-                  { value: 'week', label: t('Week') },
-                  { value: 'month', label: t('Month') },
-                  { value: 'year', label: t('Year') },
-                ]}
-                onChange={setSpan}
-              />
-              <button type="button" className="btn btn-sm !px-2" aria-label={t('Previous')} onClick={() => step(-1)}>
-                <Icon name="chevron-left" size={16} />
-              </button>
-              <strong className="min-w-28 text-center text-[0.9rem] tabular">{rangeLabel}</strong>
-              <button type="button" className="btn btn-sm !px-2" aria-label={t('Next')} onClick={() => step(1)}>
-                <Icon name="chevron-right" size={16} />
+                {employment === 'freelance' && (
+                  <Segmented
+                    value={look}
+                    options={[
+                      { value: 'list', label: t('List') },
+                      { value: 'calendar', label: t('Calendar') },
+                    ]}
+                    onChange={(value) => {
+                      setLook(value);
+                      if (value === 'calendar') setSpan('month');
+                    }}
+                  />
+                )}
+                <Segmented
+                  value={span}
+                  options={[
+                    { value: 'week', label: t('Week') },
+                    { value: 'month', label: t('Month') },
+                    { value: 'year', label: t('Year') },
+                  ]}
+                  onChange={setSpan}
+                />
+              </span>
+              {/* One block: the month never ends up on one line and its arrow on the next. */}
+              <span className="flex flex-none items-center gap-1.5 whitespace-nowrap">
+                <button type="button" className="btn btn-sm !px-2" aria-label={t('Previous')} onClick={() => step(-1)}>
+                  <Icon name="chevron-left" size={16} />
+                </button>
+                <strong className="min-w-28 text-center text-[0.9rem] tabular">{rangeLabel}</strong>
+                <button type="button" className="btn btn-sm !px-2" aria-label={t('Next')} onClick={() => step(1)}>
+                  <Icon name="chevron-right" size={16} />
+                </button>
+              </span>
+              <button
+                type="button"
+                className={`btn btn-sm sm:hidden ${filtersOpen ? 'btn-primary' : ''}`}
+                aria-expanded={filtersOpen}
+                aria-controls="gig-filters"
+                onClick={() => setFiltersOpen((open) => !open)}
+              >
+                <Icon name="sliders" size={14} />
+                {t('Filters')}
+                {filtersSet > 0 && <span className="tabular">· {filtersSet}</span>}
               </button>
             </>
           )}
@@ -235,54 +261,67 @@ function Gigs() {
 
       {view === 'board' && (
         <>
-          <div className="flex flex-col gap-1.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                className={`chip ${category === null ? 'chip-accent' : ''}`}
-                onClick={() => setCategory(null)}
-              >
-                {t('All trades')}
+          {/* Folded on a phone, the one trade picked still shows, and can be let go of without opening anything. */}
+          {!filtersOpen && category !== null && (
+            <div className="flex sm:hidden">
+              <button type="button" className="chip chip-accent" onClick={() => setCategory(null)}>
+                {categoryOf(category).emoji} {t(categoryOf(category).label)}
+                <Icon name="close" size={12} />
+                <span className="sr-only">{t('All trades')}</span>
               </button>
-              <input
-                className="field-input ml-auto !w-36 !py-1 !text-[0.85rem]"
-                placeholder={t('City')}
-                value={city}
-                onChange={(event) => setCity(event.target.value)}
-              />
             </div>
-            {GIG_GROUPS.map((group) => (
-              <div key={group} className="flex flex-wrap items-center gap-1.5">
-                <span className="w-24 flex-none text-[0.68rem] font-semibold uppercase tracking-wide text-faint">
-                  {t(group)}
-                </span>
-                {GIG_CATEGORIES.filter((entry) => entry.group === group).map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className={`chip ${category === entry.id ? 'chip-accent' : ''}`}
-                    onClick={() => setCategory(category === entry.id ? null : entry.id)}
-                  >
-                    {entry.emoji} {t(entry.label)}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
+          )}
 
-          <div className="mb-2 flex flex-wrap items-center gap-1.5">
-            <span className="field-hint">{t('Pay, against your usual hour')}</span>
-            {[null, 0, 10, 25].map((option) => (
-              <button
-                key={option ?? 'any'}
-                type="button"
-                className={`btn btn-sm ${least === option ? 'btn-primary' : ''}`}
-                aria-pressed={least === option}
-                onClick={() => setLeast(option)}
-              >
-                {option === null ? t('Any') : option === 0 ? t('At least the same') : `+${option}%`}
-              </button>
-            ))}
+          <div id="gig-filters" className={`${filtersOpen ? 'flex' : 'hidden'} flex-col gap-4 sm:flex`}>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  className={`chip ${category === null ? 'chip-accent' : ''}`}
+                  onClick={() => setCategory(null)}
+                >
+                  {t('All trades')}
+                </button>
+                <input
+                  className="field-input ml-auto !w-36 !py-1 !text-[0.85rem]"
+                  placeholder={t('City')}
+                  value={city}
+                  onChange={(event) => setCity(event.target.value)}
+                />
+              </div>
+              {GIG_GROUPS.map((group) => (
+                <div key={group} className="flex flex-wrap items-center gap-1.5">
+                  <span className="w-24 flex-none text-[0.68rem] font-semibold uppercase tracking-wide text-faint">
+                    {t(group)}
+                  </span>
+                  {GIG_CATEGORIES.filter((entry) => entry.group === group).map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className={`chip ${category === entry.id ? 'chip-accent' : ''}`}
+                      onClick={() => setCategory(category === entry.id ? null : entry.id)}
+                    >
+                      {entry.emoji} {t(entry.label)}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+
+            <div className="mb-2 flex flex-wrap items-center gap-1.5">
+              <span className="field-hint">{t('Pay, against your usual hour')}</span>
+              {[null, 0, 10, 25].map((option) => (
+                <button
+                  key={option ?? 'any'}
+                  type="button"
+                  className={`btn btn-sm ${least === option ? 'btn-primary' : ''}`}
+                  aria-pressed={least === option}
+                  onClick={() => setLeast(option)}
+                >
+                  {option === null ? t('Any') : option === 0 ? t('At least the same') : `+${option}%`}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* What the trade pays here, once a city and a job are both named. */}
@@ -304,12 +343,9 @@ function Gigs() {
               }}
             />
           ) : byDate.length === 0 ? (
-            <div className="card reveal p-8 text-center">
-              <p className="mb-1 text-[1.05rem] font-bold">{t('Quiet out there')}</p>
-              <Empty icon="spark" title={t('No gigs in this window')}>
-                {t('The board fills up closer to the weekend. Widen the dates, drop the category filter, or post the shift you need covered yourself.')}
-              </Empty>
-            </div>
+            <Empty icon="spark" title={t('No gigs in this window')} room={false}>
+              {t('The board fills up closer to the weekend. Widen the dates, drop the category filter, or post the shift you need covered yourself.')}
+            </Empty>
           ) : (
             byDate.map(([date, gigs]) => (
               <section key={date} className="reveal">

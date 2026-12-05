@@ -525,6 +525,11 @@ body {
   background: var(--surface-2);
   border-radius: var(--radius);
   border: 1px solid var(--border);
+  /* A row of segments wider than a phone scrolls inside itself. The buttons
+     never wrap, so without this the whole page scrolled sideways instead. */
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .seg-btn {

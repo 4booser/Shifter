@@ -421,8 +421,9 @@ public sealed class GigService
             if (gig.HiddenAt is not null)
                 throw new ConflictException("This gig is no longer taking replies.");
 
-            // Nor between two people one of whom blocked the other.
-            if (await ApartAsync(userId, reply.UserId, ct))
+            // Nor somebody the board no longer shows this listing to: the
+            // owner blocked them, or they hid the owner's listings.
+            if (!await Shown(_db.GigListings, reply.UserId).AnyAsync(row => row.Id == gig.Id, ct))
                 throw new NotFoundException("Reply does not exist.");
 
             reply.AcceptedAt = DateTime.UtcNow;
@@ -683,7 +684,7 @@ public sealed class GigService
             .FirstOrDefaultAsync(row => row.Id == listingId && row.OwnerUserId == userId, ct)
             ?? throw new NotFoundException("Gig does not exist.");
 
-        if (gig.Status != GigStatus.Open)
+        if (gig.Status != GigStatus.Open || gig.HiddenAt is not null)
             throw new ConflictException("This gig is no longer open.");
 
         var workedHere = await _db.GigResponses
@@ -695,7 +696,9 @@ public sealed class GigService
         if (!workedHere)
             throw new ValidationException("You can only call back somebody who has worked with you.");
 
-        if (await ApartAsync(userId, inviteeUserId, ct))
+        // Called to a listing the board would not show them: the owner
+        // blocked them, or they hid the owner's listings.
+        if (!await Shown(_db.GigListings, inviteeUserId).AnyAsync(row => row.Id == gig.Id, ct))
             throw new NotFoundException("They are not on the board.");
 
         if ((gig.Responses ?? []).Any(reply => reply.UserId == inviteeUserId))
@@ -839,8 +842,14 @@ public sealed class GigService
     /// <summary>Whether this person has put themselves in front of the caller: an active card on the board, a listing of…</summary>
     private async Task<bool> OnTheBoardAsync(int targetUserId, int callerUserId, CancellationToken ct)
     {
-        // Blocked either way, they are not in front of each other at all.
-        if (await ApartAsync(targetUserId, callerUserId, ct)) return false;
+        // Blocked by them, the caller has nothing of theirs in front of it.
+        // Whatever the caller hid is left to the board's own rule below: a
+        // venue hidden from its listing still has its owner's card showing,
+        // and the card answering here while the listing did not would tell
+        // whose venue it was.
+        if (await _db.GigBlocks.AnyAsync(
+                block => block.UserId == targetUserId && block.BlockedUserId == callerUserId, ct))
+            return false;
 
         if (await ShownSeekers(_db.GigSeekers, callerUserId).AnyAsync(
                 seeker => seeker.UserId == targetUserId && seeker.IsActive, ct))
@@ -1240,22 +1249,9 @@ public sealed class GigService
 
     // ==== What the board shows whom ====
 
-    /// <summary>The listings the board shows this reader: not taken down, not posted by an account the board is closed to, not from somebody who blocked the reader, and not from somebody whose listings the reader hid.</summary>
-    /// <remarks>Somebody who hid a person's card still sees that person's listings, and the other way round: if hiding a venue also took its owner's card away, the card vanishing would tell the reader whose venue it was.</remarks>
-    private IQueryable<GigListing> Shown(IQueryable<GigListing> query, int userId)
-        => query.Where(gig => gig.HiddenAt == null
-            && gig.Owner!.GigBannedAt == null
-            && !_db.GigBlocks.Any(block =>
-                (block.UserId == userId && block.BlockedUserId == gig.OwnerUserId && block.Kind != GigReportKind.Seeker)
-                || (block.UserId == gig.OwnerUserId && block.BlockedUserId == userId)));
+    private IQueryable<GigListing> Shown(IQueryable<GigListing> query, int userId) => query.ShownTo(_db, userId);
 
-    /// <summary>The same rule for the cards of people looking for work.</summary>
-    private IQueryable<GigSeeker> ShownSeekers(IQueryable<GigSeeker> query, int userId)
-        => query.Where(seeker => seeker.HiddenAt == null
-            && seeker.User!.GigBannedAt == null
-            && !_db.GigBlocks.Any(block =>
-                (block.UserId == userId && block.BlockedUserId == seeker.UserId && block.Kind != GigReportKind.Listing)
-                || (block.UserId == seeker.UserId && block.BlockedUserId == userId)));
+    private IQueryable<GigSeeker> ShownSeekers(IQueryable<GigSeeker> query, int userId) => query.ShownTo(_db, userId);
 
     /// <summary>Whether either of the two blocked the other.</summary>
     private Task<bool> ApartAsync(int one, int other, CancellationToken ct)

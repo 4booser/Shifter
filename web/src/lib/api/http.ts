@@ -2,6 +2,7 @@
 
 import { forgetPerson } from '@/lib/auth/device';
 import { PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/auth/password';
+import { loginFor } from '@/lib/auth/return-url';
 import { AUTH_BASE, AUTH_PATHS, accountOf } from '@/lib/auth/session';
 import { translate } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/store';
@@ -271,7 +272,7 @@ async function sessionEnded(): Promise<void> {
   await forgetPerson({ ended: true });
 
   if (typeof location !== 'undefined' && !location.pathname.startsWith('/login')) {
-    location.assign(`/login?returnUrl=${encodeURIComponent(location.pathname)}`);
+    location.assign(loginFor(location.pathname, location.search));
   }
 }
 

@@ -47,7 +47,8 @@ public sealed class GigModerationOverHttpTests(Api api)
 
     private Task AgeAsync(string login, int days) => api.AgeAsync(login, days);
 
-    private static async Task<JsonElement> PostGigAsync(HttpClient client, string city, string title = "Бармен на вечер")
+    private static async Task<JsonElement> PostGigAsync(
+        HttpClient client, string city, string title = "Бармен на вечер", string? date = null)
         => await Read(await client.PostAsJsonAsync("/shifter/v1/gigs", new
         {
             venue = "Бар «Тест»",
@@ -56,7 +57,7 @@ public sealed class GigModerationOverHttpTests(Api api)
             title,
             details = "Переведите 500 грн за оформление",
             city,
-            date = Day,
+            date = date ?? Day,
             start = "18:00",
             end = "23:00",
             pay_amount = 900,
@@ -452,8 +453,79 @@ public sealed class GigModerationOverHttpTests(Api api)
             (await reader.PostAsJsonAsync("/shifter/v1/gigs/blocks", new { kind = "seeker", id = card }, Ct)).StatusCode);
         Assert.Empty((await Read(await reader.GetAsync("/shifter/v1/gigs/blocks", Ct))).EnumerateArray());
 
-        // A review is complained about by the person it is about, and nobody else.
-        Assert.Equal(HttpStatusCode.NotFound, (await ReportAsync(reader, "review", 1)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_review_is_complained_about_by_the_person_it_is_about()
+    {
+        string city = SomeCity();
+        var (venue, venueLogin) = await api.SignInAsync("modrev");
+        var (worker, _) = await api.SignInAsync("modrevw");
+        var (stranger, _) = await api.SignInAsync("modrevs");
+        int venueId = await IdOfAsync(venueLogin);
+
+        int gig = (await PostGigAsync(venue, city, date: DateTime.Today.ToString("yyyy-MM-dd"))).GetProperty("id").GetInt32();
+
+        Assert.Equal(HttpStatusCode.OK, (await RespondAsync(worker, gig)).StatusCode);
+
+        var mine = await Read(await venue.GetAsync("/shifter/v1/gigs/mine", Ct));
+        int reply = mine.EnumerateArray()
+            .Single(row => row.GetProperty("gig").GetProperty("id").GetInt32() == gig)
+            .GetProperty("replies")[0].GetProperty("id").GetInt32();
+
+        await Read(await venue.PostAsJsonAsync($"/shifter/v1/gigs/{gig}/replies/{reply}/accept", new { }, Ct));
+
+        int review = (await Read(await worker.PostAsJsonAsync(
+            $"/shifter/v1/gigs/{gig}/reviews",
+            new { target_user_id = venueId, rating = 1, chips = Array.Empty<string>(), text = "Хамят" },
+            Ct))).GetProperty("id").GetInt32();
+
+        // Somebody else gets nothing out of the id: not that it exists, not whose it is.
+        Assert.Equal(HttpStatusCode.NotFound, (await ReportAsync(stranger, "review", review, "abuse")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await ReportAsync(venue, "review", review, "abuse")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Hiding_the_poster_still_works_once_the_listing_complained_about_is_gone()
+    {
+        string city = SomeCity();
+        var (owner, _) = await api.SignInAsync("modgone");
+        var (reader, _) = await api.SignInAsync("modgoner");
+        int gig = (await PostGigAsync(owner, city)).GetProperty("id").GetInt32();
+
+        Assert.Equal(HttpStatusCode.OK, (await ReportAsync(reader, "gig", gig)).StatusCode);
+        await Read(await owner.PutAsJsonAsync($"/shifter/v1/gigs/{gig}/status", new { status = "closed" }, Ct));
+
+        // Off the board now, but the reader was shown it and complained:
+        // they can still hide whoever posted it.
+        Assert.Equal(HttpStatusCode.Conflict, (await ReportAsync(reader, "gig", gig, block: true)).StatusCode);
+        Assert.Single((await Read(await reader.GetAsync("/shifter/v1/gigs/blocks", Ct))).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Hiding_a_card_leaves_its_owner_free_to_take_the_reader_on()
+    {
+        string city = SomeCity();
+        var (venue, _) = await api.SignInAsync("modcard");
+        var (worker, _) = await api.SignInAsync("modcardw");
+
+        int gig = (await PostGigAsync(venue, city)).GetProperty("id").GetInt32();
+        int venueCard = await CardAsync(venue, city);
+
+        // The worker hid the venue's card, not its listings, and answered one.
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await worker.PostAsJsonAsync("/shifter/v1/gigs/blocks", new { kind = "seeker", id = venueCard }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await RespondAsync(worker, gig)).StatusCode);
+
+        var mine = await Read(await venue.GetAsync("/shifter/v1/gigs/mine", Ct));
+        int reply = mine.EnumerateArray()
+            .Single(row => row.GetProperty("gig").GetProperty("id").GetInt32() == gig)
+            .GetProperty("replies")[0].GetProperty("id").GetInt32();
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await venue.PostAsJsonAsync($"/shifter/v1/gigs/{gig}/replies/{reply}/accept", new { }, Ct)).StatusCode);
     }
 
     [Fact]
@@ -478,7 +550,16 @@ public sealed class GigModerationOverHttpTests(Api api)
         Assert.DoesNotContain(replies.EnumerateArray(), row => row.GetProperty("id").GetInt32() == gig);
 
         // …but the owner's card stays: its vanishing would tell whose venue it was.
+        // Nor does the reputation behind the card stop answering.
         Assert.Contains(venueCard, await SeekersAsync(reader, city));
+
+        var cards = await Read(await reader.GetAsync(
+            $"/shifter/v1/gigs/seekers?employment=any&city={Uri.EscapeDataString(city)}", Ct));
+        int venueId = cards.EnumerateArray()
+            .Single(row => row.GetProperty("id").GetInt32() == venueCard)
+            .GetProperty("user_id").GetInt32();
+
+        Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync($"/shifter/v1/gigs/reputation/{venueId}", Ct)).StatusCode);
 
         // The person hidden loses sight of the one who hid them, whole.
         Assert.DoesNotContain(readerCard, await SeekersAsync(venue, city));

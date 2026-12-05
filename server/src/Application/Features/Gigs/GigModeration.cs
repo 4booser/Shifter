@@ -179,16 +179,25 @@ public sealed class GigModeration
             {
                 // By slug from the public page: twelve characters nobody can
                 // guess, so holding one is having been shown the listing. By
-                // id, a listing on the board, or one this person answered.
+                // id, a listing the board shows them, one they answered, or
+                // one they already complained about and that has gone since.
                 string? wanted = string.IsNullOrWhiteSpace(slug) ? null : slug.Trim();
+
+                var onBoard = _db.GigListings
+                    .ShownTo(_db, userId)
+                    .Where(row => row.Status != GigStatus.Closed)
+                    .Select(row => row.Id);
 
                 var gig = await _db.GigListings
                     .AsNoTracking()
                     .Where(row => wanted != null
                         ? row.ShareSlug == wanted
                         : row.Id == id
-                            && ((row.Status != GigStatus.Closed && row.HiddenAt == null)
-                                || row.Responses!.Any(reply => reply.UserId == userId)))
+                            && (onBoard.Contains(row.Id)
+                                || row.Responses!.Any(reply => reply.UserId == userId)
+                                || _db.GigReports.Any(report => report.ReporterUserId == userId
+                                    && report.Kind == GigReportKind.Listing
+                                    && report.TargetId == row.Id)))
                     .Select(row => new { row.Id, row.OwnerUserId, row.Venue })
                     .FirstOrDefaultAsync(ct)
                     ?? throw new NotFoundException("Gig does not exist.");
@@ -198,10 +207,20 @@ public sealed class GigModeration
 
             case GigReportKind.Seeker:
             {
-                // A card on the board, where its name is already shown to all.
+                // A card the board shows them, where its name is in plain
+                // sight, or one they already complained about.
+                var onBoard = _db.GigSeekers
+                    .ShownTo(_db, userId)
+                    .Where(row => row.IsActive)
+                    .Select(row => row.Id);
+
                 var seeker = await _db.GigSeekers
                     .AsNoTracking()
-                    .Where(row => row.Id == id && row.IsActive && row.HiddenAt == null && row.User!.GigBannedAt == null)
+                    .Where(row => row.Id == id
+                        && (onBoard.Contains(row.Id)
+                            || _db.GigReports.Any(report => report.ReporterUserId == userId
+                                && report.Kind == GigReportKind.Seeker
+                                && report.TargetId == row.Id)))
                     .Select(row => new { row.Id, row.UserId, row.User!.FirstName, row.User.LastName })
                     .FirstOrDefaultAsync(ct)
                     ?? throw new NotFoundException("Card does not exist.");

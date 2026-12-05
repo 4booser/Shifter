@@ -1169,8 +1169,6 @@ const UK: Dictionary = {
   'The venue opened your contacts': 'Заклад відкривав ваші контакти',
   'last': 'востаннє',
   'Bring in another app’s records': 'Перенести записи з іншого застосунку',
-  'A CSV from anywhere. Nothing is written until you have looked at the columns below.':
-    'CSV звідки завгодно. Нічого не запишеться, доки ви не подивитесь на колонки нижче.',
   'Could not import the file.': 'Не вдалося перенести файл.',
   'Day starts at': 'День починається о',
   'Days you already have are left as they are.': 'Дні, які вже є, лишаються як були.',
@@ -1178,10 +1176,6 @@ const UK: Dictionary = {
   'The file has no times in it, so this hour is yours, not the file’s. Only the length of the day comes from the import.':
     'У файлі немає часу, тож ця година — ваша, а не файлу. З перенесення береться лише тривалість дня.',
   'Written': 'Записано',
-  'A CSV with one row per day. It adds the days you do not have yet and leaves the ones you have exactly as they are. An Excel sheet goes in once saved as CSV: File → Save as → CSV UTF-8.':
-    'CSV, один рядок — один день. Додає дні, яких ще немає, а ті, що вже є, залишає точно як були. Таблицю Excel спершу збережіть як CSV: Файл → Зберегти як → CSV UTF-8.',
-  'This is an Excel file. Save it as CSV first (File → Save as → CSV UTF-8) and choose that.':
-    'Це файл Excel. Спершу збережіть його як CSV (Файл → Зберегти як → CSV UTF-8) і виберіть уже його.',
   'Already on your calendar, so these stay as they are': 'Уже є в календарі — ці дні залишаться як були',
   'on days you already have': 'на днях, які вже є',
   'repeating a date': 'повторюють дату',
@@ -1193,6 +1187,51 @@ const UK: Dictionary = {
   'Too many attempts. Wait a moment and try again.': 'Забагато запитів поспіль. Зачекайте трохи й спробуйте знову.',
   'new places': 'нових місць',
   'not in the file': 'немає у файлі',
+  // The spreadsheet import: what it reads, and the server's words for a row or a file it leaves out.
+  'A CSV or an Excel workbook with one row per day. It adds the days you do not have yet and leaves the ones you have exactly as they are.':
+    'CSV або книга Excel, один рядок — один день. Додає дні, яких ще немає, а ті, що вже є, залишає точно як були.',
+  'A CSV or an Excel workbook from anywhere. Nothing is written until you have looked at the columns below.':
+    'CSV або книга Excel звідки завгодно. Нічого не запишеться, доки ви не подивитесь на колонки нижче.',
+  'Columns it reads:':
+    'Читає колонки:',
+  'Place or shift':
+    'Місце або зміна',
+  'with hours that are not a day’s':
+    'з незрозумілими годинами або від доби',
+  'with amounts a day cannot keep':
+    'із сумами, яких день не прийме',
+  'with a currency that is not a code':
+    'з незрозумілою валютою',
+  'notes cut to 500 characters':
+    'нотаток обрізано до 500 знаків',
+  'Some words in the file did not read. Save it as CSV UTF-8, or as an Excel workbook, and choose it again.':
+    'Частина слів у файлі не прочиталася. Збережіть його як «CSV UTF-8» або як книгу Excel і виберіть знову.',
+  'Dates are written':
+    'Дати записано',
+  'day first: 03/04 is the 3rd of April':
+    'спочатку день: 03/04 — це 3 квітня',
+  'month first: 03/04 is the 4th of March':
+    'спочатку місяць: 03/04 — це 4 березня',
+  'Salary cannot be negative.':
+    'Оплата не може бути від’ємною.',
+  'Hours must be from 0 to under 24.':
+    'Годин має бути від 0 і менше 24.',
+  'The hours are not readable.':
+    'Години не читаються.',
+  'The date is not readable.':
+    'Дата не читається.',
+  'The amount is not readable.':
+    'Сума не читається.',
+  'The currency is not a code such as EUR.':
+    'Валюта не схожа на код на кшталт EUR.',
+  'The spreadsheet is too large once unpacked.':
+    'Таблиця завелика після розпакування.',
+  'The spreadsheet could not be read. Save it as CSV UTF-8 and choose that.':
+    'Не вдалося прочитати таблицю. Збережіть її як «CSV UTF-8» і виберіть уже його.',
+  'The workbook has no sheet in it.':
+    'У книзі немає жодного аркуша.',
+  'An old .xls workbook cannot be read. Save it as .xlsx or as CSV UTF-8.':
+    'Стару книгу .xls прочитати не можна. Збережіть її як .xlsx або «CSV UTF-8».',
   'without a readable date': 'без читабельної дати',
   'official': 'офіційний',
   'a bank buys at': 'банк купить по',

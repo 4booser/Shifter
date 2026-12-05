@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CalendarDayData } from '@/lib/calendar/models';
 import { daysToCsv } from '@/lib/calendar/csv-export';
-import { parseCsv } from '@/lib/export/import';
+import { parseCsv } from './setup/csv';
 
 /** The file people press «выгрузить» on and open in a spreadsheet. */
 function day(note: string): CalendarDayData {

@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 
 import { readSession } from '@/lib/api/http';
+import { IMPORT_COLUMNS } from '@/lib/export/import-columns';
 import { useI18n } from '@/lib/i18n';
 import { loadCatalogues, reload } from '@/lib/store/calendar';
 import { Alert } from '@/components/ui/bits';
@@ -10,8 +11,9 @@ import { Modal } from '@/components/ui/modal';
 
 /**
  * A year of records carried in from whatever somebody used before, and the one
- * way a table gets onto the calendar at all: the server reads the file, shows
- * what it made of it, and writes only days that are not there yet.
+ * way a table gets onto the calendar at all: the server reads the file, a CSV
+ * or an Excel workbook, shows what it made of it, and writes only days that
+ * are not there yet, by the same rules a day saved by hand answers to.
  *
  * The sidebar's «Import a spreadsheet» opens it too. That used to be a reader
  * of its own in the page, which built each day out of what the calendar had on
@@ -24,23 +26,43 @@ interface Preview {
   mapping: Record<string, number>;
   total: number;
   problems: string[];
-  rows: { date: string; hours: string; earned: string; tips: string; place: string; note: string; taken?: boolean }[];
+  rows: {
+    date: string;
+    /** The date as it will be written, or null where none could be read. Absent from an older server. */
+    day?: string | null;
+    hours: string;
+    earned: string;
+    tips: string;
+    place: string;
+    currency?: string;
+    note: string;
+    taken?: boolean;
+    /** Why this row will be left out, in the server's words. */
+    problem?: string | null;
+  }[];
   /** The dates of the file that already have a day here, which the import leaves alone. */
   taken?: string[];
+  /** Which way round 03/04 was read. */
+  order?: Order;
+  /** No date of the file said which way round it is written. */
+  ambiguous?: boolean;
 }
+
+type Order = 'dmy' | 'mdy';
 
 /** As many of those dates as are spelled out; the rest are a count. */
 const TAKEN_SHOWN = 12;
 
 const asDay = (key: string) => `${key.slice(8)}.${key.slice(5, 7)}.${key.slice(0, 4)}`;
 
-const FIELDS: { id: string; label: string }[] = [
-  { id: 'date', label: 'Date' },
-  { id: 'hours', label: 'Hours' },
-  { id: 'earned', label: 'Earned' },
-  { id: 'tips', label: 'Tips' },
-  { id: 'place', label: 'Place' },
-  { id: 'note', label: 'Note' },
+const FIELDS = IMPORT_COLUMNS;
+
+/** Counts the server gives for rows it will leave out, each with the words it is shown under. */
+const LEFT_OUT: { reason: string; label: string }[] = [
+  { reason: 'undated', label: 'without a readable date' },
+  { reason: 'hours', label: 'with hours that are not a day’s' },
+  { reason: 'invalid', label: 'with amounts a day cannot keep' },
+  { reason: 'currency', label: 'with a currency that is not a code' },
 ];
 
 export function ForeignImportModal({
@@ -59,6 +81,8 @@ export function ForeignImportModal({
   const [preview, setPreview] = useState<Preview | null>(null);
   const [mapping, setMapping] = useState<Record<string, number>>({});
   const [start, setStart] = useState('12:00');
+  /** The order a person chose for the dates, or null while the file's own reading stands. */
+  const [order, setOrder] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ days: number; skipped: number; places: number } | null>(null);
@@ -91,18 +115,7 @@ export function ForeignImportModal({
 
     setError(null);
     setDone(null);
-
-    // A workbook is a zip, and read as text it is a page of noise with a
-    // header row. Said here, with the way round it, before anything is sent.
-    if (/\.xlsx?$/i.test(chosen.name)) {
-      // A reading of the file before it, still on its way, has nothing to say here.
-      asked.current += 1;
-      setFile(null);
-      setPreview(null);
-      setError(t('This is an Excel file. Save it as CSV first (File → Save as → CSV UTF-8) and choose that.'));
-
-      return;
-    }
+    setOrder(null);
 
     setFile(chosen);
     // The columns on screen are the last file's, and are not left there to be chosen from.
@@ -149,6 +162,7 @@ export function ForeignImportModal({
 
       body.append('file', file);
       body.append('date', `${column}`);
+      if (order !== null) body.append('order', order);
 
       const read = (await send('csv/preview', body)) as Preview;
 
@@ -156,6 +170,33 @@ export function ForeignImportModal({
       if (asked.current === mine) setPreview(read);
     } catch {
       // The older reading stays, and of this column nothing is claimed.
+    }
+  };
+
+  /**
+   * Which way round the dates are written, said by the person where the
+   * file could not say. The whole reading changes with it: other days, other
+   * taken ones, so it is asked again.
+   */
+  const reorder = async (chosen: Order) => {
+    const mine = (asked.current += 1);
+
+    setOrder(chosen);
+
+    if (file === null) return;
+
+    try {
+      const body = new FormData();
+
+      body.append('file', file);
+      if ((mapping.date ?? -1) >= 0) body.append('date', `${mapping.date}`);
+      body.append('order', chosen);
+
+      const read = (await send('csv/preview', body)) as Preview;
+
+      if (asked.current === mine) setPreview(read);
+    } catch {
+      // The older reading stays.
     }
   };
 
@@ -171,6 +212,8 @@ export function ForeignImportModal({
       body.append('file', file);
       body.append('mapping', JSON.stringify(mapping));
       body.append('start', start);
+      // The order the preview was read in, so what is written is what was shown.
+      body.append('order', order ?? preview?.order ?? 'dmy');
 
       setDone((await send('csv', body)) as { days: number; skipped: number; places: number });
 
@@ -188,29 +231,41 @@ export function ForeignImportModal({
   const skipping = (reason: string): number =>
     Number(preview?.problems.find((problem) => problem.startsWith(`${reason}:`))?.split(':')[1] ?? 0);
 
-  const undated = skipping('undated');
   // Counted against the date column the reading was made by. Until the one
   // chosen now has been read, nothing is said about the days it names.
   const asRead = preview !== null && (mapping.date ?? -1) === preview.mapping.date;
   const taken = asRead ? (preview.taken ?? []) : [];
+  // Words that came out as «����» are a file in an encoding the server could
+  // not tell, and the way out is to save it again in one it can.
+  const garbled = preview?.header.some((name) => name.includes('\uFFFD')) ?? false;
+  // Asked only where a date like 03/04 is in the file and nothing in it says
+  // which way round; a choice once made stays offered.
+  const askOrder = preview !== null && (preview.ambiguous === true || order !== null);
 
   return (
     <Modal open={open} onClose={onClose} title={t(sheet ? 'Import a spreadsheet' : 'Bring in another app’s records')}>
       <p className="field-hint mb-3">
         {sheet
-          ? t('A CSV with one row per day. It adds the days you do not have yet and leaves the ones you have exactly as they are. An Excel sheet goes in once saved as CSV: File → Save as → CSV UTF-8.')
-          : t('A CSV from anywhere. Nothing is written until you have looked at the columns below.')}
+          ? t('A CSV or an Excel workbook with one row per day. It adds the days you do not have yet and leaves the ones you have exactly as they are.')
+          : t('A CSV or an Excel workbook from anywhere. Nothing is written until you have looked at the columns below.')}
+      </p>
+      <p className="field-hint mb-3">
+        {t('Columns it reads:')} {FIELDS.map((field) => t(field.label)).join(' · ')}
       </p>
 
       <input
         type="file"
-        accept=".csv,text/csv"
+        accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         className="field-input mb-3"
         aria-label={t('Choose a file')}
         onChange={pick}
       />
 
       {error !== null && <Alert kind="error">{error}</Alert>}
+
+      {garbled && done === null && (
+        <Alert kind="error">{t('Some words in the file did not read. Save it as CSV UTF-8, or as an Excel workbook, and choose it again.')}</Alert>
+      )}
 
       {done !== null && (
         <Alert kind="good">
@@ -247,6 +302,20 @@ export function ForeignImportModal({
             ))}
           </div>
 
+          {askOrder && (
+            <label className="mb-3 flex items-center gap-2">
+              <span className="w-28 flex-none text-[0.82rem] text-muted">{t('Dates are written')}</span>
+              <select
+                className="field-input flex-1"
+                value={order ?? preview.order ?? 'dmy'}
+                onChange={(event) => void reorder(event.target.value as Order)}
+              >
+                <option value="dmy">{t('day first: 03/04 is the 3rd of April')}</option>
+                <option value="mdy">{t('month first: 03/04 is the 4th of March')}</option>
+              </select>
+            </label>
+          )}
+
           {/* The file has hours but no clock. */}
           <label className="mb-3 flex items-center gap-2">
             <span className="w-28 flex-none text-[0.82rem] text-muted">{t('Day starts at')}</span>
@@ -273,32 +342,50 @@ export function ForeignImportModal({
                 </tr>
               </thead>
               <tbody>
-                {preview.rows.map((row, index) => (
-                  <tr key={index} className="border-t border-(--border)">
-                    <td
-                      className={`px-1 py-1 tabular ${asRead && row.taken === true ? 'font-semibold text-warn-read' : ''}`}
-                      title={asRead && row.taken === true ? t('Already on your calendar, so these stay as they are') : undefined}
+                {preview.rows.map((row, index) => {
+                  const refused = asRead && typeof row.problem === 'string';
+
+                  return (
+                    <tr
+                      key={index}
+                      className={`border-t border-(--border) ${refused ? 'text-faint line-through' : ''}`}
+                      title={refused ? t(row.problem as string) : undefined}
                     >
-                      {row.date}
-                    </td>
-                    <td className="px-1 py-1 tabular">{row.hours}</td>
-                    <td className="px-1 py-1 tabular">{row.earned}</td>
-                    <td className="px-1 py-1 tabular">{row.tips}</td>
-                    <td className="px-1 py-1">{row.place}</td>
-                    <td className="px-1 py-1">{row.note}</td>
-                  </tr>
-                ))}
+                      <td
+                        className={`px-1 py-1 tabular ${asRead && row.taken === true ? 'font-semibold text-warn-read' : ''}`}
+                        title={asRead && row.taken === true ? t('Already on your calendar, so these stay as they are') : row.date}
+                      >
+                        {/* The date as it will be written, so a month moved by the wrong order shows here. */}
+                        {asRead && typeof row.day === 'string' ? asDay(row.day) : row.date}
+                      </td>
+                      <td className="px-1 py-1 tabular">{row.hours}</td>
+                      <td className="px-1 py-1 tabular">{row.earned}</td>
+                      <td className="px-1 py-1 tabular">{row.tips}</td>
+                      <td className="px-1 py-1">{row.place}</td>
+                      <td className="px-1 py-1">{row.currency ?? ''}</td>
+                      <td className="px-1 py-1">{row.note}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
           <p className="field-hint mb-3">
             {t('Rows in the file')}: {preview.total}
-            {undated > 0 && (
+            {LEFT_OUT.filter(({ reason }) => skipping(reason) > 0).map(({ reason, label }) => (
+              <span key={reason}>
+                {' · '}
+                <span className="text-warn-read">
+                  {t(label)}: {skipping(reason)}
+                </span>
+              </span>
+            ))}
+            {skipping('note-cut') > 0 && (
               <>
                 {' · '}
                 <span className="text-warn-read">
-                  {t('without a readable date')}: {undated}
+                  {t('notes cut to 500 characters')}: {skipping('note-cut')}
                 </span>
               </>
             )}

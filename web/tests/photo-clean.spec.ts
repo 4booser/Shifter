@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpError } from '@/lib/api/http';
 import { LONG_SIDE, PhotoConsentNeeded, PhotoUnreadable, cleanPhoto, fitWithin, postPhoto } from '@/lib/import/photo';
 
 /**
@@ -95,13 +96,59 @@ describe('a photo, cleaned before it is sent', () => {
       expect(sent[0].get('today')).toBe('x');
     });
 
-    it('hands any other refusal back as it came', async () => {
+    it('hands any other refusal back in the server\'s words', async () => {
       vi.stubGlobal('localStorage', { getItem: () => null });
-      vi.stubGlobal('fetch', vi.fn(async () => new Response('{"code":"other"}', { status: 409 })));
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          new Response(
+            JSON.stringify({ status: 503, code: 'reader.unavailable', message: 'The reader is unavailable right now. Try again in a minute.' }),
+            { status: 503 },
+          ),
+        ),
+      );
 
-      const response = await postPhoto('/x', new Blob([new Uint8Array([9])]));
+      const refused = await postPhoto('/x', new Blob([new Uint8Array([9])])).catch((error: unknown) => error);
 
-      expect(response.status).toBe(409);
+      expect(refused).toBeInstanceOf(HttpError);
+      expect(refused).toMatchObject({ status: 503, message: 'The reader is unavailable right now. Try again in a minute.' });
+    });
+
+    it('renews a token that ran out while the tab sat idle, and sends the photo again', async () => {
+      const held = new Map<string, string>([
+        ['shifter.session', JSON.stringify({ access_token: 'old', refresh_token: 'r', expires_at: '2026-12-03T10:00:00Z' })],
+      ]);
+
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => held.get(key) ?? null,
+        setItem: (key: string, value: string) => void held.set(key, value),
+        removeItem: (key: string) => void held.delete(key),
+      });
+
+      const sent: string[] = [];
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (path: string, init: RequestInit) => {
+          if (path === '/shifter/v1/auth/refresh') {
+            return new Response(JSON.stringify({ access_token: 'new', refresh_token: 'r2', expires_at: '2026-12-03T10:15:00Z' }), { status: 200 });
+          }
+
+          const bearer = (init.headers as Record<string, string>).Authorization;
+
+          sent.push(`${bearer} ${(init.body as FormData).get('photo') instanceof Blob}`);
+
+          // No type of its own: the browser writes the form's, with its boundary.
+          expect((init.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+
+          return bearer === 'Bearer new'
+            ? new Response(JSON.stringify({ amount: 182.5 }), { status: 200 })
+            : new Response(JSON.stringify({ status: 401, message: 'Token expired.' }), { status: 401 });
+        }),
+      );
+
+      await expect(postPhoto('/shifter/v1/import/receipt', new Blob([new Uint8Array([9])]))).resolves.toEqual({ amount: 182.5 });
+      expect(sent).toEqual(['Bearer old true', 'Bearer new true']);
     });
   });
 

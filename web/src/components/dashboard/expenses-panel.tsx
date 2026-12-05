@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { calendarApi } from '@/lib/api/calendar';
-import { apiErrorMessage } from '@/lib/api/http';
+import { apiErrorMessage, HttpError } from '@/lib/api/http';
 import { todayKey } from '@/lib/calendar/calendar-date';
 import { Expense, ExpenseKind, ExpenseRule } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
@@ -108,27 +108,11 @@ export function ExpensesPanel({
     setReading(true);
     setError(null);
 
-    void postPhoto(`/shifter/v1/import/receipt?today=${todayKey()}`, file)
-      .then(async (response) => {
-        if (response.status === 404) {
-          setCanRead(false);
-
-          return;
-        }
-
-        if (!response.ok) {
-          // The form keeps whatever is in it.
-          setError(t('Could not read the receipt. Type it in instead.'));
-
-          return;
-        }
-
-        const read = (await response.json()) as {
-          amount: number | null;
-          date: string | null;
-          merchant: string | null;
-        };
-
+    void postPhoto<{ amount: number | null; date: string | null; merchant: string | null }>(
+      `/shifter/v1/import/receipt?today=${todayKey()}`,
+      file,
+    )
+      .then((read) => {
         // Only what was actually read. A blank left blank is a
         // question; a blank filled with a guess is an answer.
         if (read.amount !== null) setAmount(read.amount);
@@ -138,6 +122,10 @@ export function ExpensesPanel({
       .catch((caught: unknown) => {
         // Asked rather than refused: the photo waits while the account says whether it may go.
         if (caught instanceof PhotoConsentNeeded) setHeld(file);
+        else if (caught instanceof HttpError && caught.status === 404) setCanRead(false);
+        // The server's own reason where it gave one — the day's limit, the
+        // size, a reader that is down — and the form keeps whatever is in it.
+        else if (caught instanceof HttpError) setError(`${apiErrorMessage(caught)} ${t('Type it in instead.')}`);
         else setError(t('Could not read the receipt. Type it in instead.'));
       })
       .finally(() => setReading(false));

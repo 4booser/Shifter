@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 
 import { calendarApi } from '@/lib/api/calendar';
+import { apiErrorMessage, HttpError } from '@/lib/api/http';
 import { CalendarDayData } from '@/lib/calendar/models';
 import { hoursOn } from '@/lib/calendar/shift-hours';
 import { PhotoConsentNeeded, PhotoUnreadable, postPhoto } from '@/lib/import/photo';
@@ -18,8 +19,11 @@ import { PhotoConsent } from '@/components/dashboard/photo-consent';
 interface ParsedRow {
   date: string;
   name: string;
-  start: string;
-  end: string;
+  /** "HH:mm", or null where the sheet gave a code without hours: the person says which shift it is. */
+  start: string | null;
+  end: string | null;
+  /** Not in the month asked about, but in a week at its edge. An older server does not say. */
+  outside?: boolean;
 }
 
 interface Draft extends ParsedRow {
@@ -95,14 +99,26 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
     setPreview(URL.createObjectURL(chosen));
   };
 
-  const matchTemplate = (row: ParsedRow): number | null =>
-    active.find((item) => {
-      const hours = hoursOn(item, row.date);
+  /**
+   * Times first, then the name: two bars can share a name, not a shift. A
+   * date outside the month asked about is left unchosen whatever it matches,
+   * so it is placed only by somebody who looked at it.
+   */
+  const matchTemplate = (row: ParsedRow): number | null => {
+    if (row.outside === true) return null;
 
-      return hours.start_time === row.start && hours.end_time === row.end;
-    })?.id ??
-    active.find((item) => item.name.toLowerCase() === row.name.toLowerCase())?.id ??
-    null;
+    return (
+      (row.start === null
+        ? undefined
+        : active.find((item) => {
+            const hours = hoursOn(item, row.date);
+
+            return hours.start_time === row.start && hours.end_time === row.end;
+          })?.id) ??
+      active.find((item) => item.name.toLowerCase() === row.name.toLowerCase())?.id ??
+      null
+    );
+  };
 
   const recognise = async () => {
     if (file === null || settings.scheduleName.trim() === '') return;
@@ -111,27 +127,12 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
     setError(null);
 
     try {
-      const response = await postPhoto('/shifter/v1/import/schedule', file, {
+      const data = await postPhoto<{ days: ParsedRow[] }>('/shifter/v1/import/schedule', file, {
         employee: settings.scheduleName.trim(),
         year: `${month.year}`,
         month: `${month.month}`,
       });
 
-      if (response.status === 404) {
-        setError(t('Photo import is not switched on for this server.'));
-
-        return;
-      }
-
-      if (!response.ok) {
-        const said = (await response.json().catch(() => null)) as { message?: string } | null;
-
-        setError(said?.message ? t(said.message) : t('Could not read the photo.'));
-
-        return;
-      }
-
-      const data = (await response.json()) as { days: ParsedRow[] };
       const standing = await standingOn(data.days);
 
       // The rows are kept either way: reading the photo is the part that
@@ -145,6 +146,10 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
     } catch (caught) {
       if (caught instanceof PhotoConsentNeeded) setAsking(true);
       else if (caught instanceof PhotoUnreadable) setError(t('This file does not open as a picture. Try a JPEG or a PNG.'));
+      else if (caught instanceof HttpError && caught.status === 404) setError(t('Photo import is not switched on for this server.'));
+      // The server's own reason, in the reader's language: the day's limit,
+      // the size, a reader that is down.
+      else if (caught instanceof HttpError || caught instanceof TypeError) setError(apiErrorMessage(caught));
       else setError(t('Could not read the photo.'));
     } finally {
       setBusy(false);
@@ -280,14 +285,27 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
                 <li
                   key={row.date}
                   className={`flex items-center gap-2 rounded-(--radius) border px-2 py-1.5 text-[0.85rem] ${
-                    row.conflict ? 'border-warn/40 bg-(--warn-soft)' : row.templateId === null ? 'border-danger/40' : 'border-border'
+                    row.conflict || row.outside === true
+                      ? 'border-warn/40 bg-(--warn-soft)'
+                      : row.templateId === null
+                        ? 'border-danger/40'
+                        : 'border-border'
                   }`}
                 >
-                  <span className="w-14 flex-none font-semibold tabular">
+                  <span className="min-w-14 flex-none font-semibold tabular">
                     {row.date.slice(8)}.{row.date.slice(5, 7)}
+                    {/* The year where the date is not in the month on screen: a misread is seen before it is placed. */}
+                    {(row.outside === true || Number(row.date.slice(0, 4)) !== month.year) && `.${row.date.slice(0, 4)}`}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-muted">
-                    {row.name} · {row.start}–{row.end}
+                    {row.name}
+                    {row.name === '' ? '' : ' · '}
+                    {row.start === null ? t('time ?') : `${row.start}–${row.end}`}
+                    {row.outside === true && (
+                      <span className="block truncate text-[0.72rem] text-warn-read">
+                        {t('Not in the month you chose — check the date before placing it.')}
+                      </span>
+                    )}
                     {row.kept && (
                       <span className="block truncate text-[0.72rem] text-warn-read">
                         {t('Has tips, sales or a note — they stay.')}

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { placeIcs } from '@/lib/ics-placing';
-import type { CalendarDayData, CalendarEvent, DaySave } from '@/lib/types';
+import type { CalendarDayData, CalendarEvent } from '@/lib/types';
 
 /*
  * A calendar file comes in more than once: the rota changed, so the export is
@@ -9,6 +9,9 @@ import type { CalendarDayData, CalendarEvent, DaySave } from '@/lib/types';
  * is already there, and what the screen says afterwards has to be what
  * happened. The server here is two lists, and every answer is read from them.
  */
+
+/** The server's today, for the stroke's rule on what counts as worked. */
+const TODAY = '2026-09-01';
 
 let days: Map<string, CalendarDayData>;
 let events: CalendarEvent[];
@@ -50,17 +53,26 @@ const call = async <T>(path: string, options: { method?: string; body?: unknown 
     } as T;
   }
 
-  if (method === 'PUT') {
-    const date = path.slice(-10);
-    const body = options.body as DaySave;
-    const held = days.get(date);
+  if (path === '/shifter/v1/days/bulk') {
+    const body = options.body as { dates: string[]; shift_id: number; mode: string };
 
-    // The server's own rule: a day that moved since it was read is not overwritten.
-    if (held !== undefined && body.version !== held.version) throw Object.assign(new Error('stale'), { status: 409 });
+    // The server's own stroke: it adds to the day as the server has it, takes
+    // nothing off, and says of each day whether it was what put the shift there.
+    return body.dates.map((date) => {
+      const held = days.get(date) ?? day(date, { version: 0 });
+      const changed = !held.shifts.some((entry) => entry.shift_id === body.shift_id);
+      const after = changed
+        ? {
+            ...held,
+            version: (held.version ?? 0) + 1,
+            shifts: [...held.shifts, { shift_id: body.shift_id, worked: date <= TODAY }],
+          }
+        : held;
 
-    days.set(date, { ...day(date), ...body, version: (held?.version ?? 0) + 1 } as unknown as CalendarDayData);
+      days.set(date, after as CalendarDayData);
 
-    return days.get(date) as T;
+      return { ...after, changed };
+    }) as T;
   }
 
   const made = { ...(options.body as object), id: events.length + 1 } as unknown as CalendarEvent;
@@ -106,9 +118,8 @@ describe('a calendar file on the phone', () => {
       shifts: { added: 0, already: 2, failed: 0 },
       events: { added: 0, already: 1, failed: 0 },
     });
-    // Looked once, and wrote nothing: no second dentist, no day saved again.
+    // Looked once, and wrote nothing: no second dentist, no stroke again.
     expect(made('GET')).toHaveLength(1);
-    expect(made('PUT')).toHaveLength(0);
     expect(made('POST')).toHaveLength(0);
     expect(JSON.stringify([[...days], events])).toBe(after);
   });
@@ -130,7 +141,21 @@ describe('a calendar file on the phone', () => {
     expect(asked).toHaveLength(1);
   });
 
-  it('adds beside what the day holds, on the version it read', async () => {
+  it('writes a whole rota in one stroke, not a request a day', async () => {
+    // Two hundred saves of a day each ran into the server's limit on
+    // requests halfway through a year's rota.
+    const year = Array.from({ length: 450 }, (_, index) => ({
+      date: new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10),
+      templateId: 7,
+    }));
+
+    expect((await placeIcs(call, year, [])).shifts).toEqual({ added: 450, already: 0, failed: 0 });
+    // The server takes four hundred dates at a time.
+    expect(made('POST').map((request) => (request.body as { dates: string[] }).dates.length)).toEqual([400, 50]);
+    expect(made('PUT')).toHaveLength(0);
+  });
+
+  it("adds by the server's stroke, which leaves what the day holds where it is", async () => {
     days.set(
       '2026-09-01',
       day('2026-09-01', {
@@ -143,24 +168,55 @@ describe('a calendar file on the phone', () => {
 
     await placeIcs(call, [rota[0]], []);
 
-    const sent = made('PUT')[0].body as DaySave;
-
-    expect(sent.version).toBe(4);
-    expect(sent).toMatchObject({ tips: 500, note: 'keep me' });
-    expect(sent.shifts[0]).toMatchObject({ shift_id: 3, actual_start: '18:00', actual_end: '02:30', revenue: 12000, guests: 40, zone: 'bar' });
-    expect(sent.shifts[1]).toMatchObject({ shift_id: 7, worked: false });
+    // No day goes out whole: nothing this phone read of it can be written back over it.
+    expect(made('PUT')).toHaveLength(0);
+    expect(made('POST')).toEqual([
+      { method: 'POST', path: '/shifter/v1/days/bulk', body: { dates: ['2026-09-01'], shift_id: 7, mode: 'add' } },
+    ]);
+    expect(days.get('2026-09-01')).toMatchObject({ tips: 500, note: 'keep me', version: 5 });
+    expect(shiftsOn('2026-09-01')).toEqual([3, 7]);
   });
 
-  it('counts a day the server refused and goes on to the next', async () => {
-    refuse = (method, path) => (method === 'PUT' && path.endsWith('2026-09-01') ? 409 : null);
+  it('leaves alone a day edited elsewhere since it was read', async () => {
+    // Read empty, then given the shift on another device before the stroke:
+    // the stroke finds it there and says it changed nothing.
+    const original = call;
 
-    const placed = await placeIcs(call, rota, [dentist]);
+    days.set('2026-09-05', day('2026-09-05'));
+
+    const late = async <T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> => {
+      if (path === '/shifter/v1/days/bulk') {
+        days.set('2026-09-05', day('2026-09-05', { version: 2, tips: 80, shifts: [{ shift_id: 7, worked: false }] }));
+      }
+
+      return original<T>(path, options);
+    };
+
+    const placed = await placeIcs(late, [{ date: '2026-09-05', templateId: 7 }], []);
+
+    expect(placed.shifts).toEqual({ added: 0, already: 1, failed: 0 });
+    expect(days.get('2026-09-05')).toMatchObject({ version: 2, tips: 80 });
+  });
+
+  it('counts the dates of a refused stroke and goes on to the next template', async () => {
+    // The template was put in the archive meanwhile, and the server will not paint with it.
+    refuse = (_, path) =>
+      path === '/shifter/v1/days/bulk' && (asked.at(-1)?.body as { shift_id: number }).shift_id === 8 ? 404 : null;
+
+    const placed = await placeIcs(call, [...rota, { date: '2026-09-03', templateId: 8 }], [dentist]);
 
     expect(placed).toEqual({
-      shifts: { added: 1, already: 0, failed: 1 },
+      shifts: { added: 2, already: 0, failed: 1 },
       events: { added: 1, already: 0, failed: 0 },
     });
     expect(shiftsOn('2026-09-02')).toEqual([7]);
+  });
+
+  it('leaves the rule on a day gone by to the server, which counts it worked', async () => {
+    await placeIcs(call, [{ date: '2026-08-20', templateId: 7 }, { date: '2026-09-20', templateId: 7 }], []);
+
+    expect(days.get('2026-08-20')?.shifts[0]).toMatchObject({ shift_id: 7, worked: true });
+    expect(days.get('2026-09-20')?.shifts[0]).toMatchObject({ shift_id: 7, worked: false });
   });
 
   it('puts a shift the file names twice for one date on once', async () => {
@@ -175,7 +231,6 @@ describe('a calendar file on the phone', () => {
 
     const placed = await placeIcs(call, [rota[0], { date: '2026-09-01', templateId: 8 }], []);
 
-    // The server here refuses a day sent on a version it has moved past, as the real one does.
     expect(placed.shifts).toEqual({ added: 2, already: 0, failed: 0 });
     expect(shiftsOn('2026-09-01')).toEqual([7, 8]);
     expect(days.get('2026-09-01')).toMatchObject({ version: 6, tips: 500 });
@@ -217,12 +272,13 @@ describe('a calendar file on the phone', () => {
     const placed = await placeIcs(call, rota, [dentist]);
 
     // An event made blind would be made again by the next import that can
-    // see, and a shift would go out on a day built from nothing.
+    // see. The screens say the network is wanted, not that the file is bad.
     expect(made('PUT')).toHaveLength(0);
     expect(made('POST')).toHaveLength(0);
     expect(placed).toEqual({
       shifts: { added: 0, already: 0, failed: 2 },
       events: { added: 0, already: 0, failed: 1 },
+      unread: true,
     });
   });
 

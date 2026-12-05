@@ -40,6 +40,7 @@ public class GlobalExceptionMiddleware
             NotFoundException => StatusCodes.Status404NotFound,
             ConflictException => StatusCodes.Status409Conflict,
             TooManyAttemptsException => StatusCodes.Status429TooManyRequests,
+            UnavailableException => StatusCodes.Status503ServiceUnavailable,
 
             // The server's own verdict on a request it would not read: too
             // large, cut short, too slow in arriving. It comes with the
@@ -68,6 +69,7 @@ public class GlobalExceptionMiddleware
             UnauthorizedException coded => coded.Code,
             ValidationException coded => coded.Code,
             ConflictException coded => coded.Code,
+            UnavailableException coded => coded.Code,
             TooManyAttemptsException => "auth.locked",
             _ => null,
         };
@@ -106,6 +108,7 @@ public class GlobalExceptionMiddleware
             StatusCodes.Status413PayloadTooLarge => "Payload Too Large",
             StatusCodes.Status429TooManyRequests => "Too Many Requests",
             StatusCodes.Status500InternalServerError => "Internal Server Error",
+            StatusCodes.Status503ServiceUnavailable => "Service Unavailable",
             _ => "Error"
         };
     }

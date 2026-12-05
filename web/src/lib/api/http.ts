@@ -308,6 +308,7 @@ function say(key: string): string {
 
 interface RequestOptions {
   method?: string;
+  /** Sent as JSON, or as it is when it is a FormData: a file goes up with the same renewal and the same errors as everything else. */
   body?: unknown;
   /** Raw string body, sent as-is (the webhook test box needs this). */
   rawBody?: string;
@@ -356,7 +357,11 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
     used = session?.access_token ?? null;
 
-    if (options.body !== undefined || options.rawBody !== undefined) {
+    // A form goes as the browser builds it: the boundary is in the type the
+    // browser writes, and a type set here would be one without it.
+    const form = options.body instanceof FormData ? options.body : null;
+
+    if (form === null && (options.body !== undefined || options.rawBody !== undefined)) {
       headers['Content-Type'] = 'application/json';
     }
 
@@ -365,7 +370,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     return fetch(path, {
       method: options.method ?? (options.body !== undefined || options.rawBody !== undefined ? 'POST' : 'GET'),
       headers,
-      body: options.rawBody ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
+      body: form ?? options.rawBody ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
       signal: options.signal,
       cache: options.fresh === true ? 'no-store' : undefined,
       keepalive: options.keepalive,

@@ -766,6 +766,11 @@ const UK: Dictionary = {
   'An event (not work)': 'Подія (не робота)',
   'Place onto the calendar': 'Розкласти по календарю',
   'Placing…': 'Розкладаємо…',
+  'Repeating entries are laid out over the dates': 'Повторювані події розкладено на дати',
+  'Bring the file in again later for the dates after that.': 'Пізніші дати з’являться, якщо імпортувати файл ще раз ближче до них.',
+  'Also the days already gone': 'Ще й минулі дні',
+  'A shift on a day gone by is counted as worked, with its money.':
+    'Зміна на минулий день вважається відпрацьованою, разом з її грошима.',
 
   'Who can, that day': 'Хто може в цей день',
   'standing': 'стоять',
@@ -902,6 +907,18 @@ const UK: Dictionary = {
   'Read the photo': 'Розпізнати фото',
   'Reading…': 'Розпізнаю…',
   'Could not read the photo.': 'Не вдалося прочитати фото.',
+  'Type it in instead.': 'Впишіть вручну.',
+  'time ?': 'час ?',
+  'Not in the month you chose — check the date before placing it.': 'Не в обраному місяці — перевірте дату, перш ніж ставити.',
+  'The reader is unavailable right now. Try again in a minute.':
+    'Сервіс читання фото зараз недоступний. Спробуйте за хвилину — спробу не витрачено.',
+  'Daily limit for reading photos reached. Tomorrow it resets.':
+    'На сьогодні фото прочитано стільки, скільки можна. Завтра ліміт оновиться.',
+  'The photo must be under 8 MB.': 'Фото має бути меншим за 8 МБ.',
+  'JPEG, PNG, WebP or GIF — HEIC needs converting first.': 'JPEG, PNG, WebP або GIF — HEIC спершу треба сконвертувати.',
+  'Say how you are written in the rota.': 'Напишіть, як вас записано в графіку.',
+  'The month looks wrong.': 'З місяцем щось не так.',
+  'The column mapping did not parse.': 'Не вдалося розібрати, які стовпці що означають.',
   'Photo import is not switched on for this server.': 'Фото-імпорт на цьому сервері не увімкнено.',
   'Nothing found for that name — check the spelling above.': 'З таким іменем нічого не знайшлося — перевірте написання вище.',
   'day is taken': 'день зайнятий',

@@ -12,7 +12,7 @@ interface SessionState {
   signIn: (login: string, password: string) => Promise<'ok' | { ticket: string }>;
   /** The second half of a two-factor sign-in: six digits, or eight from the backup sheet. */
   completeTwoFactor: (ticket: string, code: string) => Promise<void>;
-  register: (login: string, password: string, firstName: string, lastName: string) => Promise<void>;
+  register: (login: string, password: string, firstName: string, lastName: string | null) => Promise<void>;
   /** A Google id_token in, a session out — the same envelope password login answers with. */
   googleSignIn: (credential: string) => Promise<void>;
   signOut: () => void;

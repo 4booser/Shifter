@@ -21,7 +21,7 @@ import { Stories, Story } from '@/components/wrapped/stories';
 import { BadgeWall } from '@/components/achievements/badges';
 import { useReveal } from '@/lib/fx';
 import { HEAT_LEVELS, Heatmap } from '@/components/charts/charts';
-import { Alert, CountUp, Delta, Money } from '@/components/ui/bits';
+import { Alert, CountUp, Delta, Money, Segmented } from '@/components/ui/bits';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { Empty } from '@/components/ui/empty';
 import { Icon } from '@/components/ui/icon';
@@ -628,20 +628,17 @@ function Wrapped() {
           <section className="card reveal">
             <div className="card-head">
               <h2 className="card-head-title">{t('Weekday rhythm')}</h2>
-              <div className="seg">
-                {(['money', 'hours', 'rate'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={`seg-btn ${rhythmBy === mode ? 'is-active' : ''}`}
-                    onClick={() => setRhythmBy(mode)}
-                  >
-                    {/* Не 'Rate': этот ключ в словаре занят глаголом «оценить»,
-                        и переключатель показывал «Деньги · Часы · Оценить». */}
-                    {t(mode === 'money' ? 'Money' : mode === 'hours' ? 'Hours' : 'The rate')}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                value={rhythmBy}
+                options={[
+                  { value: 'money' as const, label: t('Money') },
+                  { value: 'hours' as const, label: t('Hours') },
+                  // Not 'Rate': in the dictionary that key is the verb «to rate»,
+                  // and the switch read «Money · Hours · Rate it».
+                  { value: 'rate' as const, label: t('The rate') },
+                ]}
+                onChange={setRhythmBy}
+              />
             </div>
             <ul className="card-body flex flex-col gap-1.5">
               {/* Дни без записей не рисуются вовсе: строка с нулём и полоской

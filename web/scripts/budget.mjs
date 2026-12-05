@@ -39,8 +39,11 @@ const BUDGETS = {
   // demand, but the person form's working days and own hours, the fill menu
   // and the shared roster rules ride with the page (+40 kB). The money and
   // shift-window rules the server and the phone are checked against, from
-  // shared/, ride with it too (+2 kB).
-  'roster': 868_352,
+  // shared/, ride with it too (+2 kB). Every page carries the dictionaries and
+  // the settings store, and this one had the least room left when fields got
+  // their own error words and a custom accent learnt to lighten itself on a
+  // dark ground (+2 kB).
+  'roster': 870_400,
   'schedule': 1_147_904,
   'stats': 1_181_696,
   'status': 968_704,

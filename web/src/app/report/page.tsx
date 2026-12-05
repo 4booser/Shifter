@@ -20,6 +20,7 @@ import { CalendarDayData, DaysResponse, EMPTY_SUMMARY, placeName } from '@/lib/c
 import { delta } from '@/lib/calendar/stats-math';
 import { waterfall, weekBands } from '@/lib/charts/report-math';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 import { useMoney } from '@/lib/settings/money';
 import { Bars, MoneyFlow, WeekBandsChart } from '@/components/charts/glass-charts';
 import { Sheet, buildXlsx, downloadBlob } from '@/lib/export/xlsx';
@@ -27,7 +28,7 @@ import { Seasonality } from '@/components/dashboard/seasonality';
 import { WeatherEffectCard } from '@/components/dashboard/weather-effect';
 import { TaxCard } from '@/components/dashboard/tax-card';
 import { Shell } from '@/components/layout/shell';
-import { Alert, CountUp, Delta, Money } from '@/components/ui/bits';
+import { Alert, CountUp, Delta, Money, Segmented } from '@/components/ui/bits';
 import { Empty } from '@/components/ui/empty';
 import { Icon } from '@/components/ui/icon';
 import { earnedTone } from '@/lib/tone';
@@ -64,6 +65,9 @@ function Report() {
   const [previous, setPrevious] = useState<DaysResponse>(EMPTY_SUMMARY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Printed to PDF from here, so the period is in the name it is saved under.
+  useTitle(mode === 'month' ? 'Monthly report' : 'Yearly report', mode === 'month' ? monthLabel(month, lang) : `${month.year}`);
 
   useEffect(() => {
     const bounds =
@@ -287,18 +291,15 @@ function Report() {
           {t(mode === 'month' ? 'Monthly report' : 'Yearly report')}
         </h1>
 
-        <div className="seg no-print">
-          {(['month', 'year'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              className={`seg-btn ${mode === value ? 'is-active' : ''}`}
-              onClick={() => setMode(value)}
-            >
-              {t(value === 'month' ? 'Month' : 'Year')}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          className="no-print"
+          value={mode}
+          options={[
+            { value: 'month' as const, label: t('Month') },
+            { value: 'year' as const, label: t('Year') },
+          ]}
+          onChange={setMode}
+        />
 
         {/* flex-wrap: месяц, стрелки, печать, XLSX и «поделиться» одной строкой не влезают в телефон — панель уезжала за… */}
         <div className="ml-auto flex flex-wrap items-center gap-1 no-print">

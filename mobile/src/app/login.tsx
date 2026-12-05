@@ -18,6 +18,8 @@ import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/store/session';
 import { t } from '@/lib/i18n';
 import { PASSWORD_HINT } from '@/lib/password-words';
+import { signUpNames } from '@/lib/signup-names';
+import { canSignUp, namesComplaint } from '@/lib/signup-words';
 
 // Closes the auth popup on web once Google sends the browser back; a no-op on the phones.
 WebBrowser.maybeCompleteAuthSession();
@@ -111,6 +113,11 @@ export default function LoginScreen() {
   const [forgot, setForgot] = useState(false);
   const [email, setEmail] = useState('');
   const [letterSent, setLetterSent] = useState(false);
+
+  // Signing in needs a login and a password; signing up a first name as well,
+  // and never a surname.
+  const ready =
+    mode === 'in' ? login.trim() !== '' && password !== '' : canSignUp(login, password, firstName, lastName);
   const autoTried = useRef(false);
   // The platform's Google client id, once the server has named one; null until then and when there is none.
   const [googleClientId, setGoogleClientId] = useState<string | null>(null);
@@ -168,7 +175,11 @@ export default function LoginScreen() {
 
         if (result !== 'ok') setTicket(result.ticket);
       } else {
-        await register(login.trim(), password, firstName.trim() || t('Я'), lastName.trim() || t('Смена'));
+        // The names as typed, trimmed: nothing made up in place of a blank
+        // one, because other people see this name on the board and the rota.
+        const names = signUpNames(firstName, lastName);
+
+        await register(login.trim(), password, names.first_name, names.last_name);
       }
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : t('Сеть молчит. Сервер доступен?'));
@@ -321,7 +332,7 @@ export default function LoginScreen() {
               />
               <TextInput
                 style={[styles.input, styles.nameInput]}
-                placeholder={t("Фамилия")}
+                placeholder={t("Фамилия (необязательно)")}
                 placeholderTextColor={palette.textSecondary}
                 value={lastName}
                 onChangeText={setLastName}
@@ -348,16 +359,17 @@ export default function LoginScreen() {
           />
           {/* Only where a password is being chosen: signing in takes whatever was once set. */}
           {mode === 'up' && <Text style={styles.hint}>{t(PASSWORD_HINT)}</Text>}
+          {/* Why the button is off, rather than a button that is just grey. */}
+          {mode === 'up' && namesComplaint(firstName, lastName) !== null && (
+            <Text style={styles.hint}>{t(namesComplaint(firstName, lastName)!)}</Text>
+          )}
 
           {error !== null && <Text style={styles.error}>{error}</Text>}
 
           {/* `Press`, not a raw `Pressable`. */}
           <Press
-            style={[
-              styles.button,
-              (busy || login.trim() === '' || password === '') && styles.buttonOff,
-            ]}
-            disabled={busy || login.trim() === '' || password === ''}
+            style={[styles.button, (busy || !ready) && styles.buttonOff]}
+            disabled={busy || !ready}
             onPress={() => void submit()}
           >
             {busy ? (

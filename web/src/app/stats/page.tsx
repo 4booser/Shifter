@@ -42,7 +42,7 @@ import { TrophyShelf } from '@/components/stats/trophies';
 import { hourDial, rateTrend, waterfall, weekBands } from '@/lib/charts/report-math';
 import { Bars, ClockRing, MoneyFlow } from '@/components/charts/glass-charts';
 import { AreaChart, Plot } from '@/components/charts/charts';
-import { Alert, CountUp, Delta, Money } from '@/components/ui/bits';
+import { Alert, CountUp, Delta, Money, Segmented } from '@/components/ui/bits';
 import { FlowMoney } from '@/components/ui/flow';
 import { Icon } from '@/components/ui/icon';
 import { useTitle } from '@/lib/use-title';
@@ -672,18 +672,13 @@ function Stats() {
       {/* ==== Range picker + exports ==== */}
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-2 text-[1.3rem] font-bold tracking-tight">{t('Statistics')}</h1>
-        <div className="seg flex-wrap">
-          {PRESETS.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              className={`seg-btn ${preset === entry.id ? 'is-active' : ''}`}
-              onClick={() => setPreset(entry.id)}
-            >
-              {t(entry.label)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          className="flex-wrap"
+          label={t('Period')}
+          value={preset}
+          options={PRESETS.map((entry) => ({ value: entry.id, label: t(entry.label) }))}
+          onChange={setPreset}
+        />
         <input
           type="date"
           aria-label={t('From')}
@@ -1039,18 +1034,11 @@ function Stats() {
           title={t('Weekdays')}
           flush
           action={
-            <div className="seg">
-              {WEEK_MODES.map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  className={`seg-btn ${weekMode === mode.id ? 'is-active' : ''}`}
-                  onClick={() => setWeekMode(mode.id)}
-                >
-                  {t(mode.label)}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              value={weekMode}
+              options={WEEK_MODES.map((mode) => ({ value: mode.id, label: t(mode.label) }))}
+              onChange={setWeekMode}
+            />
           }
         >
           <div className="overflow-x-auto">

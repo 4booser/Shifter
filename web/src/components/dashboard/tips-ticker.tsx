@@ -26,7 +26,7 @@ const TIPS = [
   ['🎯', 'Set a goal on Statistics and a push congratulates you the day you cross it.'],
   ['🧵', 'Your avatar can be woven from your own last four weeks — Account → Your face here.'],
   ['📤', 'Everything you ever entered exports as ZIP in one click — it is your data.'],
-  ['🌙', 'Themes, corner rounding and text size live under the eye icon in the header.'],
+  ['🌙', 'Themes, language, corner rounding and text size are in Settings: the sliders button by the calendar, or ⌘K → «Settings».'],
   ['📱', 'The iOS and Android app is in the works — full parity with the web.'],
 ] as const;
 

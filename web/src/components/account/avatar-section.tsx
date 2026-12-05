@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { api, apiErrorMessage } from '@/lib/api/http';
 import { accountApi } from '@/lib/api/auth';
@@ -198,6 +198,7 @@ function EmailRow({ email, onSaved }: { email: string | null; onSaved: () => voi
   const [value, setValue] = useState(email ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fieldId = useId();
 
   const changed = value.trim().toLowerCase() !== (email ?? '');
 
@@ -217,9 +218,10 @@ function EmailRow({ email, onSaved }: { email: string | null; onSaved: () => voi
 
   return (
     <div className="mb-3 rounded-(--radius) border border-border p-3">
-      <span className="field-label">{t('Email for password recovery')}</span>
+      <label htmlFor={fieldId} className="field-label">{t('Email for password recovery')}</label>
       <div className="mt-1 flex flex-wrap gap-2">
         <input
+          id={fieldId}
           type="email"
           inputMode="email"
           autoComplete="email"

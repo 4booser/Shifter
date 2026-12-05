@@ -6,8 +6,9 @@ import { apiErrorMessage } from '@/lib/api/http';
 import { formatPeriod, todayKey } from '@/lib/calendar/calendar-date';
 import { MARK_COLOURS, PAY_PERIODS, PayPeriodKind, WorkLocation } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
+import { useSubmitLock } from '@/lib/submit-lock';
 import { catalogueActions, useCalendar } from '@/lib/store/calendar';
-import { Alert, SwatchRow } from '@/components/ui/bits';
+import { Alert, Segmented, SwatchRow } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
 import { Modal } from '@/components/ui/modal';
 import { confirmDeleteLocation } from './location-delete';
@@ -147,6 +148,9 @@ export function LocationModal({
   const needsPayDay = period === 'monthly';
   const salesNeedsAnchor = salesPeriod === 'biweekly' || salesPeriod === 'weekly';
   const salesNeedsPayDay = salesPeriod === 'monthly';
+
+  // One send at a time: a double click used to record the same thing twice.
+  const lock = useSubmitLock();
 
   const submit = async () => {
     if (name.trim() === '') return;
@@ -297,18 +301,13 @@ export function LocationModal({
 
         <div>
           <span className="field-label">{t('Pays')}</span>
-          <div className="seg flex-wrap">
-            {PAY_PERIODS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`seg-btn ${period === option.value ? 'is-active' : ''}`}
-                onClick={() => setPeriod(option.value)}
-              >
-                {t(option.label)}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            className="flex-wrap"
+            label={t('Pays')}
+            value={period}
+            options={PAY_PERIODS.map((option) => ({ value: option.value, label: t(option.label) }))}
+            onChange={setPeriod}
+          />
         </div>
 
         {needsPayDay && (
@@ -329,21 +328,16 @@ export function LocationModal({
 
         <div>
           <span className="field-label">{t('Sales commission pays')}</span>
-          <div className="seg flex-wrap">
-            <button type="button" className={`seg-btn ${salesPeriod === '' ? 'is-active' : ''}`} onClick={() => setSalesPeriod('')}>
-              {t('With the wage')}
-            </button>
-            {PAY_PERIODS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`seg-btn ${salesPeriod === option.value ? 'is-active' : ''}`}
-                onClick={() => setSalesPeriod(option.value)}
-              >
-                {t(option.label)}
-              </button>
-            ))}
-          </div>
+          <Segmented<PayPeriodKind | ''>
+            className="flex-wrap"
+            label={t('Sales commission pays')}
+            value={salesPeriod}
+            options={[
+              { value: '', label: t('With the wage') },
+              ...PAY_PERIODS.map((option) => ({ value: option.value, label: t(option.label) })),
+            ]}
+            onChange={setSalesPeriod}
+          />
           <span className="field-hint mt-1 block">{t('For a wage paid twice a month against a percentage paid once.')}</span>
         </div>
 
@@ -556,8 +550,8 @@ export function LocationModal({
           <button type="button" className="btn btn-quiet" onClick={onClose}>
             {t('Close')}
           </button>
-          <button type="button" className="btn btn-primary" disabled={name.trim() === ''} onClick={() => void submit()}>
-            {t(editing === null ? 'Add place' : 'Save changes')}
+          <button type="button" className="btn btn-primary" disabled={name.trim() === '' || lock.busy} onClick={() => void lock.run(submit)}>
+            {lock.busy ? t('Saving…') : t(editing === null ? 'Add place' : 'Save changes')}
           </button>
         </div>
       </div>

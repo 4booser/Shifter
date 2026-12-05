@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api/http';
 import { contractToSend } from '@/lib/contract';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 import { useReveal } from '@/lib/fx';
 import { Shell } from '@/components/layout/shell';
 import { Alert } from '@/components/ui/bits';
@@ -45,6 +46,7 @@ const ALSO: Record<string, string> = {
 
 export default function ContractPage() {
   const { t } = useI18n();
+  useTitle('Questions to ask before you sign');
 
   useReveal();
 

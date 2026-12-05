@@ -61,6 +61,16 @@ public static class AccountRules
 
         return value.Trim();
     }
+
+    /// <summary>
+    /// The names an account is signed up with: the first one required, a blank
+    /// surname stored as nothing, both trimmed and held to the profile's length.
+    /// The web and the phone carry the same rule in shared/auth/signup-names.ts,
+    /// and all three are held to shared/auth/signup-names.cases.json.
+    /// </summary>
+    public static (string First, string? Last) SignUpNames(string? first, string? last)
+        => (RequireName(first, "First name"),
+            string.IsNullOrWhiteSpace(last) ? null : RequireName(last, "Last name"));
 }
 
 public class GetProfileHandler : IRequestHandler<GetProfileDto, ProfileDto>

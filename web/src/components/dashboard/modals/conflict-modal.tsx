@@ -8,7 +8,7 @@ import { Modal } from '@/components/ui/modal';
 
 /** Two devices edited one day; a person decides which evening survives. */
 export function ConflictModal() {
-  const { t } = useI18n();
+  const { t, n } = useI18n();
   const { format } = useMoney();
 
   const conflict = useCalendar((state) => state.conflict);
@@ -37,7 +37,7 @@ export function ConflictModal() {
             <p className="text-[0.9rem]">
               {theirs === undefined
                 ? t('An empty day')
-                : `${theirs.shifts.length} ${t('shift(s)')} · ${t('tips')} ${
+                : `${n(theirs.shifts.length, 'shifts')} · ${t('tips')} ${
                     theirs.tips === null ? t('unsaid') : format(theirs.tips)
                   }${theirs.note !== null ? ` · «${theirs.note}»` : ''}`}
             </p>
@@ -47,7 +47,7 @@ export function ConflictModal() {
               {t('Typed here')}
             </p>
             <p className="text-[0.9rem]">
-              {`${mineSummary.shifts} ${t('shift(s)')} · ${t('tips')} ${
+              {`${n(mineSummary.shifts, 'shifts')} · ${t('tips')} ${
                 mineSummary.tips === null ? t('unsaid') : format(mineSummary.tips)
               }${mineSummary.note !== null ? ` · «${mineSummary.note}»` : ''}`}
             </p>

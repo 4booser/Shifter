@@ -9,10 +9,11 @@ import { addMonths, currentMonth, formatPeriod, monthBounds, monthLabel, todayKe
 import { averagesFor } from '@/lib/calendar/insights';
 import { DaysResponse, EMPTY_SUMMARY } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 import { useMoney } from '@/lib/settings/money';
 import { AreaChart } from '@/components/charts/charts';
 import { Shell } from '@/components/layout/shell';
-import { Alert, Delta, Money } from '@/components/ui/bits';
+import { Alert, Delta, Money, Segmented } from '@/components/ui/bits';
 
 export default function ComparePage() {
   return (
@@ -33,6 +34,7 @@ interface Range {
 /** Two stretches of time side by side — the page that answers "did changing jobs actually pay", which is the… */
 function Compare() {
   const { t, lang, num } = useI18n();
+  useTitle('Compare periods');
   const { format } = useMoney();
 
   const now = currentMonth();
@@ -125,24 +127,16 @@ function Compare() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-[1.3rem] font-bold tracking-tight">{t('Compare periods')}</h1>
 
-        <div className="seg ml-auto">
-          {(
-            [
-              { value: 'months', label: 'This month vs last' },
-              { value: 'years', label: 'This year vs last' },
-              { value: 'custom', label: 'Custom' },
-            ] as const
-          ).map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={`seg-btn ${preset === option.value ? 'is-active' : ''}`}
-              onClick={() => setPreset(option.value)}
-            >
-              {t(option.label)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          className="ml-auto"
+          value={preset}
+          options={[
+            { value: 'months' as const, label: t('This month vs last') },
+            { value: 'years' as const, label: t('This year vs last') },
+            { value: 'custom' as const, label: t('Custom') },
+          ]}
+          onChange={setPreset}
+        />
       </div>
 
       {preset === 'custom' && (

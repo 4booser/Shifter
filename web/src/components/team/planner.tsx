@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   Assignment,
@@ -10,7 +10,6 @@ import {
   PlannerBoard,
   plannerApi,
 } from '@/lib/api/team';
-import { useDialogKeys } from '@/lib/a11y';
 import { apiErrorMessage } from '@/lib/api/http';
 import { WhoRead, plannerApi as whoApi } from '@/lib/api/team';
 import { keysBetween, shiftDays, todayKey, weekBounds } from '@/lib/calendar/calendar-date';
@@ -22,6 +21,7 @@ import { Sheet, buildXlsx, downloadBlob } from '@/lib/export/xlsx';
 import { useCalendar } from '@/lib/store/calendar';
 import { Alert } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
+import { Modal } from '@/components/ui/modal';
 
 /** People × days, one week at a time. */
 export function PlannerBoardView({ teamId }: { teamId: number }) {
@@ -37,8 +37,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  /* The cell editor is a real modal — a backdrop and one job — so it takes Escape, keeps Tab inside itself, and… */
-  const fillingBox = useRef<HTMLDivElement>(null);
+  /* Both editors below are the app's Modal on a native <dialog>: a backdrop and one job, so it takes Escape, keeps Tab inside itself and is announced by its title. */
 
   /** The cell being edited: who and which day, plus the form. */
   const [filling, setFilling] = useState<{
@@ -49,8 +48,6 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
     role: PlanRole;
     count: number;
   } | null>(null);
-
-  useDialogKeys(filling !== null, fillingBox, () => setFilling(null));
 
   const [editing, setEditing] = useState<{
     userId: number;
@@ -621,201 +618,195 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
 
       {/* ==== Cell editor ==== */}
       {filling !== null && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4" onClick={() => setFilling(null)}>
-          <div ref={fillingBox} className="card rise w-full max-w-xs p-4" onClick={(event) => event.stopPropagation()}>
-            <h3 className="mb-1 text-[0.95rem] font-bold">{t('Hand out a shift')}</h3>
-            <p className="field-hint mb-2">
-              {t('Goes to whoever has the lightest week and has not blocked the day. Drafts, so you can still change them.')}
-            </p>
+        <Modal open title={t('Hand out a shift')} onClose={() => setFilling(null)}>
+          <p className="field-hint mb-2">
+            {t('Goes to whoever has the lightest week and has not blocked the day. Drafts, so you can still change them.')}
+          </p>
 
-            <label className="mb-2 block">
-              <span className="field-label">{t('Day')}</span>
-              <select
-                className="field-input"
-                value={filling.date}
-                onChange={(event) => setFilling({ ...filling, date: event.target.value })}
-              >
-                {days.map((day) => (
-                  <option key={day} value={day}>
-                    {new Date(`${day}T00:00:00`).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'short' })}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <label className="mb-2 block">
+            <span className="field-label">{t('Day')}</span>
+            <select
+              className="field-input"
+              value={filling.date}
+              onChange={(event) => setFilling({ ...filling, date: event.target.value })}
+            >
+              {days.map((day) => (
+                <option key={day} value={day}>
+                  {new Date(`${day}T00:00:00`).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'short' })}
+                </option>
+              ))}
+            </select>
+          </label>
 
-            <label className="mb-2 block">
-              <span className="field-label">{t('Title')}</span>
-              <input
-                className="field-input"
-                value={filling.title}
-                maxLength={60}
-                onChange={(event) => setFilling({ ...filling, title: event.target.value })}
-              />
-            </label>
+          <label className="mb-2 block">
+            <span className="field-label">{t('Title')}</span>
+            <input
+              className="field-input"
+              value={filling.title}
+              maxLength={60}
+              onChange={(event) => setFilling({ ...filling, title: event.target.value })}
+            />
+          </label>
 
-            <div className="mb-2 flex items-center gap-1.5">
-              <input
-                aria-label={t('Starts')}
-                type="time"
-                className="field-input"
-                value={filling.start}
-                onChange={(event) => event.target.value && setFilling({ ...filling, start: event.target.value })}
-              />
-              <span className="text-faint">—</span>
-              <input
-                aria-label={t('Ends')}
-                type="time"
-                className="field-input"
-                value={filling.end}
-                onChange={(event) => event.target.value && setFilling({ ...filling, end: event.target.value })}
-              />
-            </div>
+          <div className="mb-2 flex items-center gap-1.5">
+            <input
+              aria-label={t('Starts')}
+              type="time"
+              className="field-input"
+              value={filling.start}
+              onChange={(event) => event.target.value && setFilling({ ...filling, start: event.target.value })}
+            />
+            <span className="text-faint">—</span>
+            <input
+              aria-label={t('Ends')}
+              type="time"
+              className="field-input"
+              value={filling.end}
+              onChange={(event) => event.target.value && setFilling({ ...filling, end: event.target.value })}
+            />
+          </div>
 
-            <div className="mb-2">
-              <span className="field-label">{t('Station')}</span>
-              <div className="flex flex-wrap gap-1">
-                {PLAN_ROLES.map((role) => (
-                  <button
-                    key={role.value}
-                    type="button"
-                    className={`btn btn-sm ${filling.role === role.value ? 'btn-primary' : 'btn-quiet'}`}
-                    onClick={() =>
-                      setFilling({ ...filling, role: filling.role === role.value ? '' : role.value })
-                    }
-                  >
-                    {role.emoji} {t(role.label)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label className="mb-3 block">
-              <span className="field-label">{t('How many people')}</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                min={1}
-                max={20}
-                className="field-input"
-                value={filling.count}
-                onChange={(event) => setFilling({ ...filling, count: Number(event.target.value) || 1 })}
-              />
-            </label>
-
-            <div className="flex justify-end gap-2">
-              <button type="button" className="btn btn-quiet" onClick={() => setFilling(null)}>
-                {t('Cancel')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy || filling.title.trim() === ''}
-                onClick={() => void fill()}
-              >
-                {t('Hand out')}
-              </button>
+          <div className="mb-2">
+            <span className="field-label">{t('Station')}</span>
+            <div className="flex flex-wrap gap-1">
+              {PLAN_ROLES.map((role) => (
+                <button
+                  key={role.value}
+                  type="button"
+                  className={`btn btn-sm ${filling.role === role.value ? 'btn-primary' : 'btn-quiet'}`}
+                  onClick={() =>
+                    setFilling({ ...filling, role: filling.role === role.value ? '' : role.value })
+                  }
+                >
+                  {role.emoji} {t(role.label)}
+                </button>
+              ))}
             </div>
           </div>
-        </div>
+
+          <label className="mb-3 block">
+            <span className="field-label">{t('How many people')}</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min={1}
+              max={20}
+              className="field-input"
+              value={filling.count}
+              onChange={(event) => setFilling({ ...filling, count: Number(event.target.value) || 1 })}
+            />
+          </label>
+
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn btn-quiet" onClick={() => setFilling(null)}>
+              {t('Cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy || filling.title.trim() === ''}
+              onClick={() => void fill()}
+            >
+              {t('Hand out')}
+            </button>
+          </div>
+        </Modal>
       )}
 
       {editing !== null && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4" onClick={() => setEditing(null)}>
-          <div className="card rise w-full max-w-xs p-4" onClick={(event) => event.stopPropagation()}>
-            <h3 className="mb-2 text-[0.95rem] font-bold">
-              {board.members.find((member) => member.user_id === editing.userId)?.display_name} ·{' '}
-              {editing.date.slice(8)}.{editing.date.slice(5, 7)}
-            </h3>
-
-            {templates.filter((item) => !item.archived).length > 0 && (
-              <div className="mb-2 flex flex-wrap gap-1">
-                {templates.filter((item) => !item.archived).slice(0, 4).map((template) => (
-                  <button
-                    key={template.id}
-                    type="button"
-                    className="btn btn-quiet btn-sm"
-                    onClick={() =>
-                      setEditing({
-                        ...editing,
-                        title: template.name,
-                        start: hoursOn(template, editing.date).start_time,
-                        end: hoursOn(template, editing.date).end_time,
-                      })
-                    }
-                  >
-                    {template.symbol ?? '•'} {template.name}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <label className="mb-2 block">
-              <span className="field-label">{t('Title')}</span>
-              <input
-                className="field-input"
-                value={editing.title}
-                maxLength={60}
-                onChange={(event) => setEditing({ ...editing, title: event.target.value })}
-              />
-            </label>
-
-            <div className="mb-2">
-              <span className="field-label">{t('Station')}</span>
-              <div className="flex flex-wrap gap-1">
-                {PLAN_ROLES.map((role) => (
-                  <button
-                    key={role.value}
-                    type="button"
-                    className={`btn btn-sm ${editing.role === role.value ? 'btn-primary' : 'btn-quiet'}`}
-                    onClick={() =>
-                      setEditing({ ...editing, role: editing.role === role.value ? '' : role.value })
-                    }
-                  >
-                    {role.emoji} {t(role.label)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mb-3 flex items-center gap-1.5">
-              <input
-                aria-label={t('Starts')}
-                type="time"
-                className="field-input"
-                value={editing.start}
-                onChange={(event) => event.target.value && setEditing({ ...editing, start: event.target.value })}
-              />
-              <span className="text-faint">–</span>
-              <input
-                aria-label={t('Ends')}
-                type="time"
-                className="field-input"
-                value={editing.end}
-                onChange={(event) => event.target.value && setEditing({ ...editing, end: event.target.value })}
-              />
-            </div>
-
-            <div className="flex gap-1.5">
-              <button type="button" className="btn btn-primary flex-1" disabled={busy || editing.title.trim() === ''} onClick={() => void save()}>
-                {t(editing.id === null ? 'Add to the draft' : 'Save')}
-              </button>
-              {editing.id !== null && (
+        <Modal
+          open
+          title={`${board.members.find((member) => member.user_id === editing.userId)?.display_name ?? ''} · ${editing.date.slice(8)}.${editing.date.slice(5, 7)}`}
+          onClose={() => setEditing(null)}
+        >
+          {templates.filter((item) => !item.archived).length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-1">
+              {templates.filter((item) => !item.archived).slice(0, 4).map((template) => (
                 <button
+                  key={template.id}
                   type="button"
-                  className="btn btn-quiet !text-danger-read"
-                  aria-label={t('Delete')}
-                  onClick={() => {
-                    const entry = (board.assignments ?? []).find((item) => item.id === editing.id);
-
-                    if (entry !== undefined) void remove(entry);
-                  }}
+                  className="btn btn-quiet btn-sm"
+                  onClick={() =>
+                    setEditing({
+                      ...editing,
+                      title: template.name,
+                      start: hoursOn(template, editing.date).start_time,
+                      end: hoursOn(template, editing.date).end_time,
+                    })
+                  }
                 >
-                  <Icon name="trash" size={14} />
+                  {template.symbol ?? '•'} {template.name}
                 </button>
-              )}
+              ))}
+            </div>
+          )}
+
+          <label className="mb-2 block">
+            <span className="field-label">{t('Title')}</span>
+            <input
+              className="field-input"
+              value={editing.title}
+              maxLength={60}
+              onChange={(event) => setEditing({ ...editing, title: event.target.value })}
+            />
+          </label>
+
+          <div className="mb-2">
+            <span className="field-label">{t('Station')}</span>
+            <div className="flex flex-wrap gap-1">
+              {PLAN_ROLES.map((role) => (
+                <button
+                  key={role.value}
+                  type="button"
+                  className={`btn btn-sm ${editing.role === role.value ? 'btn-primary' : 'btn-quiet'}`}
+                  onClick={() =>
+                    setEditing({ ...editing, role: editing.role === role.value ? '' : role.value })
+                  }
+                >
+                  {role.emoji} {t(role.label)}
+                </button>
+              ))}
             </div>
           </div>
-        </div>
+
+          <div className="mb-3 flex items-center gap-1.5">
+            <input
+              aria-label={t('Starts')}
+              type="time"
+              className="field-input"
+              value={editing.start}
+              onChange={(event) => event.target.value && setEditing({ ...editing, start: event.target.value })}
+            />
+            <span className="text-faint">–</span>
+            <input
+              aria-label={t('Ends')}
+              type="time"
+              className="field-input"
+              value={editing.end}
+              onChange={(event) => event.target.value && setEditing({ ...editing, end: event.target.value })}
+            />
+          </div>
+
+          <div className="flex gap-1.5">
+            <button type="button" className="btn btn-primary flex-1" disabled={busy || editing.title.trim() === ''} onClick={() => void save()}>
+              {t(editing.id === null ? 'Add to the draft' : 'Save')}
+            </button>
+            {editing.id !== null && (
+              <button
+                type="button"
+                className="btn btn-quiet !text-danger-read"
+                aria-label={t('Delete')}
+                onClick={() => {
+                  const entry = (board.assignments ?? []).find((item) => item.id === editing.id);
+
+                  if (entry !== undefined) void remove(entry);
+                }}
+              >
+                <Icon name="trash" size={14} />
+              </button>
+            )}
+          </div>
+        </Modal>
       )}
     </div>
   );

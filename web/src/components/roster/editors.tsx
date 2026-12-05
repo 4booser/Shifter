@@ -227,7 +227,7 @@ export function usualLine(
     );
 
     return validHours(hours.start, hours.end) && usual !== null
-      ? `${t('Own hours')} · ${compactHours(usual.start_time, usual.end_time)}`
+      ? `${t('Own hours')} · ${usual.start_time}–${usual.end_time}`
       : t('Own hours');
   }
 
@@ -236,7 +236,9 @@ export function usualLine(
 
   if (usual === null) return t('No set time');
 
-  const hoursText = compactHours(usual.start_time, usual.end_time);
+  // Written as the position's row and the venue's hours write it beside this
+  // form, «12:00–02:00»: the compact «12-2» belongs to the cells.
+  const hoursText = `${usual.start_time}–${usual.end_time}`;
 
   return position?.hours.mode === 'own' ? `${t('As their position')} · ${hoursText}` : `${t('As the venue')} · ${hoursText}`;
 }

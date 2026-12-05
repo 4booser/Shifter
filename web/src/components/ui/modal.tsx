@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 
 import { useI18n } from '@/lib/i18n';
 import { Icon } from './icon';
@@ -33,6 +33,20 @@ export function Modal({
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  // A dialog that goes away while open — its owner stopped rendering it rather
+  // than passing open={false} — is taken out of the page without being closed,
+  // and then the browser never hands focus back and it lands on <body>.
+  // Closed here, before the element leaves the page, focus returns to what
+  // opened it. The close event this fires reaches no handler: the element is
+  // already out of React's tree by the time it is dispatched.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+
+    return () => {
+      if (dialog?.open) dialog.close();
+    };
+  }, []);
 
   return (
     <dialog

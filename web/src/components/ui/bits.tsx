@@ -114,27 +114,44 @@ export function Toggle({
   );
 }
 
-/** One row of mutually exclusive options. */
+/**
+ * One row of mutually exclusive options.
+ *
+ * Every switch of this shape goes through here, so each says which option is
+ * on with aria-pressed: a row of «seg-btn» buttons drawn by hand marks the
+ * chosen one only by colour, and a screen reader reads «This month, button»
+ * with nothing to say it is the one the figures are for.
+ */
 export function Segmented<T extends string | number>({
   value,
   options,
   onChange,
   size,
+  label,
+  className,
+  buttonClassName,
 }: {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; title?: string }[];
   onChange: (value: T) => void;
   size?: 'sm';
+  /** What the options choose, for a group that has no visible heading saying it. */
+  label?: string;
+  /** Added to the row, for wrapping or a grid. */
+  className?: string;
+  /** Added to every option. */
+  buttonClassName?: string;
 }) {
   return (
-    <div className="seg" role="group">
+    <div className={`seg ${className ?? ''}`} role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={String(option.value)}
           type="button"
-          className={`seg-btn ${size === 'sm' ? 'px-2 py-1 text-[0.74rem]' : ''} ${
+          className={`seg-btn ${size === 'sm' ? 'px-2 py-1 text-[0.74rem]' : ''} ${buttonClassName ?? ''} ${
             value === option.value ? 'is-active' : ''
           }`}
+          title={option.title}
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
         >

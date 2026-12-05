@@ -483,9 +483,10 @@ export function MonthGrid({
     >
       {/* ==== Toolbar ==== */}
       <header className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="mr-1 text-[1.15rem] font-bold tracking-tight">
+        {/* The page's one h1: the calendar is the dashboard, and its month is what the page is about. */}
+        <h1 className="mr-1 text-[1.15rem] font-bold tracking-tight">
           {monthLabel(state.month, lang)}
-        </h2>
+        </h1>
 
         {weekEarned > 0 && (
           <span className="chip chip-good">
@@ -500,6 +501,7 @@ export function MonthGrid({
                 key={view}
                 type="button"
                 className={`seg-btn ${settings.view === view ? 'is-active' : ''}`}
+                aria-pressed={settings.view === view}
                 onClick={() => update('view', view)}
               >
                 {t(view === 'week' ? 'Week' : view === 'month' ? 'Month' : 'Year')}
@@ -556,6 +558,7 @@ export function MonthGrid({
                 key={option.value}
                 type="button"
                 className={`seg-btn ${state.paintScope === option.value ? 'is-active' : ''}`}
+                aria-pressed={state.paintScope === option.value}
                 onClick={() => calendarActions.setPaintScope(option.value)}
               >
                 {t(option.label)}

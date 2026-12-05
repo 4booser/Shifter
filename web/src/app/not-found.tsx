@@ -3,10 +3,12 @@
 import Link from 'next/link';
 
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 
 /** A wrong address, in the app's own skin. */
 export default function NotFound() {
   const { t } = useI18n();
+  useTitle('There is no such page');
 
   return (
     <div className="grid min-h-dvh place-items-center bg-(--bg) px-4 text-ink">
@@ -15,7 +17,7 @@ export default function NotFound() {
           href="/"
           className="mb-8 inline-flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight"
         >
-          <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-white">S</span>
+          <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
           Shifter
         </Link>
 

@@ -674,6 +674,7 @@ function CategoryInside({
               inputMode="numeric"
               value={limitDraft}
               placeholder="5000"
+              aria-label={t('Monthly limit')}
               onChange={(event) => onLimitDraft(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') onSaveLimit();

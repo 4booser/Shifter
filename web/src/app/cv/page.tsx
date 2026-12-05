@@ -7,6 +7,7 @@ import { calendarApi } from '@/lib/api/calendar';
 import { apiErrorMessage } from '@/lib/api/http';
 import { WorkHistory } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 import { useMoney } from '@/lib/settings/money';
 import { useReveal } from '@/lib/fx';
 import { Chronicle } from '@/components/dashboard/chronicle';
@@ -51,6 +52,9 @@ function Cv() {
   }, [money]);
 
   useEffect(load, [load]);
+
+  // The name goes into the tab, and so into the name of the PDF it prints to.
+  useTitle('Your record', who);
 
   /** "март 2025" — a month the way somebody would say it out loud. */
   const said = (key: string | null) => {

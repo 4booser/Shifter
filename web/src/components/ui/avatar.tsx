@@ -46,7 +46,7 @@ export function Avatar({
 
   return (
     <span
-      className="grid flex-none place-items-center rounded-full bg-(--accent) font-bold text-white"
+      className="grid flex-none place-items-center rounded-full bg-(--accent) font-bold text-(--accent-ink)"
       style={{ width: size, height: size, fontSize: size * 0.42 }}
       aria-hidden
     >

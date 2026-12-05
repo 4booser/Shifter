@@ -22,6 +22,7 @@ const FORMS: Record<string, Record<Language, string[]>> = {
   entries: { en: ['entry', 'entries'], ru: ['запись', 'записи', 'записей'], uk: ['запис', 'записи', 'записів'] },
   reviews: { en: ['review', 'reviews'], ru: ['отзыв', 'отзыва', 'отзывов'], uk: ['відгук', 'відгуки', 'відгуків'] },
   'events-n': { en: ['event', 'events'], ru: ['событие', 'события', 'событий'], uk: ['подія', 'події', 'подій'] },
+  periods: { en: ['period', 'periods'], ru: ['период', 'периода', 'периодов'], uk: ['період', 'періоди', 'періодів'] },
 };
 
 export function pluralWord(lang: Language, key: string, count: number): string {

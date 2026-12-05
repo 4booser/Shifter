@@ -199,6 +199,9 @@ function Payouts() {
   const label = (key: string) =>
     new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(new Date(`${key}T00:00:00`));
 
+  /** A sentence that ends on a date: «с 1 окт.» already has its full stop, and a second one read as «..». */
+  const sentenceEnd = (text: string) => (text.endsWith('.') ? text : `${text}.`);
+
   /** "in 3 days" / "5 days late" — a bare date needs mental arithmetic. */
   const relative = (row: PayPeriodRow) => {
     if (row.days_late > 0) return `${n(row.days_late, 'days')} ${t('late')}`;
@@ -276,7 +279,7 @@ function Payouts() {
             <strong>{shortfall.location_name}</strong>
             {streamChip(shortfall) && <span className="chip mx-1.5">{streamChip(shortfall)}</span>}{' '}
             {shortfall.kind === 'unpaid' ? t('has paid nothing for') : t('has paid short')}{' '}
-            <strong>{shortfall.periods}</strong> {t('periods running')}, {t('since')} {label(shortfall.since)}.
+            <strong>{n(shortfall.periods, 'periods')}</strong> {t('in a row')}, {t('since')} {sentenceEnd(label(shortfall.since))}
           </p>
           <p className="mt-1 text-[1.2rem] font-bold text-danger-read">
             {t('You are owed')} <Money value={shortfall.total_short} />

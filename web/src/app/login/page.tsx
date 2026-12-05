@@ -2,32 +2,45 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FormEvent, Suspense, useState } from 'react';
+import { FormEvent, Suspense, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { authApi } from '@/lib/api/auth';
 import { apiErrorMessage } from '@/lib/api/http';
 import { safeReturnUrl } from '@/lib/auth/return-url';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 import { AuthCard } from '@/components/auth/auth-card';
 import { GoogleButton } from '@/components/auth/google-button';
 import { Alert } from '@/components/ui/bits';
+import { Field, focusFirstInvalid } from '@/components/ui/field';
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const { t } = useI18n();
+  useTitle('Sign in');
 
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [peeking, setPeeking] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Set by the first press of «Sign in», after which an empty field says so under itself. */
+  const [attempted, setAttempted] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+
+  const loginError = attempted && login === '' ? t('Enter your login.') : null;
+  const passwordError = attempted && password === '' ? t('Enter your password.') : null;
 
   /** The page the person came to sign in from, when it is one of this site's own. Read when it is followed: the origin is the browser's to say, and there is no browser while the page is built. */
   const landing = () => safeReturnUrl(params.get('returnUrl'), window.location.origin);
 
   const [ticket, setTicket] = useState<string | null>(null);
   const [code, setCode] = useState('');
+  /** Set by a press of «Confirm» with too few digits, after which the code field says what it wants. */
+  const [codeAttempted, setCodeAttempted] = useState(false);
+  const codeError = codeAttempted && code.length < 6 ? t('Enter all six digits, or the eight of a backup code.') : null;
 
   /* Looking costs nothing. */
   const [showing, setShowing] = useState(false);
@@ -50,7 +63,16 @@ function LoginForm() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
 
-    if (pending || login === '' || password === '') return;
+    if (pending) return;
+
+    if (login === '' || password === '') {
+      // Said under the empty field and focused there, rather than a press
+      // that does nothing and says nothing.
+      flushSync(() => setAttempted(true));
+      focusFirstInvalid(form.current);
+
+      return;
+    }
 
     setPending(true);
     setError(null);
@@ -76,7 +98,15 @@ function LoginForm() {
   const submitCode = async (event: FormEvent) => {
     event.preventDefault();
 
-    if (pending || ticket === null || code.trim() === '') return;
+    if (pending || ticket === null) return;
+
+    if (code.trim().length < 6) {
+      // The button stays pressable so that a short code is answered with why.
+      flushSync(() => setCodeAttempted(true));
+      focusFirstInvalid(event.currentTarget as HTMLElement);
+
+      return;
+    }
 
     setPending(true);
     setError(null);
@@ -107,63 +137,74 @@ function LoginForm() {
 
           <p className="field-hint">{t('Enter the six digits from your authenticator, or an eight-digit backup code.')}</p>
 
-          <input
-            className="field-input text-center !text-[1.3rem] tracking-[0.4em] tabular"
-            inputMode="numeric"
-            autoFocus
-            aria-label={t('Two-factor code')}
-            maxLength={8}
-            value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
-          />
+          <Field label={t('Two-factor code')} hideLabel error={codeError} required>
+            {(control) => (
+              <input
+                {...control}
+                className="field-input text-center !text-[1.3rem] tracking-[0.4em] tabular"
+                inputMode="numeric"
+                autoFocus
+                maxLength={8}
+                value={code}
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
+              />
+            )}
+          </Field>
 
-          <button type="submit" className="btn btn-primary w-full" disabled={pending || code.length < 6}>
+          <button type="submit" className="btn btn-primary w-full" aria-disabled={pending || undefined}>
             {pending ? t('Signing in…') : t('Confirm')}
           </button>
 
-          <button type="button" className="btn btn-quiet w-full" onClick={() => { setTicket(null); setCode(''); }}>
+          <button type="button" className="btn btn-quiet w-full" onClick={() => { setTicket(null); setCode(''); setCodeAttempted(false); }}>
             {t('Back')}
           </button>
         </form>
       ) : (
-      <form onSubmit={submit} className="flex flex-col gap-3.5" noValidate>
+      <form ref={form} onSubmit={submit} className="flex flex-col gap-3.5" noValidate>
         {error && <Alert>{error}</Alert>}
 
-        <label>
-          <span className="field-label">{t('Login')}</span>
-          <input
-            className="field-input"
-            type="text"
-            autoComplete="username"
-            value={login}
-            onChange={(event) => setLogin(event.target.value)}
-          />
-        </label>
-
-        <label>
-          <span className="field-label">{t('Password')}</span>
-          <span className="relative block">
+        <Field label={t('Login')} error={loginError} required>
+          {(control) => (
             <input
-              className="field-input !pr-16"
-              type={peeking ? 'text' : 'password'}
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              {...control}
+              className="field-input"
+              type="text"
+              autoComplete="username"
+              value={login}
+              onChange={(event) => setLogin(event.target.value)}
             />
-            {password !== '' && (
-              <button
-                type="button"
-                tabIndex={-1}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[0.78rem] font-semibold text-muted hover:text-ink"
-                onClick={() => setPeeking((was) => !was)}
-              >
-                {peeking ? t('Hide') : t('Show')}
-              </button>
-            )}
-          </span>
-        </label>
+          )}
+        </Field>
 
-        <button type="submit" className="btn btn-primary mt-1 w-full" disabled={pending}>
+        <Field label={t('Password')} error={passwordError} required>
+          {(control) => (
+            <span className="relative block">
+              <input
+                {...control}
+                className="field-input !pr-16"
+                type={peeking ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              {password !== '' && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[0.78rem] font-semibold text-muted hover:text-ink"
+                  onClick={() => setPeeking((was) => !was)}
+                >
+                  {peeking ? t('Hide') : t('Show')}
+                </button>
+              )}
+            </span>
+          )}
+        </Field>
+
+        {/* aria-disabled rather than disabled while the request is out: a
+            disabled button drops the focus it holds onto the page, and after
+            «Wrong login or password» the person would be nowhere in the form. */}
+        <button type="submit" className="btn btn-primary mt-1 w-full" aria-disabled={pending || undefined}>
           {pending ? t('Signing in…') : t('Sign in')}
         </button>
 

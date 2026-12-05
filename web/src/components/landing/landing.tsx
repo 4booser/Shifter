@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { authApi } from '@/lib/api/auth';
+import { HttpError } from '@/lib/api/http';
 import { GIG_CATEGORIES } from '@/lib/api/gigs';
 import { useReveal } from '@/lib/fx';
 import { Icon } from '@/components/ui/icon';
@@ -147,24 +148,43 @@ function NightDust() {
   return <canvas ref={canvas} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
 }
 
+/**
+ * Why the example did not open, in the page's own Russian. The landing loads
+ * no dictionary, so the shared English sentences would read as foreign here.
+ */
+function exampleRefusal(caught: unknown): string {
+  if (caught instanceof HttpError && caught.status === 429) {
+    const minutes = Math.max(1, Math.ceil((caught.retryAfter ?? 900) / 60));
+
+    return `С этого адреса только что открыли несколько примеров. Попробуйте через ${minutes} мин — или заведите свой аккаунт, это бесплатно.`;
+  }
+
+  if (caught instanceof TypeError) return 'Сервер не ответил. Проверьте связь и попробуйте ещё раз.';
+
+  return 'Пример сейчас не открылся. Попробуйте ещё раз чуть позже.';
+}
+
 export function Landing() {
   const revealHost = useReveal<HTMLDivElement>();
   /** «Посмотреть на примере»: сервер заводит временный аккаунт и сразу впускает. */
   const [showing, setShowing] = useState(false);
+  /** Why the example did not open, said under the button on the first press. */
+  const [exampleError, setExampleError] = useState<string | null>(null);
 
   const example = async () => {
     if (showing) return;
 
     setShowing(true);
+    setExampleError(null);
 
     try {
       await authApi.demo();
       location.assign('/dashboard');
-    } catch {
-      // Не вышло — верните кнопку и дайте обычный путь: на входе
-      // та же кнопка есть, и там видно сообщение об ошибке.
+    } catch (caught) {
+      // Said here, where it was pressed: sending the person on to the sign-in
+      // page lost the reason, and they only saw it after pressing again.
       setShowing(false);
-      location.assign('/login');
+      setExampleError(exampleRefusal(caught));
     }
   };
 
@@ -200,7 +220,7 @@ export function Landing() {
             <Link href="/login" className="btn btn-quiet btn-sm">
               Войти
             </Link>
-            <Link href="/login" className="btn btn-primary btn-sm">
+            <Link href="/register" className="btn btn-primary btn-sm">
               Начать бесплатно
             </Link>
           </nav>
@@ -236,7 +256,7 @@ export function Landing() {
               </p>
 
               <div className="reveal mt-8 flex flex-wrap items-center gap-3">
-                <Link href="/login" className="btn btn-primary !px-6 !py-3 !text-[1rem]">
+                <Link href="/register" className="btn btn-primary !px-6 !py-3 !text-[1rem]">
                   Открыть в браузере — бесплатно
                 </Link>
                 <a href="#shift" className="btn !border-0 !px-5 !py-3 !text-[0.95rem]" style={{ background: 'rgb(240 239 247 / 9%)', color: NIGHT.ink }}>
@@ -253,6 +273,14 @@ export function Landing() {
                   {showing ? 'Готовлю пример…' : 'Посмотреть на примере →'}
                 </button>
               </div>
+              {exampleError !== null && (
+                <p role="alert" className="mt-3 max-w-xl text-[0.9rem] font-semibold" style={{ color: NIGHT.ink }}>
+                  {exampleError}{' '}
+                  <Link href="/register" className="underline" style={{ color: NIGHT.accent }}>
+                    Создать аккаунт
+                  </Link>
+                </p>
+              )}
 
               <p className="reveal mt-6 font-mono text-[0.78rem]" style={{ color: NIGHT.faint }}>
                 бесплатно · без карты · веб уже работает · iOS и Android в разработке
@@ -550,7 +578,7 @@ export function Landing() {
             Бесплатно. Без карты. Одна смена-шаблон — и дальше всё считается само.
           </p>
           <Link
-            href="/login"
+            href="/register"
             className="mt-6 inline-block rounded-(--radius) bg-white px-7 py-3 font-bold text-(--accent-read) transition-transform hover:scale-[1.03]"
           >
             Создать аккаунт

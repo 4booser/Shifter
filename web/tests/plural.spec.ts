@@ -36,3 +36,19 @@ describe('nWord', () => {
     expect(nWord('en', 1, 'shifts')).toBe('1 shift');
   });
 });
+
+describe('the words that used to be written with a bracket', () => {
+  it('bends «period» for the underpayment line on Payouts', () => {
+    expect(nWord('ru', 1, 'periods')).toBe('1 период');
+    expect(nWord('ru', 2, 'periods')).toBe('2 периода');
+    expect(nWord('ru', 5, 'periods')).toBe('5 периодов');
+    expect(nWord('uk', 2, 'periods')).toBe('2 періоди');
+    expect(nWord('uk', 5, 'periods')).toBe('5 періодів');
+    expect(nWord('en', 1, 'periods')).toBe('1 period');
+  });
+
+  it('bends «shift» for the day conflict', () => {
+    expect(nWord('ru', 1, 'shifts')).toBe('1 смена');
+    expect(nWord('uk', 3, 'shifts')).toBe('3 зміни');
+  });
+});

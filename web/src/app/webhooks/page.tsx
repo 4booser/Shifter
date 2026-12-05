@@ -7,6 +7,7 @@ import { Delivery, IngestResult, Webhook, WebhookKind, WebhookSave, webhookApi }
 import { calendarApi } from '@/lib/api/calendar';
 import { ShiftTemplate } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 import { useReveal } from '@/lib/fx';
 import { Shell } from '@/components/layout/shell';
 import { Alert, Money, Segmented } from '@/components/ui/bits';
@@ -65,6 +66,7 @@ export default function WebhooksPage() {
 function Webhooks() {
   const revealHost = useReveal<HTMLDivElement>();
   const { t, lang, num } = useI18n();
+  useTitle('Webhooks');
 
   const [hooks, setHooks] = useState<Webhook[]>([]);
   const [templates, setTemplates] = useState<ShiftTemplate[]>([]);

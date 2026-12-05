@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 import { useEffect, useState } from 'react';
 
 import { api } from '@/lib/api/http';
@@ -25,6 +26,7 @@ const NAMES: Record<string, string> = {
 /** The public status page. */
 export default function StatusPage() {
   const { t, lang } = useI18n();
+  useTitle('Status');
   const revealHost = useReveal<HTMLDivElement>();
   const [status, setStatus] = useState<Status | null>(null);
   const [unreachable, setUnreachable] = useState(false);
@@ -67,7 +69,7 @@ export default function StatusPage() {
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <Link href="/" className="flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
-            <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-white">S</span>
+            <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
             Shifter
           </Link>
           <Link href="/roadmap" className="ml-auto text-[0.85rem] font-semibold text-(--accent-read)">

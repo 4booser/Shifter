@@ -107,20 +107,22 @@ public sealed class MonthlyLetterService : BackgroundService
         // August" is a true sentence nobody needs posted to them.
         if (facts.Days == 0) return;
 
-        // Formatted by whatever culture the server happens to run under and
-        // then patched, and with no currency mark at all: a subject line
-        // reading «сентябрь 2026: 359 396» about money. The one formatter this
-        // app writes numbers with.
-        string Money(decimal value) => Figures.Money(value);
+        // A letter has no page to ask how the person writes money: it writes
+        // it the way an account that never opened its settings sees it, in
+        // the currency the month was paid in.
+        var style = MoneyStyle.Default;
+        string Money(decimal value) => Figures.Money(value, facts.Currency, style);
+        string Sums(IEnumerable<CurrencyAmount> amounts) => Figures.Sums(amounts, style);
 
         await mail.SendAsync(
             user.Email!,
-            MonthlyLetter.Subject(facts, Money(facts.Earned)),
+            MonthlyLetter.Subject(facts, facts.Mixed ? Sums(facts.EarnedBy!) : Money(facts.Earned)),
             MonthlyLetter.Html(
                 facts,
                 Money,
                 Phrase,
-                $"{mail.Origin}/letters/stop?key={user.LetterKey}"),
+                $"{mail.Origin}/letters/stop?key={user.LetterKey}",
+                Sums),
             ct);
     }
 
@@ -148,9 +150,34 @@ public sealed class MonthlyLetterService : BackgroundService
         // the night premium would be the second.
         MonthEarnings[] Lines(DateOnly start, DateOnly end) => Earnings.ByMonth(days, places, start, end, today);
 
-        decimal Total(DateOnly start, DateOnly end) => Lines(start, end).Sum(line => line.Earned);
-
         var lines = Lines(from, to);
+
+        // A place with no code is paid in the app's own currency.
+        string[] CodesOf(MonthEarnings[] some)
+            => some.Select(line => MoneyStyle.Default.CodeOf(line.Currency)).Distinct().Order(StringComparer.Ordinal).ToArray();
+
+        var codes = CodesOf(lines);
+        var mixed = codes.Length > 1;
+
+        // Another month is a yardstick only where it was paid in this
+        // month's one currency: hryvnia against złoty is no percentage.
+        decimal? Against(DateOnly start, DateOnly end)
+        {
+            var other = Lines(start, end);
+            var total = other.Sum(line => line.Earned);
+
+            return !mixed && total > 0m && CodesOf(other) is var them && (them.Length == 0 || them.SequenceEqual(codes))
+                ? total
+                : null;
+        }
+
+        CurrencyAmount[] By(Func<MonthEarnings, decimal> amount)
+            => lines
+                .GroupBy(line => MoneyStyle.Default.CodeOf(line.Currency))
+                .OrderBy(group => group.Key, StringComparer.Ordinal)
+                .Select(group => new CurrencyAmount(group.Key, group.Sum(amount)))
+                .ToArray();
+
         var month = days.Where(day => day.Date >= from && day.Date <= to).ToArray();
         var worked = month.Where(day => (day.Shifts ?? []).Any(entry => entry.Worked)).ToArray();
 
@@ -174,14 +201,16 @@ public sealed class MonthlyLetterService : BackgroundService
             worked.Length,
             // Zero comes back as null, so the letter leaves the comparison out
             // rather than printing a change against nothing.
-            Total(lastYearFrom, lastYearFrom.AddMonths(1).AddDays(-1)) is var lastYear && lastYear > 0m
-                ? lastYear
-                : null,
-            Total(previousFrom, from.AddDays(-1)) is var previous && previous > 0m ? previous : null,
-            best.Earned > 0m ? best : null,
+            Against(lastYearFrom, lastYearFrom.AddMonths(1).AddDays(-1)),
+            Against(previousFrom, from.AddDays(-1)),
+            // A day at places paid in two currencies has no one sum either.
+            best.Earned > 0m && !mixed ? best : null,
             // Days with a shift marked worked and nothing else recorded: no
             // tips, no revenue. The only nag the letter carries.
-            worked.Count(day => day.Tips is null && day.Sales is null or []));
+            worked.Count(day => day.Tips is null && day.Sales is null or []),
+            codes.Length == 1 ? codes[0] : null,
+            mixed ? By(line => line.Earned) : null,
+            mixed ? By(line => line.Tips) : null);
     }
 
     /// <summary>The letter's own words.</summary>

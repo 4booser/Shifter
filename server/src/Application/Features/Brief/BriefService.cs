@@ -37,9 +37,12 @@ public sealed class BriefService
         int userId,
         DateOnly today,
         CancellationToken ct,
-        string? lang = null)
+        string? lang = null,
+        MoneyStyle? style = null)
     {
         var language = Say.Known(lang);
+
+        style ??= MoneyStyle.Default.In(language);
 
         var existing = await _db.DailyBriefs
             .AsNoTracking()
@@ -53,6 +56,7 @@ public sealed class BriefService
         // asked for its wording. Everybody else gets the words this
         // application writes itself, and nothing leaves.
         var consented = await OutsideConsent.ModelWordingAsync(_db, userId, ct);
+        var local = BriefWriter.Compose(facts, language, style);
 
         // Same day, same money: the words still describe the situation, so
         // they stand. Once the month has moved they do not, and a paragraph
@@ -68,6 +72,16 @@ public sealed class BriefService
             && existing.ProjectedAtWriting == facts.ProjectedMonth
             && (consented || existing.Source != ModelSource))
         {
+            // Our own words are handed back in the style this page asked in,
+            // and not saved: the phone asks in the default style and the page
+            // in the person's own, and neither should push the other's words
+            // out of the table, or send the day to the model again.
+            if (existing.Source != ModelSource)
+            {
+                existing.Body = local.Body;
+                existing.Tip = NoTip(local.Tip);
+            }
+
             return existing;
         }
 
@@ -89,7 +103,6 @@ public sealed class BriefService
         }
 
         var written = consented ? await _model.WriteAsync(userId, facts, ct, language) : null;
-        var local = BriefWriter.Compose(facts, language);
 
         // The headline is ours either way: it names today's shift, and the
         // model is never told what a shift is called.
@@ -103,7 +116,7 @@ public sealed class BriefService
             Date = today,
             Headline = headline,
             Body = body,
-            Tip = string.IsNullOrWhiteSpace(tip) ? null : tip,
+            Tip = NoTip(tip),
             Mood = mood,
             Source = written is null ? "local" : ModelSource,
             Language = language,
@@ -134,16 +147,19 @@ public sealed class BriefService
         return brief;
     }
 
+    private static string? NoTip(string? tip) => string.IsNullOrWhiteSpace(tip) ? null : tip;
+
     /// <summary>The brief for a day as our own writer puts it: no model asked, nothing kept.</summary>
     public async Task<DailyBrief> InOurWordsAsync(
         int userId,
         DateOnly day,
         CancellationToken ct,
-        string? lang = null)
+        string? lang = null,
+        MoneyStyle? style = null)
     {
         var language = Say.Known(lang);
         var facts = await GatherAsync(userId, day, ct);
-        var (headline, body, tip, mood) = BriefWriter.Compose(facts, language);
+        var (headline, body, tip, mood) = BriefWriter.Compose(facts, language, style ?? MoneyStyle.Default.In(language));
 
         return new DailyBrief
         {
@@ -165,7 +181,8 @@ public sealed class BriefService
         int userId,
         DateOnly today,
         CancellationToken ct,
-        string? lang = null)
+        string? lang = null,
+        MoneyStyle? style = null)
     {
         var monthFrom = new DateOnly(today.Year, today.Month, 1);
         var monthTo = monthFrom.AddMonths(1).AddDays(-1);
@@ -204,7 +221,7 @@ public sealed class BriefService
             nextShift?.name,
             nextShift?.start_time,
             facts.DaysToPayday,
-            facts.PaydayAmount);
+            facts.PaydayAmounts);
 
         // The rest somebody counts as enough is theirs, so it is read from
         // their account rather than assumed. Eleven is the EU daily rule and
@@ -223,7 +240,8 @@ public sealed class BriefService
 
         var goalStreak = GoalStreaks.Weekly(weekCheers, today);
 
-        return BriefBlocks.Build(month, previous, sameStretch, today, facts, ahead, lang, restHours, goalStreak);
+        return BriefBlocks.Build(
+            month, previous, sameStretch, today, facts, ahead, lang, restHours, goalStreak, style ?? MoneyStyle.Default.In(lang));
     }
 
     /// <summary>Only finished numbers, straight from the handlers the screens read.</summary>
@@ -242,12 +260,12 @@ public sealed class BriefService
         // tile on one screen with a sum half as large again.
         var projected = MonthForecast.Of(month, monthFrom, monthTo, today).Rounded;
 
-        var goal = await _db.Goals
-            .AsNoTracking()
-            .Where(row => row.UserId == userId && row.Period == GoalPeriod.Month)
-            .OrderByDescending(row => row.Anchor)
-            .Select(row => (decimal?)row.Amount)
-            .FirstOrDefaultAsync(ct);
+        // The month's goal by the rule the dashboard tile, the statistics page
+        // and the goal reached push read: a goal pinned to this month, else the
+        // standing one. The latest pin of any month stood in for it before, so
+        // a goal set for next month already showed in this one's summary.
+        var goals = await _db.Goals.AsNoTracking().Where(row => row.UserId == userId).ToArrayAsync(ct);
+        var goal = GoalCalculator.ActiveOver(goals, monthFrom, monthTo)?.Target;
 
         var best = month.days.OrderByDescending(day => day.earned).FirstOrDefault();
 
@@ -286,24 +304,51 @@ public sealed class BriefService
                 .FirstOrDefault();
         }
 
+        // The places of the shifts still planned this month: the forecast and
+        // the plan count them, and they may pay in another currency.
+        var plannedShifts = month.days
+            .SelectMany(day => day.shifts)
+            .Where(entry => !entry.worked)
+            .Select(entry => entry.shift_id)
+            .Distinct()
+            .ToArray();
+
+        var plannedCurrencies = plannedShifts.Length == 0
+            ? []
+            : await _db.Shifts
+                .AsNoTracking()
+                .Where(template => plannedShifts.Contains(template.Id))
+                .Select(template => template.Location == null ? "" : template.Location.Currency)
+                .Distinct()
+                .ToArrayAsync(ct);
+
         return new BriefFacts(
             today.ToString("yyyy-MM-dd"),
             today.DayOfWeek.ToString(),
             shift?.name,
             shift?.start_time,
             shift?.end_time,
-            Math.Round(month.total_earned, 0),
+            // To the kopeck, as the page's own «Доход» writes the month: the
+            // brief rounding it to whole hryvnia put «3 226 ₴» on the screen
+            // beside «₴3 226,25».
+            Kopecks.Round(month.total_earned),
             month.days_worked,
             Math.Round(month.hours, 1),
             goal,
             goal is decimal target && target > 0 ? (double)(month.total_earned / target) : null,
             projected,
             streak,
-            Math.Round(best?.earned ?? 0m, 0),
+            Kopecks.Round(best?.earned ?? 0m),
             best is null || best.earned <= 0 ? null : best.date.ToString("dd.MM"),
             month.total_earned > 0 ? Math.Round(month.tips_earned / month.total_earned, 3) : 0m,
             payday is DateOnly next ? next.DayNumber - today.DayNumber : null,
-            due?.expected,
-            []);
+            due?.amounts,
+            [],
+            month.by_location
+                .GroupBy(place => Shifter.Domain.Payroll.Currencies.Code(place.currency))
+                .OrderBy(group => group.Key, StringComparer.Ordinal)
+                .Select(group => new CurrencyAmount(group.Key, group.Sum(place => place.earned)))
+                .ToArray(),
+            plannedCurrencies);
     }
 }

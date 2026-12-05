@@ -1,3 +1,5 @@
+using Shifter.Application.Common.Text;
+
 namespace Shifter.Application.Features.business.DTOs;
 
 /// <summary>One pay period at one place: what the calendar says it earned, what actually arrived, and where that leaves…</summary>
@@ -25,7 +27,9 @@ public record PayPeriodDto(
     string? settled = null,
     string? settled_note = null,
     /// <summary>How much of what arrived was an advance.</summary>
-    decimal paid_advance = 0m);
+    decimal paid_advance = 0m,
+    /// <summary>What the place pays in, as its ISO code; empty where it has none set, which is the app's own currency.</summary>
+    string currency = "");
 
 /// <summary>A place that has come up short more than once.</summary>
 public record ShortfallDto(
@@ -63,7 +67,7 @@ public record ReconciliationDto(
 /// <summary>The one rule for "when does money land next": the earliest unsettled period with something owed, due today or…</summary>
 public static class NextPayout
 {
-    /// <summary>Everything landing on the nearest payday, added up.</summary>
+    /// <summary>Everything landing on the nearest payday, a sum per currency: złoty and hryvnia due on one day are two sums, never one.</summary>
     public static NextPayoutDto? From(ReconciliationDto schedule, DateOnly today)
     {
         var queue = schedule.periods
@@ -79,11 +83,24 @@ public static class NextPayout
 
         return new NextPayoutDto(
             day,
-            landing.Sum(row => row.expected),
+            landing
+                .GroupBy(row => Shifter.Domain.Payroll.Currencies.Code(row.currency))
+                .OrderBy(group => group.Key, StringComparer.Ordinal)
+                .Select(group => new CurrencyAmount(group.Key, group.Sum(row => row.expected)))
+                .ToArray(),
             landing.Length,
             names.Length == 1 ? names[0] : string.Join(" + ", names));
     }
 }
 
-/// <summary>The nearest payday as one answer: the day, and all of it.</summary>
-public sealed record NextPayoutDto(DateOnly due_on, decimal expected, int payments, string location_name);
+/// <summary>The nearest payday as one answer: the day, and all of it, a sum per currency.</summary>
+public sealed record NextPayoutDto(
+    DateOnly due_on,
+    /// <summary>What lands, by the ISO code it is paid in; empty is the app's own currency.</summary>
+    CurrencyAmount[] amounts,
+    int payments,
+    string location_name)
+{
+    /// <summary>Whether anything at all is owed.</summary>
+    public bool owed => amounts.Any(amount => amount.Amount > 0m);
+}

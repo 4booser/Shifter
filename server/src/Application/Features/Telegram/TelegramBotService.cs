@@ -76,18 +76,25 @@ public sealed class TelegramBotService : BackgroundService
 
     public bool Enabled => _options.Enabled;
 
-    private const string PrivateOnly =
-        "Я работаю только в личных сообщениях: откройте чат со мной и пишите туда.";
+    private static string PrivateOnly(Say say) => say.Of(
+        "Я работаю только в личных сообщениях: откройте чат со мной и пишите туда.",
+        "Я працюю лише в особистих повідомленнях: відкрийте чат зі мною і пишіть туди.");
 
-    private const string WrongCode = "Код не подошёл или истёк. Возьмите свежий на странице аккаунта.";
+    private static string WrongCode(Say say) => say.Of(
+        "Код не подошёл или истёк. Возьмите свежий на странице аккаунта.",
+        "Код не підійшов або застарів. Візьміть свіжий на сторінці акаунта.");
 
-    private const string NotLinked =
-        "Этот чат не привязан. Откройте Аккаунт → Telegram в Shifter и нажмите «Открыть бота» или пришлите мне код оттуда.";
+    private static string NotLinked(Say say) => say.Of(
+        "Этот чат не привязан. Откройте Аккаунт → Telegram в Shifter и нажмите «Открыть бота» или пришлите мне код оттуда.",
+        "Цей чат не прив’язаний. Відкрийте Акаунт → Telegram у Shifter і натисніть «Відкрити бота» або надішліть мені код звідти.");
 
-    private const string MovedAway =
-        "Этот чат отвязан: Shifter теперь привязан к другому чату Telegram. Если это были не вы, смените пароль в Shifter.";
+    private static string MovedAway(Say say) => say.Of(
+        "Этот чат отвязан: Shifter теперь привязан к другому чату Telegram. Если это были не вы, смените пароль в Shifter.",
+        "Цей чат відв’язано: Shifter тепер прив’язаний до іншого чату Telegram. Якщо це були не ви, змініть пароль у Shifter.");
 
-    private const string Broken = "Что-то пошло не так, попробуйте ещё раз.";
+    private static string Broken(Say say) => say.Of(
+        "Что-то пошло не так, попробуйте ещё раз.",
+        "Щось пішло не так, спробуйте ще раз.");
 
     /// <summary>The first pause after a failed poll; each failure in a row doubles it, up to <see cref="LongestPause"/>.</summary>
     private static readonly TimeSpan FirstPause = TimeSpan.FromSeconds(5);
@@ -225,12 +232,12 @@ public sealed class TelegramBotService : BackgroundService
             // rest of the batch is answered as usual, and nobody else waits.
             try
             {
-                answer = await AnswerAsync(message.ChatId, message.Text, message.Name, ct);
+                answer = await AnswerAsync(message.ChatId, message.Text, message.Name, ct, message.Language);
             }
             catch (Exception exception) when (!ct.IsCancellationRequested)
             {
                 _logger.LogError(exception, "Telegram update {UpdateId} failed.", _offset - 1);
-                answer = new TelegramAnswer(Broken);
+                answer = new TelegramAnswer(Broken(Say.In(message.Language)));
             }
 
             if (answer.Reply is not null) await SendAsync(message.ChatId, answer.Reply, ct);
@@ -240,36 +247,44 @@ public sealed class TelegramBotService : BackgroundService
     }
 
     /// <summary>One message in, one reply out. Public so a test can talk to the bot without Telegram in between.</summary>
-    public async Task<string?> HandleAsync(long chatId, string text, CancellationToken ct)
-        => (await AnswerAsync(chatId, text, null, ct)).Reply;
+    public async Task<string?> HandleAsync(long chatId, string text, CancellationToken ct, string? language = null)
+        => (await AnswerAsync(chatId, text, null, ct, language)).Reply;
 
-    /// <summary>One message in: the reply, and whatever another chat is to be told because of it.</summary>
-    public async Task<TelegramAnswer> AnswerAsync(long chatId, string text, string? chatName, CancellationToken ct)
+    /// <summary>One message in: the reply, and whatever another chat is to be told because of it. <paramref name="language"/> is what the sender's Telegram is set to, read only where the chat has no language of its own yet.</summary>
+    public async Task<TelegramAnswer> AnswerAsync(
+        long chatId, string text, string? chatName, CancellationToken ct, string? language = null)
     {
+        // Nothing has been looked up yet, so the sender's own Telegram is all
+        // there is to go by.
+        var unknown = Say.In(language);
+
         // Telegram numbers a chat with one person above zero and every group
         // below it. Polling drops group messages already; this keeps the rule
         // with the one method everything is answered by. Asked before
         // anything is looked up, so a code sent here is not spent, a group
         // bound before this rule existed reads nothing back, and the answer
         // is the same whatever was asked.
-        if (chatId <= 0) return new TelegramAnswer(PrivateOnly);
+        if (chatId <= 0) return new TelegramAnswer(PrivateOnly(unknown));
 
         var (command, argument) = TelegramCommands.Parse(text);
 
-        if (command is TelegramCommand.Link) return await LinkAsync(chatId, argument, chatName, ct);
+        if (command is TelegramCommand.Link) return await LinkAsync(chatId, argument, chatName, language, ct);
 
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
         var link = await db.TelegramLinks.FirstOrDefaultAsync(entry => entry.ChatId == chatId, ct);
 
-        if (link is null) return new TelegramAnswer(NotLinked);
+        if (link is null) return new TelegramAnswer(NotLinked(unknown));
 
         return new TelegramAnswer(await CommandAsync(scope.ServiceProvider, db, link, command, argument, ct));
     }
 
     /// <summary>A code or a bot link: binds this chat to the account it was issued for.</summary>
-    private async Task<TelegramAnswer> LinkAsync(long chatId, string presented, string? chatName, CancellationToken ct)
+    private async Task<TelegramAnswer> LinkAsync(
+        long chatId, string presented, string? chatName, string? senderLanguage, CancellationToken ct)
     {
+        var unknown = Say.In(senderLanguage);
+
         // A chat that has sent too many wrong codes, or any chat while the
         // whole bot has, is not answered about codes: not even a right one is
         // looked at, so trying more teaches nothing.
@@ -285,8 +300,10 @@ public sealed class TelegramBotService : BackgroundService
                     TelegramLinkMisses.OverallWindow);
 
             return new TelegramAnswer(counted.ChatClosed
-                ? $"{WrongCode} Слишком много неверных кодов: до {TelegramLinkMisses.ChatWindow.TotalMinutes:0} минут коды из этого чата я не принимаю."
-                : WrongCode);
+                ? WrongCode(unknown) + " " + unknown.Of(
+                    $"Слишком много неверных кодов: до {TelegramLinkMisses.ChatWindow.TotalMinutes:0} минут коды из этого чата я не принимаю.",
+                    $"Забагато неправильних кодів: до {TelegramLinkMisses.ChatWindow.TotalMinutes:0} хвилин коди з цього чату я не приймаю.")
+                : WrongCode(unknown));
         }
 
         using var scope = _scopes.CreateScope();
@@ -296,6 +313,11 @@ public sealed class TelegramBotService : BackgroundService
         // phone, else a browser, else the chat this account had until now.
         var zones = await UserZones.OfAsync(db, [userId], ct);
         var zone = ZoneId(_clock.ZoneOr(zones.GetValueOrDefault(userId)));
+
+        // The page that asked for the code knows the language its person
+        // reads; where it did not say, the sender's Telegram does; where
+        // neither does, the bot speaks Russian, as it always has.
+        var language = _codes.LanguageOf(userId) ?? TelegramLanguage.Of(senderLanguage);
 
         long[]? left;
 
@@ -330,6 +352,7 @@ public sealed class TelegramBotService : BackgroundService
                         TimeZone = zone,
                         ChatName = chatName,
                         LinkedAt = _clock.UtcNow,
+                        Language = language ?? Say.Default,
                     });
                 }
                 else
@@ -346,6 +369,7 @@ public sealed class TelegramBotService : BackgroundService
 
                     here.ChatName = chatName ?? here.ChatName;
                     here.LinkedAt = _clock.UtcNow;
+                    here.Language = language ?? here.Language;
                 }
 
                 await db.SaveChangesAsync(ct);
@@ -373,19 +397,26 @@ public sealed class TelegramBotService : BackgroundService
         {
             _logger.LogInformation("Telegram link for user {UserId} lost a race; asked to send the code again.", userId);
 
-            return new TelegramAnswer("Не получилось привязать чат — пришлите код ещё раз.");
+            return new TelegramAnswer(unknown.Of(
+                "Не получилось привязать чат — пришлите код ещё раз.",
+                "Не вдалося прив’язати чат — надішліть код ще раз."));
         }
 
-        if (left is null) return new TelegramAnswer(WrongCode);
+        if (left is null) return new TelegramAnswer(WrongCode(unknown));
 
         // Spent only now that the chat is bound.
         _codes.Forget(userId);
 
         var linked = await db.TelegramLinks.AsNoTracking().FirstAsync(row => row.ChatId == chatId, ct);
+        var say = Say.In(linked.Language);
 
+        // The chat that lost the account is told in the language this one
+        // was linked in: it belonged to the same person.
         return new TelegramAnswer(
-            $"Готово — этот чат привязан к вашему Shifter. Часовой пояс: {linked.TimeZone} (сменить: /tz <зона>).\nКоманды: {TelegramCommands.Line}",
-            left.Select(chat => new TelegramMessage(chat, MovedAway)).ToArray());
+            say.Of(
+                $"Готово — этот чат привязан к вашему Shifter. Часовой пояс: {linked.TimeZone} (сменить: /tz <зона>).\nКоманды: {TelegramLanguage.Line(say)}",
+                $"Готово — цей чат прив’язаний до вашого Shifter. Часовий пояс: {linked.TimeZone} (змінити: /tz <зона>).\nКоманди: {TelegramLanguage.Line(say)}"),
+            left.Select(chat => new TelegramMessage(chat, MovedAway(say))).ToArray());
     }
 
     private async Task<string> CommandAsync(
@@ -399,21 +430,26 @@ public sealed class TelegramBotService : BackgroundService
         var days = services.GetRequiredService<IDayHandler>();
         var zone = ZoneOf(link);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(new DateTimeOffset(_clock.UtcNow), zone).Date);
+        var say = Say.In(link.Language);
+        // Nobody can tell the bot how the page writes money, so it writes it
+        // the way an account that never opened its settings sees it, in the
+        // chat's language.
+        var style = MoneyStyle.Default.In(say.Lang);
 
         switch (command)
         {
             case TelegramCommand.Today:
-                return await DayLineAsync(days, link.UserId, today, "Сегодня", ct);
+                return await DayLineAsync(days, link.UserId, today, say.Of("Сегодня", "Сьогодні"), say, ct);
 
             case TelegramCommand.Tomorrow:
-                return await DayLineAsync(days, link.UserId, today.AddDays(1), "Завтра", ct);
+                return await DayLineAsync(days, link.UserId, today.AddDays(1), "Завтра", say, ct);
 
             case TelegramCommand.Week:
             {
                 // Monday-first, like every other week in the product.
                 var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
                 var summary = await days.ListAsync(link.UserId, monday, monday.AddDays(6), ct);
-                var names = new[] { "пн", "вт", "ср", "чт", "пт", "сб", "вс" };
+                var names = TelegramLanguage.Weekdays(say);
 
                 var lines = Enumerable.Range(0, 7).Select(offset =>
                 {
@@ -427,9 +463,10 @@ public sealed class TelegramBotService : BackgroundService
                     return $"{names[offset]} {date:dd.MM} · {text}";
                 });
 
-                return $"Неделя {monday:dd.MM}–{monday.AddDays(6):dd.MM}:\n"
+                return say.Of("Неделя", "Тиждень") + $" {monday:dd.MM}–{monday.AddDays(6):dd.MM}:\n"
                     + string.Join('\n', lines)
-                    + $"\nИтого: {summary.days_worked} {TelegramCommands.Plural(summary.days_worked, "смена", "смены", "смен")} · {Math.Round(summary.hours)} ч";
+                    + "\n" + say.Of("Итого", "Разом")
+                    + $": {summary.days_worked} {TelegramLanguage.Shifts(summary.days_worked, say)} · {Math.Round(summary.hours)} {say.Of("ч", "год")}";
             }
 
             case TelegramCommand.Month:
@@ -438,10 +475,8 @@ public sealed class TelegramBotService : BackgroundService
                 var to = from.AddMonths(1).AddDays(-1);
                 var summary = await days.ListAsync(link.UserId, from, to, ct);
 
-                // Hours and money both went out under whatever culture the
-                // process runs with, and the money with no mark on it at all:
-                // «Месяц: 22 смены · 199 ч · 359396».
-                return $"Месяц: {summary.days_worked} {TelegramCommands.Plural(summary.days_worked, "смена", "смены", "смен")} · {Figures.Count(summary.hours)} ч · {Figures.Money(summary.total_earned)}";
+                return say.Of("Месяц", "Місяць")
+                    + $": {summary.days_worked} {TelegramLanguage.Shifts(summary.days_worked, say)} · {Figures.Count(summary.hours)} {say.Of("ч", "год")} · {Shifter.Application.Features.business.DTOs.RangeMoney.Earned(summary, style)}";
             }
 
             case TelegramCommand.ClockIn:
@@ -461,16 +496,22 @@ public sealed class TelegramBotService : BackgroundService
                 var due = Shifter.Application.Features.business.DTOs.NextPayout.From(schedule, today);
 
                 if (due is null)
-                    return "Сверка выплат молчит: либо всё уже выплачено, либо у мест не задан день зарплаты.";
+                    return say.Of(
+                        "Сверка выплат молчит: либо всё уже выплачено, либо у мест не задан день зарплаты.",
+                        "Звірка виплат мовчить: або все вже виплачено, або в місць не задано день зарплати.");
 
                 var wait = due.due_on.DayNumber - today.DayNumber;
-                // One formatter, and the mark the rest of the app uses: the
-                // bot said «19 095 грн» where every screen says «19 095 ₴».
-                var amount = Figures.Money(due.expected);
+                // Each place's money in its own currency: a payday shared by
+                // a place paying hryvnia and one paying złoty is two sums.
+                var amount = Figures.Sums(due.amounts, style);
 
                 return wait == 0
-                    ? $"Деньги должны прийти сегодня — {amount} ({due.location_name})."
-                    : $"Ближайшие деньги {due.due_on:dd.MM} — через {wait} {TelegramCommands.Plural(wait, "день", "дня", "дней")}: {amount} ({due.location_name}).";
+                    ? say.Of(
+                        $"Деньги должны прийти сегодня — {amount} ({due.location_name}).",
+                        $"Гроші мають прийти сьогодні — {amount} ({due.location_name}).")
+                    : say.Of(
+                        $"Ближайшие деньги {due.due_on:dd.MM} — через {wait} {TelegramLanguage.Days(wait, say)}: {amount} ({due.location_name}).",
+                        $"Найближчі гроші {due.due_on:dd.MM} — через {wait} {TelegramLanguage.Days(wait, say)}: {amount} ({due.location_name}).");
             }
 
             case TelegramCommand.TimeZone:
@@ -484,19 +525,36 @@ public sealed class TelegramBotService : BackgroundService
                 catch (Exception exception)
                     when (exception is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
                 {
-                    return "Не знаю такого пояса. Пример: /tz Europe/Warsaw";
+                    return say.Of(
+                        "Не знаю такого пояса. Пример: /tz Europe/Warsaw",
+                        "Не знаю такого поясу. Приклад: /tz Europe/Warsaw");
                 }
 
                 link.TimeZone = ZoneId(found);
                 await db.SaveChangesAsync(ct);
 
-                return $"Часовой пояс: {link.TimeZone}";
+                return say.Of("Часовой пояс", "Часовий пояс") + $": {link.TimeZone}";
+            }
+
+            case TelegramCommand.Language:
+            {
+                if (TelegramLanguage.Asked(argument) is not { } asked)
+                    return say.Of(
+                        "Отвечаю по-русски или по-украински: /lang ru или /lang uk.",
+                        "Відповідаю українською або російською: /lang uk або /lang ru.");
+
+                link.Language = asked;
+                await db.SaveChangesAsync(ct);
+
+                return Say.In(asked).Of(
+                    "Буду отвечать по-русски.",
+                    "Відповідатиму українською.");
             }
 
             case TelegramCommand.Help:
             case TelegramCommand.None:
             default:
-                return $"Понимаю: {TelegramCommands.Line}";
+                return say.Of("Понимаю", "Розумію") + $": {TelegramLanguage.Line(say)}";
         }
     }
 
@@ -510,12 +568,12 @@ public sealed class TelegramBotService : BackgroundService
     private TimeZoneInfo ZoneOf(TelegramLink link) => _clock.ZoneOr(link.TimeZone);
 
     private static async Task<string> DayLineAsync(
-        IDayHandler days, int userId, DateOnly date, string label, CancellationToken ct)
+        IDayHandler days, int userId, DateOnly date, string label, Say say, CancellationToken ct)
     {
         var summary = await days.ListAsync(userId, date, date, ct);
         var shifts = summary.days.FirstOrDefault()?.shifts ?? [];
 
-        if (shifts.Length == 0) return $"{label} ({date:dd.MM}) — выходной.";
+        if (shifts.Length == 0) return $"{label} ({date:dd.MM}) — {say.Of("выходной", "вихідний")}.";
 
         var lines = shifts.Select(entry =>
             $"{entry.name} · {entry.start_time}–{entry.end_time}{(entry.worked ? " ✅" : "")}");
@@ -547,6 +605,7 @@ public sealed class TelegramBotService : BackgroundService
         string named,
         CancellationToken ct)
     {
+        var say = Say.In(link.Language);
         var templates = await db.Shifts
             .AsNoTracking()
             .Where(shift => shift.UserId == link.UserId && !shift.Archived)
@@ -556,7 +615,9 @@ public sealed class TelegramBotService : BackgroundService
         // Asked at the start, not discovered at the end: «закончил» files the
         // shift at one template's rate, and there has to be one to file it under.
         if (templates.Length == 0)
-            return "Сначала создайте шаблон смены в приложении — мне не во что записать часы.";
+            return say.Of(
+                "Сначала создайте шаблон смены в приложении — мне не во что записать часы.",
+                "Спочатку створіть шаблон зміни в застосунку — мені нікуди записати години.");
 
         Shift? chosen;
 
@@ -565,7 +626,7 @@ public sealed class TelegramBotService : BackgroundService
             chosen = templates.FirstOrDefault(shift =>
                 string.Equals(shift.Name.Trim(), named, StringComparison.OrdinalIgnoreCase));
 
-            if (chosen is null) return "Не нашёл такой смены. " + Choice(templates);
+            if (chosen is null) return say.Of("Не нашёл такой смены. ", "Не знайшов такої зміни. ") + Choice(templates, say);
         }
         else
         {
@@ -584,7 +645,7 @@ public sealed class TelegramBotService : BackgroundService
                 ? plannedTemplates[0]
                 : templates.Length == 1 ? templates[0] : null;
 
-            if (chosen is null) return Choice(templates);
+            if (chosen is null) return Choice(templates, say);
         }
 
         var now = _clock.UtcNow;
@@ -592,19 +653,23 @@ public sealed class TelegramBotService : BackgroundService
         // A start still running is replaced, and the reply says which one went;
         // one past the limit was forgotten long ago and goes without a word.
         var replaced = link.ClockInAtUtc is DateTime before && now - before <= ShiftCloser.ForgottenAfter
-            ? $" Прежний «начал» в {Local(before, zone):HH:mm} сброшен."
+            ? " " + say.Of(
+                $"Прежний «начал» в {Local(before, zone):HH:mm} сброшен.",
+                $"Попереднє «почав» о {Local(before, zone):HH:mm} скинуто.")
             : "";
 
         link.ClockInAtUtc = now;
         link.ShiftId = chosen.Id;
         await db.SaveChangesAsync(ct);
 
-        return $"Засёк {Local(now, zone):HH:mm} — {chosen.Name}.{replaced} Напишите «закончил», когда смена кончится.";
+        return say.Of(
+            $"Засёк {Local(now, zone):HH:mm} — {chosen.Name}.{replaced} Напишите «закончил», когда смена кончится.",
+            $"Засік {Local(now, zone):HH:mm} — {chosen.Name}.{replaced} Напишіть «закінчив», коли зміна скінчиться.");
     }
 
-    private static string Choice(Shift[] templates)
-        => "Какая смена? Напишите: "
-           + string.Join(" · ", templates.Select(shift => $"начал {shift.Name.Trim().ToLowerInvariant()}"));
+    private static string Choice(Shift[] templates, Say say)
+        => say.Of("Какая смена? Напишите: ", "Яка зміна? Напишіть: ")
+           + string.Join(" · ", templates.Select(shift => $"{say.Of("начал", "почав")} {shift.Name.Trim().ToLowerInvariant()}"));
 
     /// <summary>«Закончил»: the remembered clock-in and now become the actual edges of the template «начал» was said for, merged onto the day the shift started.</summary>
     private async Task<string> ClockOutAsync(
@@ -614,8 +679,11 @@ public sealed class TelegramBotService : BackgroundService
         TimeZoneInfo zone,
         CancellationToken ct)
     {
+        var say = Say.In(link.Language);
+        var nothing = say.Of("Я не видел «начал» — нечего закрывать.", "Я не бачив «почав» — нічого закривати.");
+
         if (link.ClockInAtUtc is not DateTime startedUtc)
-            return "Я не видел «начал» — нечего закрывать.";
+            return nothing;
 
         var now = _clock.UtcNow;
         var startLocal = Local(startedUtc, zone);
@@ -636,12 +704,14 @@ public sealed class TelegramBotService : BackgroundService
         // wrapped shift of any length, over whatever the day already holds.
         if (now - startedUtc > ShiftCloser.ForgottenAfter)
             return await DropAsync(
-                $"Смена с {startLocal:dd.MM HH:mm} идёт больше {ShiftCloser.ForgottenAfter.TotalHours:0} часов — я её не записал. Закройте её в приложении.");
+                say.Of(
+                    $"Смена с {startLocal:dd.MM HH:mm} идёт больше {ShiftCloser.ForgottenAfter.TotalHours:0} часов — я её не записал. Закройте её в приложении.",
+                    $"Зміна з {startLocal:dd.MM HH:mm} триває понад {ShiftCloser.ForgottenAfter.TotalHours:0} годин — я її не записав. Закрийте її в застосунку."));
 
         // A start ahead of the clock cannot have been said; there is nothing
         // honest to write from it.
         if (startedUtc > now)
-            return await DropAsync("Я не видел «начал» — нечего закрывать.");
+            return await DropAsync(nothing);
 
         Shift? template;
 
@@ -665,10 +735,12 @@ public sealed class TelegramBotService : BackgroundService
         }
 
         if (template is null)
-            return await DropAsync(link.ShiftId is null
-                ? $"Начали в {startLocal:HH:mm}, закончили в {endLocal:HH:mm} — запишите смену в приложении: я не знаю, по какому из шаблонов её считать."
-                : $"Начали в {startLocal:HH:mm}, закончили в {endLocal:HH:mm} — запишите смену в приложении: шаблона, по которому я её засёк, больше нет."
-            );
+            return await DropAsync(say.Of(
+                $"Начали в {startLocal:HH:mm}, закончили в {endLocal:HH:mm} — запишите смену в приложении: ",
+                $"Почали о {startLocal:HH:mm}, закінчили о {endLocal:HH:mm} — запишіть зміну в застосунку: ")
+                + (link.ShiftId is null
+                    ? say.Of("я не знаю, по какому из шаблонов её считать.", "я не знаю, за яким із шаблонів її рахувати.")
+                    : say.Of("шаблона, по которому я её засёк, больше нет.", "шаблону, за яким я її засік, більше немає.")));
 
         var commands = services.GetRequiredService<IShifterCommand>();
         var date = ClockInDate(startedUtc, zone);
@@ -686,7 +758,7 @@ public sealed class TelegramBotService : BackgroundService
 
         await DropAsync("");
 
-        return $"Записал: {template.Name} · {placement.ActualStart:HH\\:mm}–{placement.ActualEnd:HH\\:mm} ✅";
+        return say.Of("Записал", "Записав") + $": {template.Name} · {placement.ActualStart:HH\\:mm}–{placement.ActualEnd:HH\\:mm} ✅";
     }
 
     /// <summary>Says something in a chat. A message that does not go is written to the log and is not the next message's problem; without a token there is nobody to say it to.</summary>

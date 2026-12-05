@@ -280,6 +280,52 @@ public sealed class OutsideConsentOverHttpTests(Api api)
         }
     }
 
+    [Fact]
+    public async Task Our_own_words_follow_the_page_s_money_settings_and_switching_them_keeps_one_brief()
+    {
+        var (client, login) = await api.SignInAsync("briefstyle");
+        var ct = TestContext.Current.CancellationToken;
+
+        await WorkedDayAsync(client);
+
+        static string Flat(JsonElement brief) => brief.GetProperty("body").GetString()!.Replace('\u00a0', ' ');
+
+        // Four hours at 400: «zł» behind the sum on the page is «zł» in the words.
+        var zloty = Flat(await Read(await client.GetAsync(
+            $"/shifter/v1/brief/today?date={Day}&lang=ru&mark=zł&before=false&decimals=2&group=true&base=UAH", ct)));
+
+        Assert.Contains("1 600 zł", zloty);
+        Assert.DoesNotContain("₴", zloty);
+
+        // The phone asks with nothing and is answered in the default.
+        Assert.Contains("₴1 600", Flat(await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru", ct))));
+
+        // «No mark» is a setting too, not a missing one.
+        var bare = Flat(await Read(await client.GetAsync(
+            $"/shifter/v1/brief/today?date={Day}&lang=ru&mark=&before=true", ct)));
+
+        Assert.Contains("1 600", bare);
+        Assert.DoesNotContain("₴", bare);
+
+        // Switching back and forth wrote the day's brief once.
+        using (var scope = api.Services.CreateScope())
+        {
+            var kept = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().DailyBriefs
+                .Where(row => row.User!.Login == login)
+                .Select(row => row.Id)
+                .ToArrayAsync(ct);
+
+            Assert.Single(kept);
+        }
+
+        // The assistant writes the page's comma and spaces: an English page
+        // reads «₴1,600» in «Доход», and the report says it the same way.
+        var report = await Read(await client.GetAsync(
+            $"/shifter/v1/assistant/report?from={MonthFrom}&to={MonthTo}&lang=en&mark=₴&before=true&decimals=2&group=true&base=UAH", ct));
+
+        Assert.Contains("₴1,600", report.GetProperty("summary").GetString());
+    }
+
     // ==== The service that reads a photo ====
 
     [Fact]

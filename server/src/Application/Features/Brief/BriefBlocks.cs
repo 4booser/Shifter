@@ -23,7 +23,15 @@ public static class BriefBlocks
 {
     private static readonly CultureInfo Ru = Figures.Ru;
 
-    private static string Money(decimal value) => Figures.Money(value);
+    /// <summary>A sum in the month's one currency, or no figure at all where the month was paid in several: the sentence stands without it.</summary>
+    private static string? Money(Purse? purse, decimal value) => purse?.Of(value);
+
+    /// <summary>The month's money, in the person's style and in the one currency it was paid in; null where it was paid in more than one.</summary>
+    public static Purse? PurseOf(DaysDto month, MoneyStyle style) => RangeMoney.PurseOf(month, style);
+
+    /// <summary>The month's currencies and those of the shifts still planned in it.</summary>
+    private static IEnumerable<string?> Planned(DaysDto month, BriefFacts facts)
+        => RangeMoney.Codes(month).Concat(facts.PlannedCurrencies ?? []);
 
     private static string Hours(double value, Say say) =>
         $"{Figures.Hours(value)} {say.Of("ч", "год")}";
@@ -71,16 +79,23 @@ public static class BriefBlocks
         string? lang = null,
         /// <summary>The rest somebody counts as enough.</summary>
         double restHours = RestBetweenShifts.DefaultHours,
-        int weeklyGoalStreak = 0)
+        int weeklyGoalStreak = 0,
+        MoneyStyle? style = null)
     {
         var say = Say.In(lang);
+        style ??= MoneyStyle.Default.In(say.Lang);
+
+        // Złoty are written as złoty. A month paid in two currencies has no
+        // one rate, comparison or plan to quote: those lines go, and the
+        // lines whose sentence stands on its own lose only their figure.
+        var purse = PurseOf(month, style);
 
         List<BriefBlockDto> blocks =
         [
-            Today(month, today, facts, say),
-            Month(month, sameStretch, facts, say),
-            Observations(month, previous, today, say, restHours, weeklyGoalStreak),
-            Ahead(month, today, ahead, say),
+            Today(month, today, facts, say, purse),
+            Month(month, sameStretch, facts, say, purse),
+            Observations(month, previous, today, say, restHours, weeklyGoalStreak, purse),
+            Ahead(month, today, ahead, say, style),
         ];
 
         return blocks.Where(block => block.lines.Length > 0).ToArray();
@@ -88,7 +103,7 @@ public static class BriefBlocks
 
     // ==== Today ====
 
-    private static BriefBlockDto Today(DaysDto month, DateOnly today, BriefFacts facts, Say say)
+    private static BriefBlockDto Today(DaysDto month, DateOnly today, BriefFacts facts, Say say, Purse? purse)
     {
         List<BriefLineDto> lines = [];
         var day = month.days.FirstOrDefault(row => row.date == today);
@@ -120,7 +135,7 @@ public static class BriefBlocks
                     rest > 1
                         ? say.Of($"Без смены {rest} дн. — последняя была {Said(last.date, say)}", $"Без зміни {rest} дн. — остання була {Said(last.date, say)}")
                         : say.Of($"Последняя смена была вчера, {Said(last.date, say)}", $"Остання зміна була вчора, {Said(last.date, say)}"),
-                    Money(last.earned)));
+                    Money(purse, last.earned)));
 
             var off = month.days.Count(row => row.date <= today && !row.shifts.Any(shift => shift.worked))
                 + Enumerable.Range(1, today.Day).Count(day =>
@@ -139,7 +154,7 @@ public static class BriefBlocks
             foreach (var shift in shifts)
                 lines.Add(new BriefLineDto(
                     $"{shift.name} · {shift.start_time}–{shift.end_time}",
-                    Money(shift.earned),
+                    Money(purse, shift.earned),
                     !shift.worked ? null : shift.earned > 0m ? "good" : shift.earned < 0m ? "warn" : null));
 
             if (shifts.Any(shift => !shift.worked))
@@ -159,7 +174,8 @@ public static class BriefBlocks
         DaysDto month,
         DaysDto sameStretch,
         BriefFacts facts,
-        Say say)
+        Say say,
+        Purse? purse)
     {
         // The totals, the projection and the goal already sit on the tiles a
         // few pixels up (and in the brief's own prose); repeating them here
@@ -171,14 +187,18 @@ public static class BriefBlocks
         // one shift closed after fifty seconds priced the hour at −₴7 805 in
         // the day's own summary, beside two other screens that had already
         // learned to say nothing. Under an hour there is no hour to quote.
+        if (purse is null) return new BriefBlockDto("month", "📈", say.Of("Как идёт месяц", "Як іде місяць"), []);
+
         if (month.hours >= 1)
-            lines.Add(new BriefLineDto(say.Of("Ваш час стоит", "Ваша година коштує"), Money(month.total_earned / (decimal)month.hours)));
+            lines.Add(new BriefLineDto(say.Of("Ваш час стоит", "Ваша година коштує"), purse.Of(month.total_earned / (decimal)month.hours)));
 
         // Only the same number of days back, or a full month always beats a
         // month that is nine days old. The stretch's own total, as this
         // month's is: added up from its days it left out a weekly or monthly
         // wage that this month's total has in it.
-        var sameSpan = sameStretch.total_earned;
+        // Last month in another currency is no yardstick, and its figure would
+        // be written in this month's.
+        var sameSpan = RangeMoney.Comparable(month, sameStretch) ? sameStretch.total_earned : 0m;
 
         if (sameSpan > 0 && month.total_earned > 0)
         {
@@ -196,11 +216,13 @@ public static class BriefBlocks
 
             lines.Add(Math.Abs(change) < 3
                 ? new BriefLineDto(wording)
-                : new BriefLineDto(wording, Money(sameSpan), change > 0 ? "good" : "warn"));
+                : new BriefLineDto(wording, purse.Of(sameSpan), change > 0 ? "good" : "warn"));
         }
 
-        if (month.planned_earned > 0)
-            lines.Add(new BriefLineDto(say.Of("Ещё в плане до конца месяца", "Ще в плані до кінця місяця"), Money(month.planned_earned)));
+        // The plan can hold shifts at a place paid in another currency than
+        // anything worked so far; then it has no one sum to write.
+        if (month.planned_earned > 0 && Purse.For(purse.Style, Planned(month, facts)) is { } plan)
+            lines.Add(new BriefLineDto(say.Of("Ещё в плане до конца месяца", "Ще в плані до кінця місяця"), plan.Of(month.planned_earned)));
 
         return new BriefBlockDto("month", "📈", say.Of("Как идёт месяц", "Як іде місяць"), [.. lines]);
     }
@@ -208,7 +230,7 @@ public static class BriefBlocks
     // ==== What the data noticed ====
 
     private static BriefBlockDto Observations(
-        DaysDto month, DaysDto previous, DateOnly today, Say say, double restHours, int weeklyGoalStreak = 0)
+        DaysDto month, DaysDto previous, DateOnly today, Say say, double restHours, int weeklyGoalStreak, Purse? purse)
     {
         List<BriefLineDto> lines = [];
 
@@ -232,11 +254,11 @@ public static class BriefBlocks
         if (tipDays is not null && tipDays.Average > 0)
             lines.Add(new BriefLineDto(
                 say.Of($"Лучше всего на чай платят в {(say.IsUk ? WeekdaysUk : WeekdaysRu)[(int)tipDays.Key]}", $"Найкраще на чай платять у {(say.IsUk ? WeekdaysUk : WeekdaysRu)[(int)tipDays.Key]}"),
-                Money(tipDays.Average)));
+                Money(purse, tipDays.Average)));
 
         if (month.overtime_hours > 0)
             lines.Add(new BriefLineDto(
-                say.Of($"Переработки: {Hours(month.overtime_hours, say)}", $"Понаднормові: {Hours(month.overtime_hours, say)}"), Money(month.overtime_earned), "warn"));
+                say.Of($"Переработки: {Hours(month.overtime_hours, say)}", $"Понаднормові: {Hours(month.overtime_hours, say)}"), Money(purse, month.overtime_earned), "warn"));
 
         // Blanks: a worked day with no tips figure at all is a hole in the
         // record, and the totals quietly understate because of it.
@@ -317,7 +339,7 @@ public static class BriefBlocks
         var weekend = placed.Where(shift => IsWeekend(worked, shift)).ToArray();
         var weekday = placed.Except(weekend).ToArray();
 
-        if (weekend.Length > 0 && weekday.Length > 0)
+        if (purse is not null && weekend.Length > 0 && weekday.Length > 0)
         {
             var weekendAverage = weekend.Average(shift => shift.earned);
             var weekdayAverage = weekday.Average(shift => shift.earned);
@@ -327,7 +349,7 @@ public static class BriefBlocks
                     weekendAverage > weekdayAverage
                         ? say.Of($"Выходная смена приносит на {Math.Round((weekendAverage / weekdayAverage - 1m) * 100m)}% больше будней", $"Вихідна зміна приносить на {Math.Round((weekendAverage / weekdayAverage - 1m) * 100m)}% більше за будні")
                         : say.Of($"Выходная смена приносит на {Math.Round((1m - weekendAverage / weekdayAverage) * 100m)}% меньше будней", $"Вихідна зміна приносить на {Math.Round((1m - weekendAverage / weekdayAverage) * 100m)}% менше за будні"),
-                    Money(weekendAverage)));
+                    purse.Of(weekendAverage)));
         }
 
         // Shifts placed in the past and never marked: the totals are waiting
@@ -406,7 +428,7 @@ public static class BriefBlocks
 
     // ==== What is coming ====
 
-    private static BriefBlockDto Ahead(DaysDto month, DateOnly today, AheadFacts ahead, Say say)
+    private static BriefBlockDto Ahead(DaysDto month, DateOnly today, AheadFacts ahead, Say say, MoneyStyle style)
     {
         List<BriefLineDto> lines = [];
 
@@ -420,7 +442,7 @@ public static class BriefBlocks
         if (ahead.DaysToPayday is int days)
             lines.Add(new BriefLineDto(
                 days == 0 ? say.Of("Деньги должны прийти сегодня", "Гроші мають прийти сьогодні") : say.Of($"Ближайшие деньги через {days} дн.", $"Найближчі гроші через {days} дн."),
-                ahead.PaydayAmount is decimal amount ? Money(amount) : null,
+                ahead.PaydayAmounts is { Length: > 0 } amounts ? Figures.Sums(amounts, style) : null,
                 "good"));
 
         var restAhead = month.days
@@ -442,4 +464,5 @@ public sealed record AheadFacts(
     string? NextShiftName,
     string? NextShiftFrom,
     int? DaysToPayday,
-    decimal? PaydayAmount);
+    /// <summary>What lands then, a sum per currency.</summary>
+    CurrencyAmount[]? PaydayAmounts);

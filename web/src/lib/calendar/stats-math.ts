@@ -1,72 +1,12 @@
 /** The statistics page's arithmetic, extracted pure so the page stays layout. */
 
 import { keysBetween, weekBounds } from './calendar-date';
-import { CalendarDayData, DaysResponse, Goal } from './models';
+import { CalendarDayData, DaysResponse } from './models';
 
 export function delta(now: number, before: number): number | null {
   if (before === 0) return null;
 
   return ((now - before) / before) * 100;
-}
-
-/** Whole calendar months spanned, or 0. Mirrors GoalCalculator.WholeMonths. */
-export function wholeMonths(from: string, to: string): number {
-  const [fy, fm, fd] = from.split('-').map(Number);
-  const [ty, tm, td] = to.split('-').map(Number);
-
-  if (fd !== 1) return 0;
-  if (td !== new Date(ty, tm, 0).getDate()) return 0;
-
-  return (ty - fy) * 12 + tm - fm + 1;
-}
-
-export function wholeYears(from: string, to: string): number {
-  if (!from.endsWith('-01-01') || !to.endsWith('-12-31')) return 0;
-
-  return Number(to.slice(0, 4)) - Number(from.slice(0, 4)) + 1;
-}
-
-/** One pinned to a period inside the range wins, else the standing one. */
-export function resolveGoal(
-  goals: Goal[],
-  period: Goal['period'],
-  from: string,
-  to: string,
-): Goal | null {
-  const ofPeriod = goals.filter((goal) => goal.period === period);
-  const pinned = ofPeriod.find((goal) => goal.anchor !== null && goal.anchor >= from && goal.anchor <= to);
-
-  return pinned ?? ofPeriod.find((goal) => goal.anchor === null) ?? null;
-}
-
-/** The goal that governs a range, and what it asks for over it. */
-export function activeGoalFor(
-  goals: Goal[],
-  from: string,
-  to: string,
-): { goal: Goal; target: number } | null {
-  if (goals.length === 0) return null;
-
-  const days = keysBetween(from, to).length;
-
-  if (days === 0 || days > 400) return null;
-
-  const candidates: { period: Goal['period']; multiple: number }[] = [
-    { period: 'day', multiple: days },
-    { period: 'week', multiple: days % 7 === 0 ? days / 7 : 0 },
-    { period: 'month', multiple: wholeMonths(from, to) },
-    { period: 'year', multiple: wholeYears(from, to) },
-  ];
-
-  for (const candidate of [...candidates].reverse()) {
-    if (candidate.multiple <= 0) continue;
-
-    const goal = resolveGoal(goals, candidate.period, from, to);
-
-    if (goal !== null) return { goal, target: goal.amount * candidate.multiple };
-  }
-
-  return null;
 }
 
 export function median(values: number[]): number {

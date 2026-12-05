@@ -1,4 +1,6 @@
 import { api } from '@/lib/api/http';
+import { moneyParams, moneyQuery } from '@/lib/settings/money-params';
+import type { Settings } from '@/lib/settings/settings';
 
 const BASE = '/shifter/v1/assistant';
 
@@ -59,10 +61,12 @@ export const assistantApi = {
   /** The case for a raise, per place, strongest first. */
   raise: () => api<RaiseCase[]>(`${BASE}/raise`),
   messages: () => api<AssistantMessage[]>(`${BASE}/messages`),
-  ask: (text: string, from: string, to: string, today: string) =>
-    api<AssistantMessage>(`${BASE}/ask`, { body: { text, from, to, today } }),
+  /** The answer writes its sums the way the page does, from the settings given. */
+  ask: (text: string, from: string, to: string, today: string, settings: Settings) =>
+    api<AssistantMessage>(`${BASE}/ask`, { body: { text, from, to, today, money: moneyParams(settings), lang: settings.language } }),
   clear: () => api<void>(`${BASE}/messages`, { method: 'DELETE' }),
-  report: (from: string, to: string) => api<AssistantReport>(`${BASE}/report?from=${from}&to=${to}`),
+  report: (from: string, to: string, settings: Settings) =>
+    api<AssistantReport>(`${BASE}/report?from=${from}&to=${to}&lang=${settings.language}&${moneyQuery(settings)}`),
   gaps: (today: string, lang: string) => api<AssistantGap[]>(`${BASE}/gaps?today=${today}&lang=${lang}`),
   answerGap: (kind: string, date: string, shiftId: number | null, value: number) =>
     api<void>(`${BASE}/gaps`, { body: { kind, date, shift_id: shiftId, value } }),

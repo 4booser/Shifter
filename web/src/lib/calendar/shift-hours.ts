@@ -1,15 +1,13 @@
-import { fromKey, shiftDays, todayKey } from './calendar-date';
+import { clockMinutes, instantAt, startedAfterPlan as lateStart, wallText, windowOf } from '@/lib/time/shift-window';
+
+import { fromKey, todayKey } from './calendar-date';
 import { ShiftTemplate, WeekHours } from './models';
 
 /** When a shift runs: a template's hours on a given date, and the window a placed shift opens and closes in. */
 
 const DAY = 24 * 60;
-const HALF_DAY = 12 * 60;
 
-const minutesOf = (time: string): number =>
-  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-
-const pad = (value: number): string => `${value}`.padStart(2, '0');
+const minutesOf = (time: string): number => clockMinutes(time) ?? 0;
 
 /** ISO, the numbering week_hours is written in: Monday is 1, Sunday is 7. */
 export const isoWeekday = (key: string): number => ((fromKey(key).getDay() + 6) % 7) + 1;
@@ -115,66 +113,29 @@ export interface ShiftWindow {
   closes: string;
 }
 
-/** The occurrence of a clock time closest to the plan: an edge typed as 00:30 on a night shift means the 00:30 inside that night. */
-const nearest = (time: string, anchor: number): number => {
-  const found = Math.floor(anchor / DAY) * DAY + minutesOf(time);
-  const off = found - anchor;
-
-  // Exactly twelve hours either way is a tie, and the later one takes it.
-  if (off <= -HALF_DAY) return found + DAY;
-  if (off > HALF_DAY) return found - DAY;
-
-  return found;
-};
-
-/** Minutes from midnight of a date, as wall-clock text; a day and a half on lands on the right date. */
-const wallAt = (date: string, minutes: number): string => {
-  const days = Math.floor(minutes / DAY);
-  const within = minutes - days * DAY;
-
-  return `${shiftDays(date, days)}T${pad(Math.floor(within / 60))}:${pad(within % 60)}`;
-};
-
-// The server and the phone carry this same rule, with the same vectors in
-// their tests: a client watching a shift close and the server closing it have
-// to agree to the minute, so a change here is a change in all three.
+// The rule itself is shared/time/shift-window.ts, held with the server's
+// ShiftWindow.cs to shared/time/shift-window.cases.json. This side only puts
+// its answers in the shape the web works in: wall-clock text on the shift's
+// date, and instants on this device.
 /** When a shift placed on a date opens and closes. An overnight shift belongs to the date it starts on. */
 export function shiftWindow(date: string, plan: ShiftPlan): ShiftWindow {
-  const planStart = minutesOf(plan.start_time);
-  const planEnd = minutesOf(plan.end_time) + (minutesOf(plan.end_time) <= planStart ? DAY : 0);
+  const window = windowOf(plan.start_time, plan.end_time, plan.actual_start, plan.actual_end);
 
-  const opens = plan.actual_start == null ? planStart : nearest(plan.actual_start, planStart);
-  const ends = plan.actual_end == null ? planEnd : nearest(plan.actual_end, planEnd);
-
-  return { opens: wallAt(date, opens), closes: wallAt(date, ends <= opens ? ends + DAY : ends) };
+  return { opens: wallText(date, window.opens), closes: wallText(date, window.closes) };
 }
 
-/** The moment a start with no end beside it fell after its plan was over, or null for any other placement. The server draws the same line, so its stop and a clock's land on one end: the shared rule above reads a start against the plan's start alone, which puts 22:00 on a plan of 09:00 to 17:00 on the evening before and pushes the close round from 18:00. */
+/** The moment a start with no end beside it fell after its plan was over, or null for any other placement. The server draws the same line, so its stop and a clock's land on one end. */
 export function startedAfterPlan(date: string, plan: ShiftPlan): string | null {
-  if (plan.actual_start == null || plan.actual_end != null) return null;
+  const late = lateStart(plan.start_time, plan.end_time, plan.actual_start, plan.actual_end);
 
-  const planStart = minutesOf(plan.start_time);
-  const planEnd = minutesOf(plan.end_time) + (minutesOf(plan.end_time) <= planStart ? DAY : 0);
-  const onClose = Math.floor(planEnd / DAY) * DAY + minutesOf(plan.actual_start);
-  const after = onClose < planEnd ? onClose + DAY : onClose;
-  const before = after - DAY;
-
-  if (before >= planStart) return null;
-
-  // Exactly between the two is a tie, and the later one takes it.
-  return after - planEnd <= planStart - before ? wallAt(date, after) : null;
+  return late === null ? null : wallText(date, late);
 }
 
 /** A wall-clock edge as an instant here. Read as the server reads it, so neither calls a shift over first: a time the clocks skip lands past the jump, and a time they repeat is the later one. */
 export function atLocal(wall: string): number {
   const [date, time] = wall.split('T');
-  const [year, month, day] = date.split('-').map(Number);
-  const hours = Number(time.slice(0, 2));
-  const minutes = Number(time.slice(3, 5));
-  const first = new Date(year, month - 1, day, hours, minutes).getTime();
-  const again = new Date(first + 3_600_000);
 
-  return again.getHours() === hours && again.getMinutes() === minutes ? again.getTime() : first;
+  return instantAt(date, minutesOf(time));
 }
 
 /** Matches the server's rule: a shift that closes itself stays planned until it is over; any other is worked from its date on. */

@@ -106,7 +106,8 @@ public class AssistantController : ControllerBase
         var from = request.from ?? new DateOnly(today.Year, today.Month, 1);
         var to = request.to ?? today;
 
-        return Ok(Shape(await _assistant.AskAsync(UserId(), request.text ?? "", from, to, today, ct)));
+        return Ok(Shape(await _assistant.AskAsync(
+            UserId(), request.text ?? "", from, to, today, ct, request.money?.ToStyle(request.lang))));
     }
 
     [HttpDelete("messages")]
@@ -120,8 +121,8 @@ public class AssistantController : ControllerBase
     [HttpGet("report")]
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
     public async Task<IActionResult> Report(
-        [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct)
-        => Ok(await _assistant.ReportAsync(UserId(), from, to, ct));
+        [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] MoneyQuery money, [FromQuery] string? lang, CancellationToken ct)
+        => Ok(await _assistant.ReportAsync(UserId(), from, to, ct, money.ToStyle(lang)));
 
     [HttpGet("gaps")]
     public async Task<IActionResult> Gaps(
@@ -161,6 +162,7 @@ public class AssistantController : ControllerBase
     }
 }
 
-public record AskDto(string? text, DateOnly? from, DateOnly? to, DateOnly? today);
+/// <param name="lang">The page's language: the answer is Russian, and its sums take the page's comma and spaces.</param>
+public record AskDto(string? text, DateOnly? from, DateOnly? to, DateOnly? today, MoneyQuery? money = null, string? lang = null);
 
 public record GapAnswerDto(string kind, DateOnly date, int? shift_id, decimal value);

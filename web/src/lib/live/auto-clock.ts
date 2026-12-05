@@ -1,3 +1,5 @@
+import { FORGOTTEN_AFTER } from '@/lib/time/shift-window';
+
 import { shiftDays } from '../calendar/calendar-date';
 import { CalendarDayData, DayShiftEntry, ShiftTemplate } from '../calendar/models';
 import { atLocal, hoursOn, shiftWindow, startedAfterPlan } from '../calendar/shift-hours';
@@ -5,8 +7,8 @@ import type { LiveShift } from './live-shift';
 
 /** What the clock should do by itself, decided from a moment and the store's contents. Nothing here touches either. */
 
-/** Sixteen hours on the clock is a forgotten shift, not a worked one. */
-export const FORGOTTEN_AFTER = 16 * 3600_000;
+/** Sixteen hours on the clock is a forgotten shift, not a worked one: the one constant the phone and the server's close hold too. */
+export { FORGOTTEN_AFTER };
 
 export interface ClockInput {
   /** Epoch milliseconds. */

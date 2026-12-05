@@ -5,7 +5,7 @@ using Shifter.Domain.Entities;
 namespace Shifter.Application.Features.Telegram;
 
 /// <summary>One message the bot is to answer: the chat it came from, what was typed, and what the chat is called, for the account page to show which chat is bound.</summary>
-public sealed record TelegramMessage(long ChatId, string Text, string? Name = null);
+public sealed record TelegramMessage(long ChatId, string Text, string? Name = null, string? Language = null);
 
 /// <summary>Reads what the bot is to answer out of one update from getUpdates.</summary>
 public static class TelegramUpdates
@@ -33,8 +33,17 @@ public static class TelegramUpdates
 
         if (!chat.TryGetProperty("id", out var id) || !id.TryGetInt64(out var chatId)) return null;
 
-        return new TelegramMessage(chatId, text.GetString() ?? "", NameOf(chat));
+        return new TelegramMessage(chatId, text.GetString() ?? "", NameOf(chat), LanguageOf(message));
     }
+
+    /// <summary>The language the sender's Telegram is set to, for a chat whose page never said which it reads.</summary>
+    private static string? LanguageOf(JsonElement message)
+        => message.TryGetProperty("from", out var from)
+           && from.ValueKind == JsonValueKind.Object
+           && from.TryGetProperty("language_code", out var code)
+           && code.ValueKind == JsonValueKind.String
+            ? TelegramLanguage.Of(code.GetString())
+            : null;
 
     /// <summary>How the person in a private chat is known: their @username where they have one, which is what anybody would search for, else the name they gave Telegram.</summary>
     private static string? NameOf(JsonElement chat)
@@ -70,6 +79,7 @@ public enum TelegramCommand
     ClockOut,
     Pay,
     TimeZone,
+    Language,
     Help,
 }
 
@@ -81,6 +91,9 @@ public static class TelegramCommands
 
     /// <summary>The ways to say «my time zone is», each followed by the zone itself.</summary>
     private static readonly string[] ZonePrefixes = ["tz ", "часовой пояс ", "часовий пояс "];
+
+    /// <summary>The ways to say «answer me in», each followed by the language.</summary>
+    private static readonly string[] LanguagePrefixes = ["lang ", "language ", "язык ", "мова "];
 
     private static readonly string[] ClockInWords = ["in", "start", "начал", "начала", "почав", "почала"];
 
@@ -109,6 +122,12 @@ public static class TelegramCommands
                 return (TelegramCommand.TimeZone, bare[prefix.Length..].Trim());
         }
 
+        foreach (var prefix in LanguagePrefixes)
+        {
+            if (lower.StartsWith(prefix, StringComparison.Ordinal))
+                return (TelegramCommand.Language, bare[prefix.Length..].Trim());
+        }
+
         // «начал вечер»: the start, and which of the person's shifts it is.
         var space = lower.IndexOf(' ');
 
@@ -126,6 +145,7 @@ public static class TelegramCommands
             _ when ClockInWords.Contains(lower) => TelegramCommand.ClockIn,
             "out" or "stop" or "закончил" or "закончила" or "закінчив" or "закінчила" => TelegramCommand.ClockOut,
             "help" or "помощь" or "довідка" => TelegramCommand.Help,
+            "lang" or "language" or "язык" or "мова" => TelegramCommand.Language,
             _ => TelegramCommand.None,
         };
 

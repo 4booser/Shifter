@@ -1,7 +1,38 @@
 'use client';
 
+import { MoneyStyle, moneyText } from '@/lib/money/money';
+
 import { useSettings } from './store';
 import { Settings } from './settings';
+
+/**
+ * The person's settings as the shared money rule reads them.
+ *
+ * The rule itself is shared/money/money.ts, held with the server's
+ * Figures.Money to shared/money/money.cases.json: «До копейки» writes a sum
+ * with kopecks as «₴842,80», never «₴842,8», and a whole one as «₴1 495».
+ */
+export function moneyStyle(settings: Settings): MoneyStyle {
+  return {
+    mark: settings.currency,
+    before: settings.currencyBefore,
+    decimals: settings.moneyDecimals,
+    group: settings.groupThousands,
+    language: settings.language,
+  };
+}
+
+/**
+ * A place's currency where it is not the person's own, else null. A place
+ * with no code set pays in the base currency, hryvnia where none is chosen,
+ * as the statistics page and the server's conversion read it.
+ */
+export function foreignCode(code: string | null | undefined, base: string): string | null {
+  const own = (base || 'UAH').toUpperCase();
+  const mine = code && code.length === 3 ? code.toUpperCase() : own;
+
+  return mine === own ? null : mine;
+}
 
 /** Formats an amount with the chosen currency label. */
 export function formatMoney(settings: Settings, amount: number): string {
@@ -11,18 +42,7 @@ export function formatMoney(settings: Settings, amount: number): string {
   if (hideAmounts) return currencyBefore ? `${currency}•••` : `••• ${currency}`;
 
   // The sign stands in front of the whole thing: «−₴458», never «₴-458».
-  // Half the bank page said one and half the other before this line.
-  const sign = amount < 0 ? '−' : '';
-
-  const text = Math.abs(amount).toLocaleString(settings.language, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: settings.moneyDecimals,
-    useGrouping: settings.groupThousands,
-  });
-
-  if (currency === '') return `${sign}${text}`;
-
-  return currencyBefore ? `${sign}${currency}${text}` : `${sign}${text} ${currency}`;
+  return moneyText(amount, moneyStyle(settings));
 }
 
 /** An amount labelled with an ISO code rather than the person's own symbol. */
@@ -31,13 +51,7 @@ export function formatMoneyIn(settings: Settings, code: string, amount: number):
 
   if (hideAmounts) return `••• ${code}`;
 
-  const text = amount.toLocaleString(settings.language, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: settings.moneyDecimals,
-    useGrouping: settings.groupThousands,
-  });
-
-  return `${text} ${code}`;
+  return moneyText(amount, { ...moneyStyle(settings), mark: code, before: false });
 }
 
 /** Short form for chart axes, where the gutter cannot grow with the number. */

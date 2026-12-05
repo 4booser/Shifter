@@ -68,5 +68,28 @@ public class GoalCelebratorTests
     [InlineData(40_000, true)]
     [InlineData(41_000, true)]
     public void The_line_is_crossed_at_the_amount_itself(decimal earned, bool expected)
-        => Assert.Equal(expected, GoalCelebrator.Crossed(Monthly(40_000), earned));
+        => Assert.Equal(expected, GoalCelebrator.Crossed(40_000, earned));
+
+    [Fact]
+    public void The_push_checks_the_month_against_what_the_meter_reads()
+    {
+        // A standing goal and one pinned higher for December: the meter on the
+        // statistics page and the dashboard tile read December as 45 000, and
+        // the push has to cheer at that figure and not the standing one.
+        Goal[] goals =
+        [
+            Monthly(30_000),
+            new() { Id = 2, UserId = 1, Period = GoalPeriod.Month, Amount = 45_000, Anchor = new DateOnly(2026, 12, 1) },
+        ];
+
+        var month = Assert.Single(GoalCelebrator.Candidates(goals, new DateOnly(2026, 12, 20)));
+        var meter = GoalCalculator.ActiveOver(goals, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+
+        Assert.Equal(2, month.Goal.Id);
+        Assert.Equal(meter!.Target, month.Target);
+        Assert.Equal(45_000, month.Target);
+
+        // And November, with no pin of its own, at the standing one.
+        Assert.Equal(30_000, Assert.Single(GoalCelebrator.Candidates(goals, new DateOnly(2026, 11, 20))).Target);
+    }
 }

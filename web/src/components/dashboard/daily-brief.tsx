@@ -7,6 +7,7 @@ import { api } from '@/lib/api/http';
 import { todayKey } from '@/lib/calendar/calendar-date';
 import { useI18n } from '@/lib/i18n';
 import { briefWordsShown, maskIf } from '@/lib/settings/mask';
+import { moneyQuery } from '@/lib/settings/money-params';
 import { useSettings } from '@/lib/settings/store';
 
 /** One line of a block: a sentence, sometimes a figure worth setting apart. */
@@ -40,23 +41,27 @@ export function DailyBrief() {
   // The sums arrive inside the server's sentences, out of the formatters'
   // reach, so the eye is applied to the words here.
   const shut = useSettings((state) => state.settings.hideAmounts);
+  const mark = useSettings((state) => state.settings.currency);
+  // How the page writes money, so the sentences write it the same way. A
+  // change of it fetches the sentences again, as a change of language does.
+  const money = useSettings((state) => moneyQuery(state.settings));
   const [brief, setBrief] = useState<Brief | null>(null);
   const [blocks, setBlocks] = useState<BriefBlock[]>([]);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    void api<Brief>(`/shifter/v1/brief/today?date=${todayKey()}&lang=${lang}`)
+    void api<Brief>(`/shifter/v1/brief/today?date=${todayKey()}&lang=${lang}&${money}`)
       .then(setBrief)
       .catch(() => setFailed(true));
 
     // The blocks are ours in full; the paragraph above them may be the
     // model's. They load apart so one being slow never hides the other.
-    void api<BriefBlock[]>(`/shifter/v1/brief/blocks?date=${todayKey()}&lang=${lang}`)
+    void api<BriefBlock[]>(`/shifter/v1/brief/blocks?date=${todayKey()}&lang=${lang}&${money}`)
       .then(setBlocks)
       .catch(() => undefined);
     // The sentences are written on the server, so unlike the rest of the page
     // a language switch has to fetch them again rather than re-render them.
-  }, [lang]);
+  }, [lang, money]);
 
   if (failed) return null;
 
@@ -88,12 +93,12 @@ export function DailyBrief() {
 
       {briefWordsShown(shut, brief.source) ? (
         <>
-          <p className="relative text-[0.92rem] leading-relaxed text-muted">{maskIf(shut, brief.body)}</p>
+          <p className="relative text-[0.92rem] leading-relaxed text-muted">{maskIf(shut, brief.body, mark)}</p>
 
           {brief.tip !== null && (
             <p className="relative mt-2.5 rounded-(--radius) bg-surface-2/70 px-3 py-2 text-[0.88rem]">
               <b className="text-(--accent-read)">{t('Today')}: </b>
-              {maskIf(shut, brief.tip)}
+              {maskIf(shut, brief.tip, mark)}
             </p>
           )}
         </>
@@ -124,7 +129,7 @@ export function DailyBrief() {
                         line.tone === 'warn' ? 'text-warn-read' : line.tone === 'good' ? '' : 'text-muted'
                       }
                     >
-                      {maskIf(shut, line.text)}
+                      {maskIf(shut, line.text, mark)}
                     </span>
                     {line.value !== null && (
                       <span
@@ -132,7 +137,7 @@ export function DailyBrief() {
                           line.tone === 'good' ? 'text-good-read' : line.tone === 'warn' ? 'text-warn-read' : ''
                         }`}
                       >
-                        {maskIf(shut, line.value)}
+                        {maskIf(shut, line.value, mark)}
                       </span>
                     )}
                   </li>

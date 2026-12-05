@@ -280,7 +280,8 @@ public class ReconciliationHandler : IReconciliationHandler
             Status(periodTo, due, today, paid, difference, advance, closed),
             late,
             stream,
-            paid_advance: advance);
+            paid_advance: advance,
+            currency: Shifter.Domain.Payroll.Currencies.Code(place.Currency));
     }
 
     /// <summary>Every pay period of this place that touches the range.</summary>

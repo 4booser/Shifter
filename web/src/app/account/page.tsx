@@ -727,9 +727,10 @@ function TelegramSection() {
   if (state === null || state === 'off') return null;
 
   const issue = () =>
+    // The bot answers the chat in the language this page reads.
     void api<{ code: string; start?: string; bot: string }>('/shifter/v1/telegram/link-code', {
       method: 'POST',
-      body: {},
+      body: { language: lang },
     }).then((response) => setCode({ code: response.code, start: response.start ?? response.code }));
 
   const since = state.linked_at

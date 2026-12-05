@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Text;
 using Shifter.Application.Features.Account;
 using Shifter.Application.Features.business.DTOs;
 using Shifter.Application.Features.business.Services.Interfaces;
@@ -50,7 +51,7 @@ public sealed class AssistantService
     }
 
     public async Task<AssistantMessage> AskAsync(
-        int userId, string question, DateOnly from, DateOnly to, DateOnly today, CancellationToken ct)
+        int userId, string question, DateOnly from, DateOnly to, DateOnly today, CancellationToken ct, MoneyStyle? style = null)
     {
         var trimmed = (question ?? "").Trim();
 
@@ -68,7 +69,7 @@ public sealed class AssistantService
         // what to fall back on when it does not.
         var (asked, until) = AssistantPeriod.Of(trimmed, today, from, to);
         var facts = await FactsAsync(userId, asked, until, ct, today);
-        var local = AssistantWriter.Answer(trimmed, facts);
+        var local = AssistantWriter.Answer(trimmed, facts, style);
 
         // The question and the period's money go to the outside model only for
         // an account that asked for its wording; otherwise the answer is the
@@ -99,15 +100,17 @@ public sealed class AssistantService
 
     /// <summary>The written-out period: our figures, and prose around them.</summary>
     public async Task<AssistantReportDto> ReportAsync(
-        int userId, DateOnly from, DateOnly to, CancellationToken ct)
+        int userId, DateOnly from, DateOnly to, CancellationToken ct, MoneyStyle? style = null)
     {
+        style ??= MoneyStyle.Default;
+
         if (to < from) (from, to) = (to, from);
 
         if (to.DayNumber - from.DayNumber > 400)
             throw new ValidationException("Больше года за раз мы не разбираем.");
 
         var facts = await FactsAsync(userId, from, to, ct);
-        var (summary, paragraphs) = AssistantWriter.Report(facts);
+        var (summary, paragraphs) = AssistantWriter.Report(facts, style);
 
         // Under the same consent as an answer: without it the period is
         // written out here.
@@ -125,22 +128,29 @@ public sealed class AssistantService
             $"{to:yyyy-MM-dd}",
             summary,
             prose,
-            [
-                new AssistantStatDto("Заработано", AssistantWriter.Money(facts.Earned), null),
-                new AssistantStatDto("Смен", AssistantWriter.Count(facts.Shifts), null),
-                new AssistantStatDto("Часов", AssistantWriter.Count(facts.Hours), null),
-                new AssistantStatDto("В час", AssistantWriter.Money(facts.PerHour), null),
-                .. facts.TipsEarned > 0
-                    ? new[] { new AssistantStatDto("Чаевые", AssistantWriter.Money(facts.TipsEarned), null) }
-                    : [],
-                .. facts.RevenueEarned > 0
-                    ? new[] { new AssistantStatDto("Процент", AssistantWriter.Money(facts.RevenueEarned), null) }
-                    : [],
-                .. facts.Tax > 0
-                    ? new[] { new AssistantStatDto("На руки", AssistantWriter.Money(facts.Net), null) }
-                    : [],
-            ],
+            Stats(facts, AssistantWriter.PurseOf(facts, style)),
             dressed is null ? "local" : "model");
+    }
+
+    /// <summary>The tiles over the report. A period paid in two currencies has no one sum to put on a tile, so it keeps the counts.</summary>
+    private static AssistantStatDto[] Stats(AssistantFacts facts, Purse? purse)
+    {
+        var stats = new List<AssistantStatDto>();
+
+        if (purse is not null) stats.Add(new AssistantStatDto("Заработано", purse.Of(facts.Earned), null));
+
+        stats.Add(new AssistantStatDto("Смен", AssistantWriter.Count(facts.Shifts), null));
+        stats.Add(new AssistantStatDto("Часов", AssistantWriter.Count(facts.Hours), null));
+
+        if (purse is null) return stats.ToArray();
+
+        stats.Add(new AssistantStatDto("В час", purse.Of(facts.PerHour), null));
+
+        if (facts.TipsEarned > 0) stats.Add(new AssistantStatDto("Чаевые", purse.Of(facts.TipsEarned), null));
+        if (facts.RevenueEarned > 0) stats.Add(new AssistantStatDto("Процент", purse.Of(facts.RevenueEarned), null));
+        if (facts.Tax > 0) stats.Add(new AssistantStatDto("На руки", purse.Of(facts.Net), null));
+
+        return stats.ToArray();
     }
 
     /// <summary>What the assistant would like to ask, newest blanks first.</summary>
@@ -270,13 +280,15 @@ public sealed class AssistantService
                     place.hours,
                     place.earned,
                     // An empty code means the place pays in whatever the app
-                    // is set to, which is the hryvnia here.
-                    place.currency.Length == 3 ? place.currency.ToUpperInvariant() : "UAH"))
+                    // is set to: the writer reads it in the person's style.
+                    place.currency.Length == 3 ? place.currency.ToUpperInvariant() : ""))
                 .ToArray(),
-            previous.total_earned,
+            // Only a period paid in the same one currency is a yardstick: the
+            // writer quotes it in this period's.
+            RangeMoney.Comparable(range, previous) ? previous.total_earned : 0m,
             range.currencies,
             due is null ? null : due.due_on.DayNumber - anchorDay.DayNumber,
-            due?.expected);
+            due?.amounts);
     }
 
     /// <summary>What to call this span in a sentence.</summary>

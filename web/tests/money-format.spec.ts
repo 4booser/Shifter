@@ -10,7 +10,7 @@ vi.mock('@/lib/settings/store', () => ({
   useSettings: (select: (state: { settings: Settings }) => unknown) => select({ settings: held }),
 }));
 
-const { formatMoney, formatMoneyIn, formatMoneyCompact, useMoney } = await import('@/lib/settings/money');
+const { foreignCode, formatMoney, formatMoneyIn, formatMoneyCompact, useMoney } = await import('@/lib/settings/money');
 
 const settings = (patch: Partial<Settings> = {}): Settings => ({
   ...DEFAULT_SETTINGS,
@@ -37,18 +37,24 @@ describe('formatMoney', () => {
   });
 
   it('writes a positive amount with the currency on either side', () => {
-    expect(formatMoney(settings(), 1234.5)).toBe('₴1,234.5');
-    expect(formatMoney(settings({ currencyBefore: false }), 1234.5)).toBe('1,234.5 ₴');
+    expect(formatMoney(settings(), 1234.5)).toBe('₴1,234.50');
+    expect(formatMoney(settings({ currencyBefore: false }), 1234.5)).toBe('1,234.50 ₴');
   });
 
   it('writes the bare number when no currency is chosen', () => {
-    expect(formatMoney(settings({ currency: '' }), 1234.5)).toBe('1,234.5');
+    expect(formatMoney(settings({ currency: '' }), 1234.5)).toBe('1,234.50');
     expect(formatMoney(settings({ currency: '' }), -12)).toBe('−12');
   });
 
   it('hides the amount but keeps the currency mark on its side', () => {
     expect(formatMoney(settings({ hideAmounts: true }), 1234.5)).toBe('₴•••');
     expect(formatMoney(settings({ hideAmounts: true, currencyBefore: false }), -1234.5)).toBe('••• ₴');
+  });
+
+  it('writes both kopecks to the kopeck, never one', () => {
+    // «До копейки» read «₴842,8» beside «₴3 226,25» before the shared rule.
+    expect(plain(formatMoney(settings({ language: 'ru' }), 842.8))).toBe('₴842,80');
+    expect(plain(formatMoney(settings({ language: 'ru' }), 1495))).toBe('₴1 495');
   });
 
   it('shows kopecks only when asked to', () => {
@@ -64,13 +70,17 @@ describe('formatMoney', () => {
   });
 
   it('follows the language for the separators', () => {
-    expect(plain(formatMoney(settings({ language: 'ru', currencyBefore: false }), -1234.5))).toBe('−1 234,5 ₴');
+    expect(plain(formatMoney(settings({ language: 'ru', currencyBefore: false }), -1234.5))).toBe('−1 234,50 ₴');
   });
 });
 
 describe('formatMoneyIn', () => {
+  it('puts the minus in front, as the long form does', () => {
+    expect(formatMoneyIn(settings(), 'PLN', -640)).toBe('−640 PLN');
+  });
+
   it('labels the amount with the code after it', () => {
-    expect(formatMoneyIn(settings(), 'EUR', 1234.5)).toBe('1,234.5 EUR');
+    expect(formatMoneyIn(settings(), 'EUR', 1234.5)).toBe('1,234.50 EUR');
   });
 
   it('hides the amount and keeps the code', () => {
@@ -119,5 +129,21 @@ describe('useMoney', () => {
     expect(money.formatIn('EUR', 10)).toBe('10 EUR');
     expect(money.formatIn(null, 10)).toBe('₴10');
     expect(money.formatIn('€', undefined)).toBe('₴0');
+  });
+});
+
+describe('foreignCode', () => {
+  it('names a place\'s currency only where it is not the person\'s own', () => {
+    // One place with no code (hryvnia) and one in złoty: the złoty keep
+    // their code, where before the range's one code was missed and they
+    // read as «₴640».
+    expect(foreignCode('PLN', 'UAH')).toBe('PLN');
+    expect(foreignCode('', 'UAH')).toBeNull();
+    expect(foreignCode('UAH', 'UAH')).toBeNull();
+    expect(foreignCode('uah', '')).toBeNull();
+    expect(foreignCode('PLN', 'PLN')).toBeNull();
+    expect(foreignCode('', 'PLN')).toBeNull();
+    expect(foreignCode('UAH', 'PLN')).toBe('UAH');
+    expect(foreignCode(null, 'UAH')).toBeNull();
   });
 });

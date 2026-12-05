@@ -1,10 +1,10 @@
-import { eyeShut } from '@/lib/eye';
 import * as BackgroundTask from 'expo-background-task';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import * as TaskManager from 'expo-task-manager';
 
 import { statement } from '@/lib/mono-api';
+import { money } from '@/lib/types';
 import { wakingWords, worthWaking } from '@/lib/mono-watch';
 import { MONO_TOKEN_KEY, loadSetup, saveWatching } from '@/store/mono';
 
@@ -52,7 +52,7 @@ TaskManager.defineTask(WAGE_TASK, async () => {
       watching.expected.locationName,
       // The lock screen is the one place the eye matters most: with it shut
       // the push still says the wage arrived, just not how big it is.
-      (value) => (eyeShut() ? '₴•••' : `${Math.round(value).toLocaleString('ru-RU').replace(/ /g, ' ')} ₴`),
+      money,
     );
 
     await Notifications.scheduleNotificationAsync({

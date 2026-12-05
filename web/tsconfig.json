@@ -62,6 +62,15 @@
       "@/lib/navigation/own-path": [
         "../shared/navigation/own-path"
       ],
+      "@/lib/money/money": [
+        "../shared/money/money"
+      ],
+      "@/lib/goals/goal-target": [
+        "../shared/goals/goal-target"
+      ],
+      "@/lib/time/shift-window": [
+        "../shared/time/shift-window"
+      ],
       "@/*": [
         "./src/*"
       ]

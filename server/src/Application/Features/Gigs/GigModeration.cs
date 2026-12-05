@@ -95,6 +95,14 @@ public sealed class GigModeration
         catch (DbUpdateException error)
             when (error.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
         {
+            // The other one is the complaint. Hiding the person, if this one
+            // asked for it, still happens, as it does for a complaint made
+            // again later; the row that lost is let go first, or saving the
+            // block would try it again.
+            _db.Entry(report).State = EntityState.Detached;
+
+            if (request.block) await BlockUserAsync(userId, ownerId, kind, label, ct);
+
             throw new ConflictException("You already reported this.", Reported);
         }
 

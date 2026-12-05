@@ -215,6 +215,29 @@ public sealed class GigModerationOverHttpTests(Api api)
         Assert.DoesNotContain(gig, await BoardAsync(reader, city));
     }
 
+    /// <summary>The same complaint sent twice at once, the second asking to hide the poster: the first is the complaint, and the hiding still happens.</summary>
+    [Fact]
+    public async Task A_complaint_that_lost_a_race_to_the_same_one_still_blocks_the_poster()
+    {
+        string city = SomeCity();
+        var breaker = new Breaker();
+        await using var host = breaker.On(api);
+        var (owner, _) = await api.SignInAsync("modrace", host);
+        var (reader, _) = await api.SignInAsync("modracer", host);
+        int gig = (await PostGigAsync(owner, city)).GetProperty("id").GetInt32();
+
+        HttpResponseMessage? other = null;
+
+        breaker.Before("INSERT INTO \"GigReports\"", async () => other = await ReportAsync(reader, "gig", gig));
+
+        var mine = await ReportAsync(reader, "gig", gig, block: true);
+
+        Assert.Equal(HttpStatusCode.OK, other!.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, mine.StatusCode);
+        Assert.Equal("gig.reported", (await mine.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        Assert.DoesNotContain(gig, await BoardAsync(reader, city));
+    }
+
     [Fact]
     public async Task Enough_complaints_from_established_accounts_take_a_listing_off_the_board_and_its_page()
     {

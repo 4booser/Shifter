@@ -43,8 +43,9 @@ const BUDGETS = {
   // header's «More» menu ride with every page's shell, and this page had the
   // least room for them (+2 kB).
   // Fields with their own error words and a custom accent that lightens
-  // itself on a dark ground ride with every page too (+2 kB).
-  'roster': 872_448,
+  // itself on a dark ground ride with every page too (+4 kB, the two
+  // batches together came to a little over 2 kB more than either alone).
+  'roster': 874_496,
   'schedule': 1_147_904,
   'stats': 1_181_696,
   'status': 968_704,

@@ -300,7 +300,8 @@ public sealed class UserTodayOverHttpTests(Api api)
     }
 
     /// <summary>A shift template from eight to eight, at a place of its own when asked for one.</summary>
-    private static async Task<int> TemplateAsync(HttpClient client, string period, decimal amount, bool placed = false)
+    private static async Task<int> TemplateAsync(
+        HttpClient client, string period, decimal amount, bool placed = false, bool autoClock = true)
     {
         int? place = null;
 
@@ -341,6 +342,7 @@ public sealed class UserTodayOverHttpTests(Api api)
             salary_period = period,
             salary_amount = amount,
             break_minutes = 0,
+            auto_clock = autoClock,
         }, Ct))).GetProperty("id").GetInt32();
     }
 
@@ -461,5 +463,147 @@ public sealed class UserTodayOverHttpTests(Api api)
 
         Assert.Contains("· 1 смена ·", page);
         Assert.DoesNotContain("2 смены", page);
+    }
+
+    /// <summary>Whether each date came out of a stroke worked, by date.</summary>
+    private static async Task<Dictionary<string, bool>> PaintAsync(HttpClient client, int shift, params DateOnly[] dates)
+    {
+        var struck = await Read(await client.PostAsJsonAsync("/shifter/v1/days/bulk", new
+        {
+            dates = dates.Select(date => date.ToString("yyyy-MM-dd")).ToArray(),
+            shift_id = shift,
+            mode = "add",
+        }, Ct));
+
+        return struck.EnumerateArray().ToDictionary(
+            day => day.GetProperty("date").GetString()!,
+            day => day.GetProperty("shifts").EnumerateArray().Single().GetProperty("worked").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_stroke_across_tomorrow_in_New_York_leaves_it_a_plan_after_midnight_in_Kyiv()
+    {
+        var (host, _, _) = HostAt(HalfPastMidnight);
+        var (client, _) = await NewYorkerAsync(host, "todaystroke");
+
+        // On the date alone: before tonight is worked, tomorrow is a plan.
+        // Tomorrow in New York is Kyiv's today, which the app's own date
+        // called worked, money and all.
+        int manual = await TemplateAsync(client, "hour", 100m, autoClock: false);
+        var byDate = await PaintAsync(client, manual, Yesterday.AddDays(-1), Today);
+
+        Assert.True(byDate[Yesterday.AddDays(-1).ToString("yyyy-MM-dd")]);
+        Assert.False(byDate[Today.ToString("yyyy-MM-dd")], "Tomorrow in New York was painted worked.");
+
+        // On the automatic clock the close decides, and at half past five in
+        // New York a shift running to eight is not over, though in Kyiv it is.
+        int automatic = await TemplateAsync(client, "hour", 100m);
+
+        Assert.False(
+            (await PaintAsync(client, automatic, Yesterday))[Yesterday.ToString("yyyy-MM-dd")],
+            "This evening's shift in New York was painted worked before it ended.");
+
+        // And the money on it is planned, not earned.
+        var tomorrow = await Read(await client.GetAsync($"/shifter/v1/days?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}", Ct));
+
+        Assert.Equal(0m, tomorrow.GetProperty("total_earned").GetDecimal());
+        Assert.Equal(1200m, tomorrow.GetProperty("planned_earned").GetDecimal());
+    }
+
+    [Fact]
+    public async Task New_hours_on_a_template_reach_this_evenings_plan_in_New_York_after_midnight_in_Kyiv()
+    {
+        var (host, _, _) = HostAt(HalfPastMidnight);
+        var (client, _) = await NewYorkerAsync(host, "todayretime");
+
+        int shift = await TemplateAsync(client, "hour", 100m);
+
+        await DayAsync(client, Yesterday, shift, worked: false);
+
+        await Read(await client.PutAsJsonAsync($"/shifter/v1/shifts/{shift}", new
+        {
+            name = "Зміна",
+            symbol = (string?)null,
+            location_id = (int?)null,
+            start_time = "10:00",
+            end_time = "22:00",
+            salary_period = "hour",
+            salary_amount = 100m,
+            break_minutes = 0,
+        }, Ct));
+
+        var day = await Read(await client.GetAsync($"/shifter/v1/days?from={Yesterday:yyyy-MM-dd}&to={Yesterday:yyyy-MM-dd}", Ct));
+        var placed = day.GetProperty("days").EnumerateArray().Single().GetProperty("shifts").EnumerateArray().Single();
+
+        Assert.Equal("10:00", placed.GetProperty("start_time").GetString());
+        Assert.Equal("22:00", placed.GetProperty("end_time").GetString());
+    }
+
+    /// <summary>
+    /// Somebody in New York on a monthly wage at a place paid on the 10th: worked five days ago, and on the plan for
+    /// this evening, which is still ahead of them though Kyiv's date has moved on. Their running month shares the wage
+    /// between the two, 1 500 each; read on Kyiv's date the plan is behind them and the one day takes all 3 000.
+    /// </summary>
+    private async Task<(WebApplicationFactory<Program> Host, HttpClient Client, int Place)> SalariedNewYorkerAsync(string who)
+    {
+        var (host, _, _) = HostAt(HalfPastMidnight);
+        var (client, _) = await NewYorkerAsync(host, who);
+
+        int shift = await TemplateAsync(client, "month", 3000m, placed: true);
+        int place = (await Read(await client.GetAsync($"/shifter/v1/shifts", Ct))).EnumerateArray()
+            .Single(template => template.GetProperty("id").GetInt32() == shift)
+            .GetProperty("location_id").GetInt32();
+
+        await DayAsync(client, Today.AddDays(-5), shift, worked: true);
+        await DayAsync(client, Yesterday, shift, worked: false);
+
+        return (host, client, place);
+    }
+
+    [Fact]
+    public async Task The_payout_schedule_and_the_payslip_share_a_running_month_from_the_New_York_date()
+    {
+        var (_, client, place) = await SalariedNewYorkerAsync("todayschedule");
+
+        var schedule = await Read(await client.GetAsync("/shifter/v1/payouts/schedule?from=2033-01-01&to=2033-01-31", Ct));
+        var worked = Today.AddDays(-5);
+        var row = schedule.GetProperty("periods").EnumerateArray().Single(period =>
+            DateOnly.Parse(period.GetProperty("period_from").GetString()!) <= worked
+            && worked <= DateOnly.Parse(period.GetProperty("period_to").GetString()!));
+
+        Assert.Equal(1500m, row.GetProperty("expected").GetDecimal());
+
+        var check = await Read(await client.GetAsync(
+            $"/shifter/v1/payouts/check?location_id={place}&on={worked:yyyy-MM-dd}", Ct));
+
+        Assert.Equal(1500m, check.GetProperty("net").GetDecimal());
+    }
+
+    [Fact]
+    public async Task The_papers_the_chronicle_and_the_archive_share_a_running_month_from_the_New_York_date()
+    {
+        var (_, client, place) = await SalariedNewYorkerAsync("todaypapers");
+
+        var chronicle = await Read(await client.GetAsync("/shifter/v1/papers/chronicle", Ct));
+
+        Assert.Equal(1500m, chronicle.EnumerateArray()
+            .Single(chapter => chapter.GetProperty("location_id").GetInt32() == place)
+            .GetProperty("earned").GetDecimal());
+
+        var csv = await client.GetStringAsync("/shifter/v1/papers/accountant.csv?from=2033-01-01&to=2033-01-31", Ct);
+        var january = csv.Split("\r\n").Single(line => line.StartsWith("2033-01", StringComparison.Ordinal));
+
+        Assert.Contains(";1500;", january);
+
+        var archive = await client.GetAsync("/shifter/v1/account/export", Ct);
+
+        Assert.True(archive.IsSuccessStatusCode, $"{(int)archive.StatusCode}");
+
+        using var zip = new System.IO.Compression.ZipArchive(await archive.Content.ReadAsStreamAsync(Ct));
+        using var reader = new StreamReader(zip.Entries.Single(entry => entry.Name.EndsWith(".csv", StringComparison.Ordinal)).Open());
+        var sheet = await reader.ReadToEndAsync(Ct);
+        var worked = sheet.Split("\r\n").Single(line => line.StartsWith(Today.AddDays(-5).ToString("yyyy-MM-dd"), StringComparison.Ordinal));
+
+        Assert.Equal("1500", worked.Split(';')[3]);
     }
 }

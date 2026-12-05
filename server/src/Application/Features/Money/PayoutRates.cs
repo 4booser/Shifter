@@ -58,7 +58,12 @@ public sealed class PayoutRateFiller
     /// <returns>How many payments were given a rate.</returns>
     public async Task<int> FillAsync(CancellationToken ct)
     {
-        var today = _clock.Today;
+        // The line RateService and the save draw between a rate that exists and
+        // one that does not, the date in UTC; nobody's evening comes into it.
+        // Kyiv's date runs ahead of it for two or three hours after midnight,
+        // and a payment written down for Kyiv's today in those hours was given
+        // yesterday's rate, for good, by the very sweep meant to wait for its own.
+        var today = DateOnly.FromDateTime(_clock.UtcNow);
         var quoted = NbuRateClient.Known.Where(code => code != "UAH").ToArray();
 
         // A payment dated ahead has no rate yet: the day it arrives on has not

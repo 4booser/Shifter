@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Api.Extensions;
+using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Diagnostics;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
@@ -16,20 +17,24 @@ namespace Shifter.Api.Controllers;
 [Route("shifter/v1/status")]
 public class StatusController : ControllerBase
 {
-    private static readonly DateTime Started = DateTime.UtcNow;
-
     private readonly ShifterDbContext _shifter;
     private readonly TokensDbContext _tokens;
     private readonly ILogger<StatusController> _log;
+    private readonly AppClock _clock;
+    private readonly ProcessStart _started;
 
     public StatusController(
         ShifterDbContext shifter,
         TokensDbContext tokens,
-        ILogger<StatusController> log)
+        ILogger<StatusController> log,
+        AppClock clock,
+        ProcessStart started)
     {
         _shifter = shifter;
         _tokens = tokens;
         _log = log;
+        _clock = clock;
+        _started = started;
     }
 
     /// <summary>A crash the browser saw.</summary>
@@ -95,7 +100,7 @@ public class StatusController : ControllerBase
 
         if (!Screens.Contains(screen)) return NoContent();
 
-        var day = new Shifter.Application.Common.Time.AppClock().Today;
+        var day = _clock.Today;
 
         // An upsert rather than a row per open: a table of events is how a
         // counter quietly becomes a log of who did what and when, even when
@@ -136,7 +141,7 @@ public class StatusController : ControllerBase
         [FromQuery] DateOnly? to,
         CancellationToken ct)
     {
-        var today = new Shifter.Application.Common.Time.AppClock().Today;
+        var today = _clock.Today;
         var start = from ?? today.AddDays(-29);
         var end = to ?? today;
 
@@ -166,7 +171,7 @@ public class StatusController : ControllerBase
         var (calendarUp, calendarMs) = await PingAsync(_shifter, ct);
         var (tokensUp, tokensMs) = await PingAsync(_tokens, ct);
 
-        var uptime = DateTime.UtcNow - Started;
+        var uptime = _started.Uptime;
 
         return Ok(new
         {

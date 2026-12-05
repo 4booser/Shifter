@@ -33,6 +33,11 @@ try
         .Filter.ByExcluding(Shifter.Api.Middlewares.GlobalExceptionMiddleware.IsEfReportingAnotherWrite));
 
     builder.Services.AddControllers();
+
+    // First of the hosted services, so it is made as the host starts rather
+    // than when somebody first asks for the status page.
+    builder.Services.AddSingleton<ProcessStart>();
+    builder.Services.AddHostedService(provider => provider.GetRequiredService<ProcessStart>());
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(options =>
     {

@@ -21,6 +21,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Modal } from '@/components/ui/modal';
 import { TimeAgo } from '@/components/ui/time-ago';
 import { Stars } from '@/components/gigs/reviews';
+import { ReportButton } from '@/components/gigs/report';
 
 /** The other half of the marketplace: people saying "I am looking", browsed by whoever needs hands. */
 export function SeekersBoard({ city, category }: { city: string; category: GigCategory | null }) {
@@ -57,6 +58,7 @@ export function SeekersBoard({ city, category }: { city: string; category: GigCa
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditing(true)}>
             {mine === null ? t('I am looking too') : t('My card')}
             {mine !== null && !mine.is_active && ` · ${t('hidden')}`}
+            {mine !== null && mine.is_active && mine.hidden === true && ` · ${t('Taken down')}`}
           </button>
         </span>
       </div>
@@ -70,7 +72,7 @@ export function SeekersBoard({ city, category }: { city: string; category: GigCa
       ) : (
         <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
           {seekers.map((seeker) => (
-            <SeekerCard key={seeker.id} seeker={seeker} />
+            <SeekerCard key={seeker.id} seeker={seeker} onHidden={refresh} />
           ))}
         </div>
       )}
@@ -91,7 +93,7 @@ export function SeekersBoard({ city, category }: { city: string; category: GigCa
 }
 
 /** One person on the board. Exported for its test. */
-export function SeekerCard({ seeker }: { seeker: Seeker }) {
+export function SeekerCard({ seeker, onHidden }: { seeker: Seeker; onHidden?: () => void }) {
   const { t } = useI18n();
   const { format } = useMoney();
   const [asked, setAsked] = useState<SeekerContact | null>(null);
@@ -169,6 +171,11 @@ export function SeekerCard({ seeker }: { seeker: Seeker }) {
           </a>
         )}
         {refusal !== null && <span className="text-danger-read" role="alert">{refusal}</span>}
+        {!seeker.is_me && (
+          <span className="ml-auto">
+            <ReportButton target={{ kind: 'seeker', id: seeker.id }} title={seeker.name || t('Somebody')} onHidden={onHidden} />
+          </span>
+        )}
       </footer>
     </article>
   );

@@ -172,6 +172,12 @@ export default function MyListingsScreen() {
                 {status.label}
               </Text>
             </View>
+            {/* Nobody else sees it any more, and this is where its owner learns why nobody answers. */}
+            {gig.hidden === true && (
+              <Text style={[styles.meta, { color: palette.danger }]}>
+                {t('Снято с биржи командой или жалобами — кроме вас, его никто не видит.')}
+              </Text>
+            )}
             <Text style={styles.meta}>
               {gig.date.slice(8)}.{gig.date.slice(5, 7)} · {gig.start.slice(0, 5)}–{gig.end.slice(0, 5)} · {gig.city}
             </Text>

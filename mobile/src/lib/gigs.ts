@@ -82,6 +82,8 @@ export interface Gig {
     venue_phone: string | null;
     venue_telegram: string | null;
   } | null;
+  /** Taken off the board by the team or by complaints. Only ever true on the owner's own copy; an older server sends nothing. */
+  hidden?: boolean;
 }
 
 /** "₴250 за час + 3% с продаж" — base, percent, or the two stacked. */
@@ -130,3 +132,36 @@ export const templateFromGig = (gig: Gig) => ({
   tip_source: 'personal',
   tip_pool_percent: null,
 });
+
+// ==== Complaints and blocks ====
+
+export type ReportReason = 'fraud' | 'abuse' | 'not-a-job' | 'other';
+
+/** The short list a complaint is chosen from, in the order a person reaches for them. */
+export const REPORT_REASONS: { id: ReportReason; label: string }[] = [
+  { id: 'fraud', label: 'Мошенничество: деньги вперёд, номер карты' },
+  { id: 'abuse', label: 'Грубо или оскорбительно' },
+  { id: 'not-a-job', label: 'Это не работа в нашей сфере' },
+  { id: 'other', label: 'Другое' },
+];
+
+/**
+ * The one request a complaint about a listing makes. With a reason it is a
+ * complaint, which can hide the poster as well; without one it is only the
+ * hiding, which needs no reason given to anybody.
+ */
+export const reportRequest = (
+  gigId: number,
+  reason: ReportReason | null,
+  text: string,
+  block: boolean,
+): { path: string; body: Record<string, unknown> } | null => {
+  if (reason !== null) {
+    return {
+      path: '/shifter/v1/gigs/reports',
+      body: { kind: 'gig', id: gigId, reason, text: text.trim() === '' ? null : text.trim(), block },
+    };
+  }
+
+  return block ? { path: '/shifter/v1/gigs/blocks', body: { kind: 'gig', id: gigId } } : null;
+};

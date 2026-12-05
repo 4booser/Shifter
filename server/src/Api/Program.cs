@@ -27,7 +27,10 @@ try
 
     builder.Services.AddSerilog((services, loggerConfiguration) => loggerConfiguration
         .ReadFrom.Configuration(builder.Configuration)
-        .ReadFrom.Services(services));
+        .ReadFrom.Services(services)
+        // Two writes meeting on a key is an ordinary event with an ordinary
+        // answer, and EF reporting each one as an error buried the real ones.
+        .Filter.ByExcluding(Shifter.Api.Middlewares.GlobalExceptionMiddleware.IsEfReportingAnotherWrite));
 
     builder.Services.AddControllers();
     builder.Services.AddEndpointsApiExplorer();

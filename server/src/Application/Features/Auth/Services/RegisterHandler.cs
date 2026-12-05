@@ -79,8 +79,23 @@ public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
             if (inviter is not null) user.InvitedByUserId = inviter.Id;
         }
 
-        if (! await _userCommand.AddAsync(user, ct))
-            throw new ForbiddenException("Can`t add user.");
+        try
+        {
+            if (! await _userCommand.AddAsync(user, ct))
+                throw new ForbiddenException("Can`t add user.");
+        }
+        // Two sign-ups with one login at the same moment both find it free
+        // above, and the unique index decides between them: the one that lost
+        // is told what it would have been told a moment later.
+        catch (DbUpdateException error)
+            when (error.InnerException is Npgsql.PostgresException
+            {
+                SqlState: Npgsql.PostgresErrorCodes.UniqueViolation,
+                ConstraintName: "IX_Users_Login",
+            })
+        {
+            throw new ConflictException("User with this login already exists.");
+        }
         
         _logger.LogInformation("User {UserId} registered with login {Login}.", user.Id, user.Login);
         

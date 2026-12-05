@@ -331,6 +331,19 @@ public sealed class TelegramBotService : BackgroundService
 
                 await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
+                // The account's row is held until the chat is written, the
+                // way ending the account's chats holds it: signing out
+                // everywhere while this runs either comes first and leaves no
+                // code to bind with, or waits and takes this chat away with
+                // the rest. An account removed since the code was given out
+                // has no row to hold, and nothing is bound to it.
+                if (!await TelegramAccess.HoldAsync(db, userId, ct))
+                {
+                    await transaction.RollbackAsync(ct);
+
+                    return null;
+                }
+
                 // An account has one chat. Sending its code from another one
                 // moves it there — a new phone, a new Telegram account — and
                 // the chat it leaves is told, below.
@@ -376,9 +389,9 @@ public sealed class TelegramBotService : BackgroundService
 
                 await db.SaveChangesAsync(ct);
 
-                // Asked again just before the binding counts: signing out
-                // everywhere while this ran drops the code, and then nothing
-                // is bound.
+                // Asked again just before the binding counts, with the
+                // account held: signing out everywhere that got there first
+                // dropped the code, and then nothing is bound.
                 if (_codes.Find(presented) != userId)
                 {
                     await transaction.RollbackAsync(ct);
@@ -409,7 +422,13 @@ public sealed class TelegramBotService : BackgroundService
         // Spent only now that the chat is bound.
         _codes.Forget(userId);
 
-        var linked = await db.TelegramLinks.AsNoTracking().FirstAsync(row => row.ChatId == chatId, ct);
+        // Signing out everywhere that waited for this binding takes the chat
+        // away the moment it is written, and then there is nothing to greet.
+        var linked = await db.TelegramLinks.AsNoTracking()
+            .FirstOrDefaultAsync(row => row.ChatId == chatId && row.UserId == userId, ct);
+
+        if (linked is null) return new TelegramAnswer(WrongCode(unknown));
+
         var say = Say.In(linked.Language);
 
         // The chat that lost the account is told in the language this one

@@ -23,12 +23,32 @@ public sealed class TelegramAccess
     /// every session — signing out everywhere, a new password, a reset — ends
     /// this too. Binding again takes a fresh code from the account page.
     /// </summary>
-    public async Task<int> EndAsync(int userId, CancellationToken ct)
-    {
-        _codes.Forget(userId);
+    public Task<int> EndAsync(int userId, CancellationToken ct)
+        => _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
 
-        return await _db.TelegramLinks
-            .Where(link => link.UserId == userId)
-            .ExecuteDeleteAsync(ct);
-    }
+            // The account's row is where this and a binding meet: the bot
+            // takes it before its last look at the code and keeps it until
+            // the chat is written. A binding already past that look is waited
+            // for and its chat removed below; one that has not got there yet
+            // finds the code gone.
+            await HoldAsync(_db, userId, ct);
+
+            _codes.Forget(userId);
+
+            int ended = await _db.TelegramLinks
+                .Where(link => link.UserId == userId)
+                .ExecuteDeleteAsync(ct);
+
+            await transaction.CommitAsync(ct);
+
+            return ended;
+        });
+
+    /// <summary>Takes the account's row until the transaction ends, so that binding a chat and ending the account's chats happen one after the other. False where there is no such account.</summary>
+    public static async Task<bool> HoldAsync(ShifterDbContext db, int userId, CancellationToken ct)
+        => (await db.Database
+            .SqlQuery<int>($"""SELECT 1 AS "Value" FROM "Users" WHERE "Id" = {userId} FOR NO KEY UPDATE""")
+            .ToListAsync(ct)).Count != 0;
 }

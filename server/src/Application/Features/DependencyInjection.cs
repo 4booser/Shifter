@@ -156,6 +156,7 @@ public static class DependencyInjection
         services.AddHostedService<ShiftCloser>();
         services.AddHostedService<Shifter.Application.Features.Mail.MonthlyLetterService>();
         services.AddHostedService<Shifter.Application.Features.Auth.Services.SignInSweeper>();
+        services.AddHostedService<Shifter.Application.Features.Demo.DemoSweeper>();
         services.AddSingleton<IHasher, Hasher>();
         services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
         services.AddSingleton<Shifter.Application.Features.Auth.Services.LoginThrottle>();

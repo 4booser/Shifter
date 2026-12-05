@@ -8,12 +8,6 @@ namespace Shifter.Tests;
 /// <summary>In-memory stand-ins for the repositories.</summary>
 public sealed class FakeShifterQuery : IShifterQuery
 {
-    public Task<int?> GetDayVersionAsync(int userId, DateOnly date, CancellationToken ct)
-        => Task.FromResult(Days
-            .Where(day => day.UserId == userId && day.Date == date)
-            .Select(day => (int?)day.Version)
-            .FirstOrDefault());
-
     public List<Day> Days { get; } = [];
     public List<Location> Locations { get; } = [];
     public List<Payout> Payouts { get; } = [];
@@ -159,11 +153,18 @@ public sealed class FakeShifterCommand : IShifterCommand
     public int ShiftsAtLocation { get; set; }
     public List<object> Deleted { get; } = [];
 
-    public Task<Day> UpsertDayAsync(Day incoming, CancellationToken ct)
+    public Task<Day?> UpsertDayAsync(Day incoming, int? seen, CancellationToken ct)
     {
+        int current = _query?.Days
+            .Where(day => day.UserId == incoming.UserId && day.Date == incoming.Date)
+            .Select(day => day.Version)
+            .FirstOrDefault() ?? 0;
+
+        if (seen is int expected && current != expected) return Task.FromResult<Day?>(null);
+
         Saved.Add(incoming);
 
-        return Task.FromResult(incoming);
+        return Task.FromResult<Day?>(incoming);
     }
 
     /// <summary>Dates handed to the bulk colour call, in the order they came.</summary>

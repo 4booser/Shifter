@@ -1135,7 +1135,11 @@ public sealed class PlannerService
     public async Task<AssignmentDto[]> MineAsync(int teamId, int userId, CancellationToken ct)
     {
         var (team, _) = await MemberAsync(teamId, userId, ct);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.Date);
+
+        // The app's own day, as the rest of the planner reads it: by the
+        // calendar in UTC, last night's shifts were still ahead for the hours
+        // after midnight in Kyiv, and the list opened on yesterday.
+        var today = _clock.Today;
 
         var rows = await _db.PlannedAssignments
             .AsNoTracking()

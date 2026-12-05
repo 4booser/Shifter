@@ -465,6 +465,46 @@ public sealed class TelegramLinkingOverHttpTests(Api api)
     }
 
     [Fact]
+    public async Task Signing_out_everywhere_while_a_chat_is_being_bound_takes_that_chat_too()
+    {
+        var breaker = new Breaker();
+        await using var host = breaker.On(Host(new Hands(Noon)));
+        var (client, login) = await api.SignInAsync("tgrace", host);
+        var user = await UserIdAsync(host, login);
+        var (code, _) = await LinkCodeAsync(client);
+
+        Task<HttpResponseMessage>? everywhere = null;
+
+        // The bot has looked at the code a last time and is about to write
+        // the chat. Signing out everywhere here used to find the code still
+        // good and no chat yet, drop the one and delete none of the other, and
+        // the chat was bound after the person had ended every session.
+        breaker.BeforeCommitOf("INSERT INTO \"TelegramLinks\"", async () =>
+        {
+            Task held = breaker.Sent("FOR NO KEY UPDATE");
+
+            everywhere = client.PostAsJsonAsync("/shifter/v1/auth/logout/all", new { }, Ct);
+
+            // Either it finishes, or it reaches the account's row and waits
+            // there for the binding to end.
+            await Task.WhenAny(everywhere, held);
+            await Task.WhenAny(everywhere, Task.Delay(TimeSpan.FromMilliseconds(300), Ct));
+        });
+
+        var answer = await Bot(host).HandleAsync(Chat(user), code, Ct) ?? "";
+
+        // Bound and then taken away, or taken away before the greeting: the
+        // bot says one or the other, and the chat is not left bound.
+        Assert.True(
+            answer.StartsWith("Готово", StringComparison.Ordinal) || answer.StartsWith("Код не подошёл", StringComparison.Ordinal),
+            answer);
+
+        Assert.NotNull(everywhere);
+        Assert.Equal(HttpStatusCode.OK, (await everywhere).StatusCode);
+        Assert.Empty(await LinksAsync(host, user));
+    }
+
+    [Fact]
     public async Task A_code_not_yet_sent_goes_with_a_deleted_account()
     {
         await using var host = Host(new Hands(Noon));

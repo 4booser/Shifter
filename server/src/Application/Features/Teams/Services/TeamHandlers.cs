@@ -282,15 +282,33 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
             .Where(row => row.TeamId == team.Id && row.UserId == request.UserId)
             .ExecuteDeleteAsync(ct);
 
-        await _teams.AddMemberAsync(
-            new TeamMember
-            {
-                TeamId = team.Id,
-                UserId = request.UserId,
-                DisplayName = name,
-                Colour = TeamRules.NextColour(team),
-            },
-            ct);
+        try
+        {
+            await _teams.AddMemberAsync(
+                new TeamMember
+                {
+                    TeamId = team.Id,
+                    UserId = request.UserId,
+                    DisplayName = name,
+                    Colour = TeamRules.NextColour(team),
+                },
+                ct);
+        }
+        // The same person joining twice at the same moment, a double tap or a
+        // retry: the other request is the one that landed, and joining a team
+        // one is already in answers with the team. Anything else is not that,
+        // and is not swallowed.
+        catch (DbUpdateException error)
+            when (error.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            // Let go of the row that lost along with the team it was put in,
+            // or the team read below would count the person twice.
+            _db.ChangeTracker.Clear();
+
+            return TeamRules.ToDto(
+                await _teams.GetForMemberAsync(team.Id, request.UserId, ct) ?? throw error,
+                request.UserId);
+        }
 
         Team joined = await _teams.GetForMemberAsync(team.Id, request.UserId, ct) ?? team;
 

@@ -98,6 +98,13 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(services => services.Remove(services.Single(
             entry => !entry.IsKeyedService
                 && entry.ImplementationType == typeof(Shifter.Application.Features.Money.PayoutRateWorker))));
+
+        // And the hourly sweep of expired demonstrations: on the real clock it
+        // would take a demonstration a test is in the middle of looking at.
+        // The test of the sweep runs one pass by hand.
+        builder.ConfigureTestServices(services => services.Remove(services.Single(
+            entry => !entry.IsKeyedService
+                && entry.ImplementationType == typeof(Shifter.Application.Features.Demo.DemoSweeper))));
     }
 
     public async ValueTask InitializeAsync()

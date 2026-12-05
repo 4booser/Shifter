@@ -45,9 +45,9 @@ public sealed class PushScheduler : BackgroundService
         {
             try
             {
-                if (_sender.Enabled) await PassAsync(ct);
+                if (_sender.Enabled) await PassAsync(DateTimeOffset.UtcNow, ct);
 
-                await PhonesAsync(ct);
+                await PhonesAsync(DateTimeOffset.UtcNow, ct);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -56,12 +56,30 @@ public sealed class PushScheduler : BackgroundService
         }
     }
 
-    private async Task PassAsync(CancellationToken ct)
+    /// <summary>
+    /// Takes one kind of notice on one row for today, in a statement of its
+    /// own and before anything is sent. The pass used to mark every row in
+    /// memory and save the lot at the end, so a subscription removed while it
+    /// ran — unsubscribed, or pushed out by a newer browser — failed that one
+    /// save, none of the marks landed, and the next pass sent everybody the
+    /// same notices again. Now a row that is gone, or that another pass has
+    /// already served today, takes nothing, and nothing is sent to it.
+    /// </summary>
+    private static async Task<bool> ClaimAsync<T>(
+        DbSet<T> rows, int id, string sentOn, DateOnly today, CancellationToken ct)
+        where T : class
+        => await rows
+            .Where(row => EF.Property<int>(row, "Id") == id && EF.Property<DateOnly?>(row, sentOn) != today)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => EF.Property<DateOnly?>(row, sentOn), today), ct) == 1;
+
+    /// <summary>One pass over the browsers, for the timer and for a test.</summary>
+    public async Task PassAsync(DateTimeOffset now, CancellationToken ct)
     {
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
 
         var subscriptions = await db.PushSubscriptions
+            .AsNoTracking()
             .Where(s => s.NotifyTomorrow || s.NotifyUnclosed || s.NotifyPayday || s.NotifyDigest
                 || s.NotifyOvertime || s.NotifyDocuments)
             .ToListAsync(ct);
@@ -79,7 +97,7 @@ public sealed class PushScheduler : BackgroundService
                 continue;
             }
 
-            var localNow = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone);
+            var localNow = TimeZoneInfo.ConvertTime(now, zone);
             var today = DateOnly.FromDateTime(localNow.Date);
 
             if (!TimeOnly.TryParse(subscription.NotifyAt, out var at)) continue;
@@ -94,21 +112,21 @@ public sealed class PushScheduler : BackgroundService
 
             // The evening pair, at the chosen minute: a nudge at 3 a.m. helps
             // nobody, hence the window.
-            if (chosenOpen && subscription.NotifyTomorrow && subscription.TomorrowSentOn != today)
+            if (chosenOpen && subscription.NotifyTomorrow && subscription.TomorrowSentOn != today
+                && await ClaimAsync(db.PushSubscriptions, subscription.Id, nameof(PushSubscription.TomorrowSentOn), today, ct))
             {
-                subscription.TomorrowSentOn = today;
                 dead = !await SendTomorrowAsync(db, subscription, today.AddDays(1), ct);
             }
 
-            if (!dead && chosenOpen && subscription.NotifyUnclosed && subscription.UnclosedSentOn != today)
+            if (!dead && chosenOpen && subscription.NotifyUnclosed && subscription.UnclosedSentOn != today
+                && await ClaimAsync(db.PushSubscriptions, subscription.Id, nameof(PushSubscription.UnclosedSentOn), today, ct))
             {
-                subscription.UnclosedSentOn = today;
                 dead = !await SendUnclosedAsync(db, subscription, today.AddDays(-1), ct);
             }
 
-            if (!dead && morningOpen && subscription.NotifyPayday && subscription.PaydaySentOn != today)
+            if (!dead && morningOpen && subscription.NotifyPayday && subscription.PaydaySentOn != today
+                && await ClaimAsync(db.PushSubscriptions, subscription.Id, nameof(PushSubscription.PaydaySentOn), today, ct))
             {
-                subscription.PaydaySentOn = today;
                 dead = !await SendPaydayAsync(scope.ServiceProvider, subscription, today, ct);
             }
 
@@ -116,9 +134,9 @@ public sealed class PushScheduler : BackgroundService
                 && chosenOpen
                 && subscription.NotifyDigest
                 && localNow.DayOfWeek == DayOfWeek.Sunday
-                && subscription.DigestSentOn != today)
+                && subscription.DigestSentOn != today
+                && await ClaimAsync(db.PushSubscriptions, subscription.Id, nameof(PushSubscription.DigestSentOn), today, ct))
             {
-                subscription.DigestSentOn = today;
                 dead = !await SendDigestAsync(scope.ServiceProvider, subscription, today, ct);
             }
 
@@ -128,9 +146,9 @@ public sealed class PushScheduler : BackgroundService
                 && chosenOpen
                 && subscription.NotifyOvertime
                 && subscription.OvertimeSentOn != today
-                && localNow.DayOfWeek is not DayOfWeek.Sunday)
+                && localNow.DayOfWeek is not DayOfWeek.Sunday
+                && await ClaimAsync(db.PushSubscriptions, subscription.Id, nameof(PushSubscription.OvertimeSentOn), today, ct))
             {
-                subscription.OvertimeSentOn = today;
                 dead = !await SendOvertimeAsync(scope.ServiceProvider, subscription, today, ct);
             }
 
@@ -140,26 +158,28 @@ public sealed class PushScheduler : BackgroundService
             if (!dead
                 && morningOpen
                 && subscription.NotifyDocuments
-                && subscription.DocumentsSentOn != today)
+                && subscription.DocumentsSentOn != today
+                && await ClaimAsync(db.PushSubscriptions, subscription.Id, nameof(PushSubscription.DocumentsSentOn), today, ct))
             {
-                subscription.DocumentsSentOn = today;
                 dead = !await SendDocumentsAsync(scope.ServiceProvider, subscription, today, ct);
             }
 
-            if (dead) db.PushSubscriptions.Remove(subscription);
+            // By its id, and a row already gone is no failure: whatever
+            // removed it wanted the same.
+            if (dead)
+                await db.PushSubscriptions.Where(row => row.Id == subscription.Id).ExecuteDeleteAsync(ct);
         }
-
-        await db.SaveChangesAsync(ct);
     }
 
-    /// <summary>The same pass, for phones.</summary>
-    private async Task PhonesAsync(CancellationToken ct)
+    /// <summary>The same pass, for phones, for the timer and for a test.</summary>
+    public async Task PhonesAsync(DateTimeOffset now, CancellationToken ct)
     {
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
         var phones = scope.ServiceProvider.GetRequiredService<ExpoPushSender>();
 
         var devices = await db.DeviceTokens
+            .AsNoTracking()
             .Where(device => device.NotifyTomorrow || device.NotifyPayday || device.NotifyUnclosed)
             .ToListAsync(ct);
 
@@ -176,7 +196,7 @@ public sealed class PushScheduler : BackgroundService
                 continue;
             }
 
-            var localNow = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone);
+            var localNow = TimeZoneInfo.ConvertTime(now, zone);
             var today = DateOnly.FromDateTime(localNow.Date);
 
             if (!TimeOnly.TryParse(device.NotifyAt, out var at)) continue;
@@ -189,28 +209,27 @@ public sealed class PushScheduler : BackgroundService
 
             var dead = false;
 
-            if (chosenOpen && device.NotifyTomorrow && device.TomorrowSentOn != today)
+            if (chosenOpen && device.NotifyTomorrow && device.TomorrowSentOn != today
+                && await ClaimAsync(db.DeviceTokens, device.Id, nameof(DeviceToken.TomorrowSentOn), today, ct))
             {
-                device.TomorrowSentOn = today;
                 dead = !await PhoneTomorrowAsync(db, phones, device, today.AddDays(1), ct);
             }
 
-            if (!dead && morningOpen && device.NotifyPayday && device.PaydaySentOn != today)
+            if (!dead && morningOpen && device.NotifyPayday && device.PaydaySentOn != today
+                && await ClaimAsync(db.DeviceTokens, device.Id, nameof(DeviceToken.PaydaySentOn), today, ct))
             {
-                device.PaydaySentOn = today;
                 dead = !await PhonePaydayAsync(scope.ServiceProvider, phones, device, today, ct);
             }
 
-            if (!dead && chosenOpen && device.NotifyUnclosed && device.UnclosedSentOn != today)
+            if (!dead && chosenOpen && device.NotifyUnclosed && device.UnclosedSentOn != today
+                && await ClaimAsync(db.DeviceTokens, device.Id, nameof(DeviceToken.UnclosedSentOn), today, ct))
             {
-                device.UnclosedSentOn = today;
                 dead = !await PhoneUnclosedAsync(db, phones, device, today.AddDays(-1), ct);
             }
 
-            if (dead) db.DeviceTokens.Remove(device);
+            if (dead)
+                await db.DeviceTokens.Where(row => row.Id == device.Id).ExecuteDeleteAsync(ct);
         }
-
-        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>True while the token is alive; a quiet day also counts.</summary>

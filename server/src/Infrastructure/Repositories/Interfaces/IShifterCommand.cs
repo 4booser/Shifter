@@ -55,8 +55,8 @@ public interface IShifterCommand
     /// <summary>Appends one trophy row; the shelf is append-only by design.</summary>
     Task AddGoalCheerAsync(GoalCheer cheer, CancellationToken ct);
 
-    /// <summary>Creates the day or replaces its contents.</summary>
-    Task<Day> UpsertDayAsync(Day incoming, CancellationToken ct);
+    /// <summary>Creates the day or replaces its contents. With <paramref name="seen"/>, only while the day is still at that version (zero for no row): null means it was not, and nothing was written.</summary>
+    Task<Day?> UpsertDayAsync(Day incoming, int? seen, CancellationToken ct);
 
     /// <summary>Colours many days at once, each with its own value, creating the days that do not exist yet.</summary>
     Task<Day[]> ApplyColourAsync(

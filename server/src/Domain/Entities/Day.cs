@@ -8,8 +8,9 @@ public sealed class Day
     /// <summary>Paired with <see cref="User.CalendarDays"/>, which is what has always made the key real here — this side is…</summary>
     public User? User { get; set; }
     
-    /// <summary>Bumped on every save.</summary>
-    public int Version { get; set; }
+    /// <summary>Bumped on every save. A row starts at one wherever it is made: no row reads as version zero, so a
+    /// screen that still holds the date as empty would save over a day left at zero and be told nothing.</summary>
+    public int Version { get; set; } = 1;
 
     public List<DayShift>? Shifts {get; set;}
 

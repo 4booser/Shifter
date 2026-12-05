@@ -3108,6 +3108,7 @@ const RU: Dictionary = {
   'That place does not exist.': 'Такого места нет.',
   'That time off is already over.': 'Этот отпуск уже прошёл.',
   'The team changed in the meantime. Look again and try once more.': 'Пока вы это делали, команда изменилась. Обновите страницу и попробуйте ещё раз.',
+  'Something else changed this at the same moment. Reload and try again.': 'В тот же момент это изменили в другом месте. Обновите страницу и попробуйте ещё раз.',
 };
 
 export default RU;

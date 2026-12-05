@@ -226,11 +226,28 @@ public class TeamRepository : ITeamRepository
             await transaction.CommitAsync(ct);
         });
 
-    public async Task RemoveTeamAsync(Team team, CancellationToken ct)
-    {
-        _db.Teams.Remove(team);
-        await _db.SaveChangesAsync(ct);
-    }
+    public Task RemoveTeamAsync(Team team, CancellationToken ct)
+        => _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+            // The team's row before its people's, the order every write that
+            // changes who is in a team takes them in. Removed by the tracker
+            // the member rows go first, and somebody leaving at this moment,
+            // who holds the team and is on their way to their own row, waited
+            // for this while this waited for them, until the database gave up
+            // on one of the two a second later.
+            await LockTeamsAsync($"""SELECT 1 FROM "Teams" WHERE "Id" = {team.Id} FOR NO KEY UPDATE""", ct);
+
+            _db.Teams.Remove(team);
+            await _db.SaveChangesAsync(ct);
+
+            await transaction.CommitAsync(ct);
+        });
+
+    /// <summary>Claims team rows, the way a no-op update of one does, with the rows named and ordered by the statement.</summary>
+    private Task LockTeamsAsync(FormattableString claim, CancellationToken ct)
+        => _db.Database.ExecuteSqlInterpolatedAsync(claim, ct);
 
     public async Task SaveAsync(CancellationToken ct)
         => await _db.SaveChangesAsync(ct);

@@ -76,6 +76,30 @@ public sealed class PhotoReaderOutageOverHttpTests(Api api)
     }
 
     [Fact]
+    public async Task A_reading_that_came_back_garbled_is_said_to_be_unavailable_and_stays_spent()
+    {
+        var reader = new Reader { Fails = "garbled" };
+        await using var host = Keyed(reader, dailyLimit: 1);
+
+        var (client, _) = await api.SignInAsync("garbled", host);
+
+        await AgreeAsync(client);
+
+        // Not 500: the shape is the reader's fault, not the photo's.
+        var garbled = await client.PostAsync("/shifter/v1/import/receipt?today=2026-11-28", Photo());
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, garbled.StatusCode);
+
+        // But the reader did read it, and that reading is paid for: given
+        // back, a reader answering nonsense would be asked without limit.
+        reader.Fails = null;
+
+        var next = await client.PostAsync("/shifter/v1/import/receipt?today=2026-11-28", Photo());
+
+        Assert.Equal(HttpStatusCode.BadRequest, next.StatusCode);
+    }
+
+    [Fact]
     public async Task A_rota_in_codes_comes_back_as_rows_and_a_date_far_from_the_month_does_not()
     {
         var reader = new Reader
@@ -136,6 +160,8 @@ public sealed class PhotoReaderOutageOverHttpTests(Api api)
                         return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
                     case "broken":
                         return new HttpResponseMessage((HttpStatusCode)529);
+                    case "garbled":
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { id = "msg" }) };
                 }
 
                 return new HttpResponseMessage(HttpStatusCode.OK)

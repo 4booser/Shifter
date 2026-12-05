@@ -47,6 +47,8 @@ export default function ImportScreen() {
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What the press did, said once it is done: as the web says it, and as the calendar file says it here.
+  const [done, setDone] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -86,6 +88,7 @@ export default function ImportScreen() {
     setPhoto(result.assets[0]);
     setDrafts(null);
     setError(null);
+    setDone(null);
   };
 
   /**
@@ -220,7 +223,7 @@ export default function ImportScreen() {
       return;
     }
 
-    router.back();
+    setDone(`${t('Записано')}. ${said}`);
   };
 
   return (
@@ -262,7 +265,14 @@ export default function ImportScreen() {
 
       {error !== null && <Text style={styles.error}>{error}</Text>}
 
-      {drafts === null ? (
+      {done !== null ? (
+        <>
+          <Text style={styles.done}>{done}</Text>
+          <Press style={styles.primary} onPress={() => router.back()}>
+            <Text style={styles.primaryText}>{t('Готово')}</Text>
+          </Press>
+        </>
+      ) : drafts === null ? (
         <Press
           style={[
             styles.primary,
@@ -403,6 +413,7 @@ const makeStyles = (palette: Palette) =>
     pickText: { color: palette.accent, fontSize: 15, fontWeight: '700' },
 
     error: { color: palette.danger, fontSize: 13 },
+    done: { color: palette.good, fontSize: 13, fontWeight: '700' },
 
     sectionTitle: { color: palette.text, fontSize: 17, fontWeight: '700', marginTop: 10 },
     row: {

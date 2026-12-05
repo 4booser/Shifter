@@ -1183,6 +1183,8 @@ const RU: Dictionary = {
   'Placing…': 'Раскладываем…',
   'Repeating entries are laid out over the dates': 'Повторяющиеся события разложены на даты',
   'Bring the file in again later for the dates after that.': 'Даты позже появятся, если импортировать файл ещё раз ближе к ним.',
+  'Older entries are history and stay out. The file is read from': 'Старые записи — это история, их не переносим. Файл читаем с',
+  'Entries left out': 'Пропущено записей',
   'Also the days already gone': 'Ещё и прошедшие дни',
   'A shift on a day gone by is counted as worked, with its money.':
     'Смена на прошедший день считается отработанной, вместе с её деньгами.',

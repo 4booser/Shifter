@@ -14,12 +14,18 @@ export interface IcsRead {
   /** Summaries whose recurrence we refused to guess. */
   unparsed: string[];
   /**
-   * Summaries of repeating entries that have dates outside the window, which
-   * are not among the occurrences: a series that began long ago, or that goes
-   * on past the horizon. Said, so that nobody takes the dates shown for all
-   * of them.
+   * Summaries of repeating entries that go on past the end of the window,
+   * with dates there that are not among the occurrences. Said, so that nobody
+   * takes the dates shown for all of them: the file brought in again later
+   * lays out the next ones.
    */
   clipped: string[];
+  /**
+   * How many entries had dates before the window that were left out: single
+   * ones dated before it, and series that began before it. A file exported
+   * whole carries years of them, and they are a history, not a rota.
+   */
+  older: number;
   /** The stretch repeating entries were laid out over, both ends included. */
   window: { from: string; to: string };
 }
@@ -131,8 +137,10 @@ const localToday = (): string => {
 
 interface Laid {
   dates: string[];
-  /** Whether the series has dates outside the window that are not in `dates`. */
+  /** Whether the series goes on past the end of the window. */
   clipped: boolean;
+  /** Whether it had dates before the window, left out. */
+  older: boolean;
 }
 
 /**
@@ -203,12 +211,13 @@ const expand = (
   let step = 0;
   let produced = 0;
   let clipped = false;
+  let older = false;
 
   // Without a count, every period before the window can be stepped over
   // whole: what is in them is not kept, and nothing in them is counted.
   if (count === null && window.from > first) {
     step = Math.floor((window.from - first) / period) * period;
-    clipped = step > 0;
+    older = step > 0;
   }
 
   const dates: string[] = [];
@@ -223,10 +232,10 @@ const expand = (
     if (inSet && onInterval) {
       produced += 1;
 
-      if (day < window.from) clipped = true;
+      if (day < window.from) older = true;
       else if (!excluded.has(dateOf(day))) dates.push(dateOf(day));
 
-      if (count !== null && produced >= count) return { dates, clipped };
+      if (count !== null && produced >= count) return { dates, clipped, older };
     }
 
     step += 1;
@@ -235,7 +244,7 @@ const expand = (
   // Stopped by the window rather than by the rule's own end: there is more.
   if (first + step > window.to && (until === null || until > window.to)) clipped = true;
 
-  return { dates, clipped };
+  return { dates, clipped, older };
 };
 
 interface Entry {
@@ -346,6 +355,7 @@ export const readIcs = (text: string, options: IcsOptions = {}): IcsRead => {
   const occurrences: IcsOccurrence[] = [];
   const unparsed: string[] = [];
   const clipped: string[] = [];
+  let older = 0;
 
   for (const entry of entries) {
     const { summary, start, end } = entry;
@@ -355,6 +365,14 @@ export const readIcs = (text: string, options: IcsOptions = {}): IcsRead => {
     let dates: string[];
 
     if (entry.rrule === null || entry.recurrenceId !== null) {
+      // The same window as a series': a single entry from three years ago is
+      // as much a history as the series' dates from then.
+      if (dayNumber(start.date) < from) {
+        older += 1;
+
+        continue;
+      }
+
       dates = [start.date];
     } else {
       const excluded = new Set([...entry.exdates, ...(entry.uid === null ? [] : replaced.get(entry.uid) ?? [])]);
@@ -367,6 +385,7 @@ export const readIcs = (text: string, options: IcsOptions = {}): IcsRead => {
       }
 
       if (laid.clipped) clipped.push(summary);
+      if (laid.older) older += 1;
 
       dates = laid.dates;
     }
@@ -382,6 +401,7 @@ export const readIcs = (text: string, options: IcsOptions = {}): IcsRead => {
     occurrences,
     unparsed: [...new Set(unparsed)],
     clipped: [...new Set(clipped)],
+    older,
     window: { from: dateOf(from), to: dateOf(to) },
   };
 };

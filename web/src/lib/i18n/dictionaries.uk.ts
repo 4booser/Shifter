@@ -768,6 +768,8 @@ const UK: Dictionary = {
   'Placing…': 'Розкладаємо…',
   'Repeating entries are laid out over the dates': 'Повторювані події розкладено на дати',
   'Bring the file in again later for the dates after that.': 'Пізніші дати з’являться, якщо імпортувати файл ще раз ближче до них.',
+  'Older entries are history and stay out. The file is read from': 'Старі записи — це історія, їх не переносимо. Файл читаємо з',
+  'Entries left out': 'Пропущено записів',
   'Also the days already gone': 'Ще й минулі дні',
   'A shift on a day gone by is counted as worked, with its money.':
     'Зміна на минулий день вважається відпрацьованою, разом з її грошима.',

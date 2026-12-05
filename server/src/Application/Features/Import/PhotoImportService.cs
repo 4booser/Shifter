@@ -142,25 +142,31 @@ public sealed class PhotoImportService
     /// back whenever no reading came of it: the network failed, the reader was silent past the timeout, or it said it
     /// was busy or broken. Each of those used to cost one of the day's ten and answer 500, and ten of them in a row
     /// closed the reader for the rest of the day over nothing the person did. A reading that came back is spent,
-    /// whatever was in it.
+    /// whatever was in it, and so is one the person walked away from: the reader was asked and is paid either way,
+    /// and a slot handed back for a dropped connection would be a way past the limit.
     /// </remarks>
     private async Task<string> AskAsync(int userId, object payload, CancellationToken ct)
     {
         var slot = Reserve(userId);
 
+        string body;
+
         try
         {
-            return await SendAsync(payload, ct);
+            body = await ReceiveAsync(payload, ct);
         }
-        catch
+        catch (UnavailableException)
         {
             Release(slot);
 
             throw;
         }
+
+        return TextOf(body);
     }
 
-    private async Task<string> SendAsync(object payload, CancellationToken ct)
+    /// <summary>The reader's answer as it came, or <see cref="UnavailableException"/> where none came.</summary>
+    private async Task<string> ReceiveAsync(object payload, CancellationToken ct)
     {
         using var client = _http.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.anthropic.com/v1/messages");
@@ -206,6 +212,12 @@ public sealed class PhotoImportService
             }
         }
 
+        return body;
+    }
+
+    /// <summary>The text of a reading that came back. One in a shape nobody expected is said to be unavailable all the same, but its slot stays spent: it was read, and paid for.</summary>
+    private string TextOf(string body)
+    {
         try
         {
             using var document = JsonDocument.Parse(body);

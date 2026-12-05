@@ -192,6 +192,13 @@ export function IcsImportModal({ open, onClose }: { open: boolean; onClose: () =
           </Alert>
         )}
 
+        {parsed !== null && parsed.older > 0 && (
+          <Alert kind="info">
+            {t('Older entries are history and stay out. The file is read from')} {dayOf(parsed.window.from)}.{' '}
+            {t('Entries left out')}: {parsed.older}.
+          </Alert>
+        )}
+
         {split.past.length > 0 && (
           <label className="flex items-start gap-2 rounded-lg border border-border p-2.5 text-[0.85rem]">
             <input

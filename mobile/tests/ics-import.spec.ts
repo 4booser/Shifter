@@ -16,7 +16,7 @@ describe('the small ICS reader', () => {
       'SUMMARY:Смена в ба\r\n ре',
       'DTSTART;TZID=Europe/Kyiv:20260901T160000',
       'DTEND;TZID=Europe/Kyiv:20260902T020000',
-    ])));
+    ])), { today: '2026-09-01' });
 
     expect(read.occurrences).toEqual([
       { summary: 'Смена в баре', date: '2026-09-01', start: '16:00', end: '02:00' },
@@ -28,7 +28,7 @@ describe('the small ICS reader', () => {
     const read = readIcs(wrap(event([
       'SUMMARY:Выходной',
       'DTSTART;VALUE=DATE:20260905',
-    ])));
+    ])), { today: '2026-09-01' });
 
     expect(read.occurrences[0]).toEqual({
       summary: 'Выходной', date: '2026-09-05', start: null, end: null,
@@ -105,7 +105,9 @@ describe('the small ICS reader', () => {
     expect(dates).toContain('2026-12-04');
     expect(dates).toContain('2026-12-07');
     expect(read.window).toEqual({ from: '2026-11-02', to: '2027-04-02' });
+    // It goes on past April, and it began long before November: both said.
     expect(read.clipped).toEqual(['Бар']);
+    expect(read.older).toBe(1);
   });
 
   it('keeps a long series with an end near today, and says what it left out', () => {
@@ -143,7 +145,26 @@ describe('the small ICS reader', () => {
     ])), { today: '2026-12-03' });
 
     expect(read.occurrences).toEqual([]);
-    expect(read.clipped).toEqual(['Курс']);
+    // Over and done with: nothing to bring in later, only a past left out.
+    expect(read.clipped).toEqual([]);
+    expect(read.older).toBe(1);
+  });
+
+  it('leaves single entries from long ago out, as it does a series\' dates from then', () => {
+    // A whole Google calendar exported carries years of one-off entries. Laid
+    // out, they all came under «the days already gone», and one tick made
+    // every one a worked shift with its money.
+    const read = readIcs(wrap([
+      event(['SUMMARY:Смена', 'DTSTART:20230310T090000', 'DTEND:20230310T170000']),
+      event(['SUMMARY:Смена', 'DTSTART:20250610T090000', 'DTEND:20250610T170000']),
+      event(['SUMMARY:Смена', 'DTSTART:20261120T090000', 'DTEND:20261120T170000']),
+      event(['SUMMARY:Смена', 'DTSTART:20261210T090000', 'DTEND:20261210T170000']),
+    ].join('\r\n')), { today: '2026-12-03' });
+
+    // Last month's is still the person's to bring in; the older two are not.
+    expect(read.occurrences.map((o) => o.date)).toEqual(['2026-11-20', '2026-12-10']);
+    expect(read.older).toBe(2);
+    expect(splitAtToday(read.occurrences, '2026-12-03').past.map((o) => o.date)).toEqual(['2026-11-20']);
   });
 
   it('leaves out a cancelled date and moves a moved one', () => {
@@ -174,7 +195,7 @@ describe('the small ICS reader', () => {
     const read = readIcs(wrap(event([
       'SUMMARY:Смена\\, бар\\; кухня\\nвечер \\\\ 2',
       'DTSTART:20261201T100000',
-    ])));
+    ])), { today: '2026-12-01' });
 
     expect(read.occurrences[0].summary).toBe('Смена, бар; кухня вечер \\ 2');
   });

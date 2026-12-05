@@ -187,6 +187,13 @@ export default function ImportIcsScreen() {
         </Text>
       )}
 
+      {parsed !== null && parsed.older > 0 && (
+        <Text style={styles.hint}>
+          {t('Старые записи — это история, их не переносим. Файл читаем с')} {dayOf(parsed.window.from)}.{' '}
+          {t('Пропущено записей')}: {parsed.older}.
+        </Text>
+      )}
+
       {split.past.length > 0 && (
         <Press style={[styles.group, styles.pastRow]} onPress={() => setWithPast(!withPast)}>
           <Ionicons

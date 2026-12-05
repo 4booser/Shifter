@@ -204,43 +204,80 @@ jobs:
       # job stays green, and the migration is checked over fewer rows than the
       # seed says: both listings went in as one for as long as that was so.
       - name: Put rows in it
-        run: PGPASSWORD=ci psql -h localhost -U shifter_user -d shifter -v ON_ERROR_STOP=1 -f .github/seed.sql
+        run: |
+          PGPASSWORD=ci psql -h localhost -U shifter_user -d shifter -v ON_ERROR_STOP=1 -f .github/seed.sql
+          PGPASSWORD=ci psql -h localhost -U shifter_user -d tokens -v ON_ERROR_STOP=1 -f .github/seed-tokens.sql
+
+      # Every table of both databases, before anything moves, so that the
+      # steps below can tell a table that lost rows from one that never had
+      # any. Users alone used to be counted.
+      - name: Count the rows
+        env:
+          PGHOST: localhost
+          PGUSER: shifter_user
+          PGPASSWORD: ci
+        run: |
+          .github/seed-rows.sh count shifter ../rows-shifter-seeded
+          .github/seed-rows.sh count tokens ../rows-tokens-seeded
+          cat ../rows-shifter-seeded ../rows-tokens-seeded
 
       - name: Migrate the rest of the way
         run: |
           dotnet ef database update --project server/Shifter.csproj --context ShifterDbContext
           dotnet ef database update --project server/Shifter.csproj --context TokensDbContext
 
+      # Every table kept its rows, except where a migration this branch adds
+      # says on a line of its own that it removes some, and what has to hold
+      # of the rows still holds.
       - name: The rows are still there
+        env:
+          PGHOST: localhost
+          PGUSER: shifter_user
+          PGPASSWORD: ci
         run: |
-          PGPASSWORD=ci psql -h localhost -U shifter_user -d shifter -tAc \
-            'SELECT count(*) FROM "Users";' | grep -qv '^0$' \
-            || { echo "the seeded rows did not survive the migration"; exit 1; }
+          allowed=$(.github/seed-rows.sh allowed server/src/Infrastructure/Persistence/Migrations ../released/server/src/Infrastructure/Persistence/Migrations)
+          .github/seed-rows.sh count shifter ../rows-shifter-up
+          .github/seed-rows.sh count tokens ../rows-tokens-up
+          # Word-split on purpose: one table name per argument.
+          # shellcheck disable=SC2086
+          .github/seed-rows.sh compare ../rows-shifter-seeded ../rows-shifter-up $allowed
+          # shellcheck disable=SC2086
+          .github/seed-rows.sh compare ../rows-tokens-seeded ../rows-tokens-up $allowed
+          psql -d shifter -v ON_ERROR_STOP=1 -f .github/seed-check.sql
 
-      # Positions used to be free text on each person. The migration that made
-      # them rows has to have turned every word into one, kept the first
-      # spelling, linked everybody back, and dropped nobody and no hours. And
-      # since a rollback runs this migration's Down on production (README,
-      # «Откатиться на предыдущую версию»), the way down and a second way up
-      # are proven here on the same rows.
-      # Only while that migration is the one being added: once it has shipped,
-      # the seed goes in after it and there is no free text left to convert.
-      - name: The roster rows came through as positions, and back
+      # A rollback runs the Down of whatever the release being rolled back
+      # brought (README, «Откатиться на предыдущую версию»), on production's
+      # rows. So every migration this branch adds goes down to the last one
+      # main has, and up again, over the same rows, and nothing is lost on
+      # either way beyond what the migration says it removes.
+      - name: Every new migration goes down and up again over the rows
+        env:
+          PGHOST: localhost
+          PGUSER: shifter_user
+          PGPASSWORD: ci
         run: |
-          if ls ../released/server/src/Infrastructure/Persistence/Migrations/*_RosterPositionsAndVenueHours.cs >/dev/null 2>&1; then
-            echo "RosterPositionsAndVenueHours has shipped; nothing to convert"
-            exit 0
-          fi
-          export PGPASSWORD=ci
-          db() { psql -h localhost -U shifter_user -d shifter -v ON_ERROR_STOP=1 "$@"; }
-          db -f .github/seed-check-roster-positions.sql
-          # A day with no time: the way down has to drop it and nothing else.
-          db -c "INSERT INTO \"RosterShifts\" (\"RosterId\", \"RosterPersonId\", \"Date\", \"StartTime\", \"EndTime\")
-                 SELECT \"RosterId\", \"Id\", DATE '2026-11-03', NULL, NULL FROM \"RosterPeople\" WHERE \"Name\" = 'Света';"
-          dotnet ef database update 20261102152700_TeamRoster --project server/Shifter.csproj --context ShifterDbContext
-          db -f .github/seed-check-roster-down.sql
-          dotnet ef database update --project server/Shifter.csproj --context ShifterDbContext
-          db -f .github/seed-check-roster-positions.sql
+          released=../released/server/src/Infrastructure/Persistence/Migrations
+          allowed=$(.github/seed-rows.sh allowed server/src/Infrastructure/Persistence/Migrations "$released")
+          for context in ShifterDbContext TokensDbContext; do
+            last=$(grep -l "typeof($context)" "$released"/*.Designer.cs | sort | tail -n 1)
+            dotnet ef database update "$(basename "$last" .Designer.cs)" --project server/Shifter.csproj --context "$context"
+          done
+          .github/seed-rows.sh count shifter ../rows-shifter-down
+          .github/seed-rows.sh count tokens ../rows-tokens-down
+          # shellcheck disable=SC2086
+          .github/seed-rows.sh compare ../rows-shifter-up ../rows-shifter-down $allowed
+          # shellcheck disable=SC2086
+          .github/seed-rows.sh compare ../rows-tokens-up ../rows-tokens-down $allowed
+          for context in ShifterDbContext TokensDbContext; do
+            dotnet ef database update --project server/Shifter.csproj --context "$context"
+          done
+          .github/seed-rows.sh count shifter ../rows-shifter-again
+          .github/seed-rows.sh count tokens ../rows-tokens-again
+          # shellcheck disable=SC2086
+          .github/seed-rows.sh compare ../rows-shifter-up ../rows-shifter-again $allowed
+          # shellcheck disable=SC2086
+          .github/seed-rows.sh compare ../rows-tokens-up ../rows-tokens-again $allowed
+          psql -d shifter -v ON_ERROR_STOP=1 -f .github/seed-check.sql
 
   api:
     name: The API answering over HTTP

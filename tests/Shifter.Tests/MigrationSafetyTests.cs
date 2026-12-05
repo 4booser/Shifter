@@ -72,6 +72,33 @@ public class MigrationSafetyTests
         Assert.Empty(offenders);
     }
 
+    /// <summary>The first migration that said how long it would wait for a lock. Every one after it says so too; the ones before it shipped without.</summary>
+    private const string WaitsSince = "20261113115711";
+
+    [Fact]
+    public void Every_migration_since_the_rule_gives_up_on_a_lock_it_cannot_get()
+    {
+        // The release before is still serving while a migration runs. One
+        // that queues for a lock on a busy table queues every request to that
+        // table behind it, and on one server with no replica that is the site
+        // down for as long as it waits. Five seconds and a rolled-back deploy
+        // is the better failure.
+        string[] checkedFiles = Directory.GetFiles(MigrationsDirectory(), "*.cs")
+            .Where(file => !file.EndsWith(".Designer.cs") && !file.EndsWith("Snapshot.cs"))
+            .Where(file => string.CompareOrdinal(Path.GetFileName(file), WaitsSince) >= 0)
+            .ToArray();
+
+        // Not vacuous: the migration the rule starts from is one of them.
+        Assert.Contains(checkedFiles, file => Path.GetFileName(file).StartsWith(WaitsSince, StringComparison.Ordinal));
+
+        string[] offenders = checkedFiles
+            .Where(file => !UpOf(File.ReadAllText(file)).Contains("lock_timeout", StringComparison.Ordinal))
+            .Select(file => Path.GetFileName(file))
+            .ToArray();
+
+        Assert.Empty(offenders);
+    }
+
     [Fact]
     public void The_list_of_shipped_offenders_does_not_outlive_the_migrations_on_it()
     {

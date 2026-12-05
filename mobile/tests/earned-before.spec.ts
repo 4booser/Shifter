@@ -47,6 +47,14 @@ describe('the change against an earlier period', () => {
     expect(earnedBefore(before, now)).toBe(1200);
   });
 
+  it('reads the rate of a currency that came to less than nothing this period', () => {
+    // Deductions past the earnings: −5 000 hryvnia came to −100 euro, 1/50.
+    const before = period(888.89, place(1, 'UAH', 40_000, 888.89));
+    const now = period(-100, place(1, 'UAH', -5_000, -100));
+
+    expect(earnedBefore(before, now)).toBe(800);
+  });
+
   it('keeps the earlier rate for a currency this period did not earn in', () => {
     const before = period(1100, place(1, 'UAH', 40_000, 888.89), place(2, 'PLN', 900, 211.11));
     const now = period(800, place(1, 'UAH', 40_000, 800));

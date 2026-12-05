@@ -14,7 +14,9 @@ const ratesOf = (conversion: Conversion): Map<string, number> => {
   const sums = new Map<string, { earned: number; converted: number }>();
 
   for (const place of conversion.by_location) {
-    if (place.converted === null || place.earned <= 0) continue;
+    // A negative total — deductions past what was earned — still carries the
+    // rate it was converted at; only nothing at all has no rate to read.
+    if (place.converted === null || place.earned === 0) continue;
 
     const sum = sums.get(place.currency) ?? { earned: 0, converted: 0 };
 
@@ -23,7 +25,9 @@ const ratesOf = (conversion: Conversion): Map<string, number> => {
     sums.set(place.currency, sum);
   }
 
-  return new Map([...sums].map(([code, sum]) => [code, sum.converted / sum.earned]));
+  return new Map(
+    [...sums].filter(([, sum]) => sum.earned !== 0).map(([code, sum]) => [code, sum.converted / sum.earned]),
+  );
 };
 
 /**

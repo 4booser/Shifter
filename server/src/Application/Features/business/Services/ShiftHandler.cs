@@ -15,16 +15,25 @@ public partial class ShiftHandler : IShiftHandler
     private readonly IShifterCommand _shifterCommand;
     private readonly IShifterQuery _shifterQuery;
     private readonly AppClock _clock;
+    private readonly UserToday? _today;
 
     public ShiftHandler(
         IShifterCommand shifterCommand,
         IShifterQuery shifterQuery,
-        AppClock? clock = null)
+        AppClock? clock = null,
+        // Optional so the unit tests, which build this by hand around fakes,
+        // need nothing that reads a database.
+        UserToday? today = null)
     {
         _shifterCommand = shifterCommand;
         _shifterQuery = shifterQuery;
         _clock = clock ?? new AppClock();
+        _today = today;
     }
+
+    /// <summary>The date on the person's own clock; the app's when nothing here can ask where they are.</summary>
+    private Task<DateOnly> TodayAsync(int userId, CancellationToken ct)
+        => _today is null ? Task.FromResult(_clock.Today) : _today.OfAsync(userId, ct);
 
     public async Task<ShiftDto[]> ListAsync(
         int userId,
@@ -75,8 +84,10 @@ public partial class ShiftHandler : IShiftHandler
         // A placement keeps the terms it was made under, so a new rate only
         // reaches the shifts placed from here on. Hours are the one exception:
         // a shift that has not happened yet should run the hours the template
-        // now says, or the plan on the calendar is simply wrong.
-        await _shifterCommand.RetimePlannedAsync(before, shift, _clock.Today, ct);
+        // now says, or the plan on the calendar is simply wrong. Not happened
+        // yet on the person's own clock: tonight in New York is still ahead
+        // of them after midnight in Kyiv.
+        await _shifterCommand.RetimePlannedAsync(before, shift, await TodayAsync(userId, ct), ct);
 
         await _shifterCommand.SaveAsync(ct);
 

@@ -18,12 +18,12 @@ namespace Shifter.Application.Features.Papers;
 public sealed class TakeoutService
 {
     private readonly ShifterDbContext _db;
-    private readonly AppClock _clock;
+    private readonly UserToday _today;
 
-    public TakeoutService(ShifterDbContext db, AppClock? clock = null)
+    public TakeoutService(ShifterDbContext db, UserToday today)
     {
         _db = db;
-        _clock = clock ?? new AppClock();
+        _today = today;
     }
 
     public async Task<byte[]> BuildAsync(int userId, CancellationToken ct)
@@ -39,7 +39,7 @@ public sealed class TakeoutService
 
         // The hours in the archive are the hours the calendar shows: real ones
         // where the person is, on the nights the clocks change too.
-        var zone = await UserZones.OfAsync(_db, _clock, userId, ct);
+        var zone = await _today.ZoneAsync(userId, ct);
 
         foreach (var day in days) day.InZone(zone);
 
@@ -169,7 +169,9 @@ public sealed class TakeoutService
             // The human half: the days as a spreadsheet, semicolons for the
             // Excel this part of the world actually runs, and importable back
             // through the app's own CSV door — the circle closes.
-            var sheet = new StringBuilder(DaysSheet(days, places, _clock.Today));
+            // A running month's wage shared out to the person's own date, as
+            // the calendar shares it, so the sheet's month adds up to the screen's.
+            var sheet = new StringBuilder(DaysSheet(days, places, await _today.OfAsync(userId, ct)));
 
             await WriteAsync("goals.json", JsonSerializer.Serialize(goals.Select(goal => new
             {

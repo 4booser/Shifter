@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Money;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
@@ -790,5 +791,72 @@ public sealed class RatesOverDatabaseTests(Api api)
             ["UAH", "руб"],
             (await db.Payouts.AsNoTracking().Where(row => row.UserId == owner).Select(row => row.Currency).ToArrayAsync())
                 .Order(StringComparer.Ordinal));
+    }
+
+    private sealed class Hands(DateTime now) : TimeProvider
+    {
+        public DateTime Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => new(DateTime.SpecifyKind(Now, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task The_sweep_leaves_a_payment_dated_on_Kyivs_new_day_alone_until_the_bank_has_that_day_too()
+    {
+        // Half past midnight in Kyiv on the 15th is still the 14th in UTC, the
+        // date the bank's rates are filed under and the save goes by.
+        var clock = new Hands(new DateTime(2033, 1, 14, 22, 30, 0, DateTimeKind.Utc));
+        var bank = new Bank();
+        using var host = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IHttpClientFactory>(bank);
+            services.AddSingleton(new AppClock(time: clock));
+        }));
+
+        await ForgetAsync(host, "GEL");
+
+        // A rate is there to be had, so a sweep that takes the payment up gives it one.
+        await RememberAsync(host, "GEL", DateOnly.FromDateTime(DateTime.UtcNow), 15.2m);
+
+        var (_, login) = await api.SignInAsync("ratekyivnight", host);
+        int id;
+
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+            var owner = await db.Users.Where(user => user.Login == login).Select(user => user.Id).SingleAsync(TestContext.Current.CancellationToken);
+            var payout = new Payout
+            {
+                UserId = owner,
+                PeriodFrom = new DateOnly(2033, 1, 1),
+                PeriodTo = new DateOnly(2033, 1, 31),
+                Amount = 100m,
+                ReceivedOn = new DateOnly(2033, 1, 15),
+                Currency = "GEL",
+            };
+
+            db.Payouts.Add(payout);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            id = payout.Id;
+        }
+
+        async Task<decimal?> SweptAsync()
+        {
+            using var scope = host.Services.CreateScope();
+
+            await scope.ServiceProvider.GetRequiredService<PayoutRateFiller>().FillAsync(CancellationToken.None);
+
+            return await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().Payouts
+                .Where(payout => payout.Id == id)
+                .Select(payout => payout.RateToBase)
+                .SingleAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.Null(await SweptAsync());
+
+        // Once the 15th has come in UTC as well, the sweep takes it up.
+        clock.Now = new DateTime(2033, 1, 15, 3, 0, 0, DateTimeKind.Utc);
+
+        Assert.Equal(15.2m, await SweptAsync());
     }
 }

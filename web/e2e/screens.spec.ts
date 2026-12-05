@@ -327,7 +327,7 @@ test.describe('screens', () => {
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(600);
 
-      const heading = (await page.locator('[data-day]').first().locator('xpath=ancestor::*[.//h2][1]').locator('h2').first().boundingBox())!;
+      const heading = (await page.locator('[data-day]').first().locator('xpath=ancestor::*[.//h1][1]').locator('h1').first().boundingBox())!;
 
       expect(heading.y).toBeLessThanOrEqual(600);
       await expect(page).toHaveScreenshot(`calendar-phone-${theme}.png`, { maxDiffPixelRatio: 0.02, animations: 'disabled' });

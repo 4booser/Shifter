@@ -10,6 +10,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
+using Shifter.Application.Features.business.DTOs;
+using Shifter.Application.Features.business.Services.Interfaces;
 using Shifter.Application.Features.Push;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
@@ -36,6 +38,11 @@ public sealed class PushPassOverDatabaseTests(Api api)
     private static readonly DateTimeOffset Evening = new(2031, 6, 10, 16, 7, 0, TimeSpan.Zero);
 
     private static readonly DateOnly Tomorrow = new(2031, 6, 11);
+
+    /// <summary>Seven minutes past ten in the morning in Kyiv, when payday news goes out; a day no other test here touches.</summary>
+    private static readonly DateTimeOffset Morning = new(2031, 7, 14, 7, 7, 0, TimeSpan.Zero);
+
+    private static readonly DateOnly MorningDay = new(2031, 7, 14);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -111,6 +118,35 @@ public sealed class PushPassOverDatabaseTests(Api api)
         }));
 
         return await InDbAsync(host, db => db.Users.Where(user => user.Login == login).Select(user => user.Id).SingleAsync(Ct));
+    }
+
+    /// <summary>
+    /// The pay schedule, as the payday notice reads it: one of the watched
+    /// person's places is due today, and the first time it is asked it fails,
+    /// the way a query does when the database stumbles. Everybody else's rows
+    /// in the table have nothing due.
+    /// </summary>
+    private sealed class Payday : IReconciliationHandler
+    {
+        public int Watched;
+
+        private int _failed;
+
+        public Task<PayslipCheckDto> CheckAsync(
+            int userId, int locationId, DateOnly on, CancellationToken ct, string? stream = null)
+            => throw new NotSupportedException();
+
+        public Task<ReconciliationDto> BuildAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct)
+        {
+            if (userId == Watched && Interlocked.Exchange(ref _failed, 1) == 0)
+                throw new InvalidOperationException("The pay schedule could not be read");
+
+            PayPeriodDto[] periods = userId == Watched
+                ? [new PayPeriodDto(1, "Кафе", "#000000", from, to, to.AddDays(-1), 1000m, 0m, -1000m, 10, "due", 0)]
+                : [];
+
+            return Task.FromResult(new ReconciliationDto(periods, [], 0m, 0m, []));
+        }
     }
 
     private static async Task<T> InDbAsync<T>(WebApplicationFactory<Program> host, Func<ShifterDbContext, Task<T>> work)
@@ -244,5 +280,76 @@ public sealed class PushPassOverDatabaseTests(Api api)
         await scheduler.PhonesAsync(Evening.AddMinutes(1), Ct);
 
         Assert.Equal(mine.Length, wire.Sent.Count(tokens.Contains));
+    }
+
+    [Fact]
+    public async Task A_notice_whose_preparation_fails_is_sent_by_a_later_pass_and_the_rest_are_served_meanwhile()
+    {
+        var payday = new Payday();
+
+        await using var host = Host(services => services.AddScoped<IReconciliationHandler>(_ => payday));
+
+        var (_, login) = await api.SignInAsync("pushfails", host);
+
+        payday.Watched = await InDbAsync(host, db => db.Users.Where(user => user.Login == login).Select(user => user.Id).SingleAsync(Ct));
+
+        string[] endpoints = Enumerable.Range(0, 2)
+            .Select(_ => $"https://fcm.googleapis.com/fcm/send/{Guid.NewGuid():N}")
+            .ToArray();
+
+        await InDbAsync(host, db =>
+        {
+            db.PushSubscriptions.AddRange(endpoints.Select(endpoint => new PushSubscription
+            {
+                UserId = payday.Watched,
+                Endpoint = endpoint,
+                P256dh = "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+                Auth = "tBHItJI5svbpez7KI4CCXg",
+                TimeZone = "Europe/Kyiv",
+                Language = "ru",
+                NotifyPayday = true,
+                NotifyAt = "19:00",
+                CreatedAt = DateTime.UtcNow,
+            }));
+
+            return db.SaveChangesAsync(Ct);
+        });
+
+        var wire = new Wire(request => request.RequestUri!.ToString(), "", HttpStatusCode.Created) { Mine = endpoints };
+
+        VapidDetails keys = VapidHelper.GenerateVapidKeys();
+
+        using var sender = new PushSender(
+            Options.Create(new PushOptions { PublicKey = keys.PublicKey, PrivateKey = keys.PrivateKey }),
+            NullLogger<PushSender>.Instance,
+            wire);
+
+        var scheduler = new PushScheduler(
+            host.Services.GetRequiredService<IServiceScopeFactory>(), sender, NullLogger<PushScheduler>.Instance);
+
+        // Caught here the way the timer catches it, so that what the next
+        // pass does is still seen.
+        var thrown = await Record.ExceptionAsync(() => scheduler.PassAsync(Morning, Ct));
+
+        string[] first = wire.Sent.Where(endpoints.Contains).ToArray();
+
+        var marks = await InDbAsync(host, db => db.PushSubscriptions
+            .Where(row => endpoints.Contains(row.Endpoint))
+            .ToDictionaryAsync(row => row.Endpoint, row => row.PaydaySentOn, Ct));
+
+        // The pass after it, a minute later and still inside the window.
+        await scheduler.PassAsync(Morning.AddMinutes(1), Ct);
+
+        string[] all = wire.Sent.Where(endpoints.Contains).ToArray();
+
+        // The other subscription was told in the first pass, the failed one
+        // was not and kept no mark, and the next pass told it, once.
+        var served = Assert.Single(first);
+        var failed = endpoints.Single(endpoint => endpoint != served);
+
+        Assert.Equal(MorningDay, marks[served]);
+        Assert.Null(marks[failed]);
+        Assert.Equal(endpoints.Order(), all.Order());
+        Assert.Null(thrown);
     }
 }

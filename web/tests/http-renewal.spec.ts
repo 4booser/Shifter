@@ -404,6 +404,99 @@ describe('a session shared by several tabs', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
+  /** The window storage events arrive at: another tab writing the session is heard here. */
+  const windowOfTab = () => {
+    const target = new EventTarget();
+
+    vi.stubGlobal('window', target);
+
+    return {
+      /** What a browser does in every other tab when one of them writes the session. */
+      storageChanged: () => target.dispatchEvent(Object.assign(new Event('storage'), { key: 'shifter.session' })),
+    };
+  };
+
+  it('keeps the session in a tab refused before the tab that spent the token has stored the new pair', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+
+    const { storageChanged } = windowOfTab();
+    let release: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    let offers = 0;
+
+    const { renewals } = server(async () => {
+      offers += 1;
+
+      // The first tab's renewal is still on its way back.
+      if (offers === 1) {
+        await answered;
+
+        return json(200, RENEWED);
+      }
+
+      // The second tab offers the same token, and its refusal comes back first.
+      return json(401, { status: 401, error: 'Unauthorized', message: 'Refresh token is invalid or expired.' });
+    });
+
+    const [one, two] = await tabs();
+    const both = Promise.all([one.api('/shifter/v1/shifts'), two.api('/shifter/v1/sales')]);
+
+    await vi.waitFor(() => expect(renewals()).toBe(2));
+    // Refused, and nothing new in storage yet.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(localStorage.getItem('shifter.session')).toContain('old-refresh');
+    expect(assign).not.toHaveBeenCalled();
+
+    release();
+    await vi.waitFor(() => expect(localStorage.getItem('shifter.session')).toContain('new-refresh'));
+    storageChanged();
+
+    await expect(both).resolves.toEqual([{ ok: true }, { ok: true }]);
+
+    expect(two.readSession()).toEqual(RENEWED);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('ends the session in a tab refused without Web Locks once nothing has changed in storage for two seconds', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    vi.useFakeTimers({ now: new Date('2026-12-03T10:00:00Z') });
+
+    windowOfTab();
+    server(() => json(401, { status: 401, error: 'Unauthorized', message: 'Refresh token is not valid.' }));
+
+    const { api, readSession } = await client();
+    const failure = api('/shifter/v1/shifts').catch((error: unknown) => error);
+
+    await vi.advanceTimersByTimeAsync(1_900);
+
+    expect(readSession()).toEqual(SESSION);
+    expect(assign).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(200);
+
+    await expect(failure).resolves.toMatchObject({ status: 401 });
+    expect(readSession()).toBeNull();
+    expect(assign).toHaveBeenCalledWith('/login?returnUrl=%2Fdashboard');
+  });
+
+  it('ends the session at once in a tab that renewed under the lock, with nobody to wait for', async () => {
+    vi.stubGlobal('navigator', { locks: locks(), onLine: true });
+    vi.useFakeTimers({ now: new Date('2026-12-03T10:00:00Z') });
+
+    windowOfTab();
+    server(() => json(401, { status: 401, error: 'Unauthorized', message: 'Refresh token is not valid.' }));
+
+    const { api, readSession } = await client();
+    const failure = api('/shifter/v1/shifts').catch((error: unknown) => error);
+
+    await vi.advanceTimersByTimeAsync(10);
+
+    await expect(failure).resolves.toMatchObject({ status: 401 });
+    expect(readSession()).toBeNull();
+    expect(assign).toHaveBeenCalledWith('/login?returnUrl=%2Fdashboard');
+  });
+
   it('asks the address the server answers at', async () => {
     const { asked } = server(() => json(200, RENEWED));
     const { api } = await client();

@@ -357,6 +357,121 @@ public sealed class RatesOverDatabaseTests(Api api)
     }
 
     [Fact]
+    public async Task Each_month_is_converted_at_its_own_rate_and_the_months_add_up_to_the_range()
+    {
+        var bank = new Bank();
+        using var host = Host(bank);
+
+        await ForgetAsync(host, "TRY");
+
+        // A lira worth more at the end of July than at the end of June.
+        await RememberAsync(host, "TRY", new DateOnly(2018, 6, 29), 4.25m);
+        await RememberAsync(host, "TRY", new DateOnly(2018, 7, 31), 4.75m);
+
+        var (client, _) = await api.SignInAsync("monthrates", host);
+
+        // 800 lira worked in each month, at two places paying in lira.
+        await PaidInAsync(client, "TRY", "2018-06-12");
+        await PaidInAsync(client, "TRY", "2018-07-17");
+
+        async Task<JsonElement> ConversionAsync(string from, string to) => (await Read(await client.GetAsync(
+                $"/shifter/v1/days?from={from}&to={to}&base=UAH")))
+            .GetProperty("conversion");
+
+        var june = await ConversionAsync("2018-06-01", "2018-06-30");
+        var july = await ConversionAsync("2018-07-01", "2018-07-31");
+        var both = await ConversionAsync("2018-06-01", "2018-07-31");
+
+        // June at June's rate, whether it is asked about alone or with July:
+        // 800 × 4.25 + 800 × 4.75, not 1 600 × 4.75.
+        Assert.Equal(3_400m, june.GetProperty("total_earned").GetDecimal());
+        Assert.Equal(3_800m, july.GetProperty("total_earned").GetDecimal());
+        Assert.Equal(7_200m, both.GetProperty("total_earned").GetDecimal());
+        Assert.Equal(
+            [3_400m, 3_800m],
+            both.GetProperty("by_location").EnumerateArray()
+                .Select(place => place.GetProperty("converted").GetDecimal())
+                .Order());
+
+        // Both rates the range went through are shown, each with its day.
+        Assert.Equal(
+            ["TRY 4.25 2018-06-29", "TRY 4.75 2018-07-31"],
+            both.GetProperty("rates").EnumerateArray().Select(rate =>
+                $"{rate.GetProperty("code").GetString()} {rate.GetProperty("rate").GetString()} {rate.GetProperty("on").GetString()}"));
+
+        // A month that is over is not asked about at today's rate.
+        Assert.DoesNotContain(bank.Asked, day => day > new DateOnly(2018, 7, 31));
+    }
+
+    [Fact]
+    public async Task The_base_currency_s_own_rate_is_shown_beside_the_places()
+    {
+        var bank = new Bank();
+        using var host = Host(bank);
+
+        await ForgetAsync(host, "DKK");
+        await RememberAsync(host, "DKK", new DateOnly(2018, 8, 31), 4.4m);
+
+        var (client, _) = await api.SignInAsync("baserate", host);
+
+        // A place in hryvnia, read in kroner: the krone's rate is the whole
+        // conversion, and the answer used to list no rate at all.
+        await PaidInAsync(client, "UAH", "2018-08-14");
+
+        var conversion = (await Read(await client.GetAsync(
+                "/shifter/v1/days?from=2018-08-01&to=2018-08-31&base=DKK")))
+            .GetProperty("conversion");
+
+        var rate = Assert.Single(conversion.GetProperty("rates").EnumerateArray());
+
+        Assert.Equal("DKK", rate.GetProperty("code").GetString());
+        Assert.Equal("2018-08-31", rate.GetProperty("on").GetString());
+        Assert.Equal(181.82m, conversion.GetProperty("total_earned").GetDecimal());
+    }
+
+    [Fact]
+    public async Task A_payment_kept_without_a_rate_is_converted_at_the_bank_s_rate_for_its_day()
+    {
+        var bank = new Bank();
+        using var host = Host(bank);
+
+        await ForgetAsync(host, "MDL");
+
+        // Nothing remembered: the bank is asked for the day the lei arrived.
+        bank.Published[new DateOnly(2018, 9, 28)] = new() { ["MDL"] = 1.65m };
+
+        var (client, _) = await api.SignInAsync("oldlei", host);
+        var place = await PaidInAsync(client, "MDL", "2018-09-03");
+
+        // Written the way payments were before rates were kept: no rate on it.
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+            var owner = (await db.Locations.SingleAsync(row => row.Id == place)).UserId;
+
+            db.Payouts.Add(new Payout
+            {
+                UserId = owner,
+                LocationId = place,
+                PeriodFrom = new DateOnly(2018, 9, 1),
+                PeriodTo = new DateOnly(2018, 9, 30),
+                Amount = 800m,
+                ReceivedOn = new DateOnly(2018, 9, 28),
+                Currency = "MDL",
+            });
+
+            await db.SaveChangesAsync();
+        }
+
+        var conversion = (await Read(await client.GetAsync(
+                "/shifter/v1/days?from=2018-09-01&to=2018-09-30&base=UAH")))
+            .GetProperty("conversion");
+
+        // 800 lei at 1.65.
+        Assert.Equal(1_320m, conversion.GetProperty("paid").GetDecimal());
+    }
+
+    [Fact]
     public async Task A_code_the_bank_leaves_out_of_its_list_is_not_walked_back_for()
     {
         var bank = new Bank();
@@ -613,5 +728,67 @@ public sealed class RatesOverDatabaseTests(Api api)
         Assert.Equal(["MNT"], partial.GetProperty("unconverted").EnumerateArray().Select(code => code.GetString()));
         Assert.Equal(JsonValueKind.Null, partial.GetProperty("limit_used").ValueKind);
         Assert.Equal(JsonValueKind.Null, partial.GetProperty("limit_on").ValueKind);
+    }
+
+    [Fact]
+    public async Task Currency_codes_written_before_they_were_checked_are_read_as_iso_after_the_migration()
+    {
+        var bank = new Bank();
+        using var host = Host(bank);
+
+        var (client, _) = await api.SignInAsync("isocodes", host);
+        var hryvnia = await PaidInAsync(client, "UAH", "2018-10-03");
+        var zloty = await PaidInAsync(client, "PLN", "2018-10-04");
+
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+        var owner = (await db.Locations.SingleAsync(row => row.Id == hryvnia)).UserId;
+
+        // The way people typed them before a code had to be one.
+        await db.Locations.Where(row => row.Id == hryvnia)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.Currency, "грн."));
+        await db.Locations.Where(row => row.Id == zloty)
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.Currency, " pln"));
+
+        db.Payouts.Add(new Payout
+        {
+            UserId = owner,
+            LocationId = hryvnia,
+            PeriodFrom = new DateOnly(2018, 10, 1),
+            PeriodTo = new DateOnly(2018, 10, 31),
+            Amount = 500m,
+            ReceivedOn = new DateOnly(2018, 10, 31),
+            Currency = "ГРН",
+        });
+
+        // Not money at all: three letters nobody can read a currency into.
+        db.Payouts.Add(new Payout
+        {
+            UserId = owner,
+            LocationId = zloty,
+            PeriodFrom = new DateOnly(2018, 10, 1),
+            PeriodTo = new DateOnly(2018, 10, 31),
+            Amount = 1m,
+            ReceivedOn = new DateOnly(2018, 10, 31),
+            Currency = "руб",
+        });
+
+        await db.SaveChangesAsync();
+
+        // The migration's own statements, run over these rows.
+        var migration = new Shifter.src.Infrastructure.Persistence.Migrations.CurrencyCodesReadAsIso();
+
+        foreach (var statement in migration.UpOperations
+                     .OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>())
+            // Braces doubled: a raw statement is a format string here, and the
+            // migration's pattern has a {3} in it.
+            await db.Database.ExecuteSqlRawAsync(statement.Sql.Replace("{", "{{").Replace("}", "}}"));
+
+        Assert.Equal("UAH", (await db.Locations.AsNoTracking().SingleAsync(row => row.Id == hryvnia)).Currency);
+        Assert.Equal("PLN", (await db.Locations.AsNoTracking().SingleAsync(row => row.Id == zloty)).Currency);
+        Assert.Equal(
+            ["UAH", "руб"],
+            (await db.Payouts.AsNoTracking().Where(row => row.UserId == owner).Select(row => row.Currency).ToArrayAsync())
+                .Order(StringComparer.Ordinal));
     }
 }

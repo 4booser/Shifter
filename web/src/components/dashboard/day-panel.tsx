@@ -16,7 +16,7 @@ import {
   ShiftZone,
   fineOf,
 } from '@/lib/calendar/models';
-import { atLocal, hoursLabel, shiftWindow } from '@/lib/calendar/shift-hours';
+import { atLocal, hoursLabel, shiftWindow, spanMinutes } from '@/lib/calendar/shift-hours';
 import { api } from '@/lib/api/http';
 import { useI18n } from '@/lib/i18n';
 import { BreakTimer } from '@/components/dashboard/break-timer';
@@ -613,6 +613,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
                   {/* Before the shift as well as after it: a time set in advance is what the shift opens and closes by. */}
                   {(isWorked || underWay || key === todayKey()) && (
                     <ActualClockRow
+                      date={key}
                       entry={entry}
                       start={started}
                       end={ended}
@@ -1166,6 +1167,7 @@ function BulkPanel({ keys }: { keys: string[] }) {
 
 /** The recorded clock of a worked shift: came at 10:47, left at 22:30. */
 function ActualClockRow({
+  date,
   entry,
   start,
   end,
@@ -1173,6 +1175,8 @@ function ActualClockRow({
   onEnd,
   onClear,
 }: {
+  /** The day the shift is on, whose clock its hours are measured by. */
+  date: string;
   entry: DayShiftEntry;
   start: string | null;
   end: string | null;
@@ -1182,13 +1186,9 @@ function ActualClockRow({
 }) {
   const { t } = useI18n();
 
-  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-
-  const spanOf = (from: string, to: string) => {
-    const span = minutes(to) - minutes(from);
-
-    return (span <= 0 ? span + 24 * 60 : span) - entry.break_minutes;
-  };
+  // Real minutes on the day, as the server pays them: the night the clocks
+  // go back runs an hour longer than its wall hours say.
+  const spanOf = (from: string, to: string) => spanMinutes(date, from, to) - entry.break_minutes;
 
   const planned = spanOf(entry.start_time, entry.end_time);
   const recorded = start !== null && end !== null ? spanOf(start, end) : null;

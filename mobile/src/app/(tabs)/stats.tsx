@@ -38,6 +38,7 @@ import {
   previousRange,
   todayKey,
 } from '@/lib/calendar';
+import { earnedBefore as earnedAtRatesNow } from '@/lib/earned-before';
 import { DaysResponse, money, moneyIn, plural } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import { buzz } from '@/lib/haptics';
@@ -205,14 +206,11 @@ export default function StatsScreen() {
       ? null
       : (summary.conversion?.total_earned ?? summary.total_earned) / summary.hours;
 
-  // The same period a year or a month back, cut to the same length where this one is still running.
-  const earnedBefore = before === null
-    ? null
-    : (before.conversion?.total_earned ?? before.total_earned);
+  // The same period a year or a month back, cut to the same length where this one is still running, and
+  // converted at this period's rates, so the change is the work rather than the hryvnia moving in between.
+  const earnedBefore = before === null || summary === null ? null : earnedAtRatesNow(before, summary);
   const perHourBefore =
-    before === null || before.hours < 1
-      ? null
-      : (before.conversion?.total_earned ?? before.total_earned) / before.hours;
+    earnedBefore === null || before === null || before.hours < 1 ? null : earnedBefore / before.hours;
 
   const step = (by: number) => {
     setSummary(null);

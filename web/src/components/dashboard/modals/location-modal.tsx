@@ -49,6 +49,9 @@ export function LocationModal({
   const [nightTo, setNightTo] = useState('06:00');
   const [holidayMultiplier, setHolidayMultiplier] = useState(1);
   const [holidayCountry, setHolidayCountry] = useState('');
+  // A new place pays both premiums on a holiday night, as the Labour Code
+  // has it; a place from before the choice keeps its old rule until switched.
+  const [premiumsStack, setPremiumsStack] = useState(true);
   const [tipOutTips, setTipOutTips] = useState(0);
   const [tipOutSales, setTipOutSales] = useState(0);
   const [mealDeduction, setMealDeduction] = useState(0);
@@ -77,6 +80,7 @@ export function LocationModal({
     setSalesAnchor(today());
     setOvertimeHours(40);
     setOvertimeMultiplier(1.5);
+    setPremiumsStack(true);
     setTipOutTips(0);
     setTipOutSales(0);
     setMealDeduction(0);
@@ -113,6 +117,7 @@ export function LocationModal({
     setNightTo(location.night_to ?? '06:00');
     setHolidayMultiplier(location.public_holiday_multiplier ?? 1);
     setHolidayCountry(location.holiday_country ?? '');
+    setPremiumsStack(location.premiums_stack ?? false);
     setTipOutTips(location.tip_out_of_tips_percent);
     setTipOutSales(location.tip_out_of_sales_percent);
     setMealDeduction(location.meal_deduction);
@@ -165,6 +170,7 @@ export function LocationModal({
           night_to: nightTo,
           public_holiday_multiplier: holidayMultiplier,
           holiday_country: holidayCountry,
+          premiums_stack: premiumsStack,
           tip_out_of_tips_percent: tipOutTips,
           tip_out_of_sales_percent: tipOutSales,
           meal_deduction: mealDeduction,
@@ -399,11 +405,33 @@ export function LocationModal({
               </select>
             </label>
           </div>
+          {nightMultiplier > 1 && holidayMultiplier > 1 && (
+            <label className="mt-2 flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={premiumsStack}
+                onChange={(event) => setPremiumsStack(event.target.checked)}
+              />
+              <span className="text-[0.86rem]">{t('On a holiday night, pay the night premium on top of the holiday one')}</span>
+            </label>
+          )}
           <p className="field-hint mt-1.5">
             {nightMultiplier <= 1 && holidayMultiplier <= 1
               ? t('Both at 1 — this place pays no premiums.')
-              : t('A holiday shift takes the holiday rate on all its hours; the night rate applies to night hours only.')}
+              : premiumsStack
+                ? t('A holiday shift takes the holiday rate on all its hours, and its night hours add the night rate on top; both are counted from the base rate.')
+                : t('A holiday shift takes the holiday rate on all its hours and no night rate; the night rate applies to night hours on ordinary days.')}
           </p>
+          {/* Said wherever a place still counts the old way, because
+              switching reprices its past holiday nights as well. */}
+          {editing !== null && editing.premiums_stack === false && nightMultiplier > 1 && holidayMultiplier > 1 && (
+            <p className="mt-1.5 text-[0.82rem] text-warn-read" role="note">
+              {premiumsStack
+                ? t('Saving recounts the holiday nights already worked here: they gain the night premium.')
+                : t('This place still counts the old way: on a holiday the night premium is not paid. Under the Labour Code it is owed on top of the holiday rate.')}
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-3">

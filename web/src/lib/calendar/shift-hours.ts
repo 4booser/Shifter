@@ -20,12 +20,29 @@ export interface DayHours {
   hours: number;
 }
 
-/** Paid hours of a span, rounded the way the server rounds them. */
-const paidHours = (start: string, end: string, breakMinutes: number): number => {
-  const span = (minutesOf(end) - minutesOf(start) + DAY) % DAY;
+/**
+ * Real minutes from one wall time to another on a date here, an end at or
+ * before the start running into the next day; equal edges are no time at all.
+ * Measured between the two instants the wall readings name, as the server
+ * pays them: on the night the clocks go back 22:00–06:00 is nine hours, on the
+ * night they go forward seven, and every other night eight.
+ */
+export function spanMinutes(date: string, start: string, end: string): number {
+  const from = minutesOf(start);
+  let to = minutesOf(end);
 
-  return Math.round((Math.max(0, span - breakMinutes) / 60) * 100) / 100;
-};
+  if (to === from) return 0;
+  if (to < from) to += DAY;
+
+  return Math.max(0, Math.round((instantAt(date, to) - instantAt(date, from)) / 60_000));
+}
+
+/** The wall's own minutes between two times, wrapping midnight. */
+const wallMinutes = (start: string, end: string): number => (minutesOf(end) - minutesOf(start) + DAY) % DAY;
+
+/** Paid hours of a span on a date, rounded the way the server rounds them. */
+const paidHours = (date: string, start: string, end: string, breakMinutes: number): number =>
+  Math.round((Math.max(0, spanMinutes(date, start, end) - breakMinutes) / 60) * 100) / 100;
 
 /** What a template runs on one date: its weekday's own hours where it has them, its usual ones otherwise. */
 export function hoursOn(template: ShiftTemplate, key: string): DayHours {
@@ -33,13 +50,22 @@ export function hoursOn(template: ShiftTemplate, key: string): DayHours {
   const own = template.week_hours.find((entry) => entry.weekday === weekday);
 
   if (own === undefined) {
-    return { start_time: template.start_time, end_time: template.end_time, hours: template.hours };
+    // The template's own figure, plus the hour a change of the clocks adds
+    // or takes away on this date, as the server will count the placement.
+    const shift = spanMinutes(key, template.start_time, template.end_time)
+      - wallMinutes(template.start_time, template.end_time);
+
+    return {
+      start_time: template.start_time,
+      end_time: template.end_time,
+      hours: shift === 0 ? template.hours : Math.max(0, Math.round((template.hours + shift / 60) * 100) / 100),
+    };
   }
 
   return {
     start_time: own.start_time,
     end_time: own.end_time,
-    hours: paidHours(own.start_time, own.end_time, template.break_minutes),
+    hours: paidHours(key, own.start_time, own.end_time, template.break_minutes),
   };
 }
 

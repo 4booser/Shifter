@@ -125,14 +125,14 @@ public sealed class ShiftCloser : BackgroundService
 
             foreach (var (entry, closing) in day)
             {
-                DayShift held = new()
+                DayShift held = new DayShift
                 {
                     StartTime = entry.StartTime,
                     EndTime = entry.EndTime,
                     ActualStart = entry.ActualStart,
                     ActualEnd = entry.ActualEnd,
                     BreakMinutes = entry.BreakMinutes,
-                };
+                }.On(entry.Date, ZoneOf(entry.UserId));
 
                 // The place's rule on the hours the close is about to write.
                 // Left to the next save it would come in with a tip typed the
@@ -146,7 +146,7 @@ public sealed class ShiftCloser : BackgroundService
                     ActualStart = entry.ActualStart ?? entry.StartTime,
                     ActualEnd = entry.ActualEnd ?? closing.End ?? entry.EndTime,
                     BreakMinutes = held.OwnBreak(entry.Place),
-                }.BreakUnder(entry.Place);
+                }.On(entry.Date, ZoneOf(entry.UserId)).BreakUnder(entry.Place);
 
                 here += await CloseAsync(db, entry.Id, entry.BreakMinutes, rest, closing.End, now, ct);
             }
@@ -166,7 +166,7 @@ public sealed class ShiftCloser : BackgroundService
                 .Include(row => row.Sales)
                 .FirstAsync(row => row.UserId == day.Key.UserId && row.Date == day.Key.Date, ct);
 
-            DayAudit line = DayAuditWriter.Line(day.Key.UserId, written, "auto");
+            DayAudit line = DayAuditWriter.Line(day.Key.UserId, written.InZone(ZoneOf(day.Key.UserId)), "auto");
 
             line.At = now;
             db.DayAudits.Add(line);

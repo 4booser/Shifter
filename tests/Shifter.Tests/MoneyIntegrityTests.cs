@@ -284,9 +284,13 @@ public class MoneyIntegrityTests
     // ==== Holiday hours are the hours on the holiday ====
 
     /// <summary>Kyiv: Ukrainian holidays at double, nights 22:00–06:00 at 1.2, a hundred an hour.</summary>
-    private Location Kyiv()
+    /// <param name="stack">Whether the place pays the night premium on top of the holiday one; off, as every place made
+    /// before it could choose, the holiday rate replaces the night rate on the hours they share.</param>
+    private Location Kyiv(bool stack = false)
     {
         Location bar = Place(1, "Kyiv");
+
+        bar.PremiumsStack = stack;
 
         bar.PublicHolidayMultiplier = 2m;
         bar.HolidayCountry = "UA";
@@ -336,6 +340,71 @@ public class MoneyIntegrityTests
             entry.ActualStart = new TimeOnly(15, 0);
             entry.ActualEnd = new TimeOnly(1, 0);
         }));
+    }
+
+    // ==== Where the place stacks them, both premiums are paid ====
+
+    [Fact]
+    public async Task AStackingPlacePaysTheNightOnTopOfTheHolidayItRunsInto()
+        // 22:00–02:00 at night, 00:00–02:00 on Constitution Day as well:
+        // 4 × 20 + 2 × 100.
+        => Assert.Equal(280m, await PremiumOf(Kyiv(stack: true), "2025-06-27", "18:00", "02:00"));
+
+    [Fact]
+    public async Task AStackingPlacePaysEveryNightHourOfAHolidayNight()
+        // 22:00–00:00 on Independence Day at double and at night, 00:00–06:00
+        // on the 25th at night: 2 × 100 + 8 × 20.
+        => Assert.Equal(360m, await PremiumOf(Kyiv(stack: true), "2025-08-24", "22:00", "06:00"));
+
+    [Fact]
+    public async Task AStackingPlaceCountsItsHolidayNightHoursAsNightHours()
+    {
+        Assert.Equal(160m, await PremiumOf(Kyiv(stack: true), "2025-06-27", "15:00", "23:00", entry =>
+        {
+            entry.ActualStart = new TimeOnly(15, 0);
+            entry.ActualEnd = new TimeOnly(1, 0);
+        }));
+
+        // 22:00–01:00, the holiday hour among them, all paid at night.
+        Assert.Equal(3, (await Range("2025-06-01", "2025-06-30")).night_hours);
+    }
+
+    [Fact]
+    public async Task AReplacingPlaceDoesNotCallTheHolidayHoursNightHours()
+    {
+        // 22:00–00:00 paid at night; 00:00–01:00 on the holiday, paid the
+        // holiday rate instead, is not a night hour in the figures.
+        Assert.Equal(140m, await PremiumOf(Kyiv(), "2025-06-27", "15:00", "23:00", entry =>
+        {
+            entry.ActualStart = new TimeOnly(15, 0);
+            entry.ActualEnd = new TimeOnly(1, 0);
+        }));
+
+        Assert.Equal(2, (await Range("2025-06-01", "2025-06-30")).night_hours);
+    }
+
+    [Fact]
+    public void A_place_made_now_stacks_and_an_old_one_is_left_as_it_was()
+    {
+        Assert.True(new Location { Name = "New" }.PremiumsStack);
+
+        // The migration that brought the choice gave every place already there
+        // the rule it had been priced by.
+        string migration = File.ReadAllText(Directory
+            .GetFiles(Path.Combine(Repo(), "server/src/Infrastructure/Persistence/Migrations"), "*_PlacesChooseHowNightAndHolidayMeet.cs")
+            .Single());
+
+        Assert.Matches(@"name: ""PremiumsStack""[^;]*defaultValue: false", migration);
+    }
+
+    private static string Repo()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Shifter.sln")))
+            directory = directory.Parent;
+
+        return directory!.FullName;
     }
 
     [Fact]

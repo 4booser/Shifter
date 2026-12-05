@@ -202,6 +202,8 @@ public partial class LocationHandler : ILocationHandler
 
         location.NightMultiplier = request.night_multiplier;
         location.PublicHolidayMultiplier = request.public_holiday_multiplier;
+
+        if (request.premiums_stack is bool stack) location.PremiumsStack = stack;
         location.HolidayCountry = request.holiday_country?.ToUpperInvariant() ?? "";
 
         if (TimeOnly.TryParseExact(request.night_from, "HH:mm", out TimeOnly nightFrom))
@@ -268,7 +270,7 @@ public partial class LocationHandler : ILocationHandler
         string currency = (request.currency ?? string.Empty).Trim().ToUpperInvariant();
 
         if (currency.Length is not 0 and not 3)
-            throw new ValidationException("Currency must be a three-letter code such as EUR.");
+            throw new ValidationException("Currency must be a three-letter code such as EUR.", "currency.format");
 
         // A real currency, or the totals cannot say what they are in. A code
         // saved before this was checked is let stand, so a place nobody is
@@ -276,7 +278,7 @@ public partial class LocationHandler : ILocationHandler
         if (currency.Length == 3
             && !Money.IsoCurrencies.Contains(currency)
             && currency != location.Currency)
-            throw new ValidationException("Currency must be an ISO 4217 code such as EUR.");
+            throw new ValidationException("Currency must be an ISO 4217 code such as EUR.", "currency.unknown");
 
         location.Currency = currency;
     }
@@ -323,7 +325,8 @@ public partial class LocationHandler : ILocationHandler
             location.MinimumHourly,
             location.CommuteMinutes,
             location.CommuteCost,
-            location.City ?? string.Empty
+            location.City ?? string.Empty,
+            location.PremiumsStack
         );
     }
 

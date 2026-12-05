@@ -50,21 +50,54 @@ public sealed class DayShift
     /// <summary>When the automatic close had its say here, whether it closed the shift or was told to leave it alone.</summary>
     public DateTime? AutoClosedAtUtc { get; set; }
 
-    /// <summary>Clock time between start and end, wrapping past midnight.
-    /// The recorded reality wins over the plan when both edges exist.</summary>
+    /// <summary>The clock this placement's hours are measured on: its date in its owner's zone, once somebody said
+    /// which. Not stored — it is set by whoever reads the day, and a placement nobody set it on measures the wall.</summary>
+    [NotMapped]
+    public ShiftClock Clock => _clock;
+
+    private ShiftClock _clock;
+
+    /// <summary>Measures this placement on its date in <paramref name="zone"/> from now on.</summary>
+    public DayShift On(DateOnly date, TimeZoneInfo? zone)
+    {
+        _clock = new ShiftClock(date, zone);
+
+        return this;
+    }
+
+    /// <summary>The edges the hours run between: the recorded reality where both exist, the plan otherwise.</summary>
+    [NotMapped]
+    public (TimeOnly From, TimeOnly To) Edges =>
+        ActualStart is TimeOnly begin && ActualEnd is TimeOnly finish
+            ? (begin, finish)
+            : (StartTime, EndTime);
+
+    /// <summary>Wall-clock time between start and end, wrapping past midnight: what the clock on the wall shows, for
+    /// putting the shift on a timeline. Never what is paid.</summary>
+    [NotMapped]
+    public TimeSpan WallDuration
+    {
+        get
+        {
+            (TimeOnly from, TimeOnly to) = Edges;
+
+            TimeSpan span = to - from;
+
+            return span < TimeSpan.Zero ? span + TimeSpan.FromDays(1) : span;
+        }
+    }
+
+    /// <summary>Real time between start and end on the placement's <see cref="Clock"/>: the wall hours, except on the
+    /// nights the clocks change, when a 22:00–06:00 shift lasts nine hours or seven. Everything paid or priced is
+    /// measured on this.</summary>
     [NotMapped]
     public TimeSpan Duration
     {
         get
         {
-            (TimeOnly from, TimeOnly to) =
-                ActualStart is TimeOnly begin && ActualEnd is TimeOnly finish
-                    ? (begin, finish)
-                    : (StartTime, EndTime);
+            (TimeOnly from, TimeOnly to) = Edges;
 
-            TimeSpan span = to - from;
-
-            return span < TimeSpan.Zero ? span + TimeSpan.FromDays(1) : span;
+            return Clock.Between(from, to);
         }
     }
 

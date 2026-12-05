@@ -84,7 +84,7 @@ public sealed class PrivacyOverHttpTests(Api api)
                 },
             },
             sales = Array.Empty<object>(),
-            tips = 900m,
+            tips = 7431.86m,
             tips_cash = (decimal?)null,
             deductions = 0m,
             deduction_reason = (string?)null,
@@ -135,7 +135,10 @@ public sealed class PrivacyOverHttpTests(Api api)
             $"/shifter/v1/teams/{team}/rota?from={Day(1)}&to={Day(31)}")).Content.ReadAsStringAsync();
 
         Assert.DoesNotContain("мой личный текст", raw);
-        Assert.DoesNotContain("900", raw);
+        // A figure no identifier can carry: «900» turned up inside ids once the
+        // shared test database had grown far enough.
+        Assert.DoesNotContain("7431.86", raw);
+        Assert.DoesNotContain("7431,86", raw);
         Assert.DoesNotContain("tips", raw);
     }
 

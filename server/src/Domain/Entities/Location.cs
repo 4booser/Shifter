@@ -59,6 +59,12 @@ public sealed class Location
     /// <summary>Public-holiday shifts pay this much more; 1.0 is off.</summary>
     public decimal PublicHolidayMultiplier { get; set; } = 1m;
 
+    /// <summary>Whether a night hour on a public holiday earns both premiums, each on the base rate, as the Ukrainian
+    /// Labour Code pays it. Off, the holiday rate replaces the night rate on the hours they share.</summary>
+    /// <remarks>On for every place made from now on. A place that existed before it could choose keeps the rule it was
+    /// priced by until its owner switches, so nobody's past nights change behind their back.</remarks>
+    public bool PremiumsStack { get; set; } = true;
+
     /// <summary>Whose holiday calendar decides.</summary>
     public string HolidayCountry { get; set; } = "";
 

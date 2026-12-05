@@ -19,6 +19,9 @@ public sealed class AppClock
 
     public DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
 
+    /// <summary>The time this clock reads, for a wait that has to pass on it rather than on the machine's own.</summary>
+    public TimeProvider Time => _time;
+
     /// <summary>The wall clock, where the work happens.</summary>
     public DateTime Now => TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _zone).DateTime;
 
@@ -42,22 +45,8 @@ public sealed class AppClock
     }
 
     /// <summary>The instant a wall clock reading names, for the two readings a change of the clocks makes awkward.</summary>
-    public static DateTime ToUtc(DateTime local, TimeZoneInfo zone)
-    {
-        DateTime wall = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
-
-        // The hour skipped in spring never happened, so it is read on the
-        // offset from before the jump, and the hour repeated in autumn
-        // happened twice, so it is read as the later one: a shift ending
-        // inside either is never called over before it really is.
-        TimeSpan offset = zone.IsInvalidTime(wall)
-            ? zone.GetUtcOffset(wall.AddDays(-1))
-            : zone.IsAmbiguousTime(wall)
-                ? zone.GetAmbiguousTimeOffsets(wall).Min()
-                : zone.GetUtcOffset(wall);
-
-        return DateTime.SpecifyKind(wall - offset, DateTimeKind.Utc);
-    }
+    /// <remarks>One rule with the hours a shift is paid for, so a shift is closed at the instant its pay runs to.</remarks>
+    public static DateTime ToUtc(DateTime local, TimeZoneInfo zone) => Shifter.Domain.Entities.ShiftClock.Instant(local, zone);
 
     /// <summary>An unknown zone name is not worth a crash: a server missing a tz database would take the whole app down over…</summary>
     private static TimeZoneInfo Resolve(string id)

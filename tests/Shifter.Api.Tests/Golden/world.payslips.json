@@ -4,14 +4,14 @@
   "currency": "UAH",
   "period_from": "2025-10-10",
   "period_to": "2025-11-09",
-  "hours": 101.17,
+  "hours": 102.17,
   "days_worked": 11,
   "lines": [
     {
       "kind": "base",
-      "amount": 19670,
-      "formula": "93.67 ч × 210",
-      "hours": 93.67,
+      "amount": 19880,
+      "formula": "94.67 ч × 210",
+      "hours": 94.67,
       "deducted": false
     },
     {
@@ -23,7 +23,7 @@
     },
     {
       "kind": "extras",
-      "amount": 11659.16,
+      "amount": 11762.20,
       "formula": "оклад, переработки и надбавки",
       "hours": 0,
       "deducted": false
@@ -65,15 +65,15 @@
     },
     {
       "kind": "tax",
-      "amount": 1632.21,
+      "amount": 1647.87,
       "formula": "5% удержания",
       "hours": 0,
       "deducted": true
     }
   ],
-  "gross": 51124.42,
-  "net": 46864.20,
-  "holiday_accrued": 2566.54,
+  "gross": 51437.46,
+  "net": 47161.58,
+  "holiday_accrued": 2591.59,
   "stream": "all"
 }
 {

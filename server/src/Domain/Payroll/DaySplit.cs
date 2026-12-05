@@ -143,7 +143,9 @@ public sealed record DaySplit(
 
                 return (
                     Place: entry.Shift?.LocationId ?? 0,
-                    End: start.ToTimeSpan() + entry.Duration,
+                    // On the wall: this orders shifts by when the clock said
+                    // they ended, which a change of the clocks does not move.
+                    End: start.ToTimeSpan() + entry.WallDuration,
                     Start: start,
                     Id: entry.Id,
                     Index: index);

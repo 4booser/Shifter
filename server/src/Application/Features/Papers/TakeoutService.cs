@@ -37,6 +37,12 @@ public sealed class TakeoutService
             .OrderBy(day => day.Date)
             .ToArrayAsync(ct);
 
+        // The hours in the archive are the hours the calendar shows: real ones
+        // where the person is, on the nights the clocks change too.
+        var zone = await UserZones.OfAsync(_db, _clock, userId, ct);
+
+        foreach (var day in days) day.InZone(zone);
+
         var shifts = await _db.Shifts.AsNoTracking()
             .Where(shift => shift.UserId == userId).OrderBy(shift => shift.Id).ToArrayAsync(ct);
         var places = await _db.Locations.AsNoTracking()

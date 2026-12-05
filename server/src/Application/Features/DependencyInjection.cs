@@ -110,6 +110,7 @@ public static class DependencyInjection
         // One for the whole application: it is the count of calls made, and a
         // count kept per request would start from nothing every time.
         services.AddSingleton<Shifter.Application.Features.Brief.ModelBudget>();
+        services.AddScoped<Shifter.Application.Features.Brief.GeminiClient>();
         services.AddScoped<Shifter.Application.Features.Brief.GeminiBriefClient>();
         services.AddScoped<Shifter.Application.Features.Brief.BriefService>();
         services.AddScoped<Shifter.Application.Features.Assistant.GeminiAssistantClient>();

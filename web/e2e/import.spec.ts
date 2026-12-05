@@ -215,8 +215,20 @@ test('a calendar file brought in twice leaves every shift standing and makes no 
 
   const dialog = await open(page, 'Import from a calendar (.ics)');
 
+  // After the 15th the second date is yesterday, and a day gone by is taken
+  // only when asked for: it would be counted as worked, with its money.
+  const gone = dialog.getByRole('checkbox', { name: /Also the days already gone/ });
+
   const bringIn = async () => {
     await dialog.locator('input[type="file"]').setInputFiles(file);
+
+    if (first < todayKey()) {
+      await expect(gone).not.toBeChecked();
+      await gone.check();
+    } else {
+      await expect(gone).toHaveCount(0);
+    }
+
     await dialog.getByRole('button', { name: 'Place onto the calendar' }).click();
     await expect(dialog.getByRole('status')).toBeVisible({ timeout: 15_000 });
   };

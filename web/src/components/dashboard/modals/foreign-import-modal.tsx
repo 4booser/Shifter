@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 
-import { readSession } from '@/lib/api/http';
+import { api, apiErrorMessage, HttpError } from '@/lib/api/http';
 import { IMPORT_COLUMNS } from '@/lib/export/import-columns';
 import { useI18n } from '@/lib/i18n';
 import { loadCatalogues, reload } from '@/lib/store/calendar';
@@ -89,24 +89,17 @@ export function ForeignImportModal({
   /** Counts the readings asked for, so an answer to an earlier question is not taken for the one asked last. */
   const asked = useRef(0);
 
-  const send = async (path: string, body: FormData) => {
-    const response = await fetch(`/shifter/v1/import/${path}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${readSession()?.access_token ?? ''}` },
-      body,
-    });
+  // Through the same door as every other request: a token that ran out while
+  // the tab sat idle is renewed and the file sent again, and a refusal comes
+  // back in the server's own words, in the reader's language where the
+  // dictionary has them: a file over the size limit, or the hour's ceiling
+  // reached, is not «could not read the file».
+  const send = (path: string, body: FormData) =>
+    api<unknown>(`/shifter/v1/import/${path}`, { method: 'POST', body });
 
-    if (!response.ok) {
-      // The server's own reason, in the reader's language where the dictionary
-      // has it: a file over the size limit, or the hour's ceiling reached, is
-      // not «could not read the file».
-      const refusal = (await response.json().catch(() => null)) as { message?: unknown } | null;
-
-      throw new Error(typeof refusal?.message === 'string' ? t(refusal.message) : t('Could not read the file.'));
-    }
-
-    return response.json();
-  };
+  /** What to say of a refusal: the server's words, or that it could not be reached, or the fallback. */
+  const said = (caught: unknown, fallback: string) =>
+    caught instanceof HttpError || caught instanceof TypeError ? apiErrorMessage(caught) : t(fallback);
 
   const pick = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const chosen = event.target.files?.[0];
@@ -139,7 +132,7 @@ export function ForeignImportModal({
       if (asked.current !== mine) return;
 
       setPreview(null);
-      setError(caught instanceof Error ? caught.message : t('Could not read the file.'));
+      setError(said(caught, 'Could not read the file.'));
     } finally {
       setBusy(false);
     }
@@ -177,7 +170,7 @@ export function ForeignImportModal({
 
       setMapping(before.mapping);
       setOrder(before.order);
-      setError(caught instanceof Error ? caught.message : t('Could not read the file.'));
+      setError(said(caught, 'Could not read the file.'));
     }
   };
 
@@ -202,7 +195,7 @@ export function ForeignImportModal({
       await loadCatalogues();
       reload();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t('Could not import the file.'));
+      setError(said(caught, 'Could not import the file.'));
     } finally {
       setBusy(false);
     }

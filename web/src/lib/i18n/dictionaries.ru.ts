@@ -1181,6 +1181,13 @@ const RU: Dictionary = {
   'An event (not work)': 'Событие (не работа)',
   'Place onto the calendar': 'Разложить по календарю',
   'Placing…': 'Раскладываем…',
+  'Repeating entries are laid out over the dates': 'Повторяющиеся события разложены на даты',
+  'Bring the file in again later for the dates after that.': 'Даты позже появятся, если импортировать файл ещё раз ближе к ним.',
+  'Older entries are history and stay out. The file is read from': 'Старые записи — это история, их не переносим. Файл читаем с',
+  'Entries left out': 'Пропущено записей',
+  'Also the days already gone': 'Ещё и прошедшие дни',
+  'A shift on a day gone by is counted as worked, with its money.':
+    'Смена на прошедший день считается отработанной, вместе с её деньгами.',
 
   'Who can, that day': 'Кто может в этот день',
   'standing': 'стоят',
@@ -1318,6 +1325,18 @@ const RU: Dictionary = {
   'Read the photo': 'Распознать фото',
   'Reading…': 'Распознаю…',
   'Could not read the photo.': 'Не получилось прочитать фото.',
+  'Type it in instead.': 'Впишите вручную.',
+  'time ?': 'время ?',
+  'Not in the month you chose — check the date before placing it.': 'Не в выбранном месяце — проверьте дату, прежде чем ставить.',
+  'The reader is unavailable right now. Try again in a minute.':
+    'Сервис чтения фото сейчас недоступен. Попробуйте через минуту — попытка не потрачена.',
+  'Daily limit for reading photos reached. Tomorrow it resets.':
+    'На сегодня фото прочитано столько, сколько можно. Завтра лимит обновится.',
+  'The photo must be under 8 MB.': 'Фото должно быть меньше 8 МБ.',
+  'JPEG, PNG, WebP or GIF — HEIC needs converting first.': 'JPEG, PNG, WebP или GIF — HEIC сначала нужно сконвертировать.',
+  'Say how you are written in the rota.': 'Напишите, как вы записаны в графике.',
+  'The month looks wrong.': 'С месяцем что-то не так.',
+  'The column mapping did not parse.': 'Не получилось разобрать, какие столбцы что значат.',
   'Photo import is not switched on for this server.': 'Фото-импорт на этом сервере не включён.',
   'Nothing found for that name — check the spelling above.': 'С таким именем ничего не нашлось — проверьте написание выше.',
   'day is taken': 'день занят',

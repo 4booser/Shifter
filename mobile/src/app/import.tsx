@@ -18,23 +18,14 @@ import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError, upload } from '@/lib/api';
 import { askPhotoConsent, needsPhotoConsent } from '@/lib/consents';
-import { currentMonth, monthBounds, monthLabel } from '@/lib/calendar';
-import { CalendarDayData, DaysResponse, hoursOn, ShiftTemplate, toSavePayload } from '@/lib/types';
+import { currentMonth, monthLabel } from '@/lib/calendar';
+import { placeIcs } from '@/lib/ics-placing';
+import { Draft, marked, ParsedRow, standingOn } from '@/lib/photo-rows';
+import { hoursOn, ShiftTemplate } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
-interface ParsedRow {
-  date: string;
-  name: string;
-  start: string;
-  end: string;
-}
-
-interface Draft extends ParsedRow {
-  /** Which template this row will be written as; null means "skip it". */
-  templateId: number | null;
-  /** The day already has shifts, so writing would overwrite somebody's work. */
-  conflict: boolean;
-}
+/** «2026-12-03» as «03.12.2026». */
+const dayOf = (date: string) => `${date.slice(8)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
 
 const NAME_KEY = 'shifter.rota-name';
 
@@ -51,28 +42,24 @@ export default function ImportScreen() {
   const [name, setName] = useState('');
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
-  const [existing, setExisting] = useState<Map<string, CalendarDayData>>(new Map());
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
+  /** Whether the server has said what stands on the days read off the photo. Nothing is offered for placing until it has. */
+  const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What the press did, said once it is done: as the web says it, and as the calendar file says it here.
+  const [done, setDone] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
       try {
-        const bounds = monthBounds(month);
-        const [shifts, days] = await Promise.all([
-          api<ShiftTemplate[]>('/shifter/v1/shifts'),
-          api<DaysResponse>(`/shifter/v1/days?from=${bounds.from}&to=${bounds.to}`),
-        ]);
+        const shifts = await api<ShiftTemplate[]>('/shifter/v1/shifts');
 
         setTemplates(shifts.filter((item) => !item.archived));
-        setExisting(new Map(days.days.map((day) => [day.date, day])));
       } catch {
         setError(t('Не дотянулись до сервера.'));
       }
     })();
-    // The month is fixed for the life of this screen, so this runs once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pick = async (from: 'camera' | 'library') => {
@@ -101,17 +88,29 @@ export default function ImportScreen() {
     setPhoto(result.assets[0]);
     setDrafts(null);
     setError(null);
+    setDone(null);
   };
 
-  /** Times first, then the name: two bars can share a name, not a shift. */
-  const matchTemplate = (row: ParsedRow): number | null =>
-    templates.find((item) => {
-      const hours = hoursOn(item, row.date);
+  /**
+   * Times first, then the name: two bars can share a name, not a shift. A
+   * date outside the month asked about is left unchosen whatever it matches,
+   * so it is placed only by somebody who looked at it.
+   */
+  const matchTemplate = (row: ParsedRow): number | null => {
+    if (row.outside === true) return null;
 
-      return hours.start_time === row.start && hours.end_time === row.end;
-    })?.id ??
-    templates.find((item) => item.name.toLowerCase() === row.name.toLowerCase())?.id ??
-    null;
+    return (
+      (row.start === null
+        ? undefined
+        : templates.find((item) => {
+            const hours = hoursOn(item, row.date);
+
+            return hours.start_time === row.start && hours.end_time === row.end;
+          })?.id) ??
+      templates.find((item) => item.name.toLowerCase() === row.name.toLowerCase())?.id ??
+      null
+    );
+  };
 
   const recognise = async () => {
     if (photo === null || name.trim() === '') return;
@@ -133,13 +132,15 @@ export default function ImportScreen() {
       form.append('month', `${month.month}`);
 
       const data = await upload<{ days: ParsedRow[] }>('/shifter/v1/import/schedule', form);
+      const standing = await standingOn(api, data.days);
 
+      // The rows are kept either way: reading the photo is the part that
+      // costs, and a check that failed can be asked again.
+      setChecked(standing !== null);
       setDrafts(
-        data.days.map((row) => ({
-          ...row,
-          templateId: matchTemplate(row),
-          conflict: (existing.get(row.date)?.shifts.length ?? 0) > 0,
-        })),
+        data.days.map((row) =>
+          marked({ ...row, templateId: matchTemplate(row), conflict: false, kept: false }, standing ?? new Map()),
+        ),
       );
     } catch (caught) {
       // Asked rather than refused: the photo waits while the account says
@@ -164,40 +165,65 @@ export default function ImportScreen() {
     }
   };
 
-  const chosen = (drafts ?? []).filter((row) => row.templateId !== null && !row.conflict);
+  const recheck = async () => {
+    if (drafts === null) return;
 
-  const apply = async () => {
     setBusy(true);
 
-    try {
-      // A day at a time, the same PUT the day editor sends, so an import and a hand edit end up as the same kind of…
-      for (const row of chosen) {
-        const payload = toSavePayload(existing.get(row.date));
+    const standing = await standingOn(api, drafts);
 
-        await api(`/shifter/v1/days/${row.date}`, {
-          method: 'PUT',
-          body: {
-            ...payload,
-            shifts: [
-              {
-                shift_id: row.templateId as number,
-                worked: false,
-                needs_cover: false,
-                actual_start: null,
-                actual_end: null,
-                break_minutes: null,
-              },
-            ],
-          },
-        });
-      }
+    setBusy(false);
 
-      router.back();
-    } catch {
-      setError(t('Часть дней не записалась. Попробуйте ещё раз.'));
-    } finally {
-      setBusy(false);
+    if (standing === null) return;
+
+    setChecked(true);
+    // Over the rows as they are now: a shift picked while waiting stays picked.
+    setDrafts((current) => (current ?? []).map((row) => marked(row, standing)));
+  };
+
+  const chosen = (drafts ?? []).filter((row) => row.templateId !== null && !row.conflict);
+
+  const choose = (index: number, templateId: number | null) =>
+    setDrafts((rows) => (rows ?? []).map((item, at) => (at === index ? { ...item, templateId } : item)));
+
+  const apply = async () => {
+    // A second press while the first is still writing would write it all again.
+    if (busy) return;
+
+    setBusy(true);
+    setError(null);
+
+    // The server's own stroke, as the calendar file and the brush use: it adds
+    // the shift to the day as the server has it and takes nothing off, and it
+    // counts a shift on a day gone by as worked. A failed row does not take
+    // the others with it.
+    const placed = await placeIcs(
+      api,
+      chosen.map((row) => ({ date: row.date, templateId: row.templateId as number })),
+      [],
+    );
+
+    setBusy(false);
+
+    if (placed.unread === true) {
+      setError(t('Нужна сеть: не смогли узнать, что уже стоит в календаре, поэтому ничего не записали. Попробуйте ещё раз со связью.'));
+
+      return;
     }
+
+    // The rows marked «day is taken» were left out before the run, and are part of what happened to the photo.
+    const taken = (drafts ?? []).filter((row) => row.conflict).length;
+    const said = `${t('добавлено')}: ${placed.shifts.added}, ${t('уже были')}: ${placed.shifts.already + taken}`;
+
+    // Short of the whole: the rows stay as read, and the same press tries
+    // again. What did land is found there and left alone.
+    if (placed.shifts.failed > 0) {
+      setError(`${t('Не всё записалось — проверьте календарь.')} ${said}, ${t('не удалось')}: ${placed.shifts.failed}`);
+
+      return;
+    }
+
+    setDone(`${t('Записано')}. ${said}`);
   };
 
   return (
@@ -210,8 +236,8 @@ export default function ImportScreen() {
       </View>
 
       <Text style={styles.lead}>
-        Снимите график со стены — разберём его на смены за {monthLabel(month).toLowerCase()} и
-        покажем, что нашли. Ничего не запишется, пока вы не посмотрите список.
+        {t('Снимите график со стены — разберём его на смены за')} {monthLabel(month).toLowerCase()}{' '}
+        {t('и покажем, что нашли. Ничего не запишется, пока вы не посмотрите список.')}
       </Text>
 
       <Text style={styles.fieldLabel}>{t('Как вы записаны в графике')}</Text>
@@ -239,7 +265,14 @@ export default function ImportScreen() {
 
       {error !== null && <Text style={styles.error}>{error}</Text>}
 
-      {drafts === null ? (
+      {done !== null ? (
+        <>
+          <Text style={styles.done}>{done}</Text>
+          <Press style={styles.primary} onPress={() => router.back()}>
+            <Text style={styles.primaryText}>{t('Готово')}</Text>
+          </Press>
+        </>
+      ) : drafts === null ? (
         <Press
           style={[
             styles.primary,
@@ -261,48 +294,73 @@ export default function ImportScreen() {
           </Text>
 
           {drafts.map((row, index) => (
-            <View key={`${row.date}-${index}`} style={styles.row}>
-              <View style={styles.grow}>
-                <Text style={styles.rowDate}>{row.date}</Text>
-                <Text style={styles.rowMeta}>
-                  {row.name} · {row.start}–{row.end}
-                </Text>
+            <View key={`${row.date}-${index}`} style={[styles.row, (row.conflict || row.outside === true) && styles.rowWarn]}>
+              <View style={styles.rowHead}>
+                <View style={styles.grow}>
+                  <Text style={styles.rowDate}>{dayOf(row.date)}</Text>
+                  <Text style={styles.rowMeta}>
+                    {row.name}
+                    {row.name === '' ? '' : ' · '}
+                    {row.start === null ? t('время ?') : `${row.start}–${row.end}`}
+                  </Text>
+                  {row.outside === true && (
+                    <Text style={styles.rowWarnText}>{t('Не в этом месяце — проверьте дату, прежде чем ставить.')}</Text>
+                  )}
+                  {row.kept && <Text style={styles.rowWarnText}>{t('Есть чаевые, продажи или заметка — они останутся.')}</Text>}
+                </View>
+                {row.conflict && <Text style={styles.rowSkip}>{t('день занят')}</Text>}
               </View>
 
-              {row.conflict ? (
-                <Text style={styles.rowSkip}>{t('день занят')}</Text>
-              ) : row.templateId === null ? (
-                <Text style={styles.rowSkip}>{t('нет шаблона')}</Text>
-              ) : (
-                <Press
-                  hitSlop={8}
-                  onPress={() =>
-                    setDrafts((rows) =>
-                      (rows ?? []).map((item, at) =>
-                        at === index
-                          ? { ...item, templateId: item.templateId === null ? matchTemplate(item) : null }
-                          : item,
-                      ),
-                    )
-                  }
-                >
-                  <Ionicons name="checkmark-circle" size={26} color={palette.accent} />
-                </Press>
+              {!row.conflict && (
+                <View style={styles.fates}>
+                  {templates.map((template) => (
+                    <Press
+                      key={template.id}
+                      style={[styles.fate, row.templateId === template.id && styles.fateOn]}
+                      onPress={() => choose(index, template.id)}
+                    >
+                      <Text style={[styles.fateText, row.templateId === template.id && styles.fateTextOn]}>
+                        {template.name}
+                      </Text>
+                    </Press>
+                  ))}
+                  <Press
+                    style={[styles.fate, row.templateId === null && styles.fateOn]}
+                    onPress={() => choose(index, null)}
+                  >
+                    <Text style={[styles.fateText, row.templateId === null && styles.fateTextOn]}>
+                      {t('Пропустить')}
+                    </Text>
+                  </Press>
+                </View>
               )}
             </View>
           ))}
 
-          <Press
-            style={[styles.primary, (chosen.length === 0 || busy) && styles.primaryOff]}
-            disabled={chosen.length === 0 || busy}
-            onPress={() => void apply()}
-          >
-            {busy ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.primaryText}>Записать {chosen.length} в календарь</Text>
-            )}
-          </Press>
+          {checked ? (
+            <Press
+              style={[styles.primary, (chosen.length === 0 || busy) && styles.primaryOff]}
+              disabled={chosen.length === 0 || busy}
+              onPress={() => void apply()}
+            >
+              {busy ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.primaryText}>
+                  {t('Записать в календарь')} · {chosen.length}
+                </Text>
+              )}
+            </Press>
+          ) : (
+            <>
+              <Text style={styles.error}>
+                {t('Не смогли проверить, на каких из этих дней уже есть смены. Пока это неизвестно, ничего не ставим.')}
+              </Text>
+              <Press style={[styles.primary, busy && styles.primaryOff]} disabled={busy} onPress={() => void recheck()}>
+                <Text style={styles.primaryText}>{t('Проверить ещё раз')}</Text>
+              </Press>
+            </>
+          )}
         </>
       )}
     </ScrollView>
@@ -355,12 +413,11 @@ const makeStyles = (palette: Palette) =>
     pickText: { color: palette.accent, fontSize: 15, fontWeight: '700' },
 
     error: { color: palette.danger, fontSize: 13 },
+    done: { color: palette.good, fontSize: 13, fontWeight: '700' },
 
     sectionTitle: { color: palette.text, fontSize: 17, fontWeight: '700', marginTop: 10 },
     row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
+      gap: 8,
       backgroundColor: palette.backgroundElement,
       borderColor: palette.border,
       borderWidth: 1,
@@ -368,9 +425,17 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 10,
     },
+    rowHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    rowWarn: { borderColor: palette.danger },
     rowDate: { color: palette.text, fontSize: 15, fontWeight: '700' },
     rowMeta: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
+    rowWarnText: { color: palette.danger, fontSize: 12, marginTop: 2 },
     rowSkip: { color: palette.textSecondary, fontSize: 12 },
+    fates: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    fate: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: palette.background },
+    fateOn: { backgroundColor: palette.accent },
+    fateText: { color: palette.textSecondary, fontSize: 12.5 },
+    fateTextOn: { color: '#fff', fontWeight: '700' },
 
     primary: {
       backgroundColor: palette.accent,

@@ -1,6 +1,6 @@
-import { CalendarDayData, DaysResponse, toSavePayload } from './types';
+import { CalendarDayData, DaysResponse } from './types';
 
-/** What a calendar file comes to once somebody has said which of its entries are shifts. With nothing native in it. */
+/** What a calendar file, or a rota read off a photo, comes to once somebody has said which of its entries are shifts. With nothing native in it. */
 
 /** What became of a run of placements, each of them counted once. */
 export interface Placed {
@@ -29,28 +29,46 @@ export interface IcsEvent {
 /** The app's one door to the backend, handed in so that these rules run without a phone under them. */
 type Call = <T>(path: string, options?: { method?: string; body?: unknown }) => Promise<T>;
 
+/** The most dates the server takes in one stroke. */
+const STROKE_DATES = 400;
+
+/** What a stroke says of each day it reached. An older server does not say whether it changed anything. */
+type Struck = CalendarDayData & { changed?: boolean };
+
+export interface Placing {
+  shifts: Placed;
+  events: Placed;
+  /**
+   * Set where the calendar could not be read, and so nothing was written:
+   * there is no network, or the server did not answer. The screens say so
+   * in those words, because «failed» alone reads like the file's fault.
+   */
+  unread?: true;
+}
+
 /**
- * Puts a calendar file's entries on the calendar where they are not yet.
+ * Puts shifts and events on the calendar where they are not yet: the write
+ * path of the calendar file and of the rota read off a photo.
  *
- * The same file again changes nothing. A shift the day already has is left as
- * it stands, and an event is known by its day, its name and its hours, so it
- * is not made a second time: a rota that changed is brought in again, and that
- * used to leave every dentist and every birthday on the calendar twice.
+ * The same entries again change nothing. A shift goes on by the server's own
+ * stroke, the one the brush paints with: it adds to the day as the server has
+ * it and has no way to take anything off, so tips, sales and a note written
+ * there stay, whatever this phone has seen of the day. The stroke is also
+ * where a shift on a day already gone by is counted as worked, by the same
+ * rule the site's import and the brush follow. An event is known by its day,
+ * its name and its hours, so it is not made a second time: a rota that changed
+ * is brought in again, and that used to leave every dentist and every birthday
+ * on the calendar twice.
  *
  * Every entry ends in one of the three counts, and one that fails does not
  * take the rest with it. What is said afterwards is then what happened.
  *
- * What stands is asked once, for the whole stretch the file covers. Asked per
- * shift, a long rota spent its requests on reading, and brought in a second
- * time it ran into the server's limit before it had found everything in place:
- * shifts that were there came back as failed.
+ * What stands is asked once, for the whole stretch. Nothing goes out when that
+ * cannot be asked: the write needs the network, and is not queued for later,
+ * since a placement decided on a calendar nobody could read is a guess.
  */
-export async function placeIcs(
-  call: Call,
-  shifts: IcsShift[],
-  events: IcsEvent[],
-): Promise<{ shifts: Placed; events: Placed }> {
-  const placed = {
+export async function placeIcs(call: Call, shifts: IcsShift[], events: IcsEvent[]): Promise<Placing> {
+  const placed: Placing = {
     shifts: { added: 0, already: 0, failed: 0 },
     events: { added: 0, already: 0, failed: 0 },
   };
@@ -64,46 +82,54 @@ export async function placeIcs(
   try {
     standing = await call<DaysResponse>(`/shifter/v1/days?from=${dates[0]}&to=${dates[dates.length - 1]}`);
   } catch {
-    // Without knowing what is there nothing goes out: a shift would land on a
-    // day built blind, and an event would be made a second time.
+    // Without knowing what is there nothing goes out: an event would be made
+    // a second time, and the counts would say nothing true.
     placed.shifts.failed = shifts.length;
     placed.events.failed = events.length;
+    placed.unread = true;
 
     return placed;
   }
 
   const read = new Map(standing.days.map((day) => [day.date, day]));
+  /** Per template, the dates that lack it, with how many times each was named. */
+  const missing = new Map<number, Map<string, number>>();
 
-  for (const item of shifts) {
-    // The day is always sent whole: what stands, with the placement appended,
-    // on the version it was read at. A day edited since then refuses the
-    // write, where a day built from memory would have overwritten the edit.
-    const payload = toSavePayload(read.get(item.date));
-
-    if (payload.shifts.some((entry) => entry.shift_id === item.templateId)) {
+  for (const { date, templateId } of shifts) {
+    if (read.get(date)?.shifts.some((entry) => entry.shift_id === templateId) === true) {
       placed.shifts.already += 1;
 
       continue;
     }
 
-    payload.shifts.push({
-      shift_id: item.templateId,
-      worked: false,
-      needs_cover: false,
-      actual_start: null,
-      actual_end: null,
-      break_minutes: null,
-      revenue: null,
-    });
+    const wanted = missing.get(templateId) ?? new Map<string, number>();
 
-    try {
-      const saved = await call<CalendarDayData>(`/shifter/v1/days/${item.date}`, { method: 'PUT', body: payload });
+    wanted.set(date, (wanted.get(date) ?? 0) + 1);
+    missing.set(templateId, wanted);
+  }
 
-      // The day as it stands now, for another shift of the file on the same date to build on.
-      read.set(item.date, saved);
-      placed.shifts.added += 1;
-    } catch {
-      placed.shifts.failed += 1;
+  for (const [templateId, wanted] of missing) {
+    const lacking = [...wanted.keys()].sort();
+
+    for (let at = 0; at < lacking.length; at += STROKE_DATES) {
+      const run = lacking.slice(at, at + STROKE_DATES);
+      const named = run.reduce((sum, date) => sum + (wanted.get(date) ?? 0), 0);
+
+      try {
+        const struck = await call<Struck[]>('/shifter/v1/days/bulk', {
+          method: 'POST',
+          body: { dates: run, shift_id: templateId, mode: 'add' },
+        });
+        // Put there by another device since the read is not this run's to
+        // count as added.
+        const added = struck.filter((day) => day.changed !== false).length;
+
+        placed.shifts.added += added;
+        // A day takes a template once, however many times the entries name it.
+        placed.shifts.already += named - added;
+      } catch {
+        placed.shifts.failed += named;
+      }
     }
   }
 

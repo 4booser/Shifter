@@ -79,6 +79,10 @@ services:
       # The daily brief's stylist. Without a key the brief is still written,
       # locally, from the same facts — only the wording changes.
       Brief__ApiKey: ${GEMINI_API_KEY:-}
+      # A model version, never a -latest alias: an alias is moved by Google to
+      # each new model, and the wording, the quality and the price move with
+      # it without a deploy. When a version is retired the log says so.
+      Brief__Model: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       Telegram__BotName: ${TELEGRAM_BOT_NAME:-}
       # No Google__ClientId here on purpose. It would be set even when the
       # variable is unset, and an empty environment variable overrides

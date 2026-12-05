@@ -13,5 +13,8 @@ public sealed class ImportOptions
     /// <summary>Per-account daily ceiling; a photo costs real money.</summary>
     public int DailyLimit { get; set; } = 10;
 
+    /// <summary>How long a reading is waited for. A photo is read in seconds; a reader silent for longer is not going to answer, and the person is told so instead of waiting out the HTTP client's hundred.</summary>
+    public int TimeoutSeconds { get; set; } = 35;
+
     public bool Enabled => ApiKey != "";
 }

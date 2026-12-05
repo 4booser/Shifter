@@ -7,8 +7,10 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Shifter.Api.Extensions;
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Time;
 using Shifter.Application.Features.business.DTOs;
 using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
 using System.Linq;
 
@@ -24,12 +26,14 @@ public class FeedController : ControllerBase
     private readonly ShifterDbContext _db;
     private readonly IDayHandler _days;
     private readonly IEventHandler _events;
+    private readonly AppClock _clock;
 
-    public FeedController(ShifterDbContext db, IDayHandler days, IEventHandler events)
+    public FeedController(ShifterDbContext db, IDayHandler days, IEventHandler events, AppClock clock)
     {
         _db = db;
         _days = days;
         _events = events;
+        _clock = clock;
     }
 
     [HttpGet("feed/{token}.ics")]
@@ -51,12 +55,29 @@ public class FeedController : ControllerBase
 
         var days = await _days.ListAsync(user.Id, from, to, ct);
         var events = await _events.ListAsync(user.Id, from, to, ct);
+        var zone = await UserZones.OfAsync(_db, _clock, user.Id, ct);
 
-        return File(Encoding.UTF8.GetBytes(Build(days.days, events)), "text/calendar; charset=utf-8");
+        return File(
+            Encoding.UTF8.GetBytes(Build(days.days, events, zone, _clock.UtcNow)),
+            "text/calendar; charset=utf-8");
     }
 
-    private static string Build(DayDto[] days, EventDto[] events)
+    /// <summary>The feed's text.</summary>
+    /// <param name="zone">Where the person's shifts happen, which is what their wall hours are read in.</param>
+    /// <param name="now">When the feed is written: every event carries it as its DTSTAMP.</param>
+    /// <remarks>
+    /// A shift is written as hours on a wall clock, and a calendar app shown hours with no zone puts them in the zone
+    /// of whatever device opens it: a phone abroad, or a calendar set to another zone, moved every shift by the
+    /// difference. So the hours go out as the instants they are, in UTC, read in the person's own zone through the same
+    /// rule that pays the night the clocks change; the calendar app turns them back into its own wall clock. The
+    /// calendar also names the zone, which Google and Apple use for the calendar as a whole.
+    /// </remarks>
+    public static string Build(DayDto[] days, EventDto[] events, TimeZoneInfo zone, DateTime now)
     {
+        // RFC 5545 asks for DTSTAMP in every event; strict readers drop an
+        // event without one, or the whole feed. One instant for the response.
+        var stamp = $"DTSTAMP:{now.ToUniversalTime():yyyyMMdd'T'HHmmss'Z'}";
+
         var lines = new List<string>
         {
             "BEGIN:VCALENDAR",
@@ -64,6 +85,7 @@ public class FeedController : ControllerBase
             "PRODID:-//Shifter//Feed//EN",
             "CALSCALE:GREGORIAN",
             "X-WR-CALNAME:Shifter",
+            $"X-WR-TIMEZONE:{ZoneName(zone)}",
             // Subscribers poll; an hour is fresh enough for a rota.
             "X-PUBLISHED-TTL:PT1H",
         };
@@ -80,8 +102,9 @@ public class FeedController : ControllerBase
 
                 lines.Add("BEGIN:VEVENT");
                 lines.Add($"UID:shift-{day.date:yyyyMMdd}-{shift.shift_id}@shifter.ink");
-                lines.Add($"DTSTART:{start:yyyyMMdd'T'HHmmss}");
-                lines.Add($"DTEND:{end:yyyyMMdd'T'HHmmss}");
+                lines.Add(stamp);
+                lines.Add($"DTSTART:{ShiftClock.Instant(start, zone):yyyyMMdd'T'HHmmss'Z'}");
+                lines.Add($"DTEND:{ShiftClock.Instant(end, zone):yyyyMMdd'T'HHmmss'Z'}");
                 lines.Add($"SUMMARY:{Escape(shift.name)}");
                 lines.Add($"STATUS:{(shift.worked ? "CONFIRMED" : "TENTATIVE")}");
                 lines.Add("END:VEVENT");
@@ -92,6 +115,7 @@ public class FeedController : ControllerBase
         {
             lines.Add("BEGIN:VEVENT");
             lines.Add($"UID:event-{entry.id}-{entry.start_date:yyyyMMdd}@shifter.ink");
+            lines.Add(stamp);
             lines.Add($"DTSTART;VALUE=DATE:{entry.start_date:yyyyMMdd}");
             lines.Add($"DTEND;VALUE=DATE:{entry.end_date.AddDays(1):yyyyMMdd}");
             lines.Add($"SUMMARY:{Escape(entry.name)}");
@@ -102,6 +126,12 @@ public class FeedController : ControllerBase
 
         return string.Join("\r\n", lines.Select(Fold)) + "\r\n";
     }
+
+    /// <summary>The zone as calendars name it: Europe/Kyiv, not a Windows name.</summary>
+    private static string ZoneName(TimeZoneInfo zone)
+        => zone.HasIanaId
+            ? zone.Id
+            : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : "UTC";
 
     /// <summary>RFC 5545 folds at 75 octets, not 75 characters.</summary>
     private static string Fold(string line)

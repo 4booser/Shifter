@@ -104,6 +104,53 @@ public class ModelBudgetTests
     }
 
     [Fact]
+    public void A_call_given_back_can_be_taken_again_by_the_account_and_by_everybody()
+    {
+        var budget = Budget(new HandClock(), perAccount: 1, forEverybody: 1);
+
+        Assert.True(budget.TryTake(1, out var taking));
+        Assert.False(budget.TryTake(1));
+
+        budget.GiveBack(taking);
+
+        Assert.True(budget.TryTake(1));
+    }
+
+    /// <summary>A call that failed after the account's hour turned over goes back to the hour it came from, which is gone, and not to the new one.</summary>
+    [Fact]
+    public void A_call_given_back_after_the_hour_turned_does_not_lift_the_new_hour()
+    {
+        var clock = new HandClock();
+        var budget = Budget(clock, perAccount: 1, forEverybody: 100);
+
+        Assert.True(budget.TryTake(1, out var taking));
+
+        clock.Pass(TimeSpan.FromMinutes(61));
+        Assert.True(budget.TryTake(1));
+
+        budget.GiveBack(taking);
+
+        Assert.False(budget.TryTake(1));
+    }
+
+    /// <summary>The same for the day: a call taken before midnight and given back after it leaves the new day's count alone.</summary>
+    [Fact]
+    public void A_call_given_back_after_midnight_does_not_lift_the_new_day()
+    {
+        var clock = new HandClock(new DateTimeOffset(2026, 12, 3, 23, 59, 0, TimeSpan.Zero));
+        var budget = Budget(clock, perAccount: 100, forEverybody: 1);
+
+        Assert.True(budget.TryTake(1, out var taking));
+
+        clock.Pass(TimeSpan.FromMinutes(2));
+        Assert.True(budget.TryTake(2));
+
+        budget.GiveBack(taking);
+
+        Assert.False(budget.TryTake(3));
+    }
+
+    [Fact]
     public void A_ceiling_of_nothing_asks_the_model_for_nothing()
     {
         Assert.False(Budget(new HandClock(), perAccount: 0).TryTake(1));

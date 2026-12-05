@@ -39,8 +39,6 @@ public sealed class PhotoImportService
     {
         var photo = Picture(image);
 
-        Reserve(userId);
-
         var payload = new
         {
             model = _options.Model,
@@ -63,7 +61,7 @@ public sealed class PhotoImportService
             },
         };
 
-        return ScheduleParse.FromModelText(await AskAsync(payload, ct));
+        return ScheduleParse.FromModelText(await AskAsync(userId, payload, ct), year, month);
     }
 
     /// <summary>Reads a photographed receipt into the beginnings of an expense.</summary>
@@ -74,8 +72,6 @@ public sealed class PhotoImportService
         CancellationToken ct)
     {
         var photo = Picture(image);
-
-        Reserve(userId);
 
         var payload = new
         {
@@ -99,7 +95,7 @@ public sealed class PhotoImportService
             },
         };
 
-        return ReceiptParse.FromModelText(await AskAsync(payload, ct), today);
+        return ReceiptParse.FromModelText(await AskAsync(userId, payload, ct), today);
     }
 
     /// <summary>
@@ -112,8 +108,11 @@ public sealed class PhotoImportService
         => ImageMetadata.Strip(image)
             ?? throw new ValidationException("The file did not read as a JPEG, PNG, WebP or GIF picture.");
 
-    /// <summary>Takes today's slot, or refuses.</summary>
-    private void Reserve(int userId)
+    /// <summary>What a person is told when the reader could not be had. The same words whatever the cause: none of the causes is theirs to fix.</summary>
+    public const string Unavailable = "The reader is unavailable right now. Try again in a minute.";
+
+    /// <summary>Takes today's slot, or refuses. Hands back the key the slot was taken under, for giving it back.</summary>
+    private string Reserve(int userId)
     {
         var key = $"{userId}:{DateOnly.FromDateTime(DateTime.UtcNow.Date):yyyyMMdd}";
 
@@ -121,16 +120,53 @@ public sealed class PhotoImportService
 
         if (spent > _options.DailyLimit)
         {
-            Spent.AddOrUpdate(key, 0, (_, count) => Math.Max(0, count - 1));
+            Release(key);
 
             throw new ValidationException("Daily limit for reading photos reached. Tomorrow it resets.");
         }
 
         Forget(key);
+
+        return key;
     }
 
-    /// <summary>The call itself, which both readers make identically.</summary>
-    private async Task<string> AskAsync(object payload, CancellationToken ct)
+    /// <summary>Gives a slot back, under the key it was taken: a reading that never came is not one of the day's ten.</summary>
+    private static void Release(string key)
+        => Spent.AddOrUpdate(key, 0, (_, count) => Math.Max(0, count - 1));
+
+    /// <summary>
+    /// The call itself, which both readers make identically, under the day's count.
+    /// </summary>
+    /// <remarks>
+    /// A slot is taken before the reader is asked, so that ten photos sent at once are not all let through, and given
+    /// back whenever no reading came of it: the network failed, the reader was silent past the timeout, or it said it
+    /// was busy or broken. Each of those used to cost one of the day's ten and answer 500, and ten of them in a row
+    /// closed the reader for the rest of the day over nothing the person did. A reading that came back is spent,
+    /// whatever was in it, and so is one the person walked away from: the reader was asked and is paid either way,
+    /// and a slot handed back for a dropped connection would be a way past the limit.
+    /// </remarks>
+    private async Task<string> AskAsync(int userId, object payload, CancellationToken ct)
+    {
+        var slot = Reserve(userId);
+
+        string body;
+
+        try
+        {
+            body = await ReceiveAsync(payload, ct);
+        }
+        catch (UnavailableException)
+        {
+            Release(slot);
+
+            throw;
+        }
+
+        return TextOf(body);
+    }
+
+    /// <summary>The reader's answer as it came, or <see cref="UnavailableException"/> where none came.</summary>
+    private async Task<string> ReceiveAsync(object payload, CancellationToken ct)
     {
         using var client = _http.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.anthropic.com/v1/messages");
@@ -140,27 +176,67 @@ public sealed class PhotoImportService
         request.Content = new StringContent(
             JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
-        using var response = await client.SendAsync(request, ct);
-        var body = await response.Content.ReadAsStringAsync(ct);
+        // The reader's own deadline, apart from the person's: a person who
+        // goes away cancels the call, a reader that does not answer is told
+        // apart from that and said to be unavailable.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
-        if (!response.IsSuccessStatusCode)
+        deadline.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _options.TimeoutSeconds)));
+
+        string body;
+        HttpResponseMessage response;
+
+        try
         {
-            _logger.LogWarning(
-                "Photo reader upstream said {Status}: {Body}",
-                response.StatusCode,
-                body[..Math.Min(300, body.Length)]);
+            response = await client.SendAsync(request, deadline.Token);
+            body = await response.Content.ReadAsStringAsync(deadline.Token);
+        }
+        catch (Exception exception)
+            when (!ct.IsCancellationRequested && exception is HttpRequestException or OperationCanceledException)
+        {
+            _logger.LogWarning(exception, "Photo reader could not be reached");
 
-            throw new ValidationException("The reader is unavailable right now. Try again in a minute.");
+            throw new UnavailableException(Unavailable, "reader.unavailable");
         }
 
-        using var document = JsonDocument.Parse(body);
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning(
+                    "Photo reader upstream said {Status}: {Body}",
+                    response.StatusCode,
+                    body[..Math.Min(300, body.Length)]);
 
-        return document.RootElement
-            .GetProperty("content")
-            .EnumerateArray()
-            .Where(block => block.GetProperty("type").GetString() == "text")
-            .Select(block => block.GetProperty("text").GetString() ?? "")
-            .FirstOrDefault("");
+                throw new UnavailableException(Unavailable, "reader.unavailable");
+            }
+        }
+
+        return body;
+    }
+
+    /// <summary>The text of a reading that came back. One in a shape nobody expected is said to be unavailable all the same, but its slot stays spent: it was read, and paid for.</summary>
+    private string TextOf(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+
+            return document.RootElement
+                .GetProperty("content")
+                .EnumerateArray()
+                .Where(block => block.GetProperty("type").GetString() == "text")
+                .Select(block => block.GetProperty("text").GetString() ?? "")
+                .FirstOrDefault("");
+        }
+        catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            // An answer in a shape nobody expected is the reader's fault, not
+            // the photo's, and not a reason to answer 500.
+            _logger.LogWarning(exception, "Photo reader answered in an unexpected shape");
+
+            throw new UnavailableException(Unavailable, "reader.unavailable");
+        }
     }
 
     /// <summary>Drops every key that is not today's.</summary>

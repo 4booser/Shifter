@@ -1,6 +1,6 @@
 'use client';
 
-import { readSession } from '@/lib/api/http';
+import { api, HttpError } from '@/lib/api/http';
 
 /**
  * A photographed rota or receipt on its way to be read.
@@ -79,11 +79,15 @@ export class PhotoConsentNeeded extends Error {
 export class PhotoUnreadable extends Error {}
 
 /**
- * Sends a photo to be read, cleaned first. Resolves with the response as it
- * came, except for the one refusal a client answers by asking: that throws
- * PhotoConsentNeeded, and the caller asks in the very action that needed it.
+ * Sends a photo to be read, cleaned first, and resolves with what the server
+ * read. It goes through the same door as every other request: a token that
+ * ran out while the tab sat idle is renewed and the photo sent again, and a
+ * refusal throws the server's own HttpError, whose words apiErrorMessage
+ * puts in the reader's language. The one refusal a client answers by asking
+ * throws PhotoConsentNeeded instead, and the caller asks in the very action
+ * that needed it.
  */
-export async function postPhoto(path: string, file: Blob, fields: Record<string, string> = {}): Promise<Response> {
+export async function postPhoto<T>(path: string, file: Blob, fields: Record<string, string> = {}): Promise<T> {
   let clean: Blob;
 
   try {
@@ -99,20 +103,13 @@ export async function postPhoto(path: string, file: Blob, fields: Record<string,
 
   for (const [name, value] of Object.entries(fields)) body.append(name, value);
 
-  const response = await fetch(path, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${readSession()?.access_token ?? ''}` },
-    body,
-  });
+  try {
+    return await api<T>(path, { method: 'POST', body });
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 409 && error.code === 'consent.photo') {
+      throw new PhotoConsentNeeded();
+    }
 
-  if (response.status === 409) {
-    const said = (await response
-      .clone()
-      .json()
-      .catch(() => null)) as { code?: string | null } | null;
-
-    if (said?.code === 'consent.photo') throw new PhotoConsentNeeded();
+    throw error;
   }
-
-  return response;
 }

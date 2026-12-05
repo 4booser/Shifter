@@ -30,6 +30,7 @@ import { MoneyGrid } from '@/components/money-grid';
 import { Appear, Loading, Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { addCashTip as writeCashTip } from '@/lib/cash-tip';
 import { currentMonth, monthBounds, shortDate, todayKey } from '@/lib/calendar';
 import {
   ExpectedWage,
@@ -47,7 +48,7 @@ import {
 } from '@/lib/mono';
 import { recurring } from '@/lib/mono-insights';
 import { cashTipOffers, untilPayday, usualDay } from '@/lib/mono-work';
-import { CalendarDayData, DaysResponse, fineOf, money, moneyIn } from '@/lib/types';
+import { CalendarDayData, DaysResponse, money, moneyIn } from '@/lib/types';
 import { chosenAccount, loadSetup, saveWatching, useMono } from '@/store/mono';
 import { watchForWage } from '@/lib/wage-watch';
 import { useWidgetMoney } from '@/lib/use-widget';
@@ -382,39 +383,9 @@ function Bank() {
     setSaving(tag);
 
     try {
-      const existing = days.get(day);
-      const amount = Math.abs(item.amount) / 100;
-
-      await api(`/shifter/v1/days/${day}`, {
-        method: 'PUT',
-        body: {
-          shifts: (existing?.shifts ?? []).map((entry) => ({
-            shift_id: entry.shift_id,
-            worked: entry.worked,
-            needs_cover: entry.needs_cover,
-            actual_start: entry.actual_start,
-            actual_end: entry.actual_end,
-            break_minutes: entry.break_minutes,
-            revenue: entry.revenue,
-            guests: entry.guests,
-            zone: entry.zone,
-          })),
-          sales: (existing?.sales ?? []).map((entry) => ({
-            sales_id: entry.sales_id,
-            quantity: entry.quantity,
-          })),
-          tips: existing?.tips ?? null,
-          // Added to whatever was already written down rather than replacing
-          // it: somebody may have recorded part of the evening by hand.
-          tips_cash: (existing?.tips_cash ?? 0) + amount,
-          tip_pool: existing?.tip_pool ?? null,
-          tip_out: null,
-          deductions: fineOf(existing),
-          deduction_reason: existing?.deduction_reason ?? null,
-          note: existing?.note ?? null,
-          colour: existing?.colour ?? null,
-        },
-      });
+      // Read afresh and written on the version read, not built from the month
+      // this screen loaded: another device may have changed the day since.
+      await writeCashTip(api, day, Math.abs(item.amount) / 100);
 
       await mono.markUsed([item.id]);
       setDone((was) => [...was, tag]);

@@ -16,10 +16,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api } from '@/lib/api';
-import { IcsOccurrence, readIcs } from '@/lib/ics';
+import { IcsOccurrence, readIcs, splitAtToday } from '@/lib/ics';
 import { IcsEvent, IcsShift, Placed, placeIcs } from '@/lib/ics-placing';
+import { todayKey } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { ShiftTemplate } from '@/lib/types';
+
+/** «2026-12-03» as «03.12.2026». */
+const dayOf = (date: string) => `${date.slice(8)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
 
 /** Google Calendar → the rota, on the phone: the same small reader the web uses (mirrored, tested), the same… */
 type Fate = { kind: 'skip' } | { kind: 'shift'; templateId: number } | { kind: 'event' };
@@ -34,19 +38,25 @@ export default function ImportIcsScreen() {
   const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
   const [parsed, setParsed] = useState<ReturnType<typeof readIcs> | null>(null);
   const [fates, setFates] = useState<Record<string, Fate>>({});
+  /** The file as read on this day: which of its dates are gone by is decided against it. */
+  const [today, setToday] = useState(todayKey);
+  /** Whether the days already gone come in too. Only when a person says so: on the calendar they count as worked. */
+  const [withPast, setWithPast] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const split = useMemo(() => splitAtToday(parsed?.occurrences ?? [], today), [parsed, today]);
+
   const groups = useMemo(() => {
     const map = new Map<string, IcsOccurrence[]>();
 
-    for (const item of parsed?.occurrences ?? []) {
+    for (const item of withPast ? [...split.past, ...split.coming] : split.coming) {
       map.set(item.summary, [...(map.get(item.summary) ?? []), item]);
     }
 
     return [...map.entries()];
-  }, [parsed]);
+  }, [split, withPast]);
 
   const pick = async () => {
     setError(null);
@@ -61,10 +71,13 @@ export default function ImportIcsScreen() {
 
     try {
       const text = await new File(picked.assets[0].uri).text();
-      const read = readIcs(text);
+      const now = todayKey();
+      const read = readIcs(text, { today: now });
       const known = await api<ShiftTemplate[]>('/shifter/v1/shifts?archived=false');
 
       setTemplates(known);
+      setToday(now);
+      setWithPast(false);
       setParsed(read);
 
       const guesses: Record<string, Fate> = {};
@@ -116,6 +129,13 @@ export default function ImportIcsScreen() {
       }`;
     const said = `${tally(t('Смены'), placed.shifts)} · ${tally(t('События'), placed.events)}`;
 
+    // Nothing went out: the calendar could not be read. Said as what it is.
+    if (placed.unread === true) {
+      setError(t('Нужна сеть: не смогли узнать, что уже стоит в календаре, поэтому ничего не записали. Попробуйте ещё раз со связью.'));
+
+      return;
+    }
+
     // Short of the whole: the file stays, and the same press finishes the job,
     // since what did land is found there and left alone.
     if (placed.shifts.failed + placed.events.failed > 0) {
@@ -158,6 +178,36 @@ export default function ImportIcsScreen() {
         <Text style={styles.hint}>
           {t('Не разобрали повторение у')}: {parsed.unparsed.join(', ')}. {t('Честно пропущены, а не угаданы.')}
         </Text>
+      )}
+
+      {parsed !== null && parsed.clipped.length > 0 && (
+        <Text style={styles.hint}>
+          {t('Повторяющиеся события разложены на даты')} {dayOf(parsed.window.from)}–{dayOf(parsed.window.to)}:{' '}
+          {parsed.clipped.join(', ')}. {t('Даты позже появятся, если импортировать файл ещё раз ближе к ним.')}
+        </Text>
+      )}
+
+      {parsed !== null && parsed.older > 0 && (
+        <Text style={styles.hint}>
+          {t('Старые записи — это история, их не переносим. Файл читаем с')} {dayOf(parsed.window.from)}.{' '}
+          {t('Пропущено записей')}: {parsed.older}.
+        </Text>
+      )}
+
+      {split.past.length > 0 && (
+        <Press style={[styles.group, styles.pastRow]} onPress={() => setWithPast(!withPast)}>
+          <Ionicons
+            name={withPast ? 'checkbox' : 'square-outline'}
+            size={22}
+            color={withPast ? palette.accent : palette.textSecondary}
+          />
+          <View style={styles.pastText}>
+            <Text style={styles.groupName}>
+              {t('Ещё и прошедшие дни')} · {split.past.length} {t('дн.')}, {t('начиная с')} {dayOf(split.past[0].date)}
+            </Text>
+            <Text style={styles.hint}>{t('Смена на прошедший день считается отработанной, вместе с её деньгами.')}</Text>
+          </View>
+        </Press>
       )}
 
       {groups.map(([summary, items]) => {
@@ -249,6 +299,8 @@ const makeStyles = (palette: Palette) =>
     group: { backgroundColor: palette.backgroundElement, borderRadius: 14, padding: 12, gap: 8 },
     groupHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
     groupName: { color: palette.text, fontSize: 14.5, fontWeight: '700', flex: 1 },
+    pastRow: { flexDirection: 'row', alignItems: 'flex-start' },
+    pastText: { flex: 1, gap: 2 },
     groupMeta: { color: palette.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] },
     fates: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     fate: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: palette.background },

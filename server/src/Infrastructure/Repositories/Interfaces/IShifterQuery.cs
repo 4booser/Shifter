@@ -18,7 +18,11 @@ public interface IShifterQuery
     Task<Sales?> GetSalesItemAsync(int userId, int id, CancellationToken ct);
 
     Task<Sales[]> GetSalesByIdsAsync(int userId, int[] ids, CancellationToken ct);
+    /// <summary>The days of a range, each shift measured on its date in its owner's zone.</summary>
     Task<Day[]> GetDaysInRangeAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct);
+
+    /// <summary>The zone a person's shifts are measured in.</summary>
+    Task<TimeZoneInfo> GetZoneAsync(int userId, CancellationToken ct);
 
     Task<Location[]> GetLocationsAsync(int userId, bool includeArchived, CancellationToken ct);
     Task<Location?> GetLocationAsync(int userId, int id, CancellationToken ct);

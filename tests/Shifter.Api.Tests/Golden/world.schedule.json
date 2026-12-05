@@ -387,10 +387,10 @@
       "period_from": "2025-10-10",
       "period_to": "2025-11-09",
       "due_on": "2025-11-10",
-      "expected": 46864.20,
+      "expected": 47161.58,
       "paid": 0,
-      "difference": -46864.20,
-      "hours": 101.17,
+      "difference": -47161.58,
+      "hours": 102.17,
       "status": "overdue",
       "days_late": 71,
       "stream": "all",
@@ -595,7 +595,7 @@
       "location_id": "Бар",
       "location_name": "Бар",
       "periods": 5,
-      "total_short": 146041.30,
+      "total_short": 146338.68,
       "since": "2025-08-10",
       "stream": "all",
       "kind": "short"
@@ -628,7 +628,7 @@
       "kind": "short"
     }
   ],
-  "awaited": 323307.22,
-  "overdue": 323307.22,
+  "awaited": 323604.60,
+  "overdue": 323604.60,
   "unrecorded": []
 }

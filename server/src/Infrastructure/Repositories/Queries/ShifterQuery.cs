@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Shifter.Application.Common.Time;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Infrastructure.Repositories.Interfaces;
@@ -14,7 +15,27 @@ public class ShifterQuery : IShifterQuery
             .FirstOrDefaultAsync(ct);
 
     private readonly ShifterDbContext _db;
-    public ShifterQuery(ShifterDbContext db) => _db = db;
+    private readonly AppClock _clock;
+
+    /// <summary>Each person's zone, read once per request however many ranges it reads.</summary>
+    private readonly Dictionary<int, TimeZoneInfo> _zones = [];
+
+    public ShifterQuery(ShifterDbContext db, AppClock clock)
+    {
+        _db = db;
+        _clock = clock;
+    }
+
+    public async Task<TimeZoneInfo> GetZoneAsync(int userId, CancellationToken ct)
+    {
+        if (_zones.TryGetValue(userId, out TimeZoneInfo? known)) return known;
+
+        TimeZoneInfo zone = await UserZones.OfAsync(_db, _clock, userId, ct);
+
+        _zones[userId] = zone;
+
+        return zone;
+    }
 
     /// <summary>One round trip for a whole set of ids, scoped to the owner and to live templates.</summary>
     public async Task<Shift[]> GetShiftsByIdsAsync(int userId, int[] ids, CancellationToken ct)
@@ -83,7 +104,7 @@ public class ShifterQuery : IShifterQuery
         DateOnly to,
         CancellationToken ct)
     {
-        return await _db.Days
+        Day[] days = await _db.Days
             .AsNoTracking()
             .Include(d => d.Shifts)!
                 .ThenInclude(entry => entry.Shift)!
@@ -93,6 +114,18 @@ public class ShifterQuery : IShifterQuery
             .Where(d => d.UserId == userId && d.Date >= from && d.Date <= to)
             .OrderBy(d => d.Date)
             .ToArrayAsync(ct);
+
+        // Every reader of a range is pricing or counting hours, and the hours
+        // are real ones: on the night the clocks change a shift lasts what it
+        // lasted where its owner is, not what the wall says.
+        if (days.Any(day => day.Shifts is { Count: > 0 }))
+        {
+            TimeZoneInfo zone = await GetZoneAsync(userId, ct);
+
+            foreach (Day day in days) day.InZone(zone);
+        }
+
+        return days;
     }
 
     public async Task<Goal[]> GetGoalsAsync(int userId, CancellationToken ct)

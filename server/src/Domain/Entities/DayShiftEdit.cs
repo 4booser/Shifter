@@ -79,6 +79,10 @@ public static class DayShiftEdit
             AutoClosedAtUtc = existing.AutoClosedAtUtc,
         };
 
+        // Measured on the row's own clock, so a save that moves nothing reads
+        // as moving nothing on the night the clocks change, too.
+        after.On(existing.Clock.Date, existing.Clock.Zone);
+
         ApplyOnto(after, incoming);
 
         return after;

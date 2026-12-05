@@ -447,6 +447,10 @@ public class ShifterCommand : IShifterCommand
         // delivery of the same shift.
         bool closed = existing.AutoClosedAtUtc is not null;
 
+        // Measured on the clock the delivery was, so its hours and the house
+        // break are real ones on the night the clocks change.
+        existing.On(date, placement.Clock.Zone);
+
         // Read off the hours that earned it, before they move.
         int ownBreak = existing.OwnBreak(place);
 
@@ -465,7 +469,7 @@ public class ShifterCommand : IShifterCommand
         // so where a real start stays it runs from there, or the pay would be
         // out by however far the two sit apart.
         if (terms.Counted && endMoves && actualStart is TimeOnly began)
-            actualEnd = began.Add(placement.Duration);
+            actualEnd = placement.Clock.WallAfter(began, placement.Duration);
 
         // Real edges at both ends are what the pay reads, and a count moves
         // neither: its end never became the shift's, so its break has no claim.

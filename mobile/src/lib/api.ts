@@ -84,6 +84,8 @@ const CODED: Record<string, string> = {
   'consent.photo': 'Чтобы прочитать фото, его нужно отправить внешнему сервису, а этот аккаунт на это ещё не согласился. Включается в настройках, в разделе «Приватность».',
   'auth.password.short': PASSWORD_TOO_SHORT,
   'auth.password.long': PASSWORD_TOO_LONG,
+  'currency.format': 'Валюта — это три буквы, например EUR.',
+  'currency.unknown': 'Такой валюты нет. Укажите её международный код: UAH, EUR или PLN.',
 };
 
 const wordError = (status: number, body: { message?: string; code?: string | null }, retryAfter: number | null): ApiError => {

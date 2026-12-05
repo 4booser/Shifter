@@ -107,11 +107,13 @@ public static class Earnings
         decimal premiumExtra = premiums.Values.Sum(pair => Kopecks.Round(pair.Extra));
 
         // The planned shifts as the days show them, with the premium they will
-        // add, and the wage still to come with them.
+        // add, and the wage still to come with them: the shares of the shifts
+        // still ahead in the range, divided the way the earned shares are, so
+        // what is earned and what is ahead never overlap and neither is below
+        // zero, whatever slice of a running month is asked about.
         decimal plannedEarned = planned.Sum(entry => Kopecks.Round(entry.Pay))
             + days.Sum(day => PremiumRule.Of(day, locations, worked: false))
-            + PeriodSalary.ByPlace(days, workedOnly: false, around, today).Values.Sum(Kopecks.Round)
-            - periodEarned;
+            + PeriodSalary.Ahead(days, around, today).Values.Sum(Kopecks.Round);
 
         decimal paid = Kopecks.Round(payouts.Sum(payout => payout.Amount));
 

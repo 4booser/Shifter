@@ -20,6 +20,11 @@ export interface WorkPlace {
   night_to: string;
   public_holiday_multiplier: number;
   holiday_country: string;
+  /** True: a night hour on a public holiday earns both premiums. False: the
+   * holiday rate replaces the night rate there, the rule a place made before
+   * the choice existed keeps until its owner switches. Absent from an older
+   * server, which counted the old way. */
+  premiums_stack?: boolean;
   tip_out_of_tips_percent: number;
   tip_out_of_sales_percent: number;
   meal_deduction: number;
@@ -80,6 +85,8 @@ export const toPlacePayload = (place: WorkPlace) => ({
   night_to: place.night_to,
   public_holiday_multiplier: place.public_holiday_multiplier,
   holiday_country: place.holiday_country,
+  // Absent where the server never said: the place keeps its rule.
+  premiums_stack: place.premiums_stack,
   tip_out_of_tips_percent: place.tip_out_of_tips_percent,
   tip_out_of_sales_percent: place.tip_out_of_sales_percent,
   meal_deduction: place.meal_deduction,

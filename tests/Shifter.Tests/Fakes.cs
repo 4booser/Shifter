@@ -31,7 +31,14 @@ public sealed class FakeShifterQuery : IShifterQuery
         => Task.FromResult(Days
             .Where(day => day.UserId == userId && day.Date >= from && day.Date <= to)
             .OrderBy(day => day.Date)
+            .Select(day => Zone is null ? day : day.InZone(Zone))
             .ToArray());
+
+    /// <summary>The zone every fake person is in; null measures the wall, as before anybody's zone was known.</summary>
+    public TimeZoneInfo? Zone { get; set; }
+
+    public Task<TimeZoneInfo> GetZoneAsync(int userId, CancellationToken ct)
+        => Task.FromResult(Zone ?? TimeZoneInfo.Utc);
 
     public Task<Location[]> GetLocationsAsync(int userId, bool includeArchived, CancellationToken ct)
         => Task.FromResult(Locations

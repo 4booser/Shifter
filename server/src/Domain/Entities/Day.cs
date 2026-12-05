@@ -12,6 +12,15 @@ public sealed class Day
     public int Version { get; set; }
 
     public List<DayShift>? Shifts {get; set;}
+
+    /// <summary>Measures every shift of the day on its date in <paramref name="zone"/>, so the hours it is paid for
+    /// are the real ones on a night the clocks change.</summary>
+    public Day InZone(TimeZoneInfo? zone)
+    {
+        foreach (DayShift entry in Shifts ?? []) entry.On(Date, zone);
+
+        return this;
+    }
     
     public List<DaySale>? Sales { get; set; }
     /// <summary>Total tips for the day, however they arrived.</summary>

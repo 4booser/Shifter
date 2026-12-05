@@ -52,8 +52,10 @@ public class PremiumExtraTests
         => Assert.Equal(240m, PremiumCalculator.Extra(6, 0, 0, 200m, nightMultiplier: 1.2m, holidayMultiplier: 1m));
 
     [Fact]
-    public void A_holiday_pays_on_its_own_hours_and_replaces_the_night_rule_where_they_meet()
+    public void A_place_that_replaces_pays_the_holiday_on_its_hours_and_no_night_where_they_meet()
     {
+        // The rule every place made before the choice keeps until its owner
+        // switches it.
         // All eight hours on the holiday, six of them at night: ×2 on eight,
         // not ×2 on eight plus ×1.2 on six.
         Assert.Equal(1600m, PremiumCalculator.Extra(6, 8, 6, 200m, nightMultiplier: 1.2m, holidayMultiplier: 2m));
@@ -61,6 +63,29 @@ public class PremiumExtraTests
         // Two hours on the holiday, six night hours on an ordinary day: each
         // rule pays its own hours.
         Assert.Equal(200m + 120m, PremiumCalculator.Extra(8, 2, 2, 100m, nightMultiplier: 1.2m, holidayMultiplier: 2m));
+    }
+
+    [Fact]
+    public void A_place_that_stacks_pays_the_night_on_top_of_the_holiday()
+    {
+        // 22:00–06:00 wholly on a holiday at ×2, nights at ×1.2, 100 an hour:
+        // ×2 on all eight hours and the night premium on all eight as well,
+        // both on the base rate, as the Labour Code pays it.
+        Assert.Equal(960m, PremiumCalculator.Extra(8, 8, 8, 100m, nightMultiplier: 1.2m, holidayMultiplier: 2m, stack: true));
+
+        // Two hours on the holiday, eight at night: each rule pays all its own.
+        Assert.Equal(200m + 160m, PremiumCalculator.Extra(8, 2, 2, 100m, nightMultiplier: 1.2m, holidayMultiplier: 2m, stack: true));
+    }
+
+    [Fact]
+    public void The_night_hours_paid_are_all_of_them_where_the_place_stacks()
+    {
+        Assert.Equal(8, PremiumCalculator.NightPaid(8, 8, 8, 2m, stack: true));
+        Assert.Equal(0, PremiumCalculator.NightPaid(8, 8, 8, 2m, stack: false));
+        Assert.Equal(6, PremiumCalculator.NightPaid(8, 2, 2, 2m, stack: false));
+
+        // A holiday at the plain rate replaces nothing.
+        Assert.Equal(8, PremiumCalculator.NightPaid(8, 8, 8, 1m, stack: false));
     }
 
     [Fact]

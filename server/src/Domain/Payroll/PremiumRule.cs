@@ -47,18 +47,20 @@ public static class PremiumRule
 
             if (place is null) continue;
 
-            (TimeOnly from, TimeOnly to) =
-                entry.ActualStart is TimeOnly begin && entry.ActualEnd is TimeOnly finish
-                    ? (begin, finish)
-                    : (entry.StartTime, entry.EndTime);
+            (TimeOnly from, TimeOnly to) = entry.Edges;
 
-            double night = PremiumCalculator.NightHours(from, to, place.NightFrom, place.NightTo);
+            // Every hour below is a real hour on the placement's clock, the
+            // same hours its pay is measured in: on the night the clocks go
+            // back a 22:00–06:00 shift has nine night hours, not eight.
+            ShiftClock time = entry.Clock;
+
+            double night = PremiumCalculator.NightHours(from, to, place.NightFrom, place.NightTo, time);
 
             // The premium is paid on hours somebody is paid for. Counting
             // it on the raw clock paid the night rate through an unpaid
             // break — the two figures were measured from different bases.
             double clock = (entry.ActualStart is TimeOnly && entry.ActualEnd is TimeOnly
-                ? PremiumCalculator.Span(from, to)
+                ? PremiumCalculator.Span(from, to, time)
                 : entry.Duration.TotalHours);
 
             double paidShare = clock <= 0 ? 0 : entry.PaidDuration.TotalHours / clock;
@@ -75,7 +77,7 @@ public static class PremiumRule
             bool nextDay = Holidays.IsPublicHoliday(place.HolidayCountry, day.Date.AddDays(1));
 
             double holidayClock = startDay || nextDay
-                ? PremiumCalculator.HolidayHours(from, to, startDay, nextDay)
+                ? PremiumCalculator.HolidayHours(from, to, startDay, nextDay, time)
                 : 0;
 
             // A shift wholly on the holiday is paid it on every paid hour,
@@ -87,7 +89,7 @@ public static class PremiumRule
             double nightOnHoliday = holiday > 0
                 ? Math.Min(
                     PremiumCalculator.NightHoursOnHoliday(
-                        from, to, place.NightFrom, place.NightTo, startDay, nextDay) * paidShare,
+                        from, to, place.NightFrom, place.NightTo, startDay, nextDay, time) * paidShare,
                     night)
                 : 0;
 
@@ -98,14 +100,22 @@ public static class PremiumRule
                     nightOnHoliday,
                     entry.SalaryAmount ?? 0m,
                     place.NightMultiplier,
-                    place.PublicHolidayMultiplier)
+                    place.PublicHolidayMultiplier,
+                    place.PremiumsStack)
                 : 0m;
+
+            // The night hours reported are the ones the night rate was paid
+            // on: where a holiday rate replaced it, those hours are holiday
+            // hours, and calling them night hours would credit the night
+            // with money it did not make.
+            double nightPaid = PremiumCalculator.NightPaid(
+                night, holiday, nightOnHoliday, place.PublicHolidayMultiplier, place.PremiumsStack);
 
             int key = entry.Shift?.LocationId ?? 0;
             var (nightSoFar, extraSoFar) = byPlace.GetValueOrDefault(key);
 
             byPlace[key] = (
-                nightSoFar + (place.NightMultiplier > 1m ? night : 0),
+                nightSoFar + (place.NightMultiplier > 1m ? nightPaid : 0),
                 extraSoFar + earned);
         }
 

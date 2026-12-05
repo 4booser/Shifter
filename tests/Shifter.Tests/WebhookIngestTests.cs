@@ -667,6 +667,26 @@ public class WebhookIngestTests
         Assert.Equal(6, placement.PaidDuration.TotalHours);
     }
 
+    /// <summary>On the nights the clocks change a count is real hours, as the calendar pays them, and the wall end is
+    /// wherever the wall stands once they have passed.</summary>
+    [Theory]
+    [InlineData("2026-10-24", "05:00")]
+    [InlineData("2027-03-27", "07:00")]
+    [InlineData("2026-10-17", "06:00")]
+    public async Task A_count_on_the_night_the_clocks_change_is_that_many_real_hours(string date, string end)
+    {
+        _query.Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Kyiv");
+        _query.Shifts.Add(Build.Template(7, name: "Night", start: "22:00", end: "06:00"));
+        Given(WebhookKind.Hours);
+
+        await Post($$"""{ "date": "{{date}}", "shift": "Night", "hours": 8, "break_minutes": 0 }""");
+
+        DayShift placement = Assert.Single(_command.Placed).Placement;
+
+        Assert.Equal(TimeOnly.Parse(end), placement.EndTime);
+        Assert.Equal(8, placement.PaidDuration.TotalHours);
+    }
+
     /// <summary>The twentieth is a Thursday, and this template runs its Thursdays differently.</summary>
     private Shift ThursdayRunsLate()
     {

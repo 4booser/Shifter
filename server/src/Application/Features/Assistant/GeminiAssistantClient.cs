@@ -1,9 +1,4 @@
-using System.Text;
 using System.Text.Json;
-
-using Microsoft.Extensions.Options;
-
-using Serilog;
 
 using Shifter.Application.Features.Brief;
 
@@ -12,18 +7,16 @@ namespace Shifter.Application.Features.Assistant;
 /// <summary>The model, on the same short leash as the brief's: our finished figures go in as text, prose comes back, and…</summary>
 public sealed class GeminiAssistantClient
 {
-    private readonly IHttpClientFactory _http;
-    private readonly BriefOptions _options;
+    private readonly GeminiClient _gemini;
     private readonly ModelBudget _budget;
 
-    public GeminiAssistantClient(IHttpClientFactory http, IOptions<BriefOptions> options, ModelBudget budget)
+    public GeminiAssistantClient(GeminiClient gemini, ModelBudget budget)
     {
-        _http = http;
-        _options = options.Value;
+        _gemini = gemini;
         _budget = budget;
     }
 
-    public bool Enabled => !string.IsNullOrWhiteSpace(_options.ApiKey);
+    public bool Enabled => _gemini.Enabled;
 
     /// <summary>
     /// An answer to one question, or null to fall back. The question goes to
@@ -37,7 +30,7 @@ public sealed class GeminiAssistantClient
         var aliases = PlaceAliases.For(facts);
         var told = aliases.Hide(facts);
 
-        return aliases.Restore(await AskAsync(userId, $"""
+        return aliases.Restore(await AskAsync($"""
             Ты — спокойный помощник в приложении учёта смен для работников общепита.
             Ниже готовые факты за период и вопрос человека.
 
@@ -56,7 +49,7 @@ public sealed class GeminiAssistantClient
 
             Для ориентира — вот как на этот вопрос отвечает наш собственный счётчик,
             его цифры верны: {AssistantWriter.Answer(question, told)}
-            """, 900, AnswerTokens, ct));
+            """, 900, new GeminiCall("an assistant answer", 0.6, AnswerTokens, TimeSpan.FromSeconds(25)), userId, ct));
     }
 
     /// <summary>The report's prose, or null to fall back.</summary>
@@ -67,7 +60,7 @@ public sealed class GeminiAssistantClient
         var aliases = PlaceAliases.For(facts);
         var told = aliases.Hide(facts);
 
-        return aliases.Restore(await AskAsync(userId, $"""
+        return aliases.Restore(await AskAsync($"""
             Ты — спокойный помощник в приложении учёта смен для работников общепита.
             Напиши короткий разбор периода по готовым фактам.
 
@@ -84,7 +77,7 @@ public sealed class GeminiAssistantClient
 
             Для ориентира — наш собственный разбор тех же фактов, его цифры верны:
             {string.Join("\n\n", AssistantWriter.Report(told).Paragraphs)}
-            """, 2_000, ReportTokens, ct));
+            """, 2_000, new GeminiCall("a period report", 0.6, ReportTokens, TimeSpan.FromSeconds(25)), userId, ct));
     }
 
     /// <summary>The model sees a stand-in where a place is named, and has to hand it back untouched for the real name to be put in.</summary>
@@ -105,71 +98,20 @@ public sealed class GeminiAssistantClient
     public const int AnswerTokens = 500;
     public const int ReportTokens = 1_000;
 
-    private async Task<string?> AskAsync(int userId, string prompt, int cap, int tokens, CancellationToken ct)
+    private async Task<string?> AskAsync(string prompt, int cap, GeminiCall call, int userId, CancellationToken ct)
     {
         // The same count the brief draws on: one account's hour of the model
         // is one number, whichever screen spends it.
         if (!_budget.TryTake(userId)) return null;
 
-        try
-        {
-            using var client = _http.CreateClient();
+        var answer = await _gemini.GenerateAsync(prompt, call, ct);
 
-            client.Timeout = TimeSpan.FromSeconds(25);
+        // An answer stopped at the ceiling is not shown: it ends mid-word, and
+        // it may end inside a stand-in, where МЕСТО_12 cut short reads as
+        // МЕСТО_1 and would come back as another place's name. Ours goes out
+        // in its place.
+        if (answer is null || answer.CutShort) return null;
 
-            var url =
-                $"https://generativelanguage.googleapis.com/v1beta/models/{_options.Model}:generateContent?key={_options.ApiKey}";
-            var payload = new
-            {
-                contents = new[] { new { parts = new[] { new { text = prompt } } } },
-                generationConfig = new { temperature = 0.6, maxOutputTokens = tokens },
-            };
-
-            using var response = await client.PostAsync(
-                url,
-                new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
-                ct);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                Log.Warning("Gemini refused an assistant answer: {Status}", (int)response.StatusCode);
-
-                return null;
-            }
-
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            var candidate = document.RootElement.GetProperty("candidates")[0];
-
-            // An answer stopped at the ceiling is not shown: it ends mid-word,
-            // and it may end inside a stand-in, where МЕСТО_12 cut short reads
-            // as МЕСТО_1 and would come back as another place's name. Ours
-            // goes out in its place. Said in the log, because a ceiling set
-            // too low shows up nowhere else.
-            if (candidate.TryGetProperty("finishReason", out var reason)
-                && reason.GetString() == "MAX_TOKENS")
-            {
-                Log.Warning("Gemini stopped an assistant answer at the ceiling of {Tokens} tokens", tokens);
-
-                return null;
-            }
-
-            var text = candidate
-                .GetProperty("content")
-                .GetProperty("parts")[0]
-                .GetProperty("text")
-                .GetString();
-
-            if (string.IsNullOrWhiteSpace(text)) return null;
-
-            var trimmed = text.Trim();
-
-            return trimmed.Length <= cap ? trimmed : trimmed[..cap];
-        }
-        catch (Exception exception)
-        {
-            Log.Warning(exception, "The assistant could not reach the model");
-
-            return null;
-        }
+        return answer.Text.Length <= cap ? answer.Text : answer.Text[..cap];
     }
 }

@@ -1,7 +1,4 @@
-using System.Text;
 using System.Text.Json;
-
-using Microsoft.Extensions.Options;
 
 using Serilog;
 
@@ -12,18 +9,34 @@ namespace Shifter.Application.Features.Brief;
 /// <summary>Asks Gemini to say our numbers like a person would.</summary>
 public sealed class GeminiBriefClient
 {
-    private readonly IHttpClientFactory _http;
-    private readonly BriefOptions _options;
+    private readonly GeminiClient _gemini;
     private readonly ModelBudget _budget;
 
-    public GeminiBriefClient(IHttpClientFactory http, IOptions<BriefOptions> options, ModelBudget budget)
+    public GeminiBriefClient(GeminiClient gemini, ModelBudget budget)
     {
-        _http = http;
-        _options = options.Value;
+        _gemini = gemini;
         _budget = budget;
     }
 
-    public bool Enabled => !string.IsNullOrWhiteSpace(_options.ApiKey);
+    public bool Enabled => _gemini.Enabled;
+
+    /// <summary>
+    /// The shape the brief has to come back in. Asked of the model by schema rather than by the prompt alone: an
+    /// answer that is not this object is no brief, and every such answer was a brief written locally instead.
+    /// </summary>
+    private static readonly object Shape = new
+    {
+        type = "OBJECT",
+        properties = new
+        {
+            body = new { type = "STRING" },
+            tip = new { type = "STRING" },
+            mood = new { type = "STRING" },
+        },
+        required = new[] { "body", "tip", "mood" },
+    };
+
+    private static readonly GeminiCall Call = new("a brief", 0.7, Tokens, TimeSpan.FromSeconds(20), Shape);
 
     /// <summary>The most the model may write for one brief. The three fields at their longest come to well under this; the room above them is for whatever the model thinks to itself first, which is counted in the same number, and an object cut short of its closing brace is no brief at all.</summary>
     public const int Tokens = 400;
@@ -61,57 +74,13 @@ public sealed class GeminiBriefClient
             {JsonSerializer.Serialize(Told(facts, lang), new JsonSerializerOptions { WriteIndented = true })}
             """;
 
+        var answer = await _gemini.GenerateAsync(prompt, Call, ct);
+
+        if (answer is null) return null;
+
         try
         {
-            using var client = _http.CreateClient();
-
-            client.Timeout = TimeSpan.FromSeconds(20);
-
-            var url =
-                $"https://generativelanguage.googleapis.com/v1beta/models/{_options.Model}:generateContent?key={_options.ApiKey}";
-            var payload = new
-            {
-                contents = new[] { new { parts = new[] { new { text = prompt } } } },
-                generationConfig = new
-                {
-                    temperature = 0.7,
-                    responseMimeType = "application/json",
-                    maxOutputTokens = Tokens,
-                },
-            };
-
-            using var response = await client.PostAsync(
-                url,
-                new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),
-                ct);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                Log.Warning("Gemini refused a brief: {Status}", (int)response.StatusCode);
-
-                return null;
-            }
-
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            var candidate = document.RootElement.GetProperty("candidates")[0];
-
-            // Said in the log, because a ceiling set too low shows up nowhere
-            // else: the brief is quietly ours instead of the model's.
-            if (candidate.TryGetProperty("finishReason", out var reason)
-                && reason.GetString() == "MAX_TOKENS")
-            {
-                Log.Warning("Gemini stopped a brief at the ceiling of {Tokens} tokens", Tokens);
-            }
-
-            var text = candidate
-                .GetProperty("content")
-                .GetProperty("parts")[0]
-                .GetProperty("text")
-                .GetString();
-
-            if (string.IsNullOrWhiteSpace(text)) return null;
-
-            using var parsed = JsonDocument.Parse(text);
+            using var parsed = JsonDocument.Parse(answer.Text);
             var root = parsed.RootElement;
 
             string? Read(string name)
@@ -127,9 +96,9 @@ public sealed class GeminiBriefClient
                 Clip(Read("tip") ?? "", 160),
                 Clip(Read("mood") ?? "💡", 4));
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
-            Log.Warning(exception, "A brief could not be written by the model");
+            Log.Warning(exception, "A brief came back from the model in a shape it was not asked for");
 
             return null;
         }

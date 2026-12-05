@@ -181,6 +181,53 @@ public sealed class OutsideConsentOverHttpTests(Api api)
     }
 
     [Fact]
+    public async Task Words_with_a_sum_the_facts_do_not_hold_are_not_shown_and_ours_are()
+    {
+        var (host, outside) = Keyed();
+
+        await using var served = host;
+
+        var (client, _) = await api.SignInAsync("numbers", host);
+
+        // Four hours at 400 an hour: 1 600 earned this month.
+        await WorkedDayAsync(client);
+        await Read(await client.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }));
+
+        outside.Wording = "За месяц вы заработали 1\u00A0600 ₴ за 4 часа.";
+
+        var right = await AskAsync(client, "сколько я заработал?");
+
+        Assert.Equal("model", right.GetProperty("source").GetString());
+        Assert.Equal("За месяц вы заработали 1\u00A0600 ₴ за 4 часа.", right.GetProperty("text").GetString());
+
+        // The model miscounted. Its sentence reads as a fact from the app, so
+        // the reader gets the one counted here instead.
+        outside.Wording = "За месяц вы заработали 2\u00A0600 ₴ за 4 часа.";
+
+        var wrong = await AskAsync(client, "сколько я заработал?");
+
+        Assert.Equal("local", wrong.GetProperty("source").GetString());
+        Assert.DoesNotContain("2\u00A0600", wrong.GetProperty("text").GetString());
+
+        // The report, the same way.
+        outside.Wording = "Месяц прошёл спокойно.\n\nВсего 1\u00A0700 ₴.";
+
+        var report = await Read(await client.GetAsync($"/shifter/v1/assistant/report?from={MonthFrom}&to={MonthTo}"));
+
+        Assert.Equal("local", report.GetProperty("source").GetString());
+        Assert.DoesNotContain(
+            report.GetProperty("paragraphs").EnumerateArray(),
+            paragraph => paragraph.GetString()!.Contains("1\u00A0700"));
+
+        outside.Wording = "Месяц прошёл спокойно.\n\nВсего 1\u00A0600 ₴.";
+
+        Assert.Equal(
+            "model",
+            (await Read(await client.GetAsync($"/shifter/v1/assistant/report?from={MonthFrom}&to={MonthTo}")))
+                .GetProperty("source").GetString());
+    }
+
+    [Fact]
     public async Task Taking_the_consent_back_takes_the_models_words_off_todays_brief()
     {
         var (host, outside) = Keyed();

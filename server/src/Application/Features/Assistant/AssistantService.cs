@@ -75,7 +75,7 @@ public sealed class AssistantService
         // an account that asked for its wording; otherwise the answer is the
         // one counted and worded here, and nothing leaves.
         var dressed = await OutsideConsent.ModelWordingAsync(_db, userId, ct)
-            ? await _model.AnswerAsync(userId, trimmed, facts, ct)
+            ? Checked(await _model.AnswerAsync(userId, trimmed, facts, ct), facts, local, trimmed)
             : null;
 
         var answer = new AssistantMessage
@@ -115,7 +115,7 @@ public sealed class AssistantService
         // Under the same consent as an answer: without it the period is
         // written out here.
         var dressed = await OutsideConsent.ModelWordingAsync(_db, userId, ct)
-            ? await _model.ReportAsync(userId, facts, ct)
+            ? Checked(await _model.ReportAsync(userId, facts, ct), facts, summary, string.Join("\n", paragraphs))
             : null;
 
         var prose = dressed is null
@@ -130,6 +130,27 @@ public sealed class AssistantService
             prose,
             Stats(facts, AssistantWriter.PurseOf(facts, style)),
             dressed is null ? "local" : "model");
+    }
+
+    /// <summary>Letters as letters: escaped, a place's name would add the digits of \u0411 to the numbers allowed.</summary>
+    private static readonly System.Text.Json.JsonSerializerOptions AsWritten = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <summary>
+    /// The model's words, or null where a number in them is not one it was given: not in the facts, not in our own
+    /// text of the same facts, not in the question. The reader then gets our own text, marked as ours.
+    /// </summary>
+    private static string? Checked(string? dressed, AssistantFacts facts, params string[] ours)
+    {
+        if (dressed is null) return null;
+
+        if (ModelNumbers.Agree(dressed, [System.Text.Json.JsonSerializer.Serialize(facts, AsWritten), .. ours])) return dressed;
+
+        Serilog.Log.Warning("The model wrote a number the facts do not hold; our own words went out instead");
+
+        return null;
     }
 
     /// <summary>The tiles over the report. A period paid in two currencies has no one sum to put on a tile, so it keeps the counts.</summary>

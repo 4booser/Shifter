@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { onSessionChange, readSession, sessionAccount } from '@/lib/api/http';
 import { useEscape } from '@/lib/a11y';
@@ -23,18 +23,8 @@ import { Avatar } from '@/components/ui/avatar';
 import { Profile, accountApi } from '@/lib/api/auth';
 import { LiveTitle } from '@/components/layout/live-title';
 import { SignOutQuestion, signOut } from '@/components/layout/sign-out';
-
-const NAV: { href: string; label: string; icon: string }[] = [
-  { href: '/dashboard', label: 'Calendar', icon: 'calendar' },
-  { href: '/schedule', label: 'Schedule', icon: 'users' },
-  { href: '/gigs', label: 'Gigs', icon: 'spark' },
-  { href: '/payouts', label: 'Payouts', icon: 'wallet' },
-  { href: '/bank', label: 'Bank', icon: 'coins' },
-  { href: '/stats', label: 'Statistics', icon: 'chart' },
-  { href: '/assistant', label: 'Assistant', icon: 'note' },
-  { href: '/wrapped', label: 'Your year', icon: 'trophy' },
-  { href: '/cv', label: 'Your record', icon: 'user' },
-];
+import { MoreList, useMore } from '@/components/layout/more';
+import { PRIMARY, inMore, isHere } from '@/components/layout/nav';
 
 /** The signed-in frame: one sticky top bar on wide screens, a tab bar on narrow ones, and the client-side guard… */
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -172,7 +162,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
           <DesktopNav pathname={pathname} />
 
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex flex-none items-center gap-1">
             <LiveBar />
             {/* Losing the network and getting it back changes nothing a
                 screen reader would notice: no focus moves, no page loads. */}
@@ -277,34 +267,92 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <PressRipple />
       <RevealObserver />
 
-      {/* Narrow screens: the five destinations as a thumb-height tab bar. */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-(--surface)/92 backdrop-blur-md md:hidden">
-        {NAV.map((item) => {
-          const active = pathname.startsWith(item.href);
+      <TabBar pathname={pathname} />
+    </div>
+  );
+}
+
+/**
+ * Narrow screens: the four destinations and «More» as a thumb-height tab bar.
+ *
+ * Five cells and no more, so each is at least 64px wide on a 320px phone. A
+ * label stays on one line and gives up its last letters before it would wrap
+ * or push the bar past the edge, which is what nine of them used to do.
+ */
+function TabBar({ pathname }: { pathname: string }) {
+  const { t } = useI18n();
+  const bar = useRef<HTMLElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const { open, toggle, close } = useMore(pathname, useMemo(() => [bar, sheet], []));
+
+  const cell = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2 text-[0.75rem] font-medium leading-tight tracking-tight';
+  const tone = (active: boolean) => (active ? 'text-(--accent-read)' : 'text-muted');
+  const elsewhere = inMore(pathname);
+
+  return (
+    <>
+      {open && (
+        <div
+          ref={sheet}
+          id="more-sheet"
+          className="card fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 max-h-[70dvh] overflow-y-auto py-1 shadow-(--shadow-lg) md:hidden"
+        >
+          <MoreList pathname={pathname} onPick={close} />
+        </div>
+      )}
+
+      <nav
+        ref={bar}
+        aria-label={t('Tab bar')}
+        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-(--surface)/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      >
+        {PRIMARY.map((item) => {
+          const active = isHere(pathname, item.href);
 
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[0.62rem] font-medium ${
-                active ? 'text-(--accent-read)' : 'text-muted'
-              }`}
+              aria-current={active ? 'page' : undefined}
+              className={`${cell} ${tone(active)}`}
             >
               <Icon name={item.icon} size={19} />
-              {t(item.label)}
+              <span className="max-w-full truncate">{t(item.label)}</span>
             </Link>
           );
         })}
+
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="more-sheet"
+          className={`${cell} ${tone(open || elsewhere)}`}
+          onClick={toggle}
+        >
+          <Icon name="menu" size={19} />
+          <span className="max-w-full truncate">{t('More')}</span>
+        </button>
       </nav>
-    </div>
+    </>
   );
 }
 
-/** The desktop nav with a pill that slides between items instead of teleporting — measured with… */
+/**
+ * The header's nav, with a pill that slides between items instead of
+ * teleporting — measured with the real boxes, since labels differ in width.
+ *
+ * The same four destinations as the tab bar and the same «More», now a
+ * dropdown. Labels never wrap: a wrapped label made the pill taller than the
+ * header itself, and nine of them made the header wider than the window up to
+ * about 1180px, pushing search and the account menu out of it.
+ */
 function DesktopNav({ pathname }: { pathname: string }) {
   const { t } = useI18n();
   const host = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const { open, toggle, close } = useMore(pathname, useMemo(() => [menu], []));
+  const elsewhere = inMore(pathname);
 
   useEffect(() => {
     const place = () => {
@@ -338,26 +386,51 @@ function DesktopNav({ pathname }: { pathname: string }) {
     return () => removeEventListener('resize', place);
   }, [pathname]);
 
+  const item = 'relative z-10 flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.85rem] font-medium transition-colors';
+  const tone = (active: boolean) => (active ? 'text-(--accent-ink)' : 'text-muted hover:text-ink');
+
   return (
-    <nav ref={host} className="relative hidden items-center gap-0.5 md:flex">
+    <nav ref={host} aria-label={t('Main sections')} className="relative hidden flex-none items-center gap-0.5 md:flex">
       <span ref={pill} className="nav-pill" style={{ opacity: 0 }} aria-hidden="true" />
-      {NAV.map((item) => {
-        const active = pathname.startsWith(item.href);
+      {PRIMARY.map((entry) => {
+        const active = isHere(pathname, entry.href);
 
         return (
           <Link
-            key={item.href}
-            href={item.href}
+            key={entry.href}
+            href={entry.href}
             data-active={active}
-            className={`relative z-10 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.85rem] font-medium transition-colors ${
-              active ? 'text-(--accent-ink)' : 'text-muted hover:text-ink'
-            }`}
+            aria-current={active ? 'page' : undefined}
+            className={`${item} ${tone(active)}`}
           >
-            <Icon name={item.icon} size={15} />
-            {t(item.label)}
+            <Icon name={entry.icon} size={15} />
+            {t(entry.label)}
           </Link>
         );
       })}
+
+      <div ref={menu} className="relative">
+        <button
+          type="button"
+          data-active={elsewhere}
+          aria-expanded={open}
+          aria-controls="more-menu"
+          className={`${item} ${tone(elsewhere)}`}
+          onClick={toggle}
+        >
+          <Icon name="menu" size={15} />
+          {t('More')}
+        </button>
+
+        {open && (
+          <div
+            id="more-menu"
+            className="card absolute left-0 z-50 mt-1.5 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto py-1 shadow-(--shadow-lg)"
+          >
+            <MoreList pathname={pathname} onPick={close} />
+          </div>
+        )}
+      </div>
     </nav>
   );
 }

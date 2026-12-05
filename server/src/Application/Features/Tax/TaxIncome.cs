@@ -34,12 +34,9 @@ public sealed record TaxIncome(decimal Amount, string Currency, string[] Currenc
 
     /// <summary>The month's figure is converted on its last day, or today while the month is still running.</summary>
     public static DateOnly RateDay(string month, DateOnly today)
-    {
-        var first = DateOnly.ParseExact($"{month}-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var last = first.AddMonths(1).AddDays(-1);
-
-        return last < today ? last : today;
-    }
+        => RateService.DayFor(
+            DateOnly.ParseExact($"{month}-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            today);
 
     /// <summary>Money received, each payment at the rate of the day it arrived.</summary>
     /// <remarks>The rate recorded on the payment is the one used for its currency; the target's own rate, where it is

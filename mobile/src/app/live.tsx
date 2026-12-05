@@ -11,6 +11,7 @@ import { Colors, Palette } from '@/constants/theme';
 import { clockOf as clock, pad } from '@/lib/calendar';
 import { stopwatch } from '@/lib/format';
 import { writeDiscardedShift, writeFinishedShift } from '@/lib/live-finish';
+import { spanMinutes } from '@/lib/real-hours';
 import { money } from '@/lib/types';
 import { useAutoStart } from '@/store/autostart';
 import {
@@ -97,12 +98,13 @@ export default function LiveScreen() {
   const paid = Math.max(0, elapsed - paused);
   const earnedNow = live.hourlyRate !== null ? (paid / 3600) * live.hourlyRate : null;
 
-  // The planned length, wrapping midnight, so a 17:00–01:00 shift is eight hours rather than minus sixteen.
-  const planStart = minutesOf(
-    live.plannedStart ?? `${pad(started.getHours())}:${pad(started.getMinutes())}`,
-  );
-  const planEnd = minutesOf(live.plannedEnd);
-  const planMinutes = (planEnd - planStart + 24 * 60) % (24 * 60) || 24 * 60;
+  // The planned length, wrapping midnight, so a 17:00–01:00 shift is eight hours rather than minus sixteen,
+  // and measured in real time, so the night the clocks go back has nine of them to count down, as it is paid.
+  const planStartText = live.plannedStart ?? `${pad(started.getHours())}:${pad(started.getMinutes())}`;
+  const planMinutes =
+    live.plannedStart
+      ? spanMinutes(live.date, planStartText, live.plannedEnd) || 24 * 60
+      : (minutesOf(live.plannedEnd) - minutesOf(planStartText) + 24 * 60) % (24 * 60) || 24 * 60;
   const leftSeconds = planMinutes * 60 - paid;
 
   // A tap on the hour. It is the only thing this screen says out loud, and it

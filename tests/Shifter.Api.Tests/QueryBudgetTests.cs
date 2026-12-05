@@ -185,9 +185,11 @@ public sealed class QueryBudgetTests(Api api)
         // templates, the positions, the day, the write and its audit line: a
         // tip is typed with somebody waiting, and the check this guards against
         // coming back cost twenty more. A day's first save pays one more, for
-        // asking whether there is a fresh audit line to fold into.
-        Assert.InRange(first, 1, 7);
-        Assert.InRange(plain, 1, 6);
+        // asking whether there is a fresh audit line to fold into. And a save
+        // with shifts in it asks once where its owner is, so the night the
+        // clocks change on comes back with the hours it really lasted.
+        Assert.InRange(first, 1, 8);
+        Assert.InRange(plain, 1, 7);
         Assert.Equal(plain, watched);
     }
 

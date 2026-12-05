@@ -1,3 +1,4 @@
+import { spanMinutes } from './real-hours';
 import { eyeShut } from './eye';
 
 import { t } from '@/lib/i18n';
@@ -97,7 +98,7 @@ export const hoursOn = (
   return { start_time, end_time };
 };
 
-/** Paid hours a template is worth on one date. */
+/** Paid hours a template is worth on one date: the real hours of that night, as the server will count them. */
 export const templateHoursOn = (
   template: {
     start_time: string;
@@ -106,7 +107,14 @@ export const templateHoursOn = (
     week_hours?: WeekHours[];
   },
   key: string,
-): number => templateHours({ ...hoursOn(template, key), break_minutes: template.break_minutes });
+): number => {
+  const { start_time, end_time } = hoursOn(template, key);
+
+  // A template whose edges meet is a day long, as templateHours reads it.
+  const minutes = start_time === end_time ? 24 * 60 : spanMinutes(key, start_time, end_time);
+
+  return Math.max(0, minutes - (template.break_minutes ?? 0)) / 60;
+};
 
 /** Where in the venue a shift was worked. */
 export type ShiftZone = 'unset' | 'hall' | 'bar' | 'terrace' | 'banquet' | 'takeaway';

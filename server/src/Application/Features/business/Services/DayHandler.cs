@@ -138,7 +138,7 @@ public partial class DayHandler : IDayHandler
                     ZoneName(zone.Zone), zone.Hours, zone.Tips, zone.TipsPerHour, zone.Shifts))
                 .ToArray(),
             events.Select(EventHandler.ToDto).ToArray(),
-            await ConvertAsync(byLocation, earned.Currencies, baseCurrency, to, payouts, ct)
+            await ConvertAsync(byLocation, baseCurrency, days, around, byId, from, to, today, payouts, ct)
         );
     }
 
@@ -193,7 +193,14 @@ public partial class DayHandler : IDayHandler
                     "The day was changed on another device. Reload it, look at both versions, and decide.");
         }
 
-        List<DayShift> shifts = await ResolveShiftsAsync(request.shifts, userId, date, ct);
+        // The hours a shift is paid for are real hours where its owner is, so
+        // a save on the night the clocks change prices nine hours or seven.
+        // Asked only where there are shifts to measure: a typed tip is spared.
+        TimeZoneInfo? zone = request.shifts is { Length: > 0 }
+            ? await _shifterQuery.GetZoneAsync(userId, ct)
+            : null;
+
+        List<DayShift> shifts = await ResolveShiftsAsync(request.shifts, userId, date, zone, ct);
         List<DaySale> sales = await ResolveSalesAsync(request.sales, userId, ct);
 
         // Where a shift on the day takes its tips from the pool, the person's
@@ -221,7 +228,7 @@ public partial class DayHandler : IDayHandler
             Colour = NormaliseColour(request.colour)
         };
 
-        Day saved = await _shifterCommand.UpsertDayAsync(incoming, ct);
+        Day saved = (await _shifterCommand.UpsertDayAsync(incoming, ct)).InZone(zone);
 
         // Earned money just moved, so a goal may have been crossed. Asked for
         // here and answered elsewhere: pricing three periods and pushing to
@@ -275,16 +282,29 @@ public partial class DayHandler : IDayHandler
 
         Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
         Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
+        TimeZoneInfo zone = await _shifterQuery.GetZoneAsync(userId, ct);
 
-        return touched.Select(struck => new StruckDayDto(ToDto(struck.Day, byId), struck.Changed)).ToArray();
+        return touched
+            .Select(struck => new StruckDayDto(ToDto(struck.Day.InZone(zone), byId), struck.Changed))
+            .ToArray();
     }
 
     /// <summary>The range in one currency, or null where there is nothing to convert.</summary>
+    /// <remarks>
+    /// Each month of the range is converted at its own rate — the rate of its last day, or today's for the month still
+    /// running — place by place, the way the tax card converts a year. A shift is worth the same in June's report and in
+    /// the year's, the months of a year add up to the year to the kopeck a place and a month, and a period that is over
+    /// does not move with the rate any more.
+    /// </remarks>
     private async Task<ConversionDto?> ConvertAsync(
         LocationTotalDto[] byLocation,
-        string[] currencies,
         string? baseCurrency,
-        DateOnly on,
+        Day[] days,
+        Day[] around,
+        Dictionary<int, Location> locations,
+        DateOnly from,
+        DateOnly to,
+        DateOnly today,
         /// <summary>What arrived, each carrying the rate of the day it arrived.</summary>
         Payout[] payouts,
         CancellationToken ct)
@@ -295,8 +315,10 @@ public partial class DayHandler : IDayHandler
 
         // Places with no currency set earn in whatever the app is set to,
         // which is the base by definition.
+        string CodeOf(string currency) => currency.Length == 3 ? currency.ToUpperInvariant() : wanted;
+
         var codes = byLocation
-            .Select(place => place.currency.Length == 3 ? place.currency.ToUpperInvariant() : wanted)
+            .Select(place => CodeOf(place.currency))
             .Distinct()
             .ToArray();
 
@@ -306,92 +328,207 @@ public partial class DayHandler : IDayHandler
         // The second opinion, asked for only where the base is hryvnia: a
         // Ukrainian bank's buy rate says nothing useful about converting
         // zlotys into euros, and printing it there would be a number beside
-        // the wrong question. Asked alongside the official rate rather than
-        // after it, so that two slow banks cost the wait of one.
+        // the wrong question. Asked alongside the official rates rather than
+        // after them, so that two slow banks cost the wait of one.
         var asking = wanted == "UAH" && _market is not null
             ? _market.QuotesAsync(ct)
             : null;
 
-        var rates = await _rates.OnAsync([.. codes, wanted], on, ct);
+        // Each month's places, in their own currencies, as the calendar shows
+        // that month.
+        List<(DateOnly RateDay, PlaceTotal[] Places)> months = [];
+
+        for (DateOnly first = new(from.Year, from.Month, 1); first <= to; first = first.AddMonths(1))
+        {
+            DateOnly start = first < from ? from : first;
+            DateOnly last = first.AddMonths(1).AddDays(-1);
+            DateOnly end = last > to ? to : last;
+
+            Day[] month = days.Where(day => day.Date >= start && day.Date <= end).ToArray();
+
+            if (month.Length == 0) continue;
+
+            Day[] context = around
+                .Where(day => day.Date >= start.AddDays(-35) && day.Date <= end.AddDays(35))
+                .ToArray();
+
+            months.Add((Money.RateService.DayFor(first, today), PlaceTotals.Of(month, locations, context, today)));
+        }
+
+        // A year is twelve days to look up. The bank is asked for as long as
+        // one lookup may wait on it, and after that only the rates already
+        // kept are read: a month with none is named as unconverted rather
+        // than the page taking a minute to open.
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var ratesOn = await _rates.OnDaysAsync(
+            [.. codes, wanted],
+            months.Select(month => month.RateDay),
+            ct,
+            () => watch.Elapsed < Money.RateService.Budget);
 
         var market = asking is null ? null : await asking;
 
-        List<ConvertedPlaceDto> places = [];
+        Dictionary<int, (decimal Earned, decimal Net)> convertedByPlace = [];
+        HashSet<int> unconvertedPlaces = [];
         List<string> unconverted = [];
-        decimal total = 0m;
-        decimal net = 0m;
+        HashSet<(string Code, DateOnly On, decimal Rate)> used = [];
 
-        foreach (var place in byLocation)
+        foreach (var (rateDay, places) in months)
         {
-            var code = place.currency.Length == 3 ? place.currency.ToUpperInvariant() : wanted;
-            var converted = Money.RateService.Convert(place.earned, code, wanted, rates);
+            var rates = ratesOn[rateDay];
 
-            places.Add(new ConvertedPlaceDto(
-                place.location_id, place.name, code, place.earned, converted));
-
-            if (converted is null)
+            foreach (var place in places)
             {
-                if (!unconverted.Contains(code)) unconverted.Add(code);
+                var code = CodeOf(place.Currency);
 
-                continue;
+                // Already in the base: nothing to convert, no rate went into it.
+                if (code == wanted) continue;
+
+                var converted = Money.RateService.Convert(place.Earned, code, wanted, rates);
+
+                if (converted is null)
+                {
+                    unconvertedPlaces.Add(place.LocationId);
+
+                    if (!unconverted.Contains(code)) unconverted.Add(code);
+
+                    continue;
+                }
+
+                // Every rate a converted figure went through is shown, the
+                // base currency's own included: it is half of a cross rate.
+                foreach (var through in new[] { code, wanted })
+                    if (rates.TryGetValue(through, out var rate))
+                        used.Add((through, rate.On, rate.Rate));
+
+                var (earnedSoFar, netSoFar) = convertedByPlace.GetValueOrDefault(place.LocationId);
+
+                convertedByPlace[place.LocationId] = (
+                    earnedSoFar + converted.Value,
+                    netSoFar + (Money.RateService.Convert(place.Net, code, wanted, rates) ?? 0m));
             }
-
-            total += converted.Value;
-            net += Money.RateService.Convert(place.net, code, wanted, rates) ?? 0m;
         }
+
+        // Each place once, the way by_location shows it, and the total is
+        // their sum: a place already in the base is its own figures, any
+        // other the sum of its months, and a place with a month nobody had a
+        // rate for is left out whole rather than counted in part.
+        var placesConverted = byLocation
+            .Select(place =>
+            {
+                string code = CodeOf(place.currency);
+
+                (decimal Earned, decimal Net)? converted = code == wanted
+                    ? (place.earned, place.net)
+                    : unconvertedPlaces.Contains(place.location_id)
+                        ? null
+                        : (Kopecks.Round(convertedByPlace.GetValueOrDefault(place.location_id).Earned),
+                            Kopecks.Round(convertedByPlace.GetValueOrDefault(place.location_id).Net));
+
+                return (Place: place, Code: code, Converted: converted);
+            })
+            .ToArray();
+
+        decimal total = placesConverted.Sum(entry => entry.Converted?.Earned ?? 0m);
+        decimal net = placesConverted.Sum(entry => entry.Converted?.Net ?? 0m);
+
+        // The market quote is today's, so it sits beside the newest official
+        // rate of its currency rather than repeated against every month.
+        var newest = used
+            .GroupBy(rate => rate.Code)
+            .ToDictionary(group => group.Key, group => group.Max(rate => rate.On));
 
         return new ConversionDto(
             wanted,
             Kopecks.Round(total),
             Kopecks.Round(net),
-            [.. places],
-            rates
-                .Where(rate => codes.Contains(rate.Key))
-                .OrderBy(rate => rate.Key)
-                .Select(rate => new RateUsedDto(
-                    rate.Key,
-                    Money.NbuRateClient.Format(rate.Value.Rate),
-                    rate.Value.On.ToString("yyyy-MM-dd"),
-                    market is not null && market.TryGetValue(rate.Key, out var quote)
-                        ? Money.NbuRateClient.Format(quote.Buy)
-                        : null,
-                    market is not null && market.TryGetValue(rate.Key, out var quoted)
-                        ? quoted.On.ToString("yyyy-MM-dd")
-                        : null))
+            [.. placesConverted.Select(entry => new ConvertedPlaceDto(
+                entry.Place.location_id,
+                entry.Place.name,
+                entry.Code,
+                entry.Place.earned,
+                entry.Converted?.Earned))],
+            used
+                .OrderBy(rate => rate.Code, StringComparer.Ordinal)
+                .ThenBy(rate => rate.On)
+                .Select(rate =>
+                {
+                    bool latest = newest[rate.Code] == rate.On;
+
+                    return new RateUsedDto(
+                        rate.Code,
+                        Money.NbuRateClient.Format(rate.Rate),
+                        rate.On.ToString("yyyy-MM-dd"),
+                        latest && market is not null && market.TryGetValue(rate.Code, out var quote)
+                            ? Money.NbuRateClient.Format(quote.Buy)
+                            : null,
+                        latest && market is not null && market.TryGetValue(rate.Code, out var quoted)
+                            ? quoted.On.ToString("yyyy-MM-dd")
+                            : null);
+                })
                 .ToArray(),
             [.. unconverted],
-            PaidAt(payouts, wanted));
+            await PaidAtAsync(payouts, wanted, watch, ct));
     }
 
-    /// <summary>What arrived, at the rate of the day each payment landed.</summary>
-    private static decimal? PaidAt(Payout[] payouts, string wanted)
+    /// <summary>What arrived, at the rate of the day each payment landed; null where nothing needed converting or
+    /// something could not be.</summary>
+    /// <remarks>The rate written on a payment is the one used for its currency. A payment saved without one — before
+    /// rates were kept, or in a currency the job filling them in has not reached — is converted at the bank's rate for
+    /// the day it arrived, the base currency's own rate from the same day, the way the tax card reads money received.
+    /// </remarks>
+    private async Task<decimal?> PaidAtAsync(
+        Payout[] payouts, string wanted, System.Diagnostics.Stopwatch watch, CancellationToken ct)
     {
-        var any = false;
+        // The payment's own currency, as it was recorded: one the bank does
+        // not quote is not a hryvnia, and is only added through a rate.
+        string CodeOf(Payout payout) => payout.Currency.Length == 3
+            ? Money.NbuRateClient.Code(payout.Currency)
+            : wanted;
+
+        if (_rates is null || payouts.All(payout => CodeOf(payout) == wanted)) return null;
+
         decimal total = 0m;
 
-        foreach (var payout in payouts)
+        // Read only where a recorded rate does not already say it all: a
+        // hryvnia base needs nothing but the rate on the payment. Every such
+        // day is read at once.
+        bool NeedsBank(Payout payout) => CodeOf(payout) != wanted
+            && (wanted != "UAH" || payout.RateToBase is null);
+
+        var ratesOn = await _rates.OnDaysAsync(
+            payouts.Where(NeedsBank).Select(CodeOf).Append(wanted),
+            payouts.Where(NeedsBank).Select(payout => payout.ReceivedOn),
+            ct,
+            () => watch.Elapsed < Money.RateService.Budget);
+
+        foreach (var day in payouts.GroupBy(payout => payout.ReceivedOn).OrderBy(group => group.Key))
         {
-            // The payment's own currency, as it was recorded: one the bank does
-            // not quote is not a hryvnia, and is only added through a rate.
-            var code = payout.Currency.Length == 3
-                ? Money.NbuRateClient.Code(payout.Currency)
-                : wanted;
+            var rates = ratesOn.GetValueOrDefault(day.Key) ?? [];
 
-            if (code == wanted)
+            foreach (var payout in day)
             {
-                total += payout.Amount;
-                continue;
+                var code = CodeOf(payout);
+
+                if (code == wanted)
+                {
+                    total += payout.Amount;
+                    continue;
+                }
+
+                Dictionary<string, (decimal Rate, DateOnly On)> on = new(rates);
+
+                if (payout.RateToBase is decimal recorded)
+                    on[code] = (recorded, payout.RateOn ?? payout.ReceivedOn);
+
+                if (Money.RateService.Convert(payout.Amount, code, wanted, on) is not decimal converted) return null;
+
+                total += converted;
             }
-
-            // Only via the hryvnia, which is the only thing the stored rate
-            // is against. Anything else would need a rate nobody wrote down.
-            if (payout.RateToBase is not decimal rate || wanted != "UAH") return null;
-
-            total += Kopecks.Round(payout.Amount * rate);
-            any = true;
         }
 
-        return any ? Kopecks.Round(total) : null;
+        return Kopecks.Round(total);
     }
 
     /// <summary>Empty and null both mean "no colour": the client clears the swatch by sending either, and neither should…</summary>
@@ -431,14 +568,16 @@ public partial class DayHandler : IDayHandler
 
         Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
         Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
+        TimeZoneInfo zone = await _shifterQuery.GetZoneAsync(userId, ct);
 
-        return touched.Select(day => ToDto(day, byId)).ToArray();
+        return touched.Select(day => ToDto(day.InZone(zone), byId)).ToArray();
     }
 
     private async Task<List<DayShift>> ResolveShiftsAsync(
         DayShiftSaveDto[]? requested,
         int userId,
         DateOnly date,
+        TimeZoneInfo? zone,
         CancellationToken ct)
     {
         if (requested is null or []) return [];
@@ -474,7 +613,7 @@ public partial class DayHandler : IDayHandler
             .Select(shift =>
             {
                 DayShiftSaveDto entry = byShift[shift.Id];
-                DayShift placed = DayShift.From(shift, workedById[shift.Id], date);
+                DayShift placed = DayShift.From(shift, workedById[shift.Id], date).On(date, zone);
                 DayShift? held = standing?.Shifts?.FirstOrDefault(row => row.ShiftId == shift.Id);
 
                 // A shift already worked has nothing left to hand over.

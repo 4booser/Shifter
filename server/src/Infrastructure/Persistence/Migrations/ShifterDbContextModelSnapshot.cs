@@ -1229,6 +1229,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<int>("PayPeriod")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("PremiumsStack")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("PrivateNote")
                         .HasColumnType("text");
 

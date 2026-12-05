@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Time;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;
@@ -11,8 +12,13 @@ namespace Shifter.Application.Features.business.Services;
 public sealed class DraftPricer
 {
     private readonly ShifterDbContext _db;
+    private readonly AppClock _clock;
 
-    public DraftPricer(ShifterDbContext db) => _db = db;
+    public DraftPricer(ShifterDbContext db, AppClock? clock = null)
+    {
+        _db = db;
+        _clock = clock ?? new AppClock();
+    }
 
     public sealed record Priced(
         decimal Base,
@@ -46,6 +52,11 @@ public sealed class DraftPricer
             .Where(day => day.UserId == userId && day.Date >= from && day.Date <= to)
             .ToArrayAsync(ct);
 
+        // Real hours where the person is, as the calendar will count them.
+        var zone = await UserZones.OfAsync(_db, _clock, userId, ct);
+
+        foreach (var day in real) day.InZone(zone);
+
         var locations = real
             .SelectMany(day => day.Shifts ?? [])
             .Select(entry => entry.Shift?.Location)
@@ -57,15 +68,16 @@ public sealed class DraftPricer
 
         // The ghosts: the template placed on each date, marked worked so the
         // overtime walk counts them. They exist in memory and nowhere else.
+        // Only on dates with no day yet: a day already there takes its ghost
+        // below, and a ghost day beside it priced the same shift twice.
         var ghosts = dates
-            .Where(date => !real.Any(day => day.Date == date
-                && (day.Shifts ?? []).Any(entry => entry.ShiftId == shiftId)))
+            .Where(date => !real.Any(day => day.Date == date))
             .Select(date => new Day
             {
                 UserId = userId,
                 Date = date,
                 Shifts = [Ghost(template, date)],
-            })
+            }.InZone(zone))
             .ToArray();
 
         // The real week is priced twice: once as it stands, once with the
@@ -85,7 +97,7 @@ public sealed class DraftPricer
             if (!dates.Contains(day.Date)) continue;
             if ((day.Shifts ?? []).Any(entry => entry.ShiftId == shiftId)) continue;
 
-            day.Shifts = [.. day.Shifts ?? [], Ghost(template, day.Date)];
+            day.Shifts = [.. day.Shifts ?? [], Ghost(template, day.Date).On(day.Date, zone)];
         }
 
         var withGhosts = real.Concat(ghosts).ToArray();

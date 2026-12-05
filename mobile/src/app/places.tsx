@@ -135,6 +135,8 @@ const blankPlace = (): WorkPlace => ({
   night_to: '06:00',
   public_holiday_multiplier: 1,
   holiday_country: 'UA',
+  // A new place pays both premiums on a holiday night, as the Labour Code has it.
+  premiums_stack: true,
   tip_out_of_tips_percent: 0,
   tip_out_of_sales_percent: 0,
   meal_deduction: 0,
@@ -346,6 +348,33 @@ function PlaceForm({
             numeric={false}
           />
         </View>
+
+        {form.night_multiplier > 1 && form.public_holiday_multiplier > 1 && (
+          <>
+            <View style={styles.switchRow}>
+              <Text style={[styles.switchLabel, styles.switchText]}>{t('Ночные в праздник — сверх праздничных')}</Text>
+              <Switch
+                value={form.premiums_stack ?? false}
+                onValueChange={(value) => set('premiums_stack', value)}
+                trackColor={{ true: palette.accent, false: palette.border }}
+              />
+            </View>
+            <Text style={styles.hint}>
+              {form.premiums_stack
+                ? t('В праздник все часы смены идут по праздничной ставке, а ночные часы получают сверху ночную надбавку; обе считаются от базовой ставки.')
+                : t('В праздник все часы смены идут по праздничной ставке без ночной надбавки; ночная — только на ночные часы обычных дней.')}
+            </Text>
+            {/* Said wherever a place still counts the old way, because
+                switching reprices its past holiday nights as well. */}
+            {place.id !== 0 && place.premiums_stack === false && (
+              <Text style={[styles.hint, { color: palette.danger }]}>
+                {form.premiums_stack
+                  ? t('После сохранения пересчитаются и праздничные ночи, уже отработанные здесь: к ним добавится ночная надбавка.')
+                  : t('Это место считается по-старому: в праздник ночная надбавка не начисляется. По КЗоТ она платится сверх праздничной.')}
+              </Text>
+            )}
+          </>
+        )}
 
         <Text style={styles.section}>{t('Что забирают')}</Text>
         <View style={styles.pair}>
@@ -574,6 +603,7 @@ const makeStyles = (palette: Palette) =>
       marginTop: 10,
     },
     switchLabel: { color: palette.text, fontSize: 15, fontWeight: '600' },
+    switchText: { flex: 1 },
 
     save: {
       backgroundColor: palette.accent,

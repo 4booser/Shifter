@@ -104,6 +104,11 @@ export interface WorkLocation {
   public_holiday_multiplier: number;
   /** '' means no holiday calendar, so no holiday premium. */
   holiday_country: string;
+  /** True: a night hour on a public holiday earns both premiums. False: the
+   * holiday rate replaces the night rate there, the rule a place made before
+   * the choice existed keeps until its owner switches. Absent from an older
+   * server, which counted the old way. */
+  premiums_stack?: boolean;
   tip_out_of_tips_percent: number;
   tip_out_of_sales_percent: number;
   meal_deduction: number;
@@ -169,6 +174,8 @@ export interface WorkLocationCreate {
   commute_cost?: number;
   /** The city, as its owner names it. Empty/absent means unsaid. */
   city?: string;
+  /** Absent keeps what the place has; a new place stacks. */
+  premiums_stack?: boolean;
 }
 
 export interface LocationTotal {

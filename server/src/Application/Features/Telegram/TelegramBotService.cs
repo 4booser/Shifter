@@ -165,7 +165,9 @@ public sealed class TelegramBotService : BackgroundService
                             refused.Code, refused.Description, pause);
                 }
 
-                await Task.Delay(pause, ct);
+                // On the app's clock, so the wait can be checked against the
+                // clock that measured it rather than against a busy machine.
+                await Task.Delay(pause, _clock.Time, ct);
             }
         }
     }

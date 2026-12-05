@@ -122,11 +122,87 @@ public sealed class RateService
             catch (DbUpdateException)
             {
                 // Two requests raced for the same day. The rate is the same
-                // either way; the first one to land wins.
+                // either way; the first one to land wins. The rows that lost
+                // are let go, or every later save on this request would trip
+                // over them again and nothing else it fetched would be kept.
+                foreach (var entry in _db.ChangeTracker.Entries<ExchangeRate>()
+                             .Where(entry => entry.State == EntityState.Added)
+                             .ToArray())
+                    entry.State = EntityState.Detached;
             }
         }
 
         return found;
+    }
+
+    /// <summary>The rates of several days at once: what <see cref="OnAsync"/> gives for each, read in one query where
+    /// everything is remembered.</summary>
+    /// <remarks>A year converted month by month is twelve days to look up, and a page of payments one per day they
+    /// arrived; asked one by one, each was a round trip of its own. Only a day something is missing for goes on to
+    /// <see cref="OnAsync"/> and the bank, while the time allowed for asking it lasts.</remarks>
+    public async Task<Dictionary<DateOnly, Dictionary<string, (decimal Rate, DateOnly On)>>> OnDaysAsync(
+        IEnumerable<string> codes,
+        IEnumerable<DateOnly> dates,
+        CancellationToken ct,
+        Func<bool>? mayAskBank = null)
+    {
+        var wanted = codes
+            .Select(NbuRateClient.Code)
+            .Where(code => code != "UAH" && NbuRateClient.IsQuoted(code))
+            .Distinct()
+            .ToArray();
+
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        DateOnly[] days = [.. dates.Distinct().Order()];
+
+        Dictionary<DateOnly, Dictionary<string, (decimal Rate, DateOnly On)>> byDay = [];
+
+        if (days.Length == 0) return byDay;
+
+        if (wanted.Length == 0)
+        {
+            foreach (var day in days) byDay[day] = [];
+
+            return byDay;
+        }
+
+        // The same window OnAsync reads for each day, for all of them at once.
+        DateOnly Asked(DateOnly day) => day > today ? today : day;
+
+        DateOnly earliest = Asked(days[0]).AddDays(-StaleDays);
+        DateOnly latest = Asked(days[^1]);
+
+        var stored = await _db.ExchangeRates
+            .AsNoTracking()
+            .Where(rate => wanted.Contains(rate.Code) && rate.Date >= earliest && rate.Date <= latest)
+            .ToArrayAsync(ct);
+
+        foreach (var day in days)
+        {
+            DateOnly asked = Asked(day);
+
+            Dictionary<string, (decimal Rate, DateOnly On)> found = stored
+                .Where(rate => rate.Date <= asked && rate.Date >= asked.AddDays(-StaleDays))
+                .GroupBy(rate => rate.Code)
+                .Select(group => group.OrderByDescending(rate => rate.Date).First())
+                .ToDictionary(rate => rate.Code, rate => (rate.Rate, rate.Date));
+
+            byDay[day] = wanted.All(found.ContainsKey)
+                ? found
+                : await OnAsync(wanted, day, ct, askBank: mayAskBank?.Invoke() ?? true);
+        }
+
+        return byDay;
+    }
+
+    /// <summary>The day whose rate a month's earnings are converted at: its last, or today while it is still running.</summary>
+    /// <remarks>One day per month, the same for every reader of that month, so a month converted in June and the same
+    /// month inside the year's figure are the same number, and a month that is over stops moving.</remarks>
+    public static DateOnly DayFor(DateOnly month, DateOnly today)
+    {
+        var last = new DateOnly(month.Year, month.Month, 1).AddMonths(1).AddDays(-1);
+
+        return last < today ? last : today;
     }
 
     /// <summary>One amount from one currency into another, through the hryvnia.</summary>

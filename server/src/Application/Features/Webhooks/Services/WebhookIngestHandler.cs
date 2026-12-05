@@ -230,8 +230,10 @@ public class WebhookIngestHandler : IWebhookIngestHandler
             Day auditedDay = await _shifterCommand.MergeDayShiftAsync(
                 endpoint.UserId, date, hoursWrite.Placement, hoursWrite.Terms, ct);
 
+            // The history line states the hours the calendar will, real ones.
             if (_audit is not null)
-                await _audit.WriteAsync(endpoint.UserId, auditedDay, "webhook", ct);
+                await _audit.WriteAsync(
+                    endpoint.UserId, auditedDay.InZone(hoursWrite.Placement.Clock.Zone), "webhook", ct);
         }
 
         if (options.Log)
@@ -357,7 +359,10 @@ public class WebhookIngestHandler : IWebhookIngestHandler
 
         Shift template = await ResolveShiftAsync(endpoint, payload.Shift, ct);
 
-        DayShift placement = DayShift.From(template, payload.Worked, payload.Date);
+        // Measured where its owner is, as the calendar measures it: a count of
+        // nine hours on the night the clocks go back is nine real hours.
+        DayShift placement = DayShift.From(template, payload.Worked, payload.Date)
+            .On(payload.Date, await _shifterQuery.GetZoneAsync(endpoint.UserId, ct));
 
         // Same reason as the sold positions: From copies the template's terms
         // and then points at the template itself, and that instance came from a
@@ -367,7 +372,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
 
         // Held before the times below overwrite them: the template's usual
         // length, as it runs on this date.
-        TimeSpan usual = placement.Duration;
+        TimeSpan usual = placement.WallDuration;
 
         bool breakStated = payload.BreakMinutes is not null;
         bool counted = false;
@@ -433,7 +438,8 @@ public class WebhookIngestHandler : IWebhookIngestHandler
 
     /// <summary>Where a shift has to end for its paid time to come to this count.</summary>
     private static TimeOnly EndOfCount(DayShift placement, double hours)
-        => placement.StartTime.AddHours(hours).AddMinutes(placement.BreakMinutes);
+        => placement.Clock.WallAfter(
+            placement.StartTime, TimeSpan.FromHours(hours) + TimeSpan.FromMinutes(placement.BreakMinutes));
 
     /// <summary>One catalogue position and how much of it the delivery sold.</summary>
     private sealed record ResolvedLine(Sales Position, int Quantity)

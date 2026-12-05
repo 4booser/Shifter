@@ -43,7 +43,10 @@ public record LocationDto(
     /// <summary>What one trip costs, one way.</summary>
     decimal commute_cost = 0m,
     /// <summary>The city, as its owner names it. Empty means unsaid.</summary>
-    string city = ""
+    string city = "",
+    /// <summary>True: a night hour on a public holiday earns both premiums. False: the holiday rate replaces the night
+    /// rate on the hours they share, the rule places made before the choice existed keep until switched.</summary>
+    bool premiums_stack = true
     );
 
 public record LocationCreateDto(
@@ -80,7 +83,10 @@ public record LocationCreateDto(
     int commute_minutes = 0,
     decimal commute_cost = 0m,
     /// <summary>Null or empty leaves the city unsaid.</summary>
-    string? city = null
+    string? city = null,
+    /// <summary>Null keeps what the place has: a client that never heard of the choice must not flip it on a save. A
+    /// new place made without it stacks.</summary>
+    bool? premiums_stack = null
     );
 
 /// <summary>Money and hours attributed to one location inside a range.</summary>

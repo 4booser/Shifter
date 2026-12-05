@@ -258,8 +258,8 @@ async function errorFrom(response: Response): Promise<HttpError> {
   return new HttpError(response.status, response.statusText || 'Something went wrong.', null, retryAfter);
 }
 
-/** The auth sentences, spoken in the reader's language. */
-const CODED: Record<string, string> = {
+/** The coded refusals — sign-in, and a currency the server will not take — spoken in the reader's language. */
+export const CODED: Record<string, string> = {
   'auth.invalid': 'Wrong login or password.',
   'auth.code': 'That code did not fit. Codes rotate every 30 seconds.',
   'auth.ticket': 'The code window expired — sign in again.',
@@ -267,6 +267,8 @@ const CODED: Record<string, string> = {
   'auth.reset': 'This link no longer works — ask for a new one.',
   'auth.password.short': PASSWORD_TOO_SHORT,
   'auth.password.long': PASSWORD_TOO_LONG,
+  'currency.format': 'A currency is three letters, such as EUR.',
+  'currency.unknown': 'No such currency. Use its international code, such as UAH, EUR or PLN.',
 };
 
 export function apiErrorMessage(error: unknown): string {

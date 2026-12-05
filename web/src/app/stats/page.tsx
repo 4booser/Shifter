@@ -1327,8 +1327,9 @@ function Stats() {
             </ul>
 
             <ul className="field-hint mt-2.5 flex flex-col gap-0.5 tabular">
+              {/* A range over several months is converted month by month, one rate a month. */}
               {summary.conversion.rates.map((rate) => (
-                <li key={rate.code}>
+                <li key={`${rate.code}-${rate.on}`}>
                   1 {rate.code} = {rate.rate} UAH · {t('official')} {rate.on}
                   {/* The rate somebody is actually handed, named as such. */}
                   {rate.market !== null && (

@@ -27,6 +27,12 @@ public sealed class DayAuditWriter
     {
         try
         {
+            // The hours on the line are the ones the calendar shows: real ones
+            // where the person is. A writer that already measured the day says
+            // so on its shifts; the bot and the planner hand theirs over bare.
+            if ((day.Shifts ?? []).Any(entry => entry.Clock.Zone is null))
+                day.InZone(await UserZones.OfAsync(_db, _clock, userId, ct));
+
             DayAudit line = Line(userId, day, source);
 
             line.At = _clock.UtcNow;

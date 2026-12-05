@@ -104,9 +104,16 @@ INSERT INTO "Users" ("Login", "PasswordHash", "FirstName", "LastName", "CreatedA
 VALUES ('Seed-One', 'x', 'Seed', 'Upper', TIMESTAMPTZ '2026-01-01 10:00:00+00');
 
 -- A day at version zero, the way days coloured or imported before every
--- new day started at one were left, and one well past it.
+-- new day started at one were left, and one well past it. Zero only where the
+-- migration that moves such days to one is still to run: once the released
+-- schema has it, nothing writes a day at zero and nothing would move this one.
 INSERT INTO "Days" ("UserId", "Date", "Version", "Tips", "Note")
-SELECT "Id", DATE '2026-01-06', 0, 250, 'coloured, never saved' FROM "Users" WHERE "Login" = 'seed-two';
+SELECT "Id", DATE '2026-01-06',
+       CASE WHEN EXISTS (
+         SELECT 1 FROM "__EFMigrationsHistory"
+         WHERE "MigrationId" = '20261205125031_DaysStartAtOneAndOpenShiftsHaveAnIndex') THEN 1 ELSE 0 END,
+       250, 'coloured, never saved'
+FROM "Users" WHERE "Login" = 'seed-two';
 
 INSERT INTO "Days" ("UserId", "Date", "Version", "Colour")
 SELECT "Id", DATE '2026-01-07', 3, '#AA3344' FROM "Users" WHERE "Login" = 'seed-two';

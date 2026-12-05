@@ -146,41 +146,18 @@ export function ForeignImportModal({
   };
 
   /**
-   * The date column is the one choice that changes what the file is about:
-   * pointed elsewhere it names other days, and which of those are taken only
-   * the server can say. So it is asked again, by that column.
+   * Any column pointed elsewhere, or the order of the dates chosen, changes
+   * what the file says: which days it names, which of those are taken, and
+   * which rows the rules leave out. Only the server can say, so it is asked
+   * again by the whole mapping, and the reading on screen is always the one
+   * the import will write. Where it cannot be asked, the choice is put back
+   * and said, rather than left showing one thing and writing another.
    */
-  const repoint = async (column: number) => {
+  const reread = async (next: Record<string, number>, chosen: Order | null) => {
     const mine = (asked.current += 1);
+    const before = { mapping, order };
 
-    setMapping((current) => ({ ...current, date: column }));
-
-    if (file === null || column < 0) return;
-
-    try {
-      const body = new FormData();
-
-      body.append('file', file);
-      body.append('date', `${column}`);
-      if (order !== null) body.append('order', order);
-
-      const read = (await send('csv/preview', body)) as Preview;
-
-      // The reading only. The other columns are the person's own by now.
-      if (asked.current === mine) setPreview(read);
-    } catch {
-      // The older reading stays, and of this column nothing is claimed.
-    }
-  };
-
-  /**
-   * Which way round the dates are written, said by the person where the
-   * file could not say. The whole reading changes with it: other days, other
-   * taken ones, so it is asked again.
-   */
-  const reorder = async (chosen: Order) => {
-    const mine = (asked.current += 1);
-
+    setMapping(next);
     setOrder(chosen);
 
     if (file === null) return;
@@ -189,14 +166,18 @@ export function ForeignImportModal({
       const body = new FormData();
 
       body.append('file', file);
-      if ((mapping.date ?? -1) >= 0) body.append('date', `${mapping.date}`);
-      body.append('order', chosen);
+      body.append('mapping', JSON.stringify(next));
+      if (chosen !== null) body.append('order', chosen);
 
       const read = (await send('csv/preview', body)) as Preview;
 
       if (asked.current === mine) setPreview(read);
-    } catch {
-      // The older reading stays.
+    } catch (caught) {
+      if (asked.current !== mine) return;
+
+      setMapping(before.mapping);
+      setOrder(before.order);
+      setError(caught instanceof Error ? caught.message : t('Could not read the file.'));
     }
   };
 
@@ -213,7 +194,7 @@ export function ForeignImportModal({
       body.append('mapping', JSON.stringify(mapping));
       body.append('start', start);
       // The order the preview was read in, so what is written is what was shown.
-      body.append('order', order ?? preview?.order ?? 'dmy');
+      body.append('order', preview?.order ?? 'dmy');
 
       setDone((await send('csv', body)) as { days: number; skipped: number; places: number });
 
@@ -231,9 +212,10 @@ export function ForeignImportModal({
   const skipping = (reason: string): number =>
     Number(preview?.problems.find((problem) => problem.startsWith(`${reason}:`))?.split(':')[1] ?? 0);
 
-  // Counted against the date column the reading was made by. Until the one
-  // chosen now has been read, nothing is said about the days it names.
-  const asRead = preview !== null && (mapping.date ?? -1) === preview.mapping.date;
+  // Said against the columns the reading was made by. Until the ones chosen
+  // now have been read, nothing is said about the days or the rows they name.
+  const asRead =
+    preview !== null && FIELDS.every((field) => (mapping[field.id] ?? -1) === (preview.mapping[field.id] ?? -1));
   const taken = asRead ? (preview.taken ?? []) : [];
   // Words that came out as «����» are a file in an encoding the server could
   // not tell, and the way out is to save it again in one it can.
@@ -287,8 +269,9 @@ export function ForeignImportModal({
                   onChange={(event) => {
                     const column = Number(event.target.value);
 
-                    if (field.id === 'date') void repoint(column);
-                    else setMapping((current) => ({ ...current, [field.id]: column }));
+                    setError(null);
+                    // Another date column is read in its own order, not the one chosen for the last.
+                    void reread({ ...mapping, [field.id]: column }, field.id === 'date' ? null : order);
                   }}
                 >
                   <option value={-1}>— {t('not in the file')} —</option>
@@ -307,8 +290,11 @@ export function ForeignImportModal({
               <span className="w-28 flex-none text-[0.82rem] text-muted">{t('Dates are written')}</span>
               <select
                 className="field-input flex-1"
-                value={order ?? preview.order ?? 'dmy'}
-                onChange={(event) => void reorder(event.target.value as Order)}
+                value={preview.order ?? 'dmy'}
+                onChange={(event) => {
+                  setError(null);
+                  void reread(mapping, event.target.value as Order);
+                }}
               >
                 <option value="dmy">{t('day first: 03/04 is the 3rd of April')}</option>
                 <option value="mdy">{t('month first: 03/04 is the 4th of March')}</option>
@@ -420,7 +406,7 @@ export function ForeignImportModal({
           <button
             type="button"
             className="btn btn-primary w-full"
-            disabled={busy || (mapping.date ?? -1) < 0}
+            disabled={busy || !asRead || (mapping.date ?? -1) < 0}
             onClick={apply}
           >
             {t('Import')}

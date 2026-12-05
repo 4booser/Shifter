@@ -1230,8 +1230,8 @@ const UK: Dictionary = {
     'Не вдалося прочитати таблицю. Збережіть її як «CSV UTF-8» і виберіть уже його.',
   'The workbook has no sheet in it.':
     'У книзі немає жодного аркуша.',
-  'An old .xls workbook cannot be read. Save it as .xlsx or as CSV UTF-8.':
-    'Стару книгу .xls прочитати не можна. Збережіть її як .xlsx або «CSV UTF-8».',
+  'An old .xls workbook, or one under a password, cannot be read. Save it without a password as .xlsx or as CSV UTF-8.':
+    'Стару книгу .xls або книгу під паролем прочитати не можна. Збережіть її без пароля як .xlsx або «CSV UTF-8».',
   'without a readable date': 'без читабельної дати',
   'official': 'офіційний',
   'a bank buys at': 'банк купить по',

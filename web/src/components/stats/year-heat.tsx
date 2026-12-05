@@ -130,21 +130,21 @@ export function YearHeat() {
     >
       {/* Клетка была ровно одиннадцать пикселей, и полсотни недель занимали семьсот из тысячи девятисот — половина… */}
       {/* Клетка тянется под ширину карточки, но не больше 26 px: год из двадцати девяти недель занимал половину… */}
-      {/* Never narrower than 20px a cell with 4px between, so a finger lands on
-          the day it meant: squeezed into a phone, cells were five pixels and a
-          tap opened the neighbour. On a phone the strip scrolls instead. */}
+      {/* On a phone never narrower than 20px a cell with 4px between, so a
+          finger lands on the day it meant: squeezed, cells were five pixels
+          and a tap opened the neighbour. The strip scrolls instead. */}
       <div ref={strip} className="overflow-x-auto pb-1">
         <div
           className="mx-auto"
           style={{
             maxWidth: `${grid.weeks.length * 26 + (grid.weeks.length - 1) * 4 + 32}px`,
-            minWidth: `calc(${grid.weeks.length * 20 + (grid.weeks.length - 1) * 4 + 3}px + 2rem)`,
+            minWidth: `calc(var(--heat-min) * ${grid.weeks.length} + ${(grid.weeks.length - 1) * 4 + 3}px + 2rem)`,
           }}
         >
           {/* Подписи стоят в той же сетке, что и клетки. */}
           <div
             className="ml-8 grid h-4 gap-[4px] text-[0.62rem] text-faint"
-            style={{ gridTemplateColumns: `repeat(${grid.weeks.length}, minmax(20px, 1fr))` }}
+            style={{ gridTemplateColumns: `repeat(${grid.weeks.length}, minmax(var(--heat-min), 1fr))` }}
           >
             {grid.months.map((month) => (
               <span
@@ -173,7 +173,7 @@ export function YearHeat() {
               role="group"
               aria-label={t('The year in squares')}
               className="grid flex-1 gap-[4px]"
-              style={{ gridTemplateColumns: `repeat(${grid.weeks.length}, minmax(20px, 1fr))` }}
+              style={{ gridTemplateColumns: `repeat(${grid.weeks.length}, minmax(var(--heat-min), 1fr))` }}
               onKeyDown={onKeyDown}
             >
             {grid.weeks.map((week, index) => (
@@ -216,7 +216,8 @@ export function YearHeat() {
 
       <p className="mt-2 flex min-h-[1.75rem] flex-wrap items-center gap-x-2 text-[0.72rem] text-muted">
         {picked !== null ? say(picked) : ''}
-        {chosen !== null && (
+        {/* Only while the line names the chosen day: under a pointer resting on another, the button would open a day the line is not about. */}
+        {chosen !== null && (hover === null || hover.date === chosen.date) && (
           <button type="button" className="btn btn-quiet btn-sm" onClick={() => open(chosen)}>
             {t('Open the day')}
             <Icon name="chevron-right" size={13} />

@@ -525,11 +525,32 @@ body {
   background: var(--surface-2);
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  /* A row of segments wider than a phone scrolls inside itself. The buttons
-     never wrap, so without this the whole page scrolled sideways instead. */
   max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
+}
+
+/* A row of segments wider than a phone scrolls inside itself. The buttons
+   never wrap, so without this the whole page scrolled sideways instead. Only
+   on a phone: a scrolling box clips, and on a wide page the active segment's
+   shadow would be cut off for nothing. */
+@media (max-width: 639px) {
+  .seg {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+/* The least a heat-grid cell may shrink to. On a phone or under a finger,
+   20px with 4px between, so a tap lands on the day it meant and the strip
+   scrolls instead; with a mouse on a wide screen, nothing, so a full year
+   still fits the card. */
+:root {
+  --heat-min: 20px;
+}
+
+@media (min-width: 640px) and (pointer: fine) {
+  :root {
+    --heat-min: 0px;
+  }
 }
 
 .seg-btn {

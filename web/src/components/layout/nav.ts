@@ -31,6 +31,17 @@ export const PRIMARY: NavItem[] = [
   { href: '/payouts', label: 'Payouts', icon: 'wallet' },
 ];
 
+/** The account's own pages: the last group under «More», and the account menu in the header as well. */
+export const SERVICE: NavGroup = {
+  head: 'Service',
+  items: [
+    { href: '/account', label: 'Account', icon: 'user' },
+    { href: '/roster', label: 'Schedule for a team', icon: 'users' },
+    { href: '/webhooks', label: 'Webhooks', icon: 'swap' },
+    { href: '/whats-new', label: 'What’s new', icon: 'spark' },
+  ],
+};
+
 export const MORE: NavGroup[] = [
   {
     head: 'Money',
@@ -50,15 +61,7 @@ export const MORE: NavGroup[] = [
       { href: '/contract', label: 'Questions to ask before you sign', icon: 'doc' },
     ],
   },
-  {
-    head: 'Service',
-    items: [
-      { href: '/account', label: 'Account', icon: 'user' },
-      { href: '/roster', label: 'Schedule for a team', icon: 'users' },
-      { href: '/webhooks', label: 'Webhooks', icon: 'swap' },
-      { href: '/whats-new', label: 'What’s new', icon: 'spark' },
-    ],
-  },
+  SERVICE,
 ];
 
 /** Every destination, first level and «More» alike: what the command palette offers. */

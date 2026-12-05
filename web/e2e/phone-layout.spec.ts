@@ -200,9 +200,14 @@ test.describe('the tab bar on a phone', () => {
     await bar.getByRole('button', { name: 'More' }).click();
     await expect(page.getByRole('link', { name: 'Your record' })).toHaveAttribute('aria-current', 'page');
 
-    // Escape shuts it.
+    // The next Tab from «More» goes into the sheet; Escape shuts it and hands
+    // focus back to the button rather than dropping it on the page.
+    await bar.getByRole('button', { name: 'More' }).focus();
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.closest('#more-sheet') !== null)).toBe(true);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('link', { name: 'Your record' })).toHaveCount(0);
+    await expect(bar.getByRole('button', { name: 'More' })).toBeFocused();
   });
 });
 
@@ -252,6 +257,15 @@ test.describe('the header between a phone and a laptop', () => {
 
         await expect(nav.getByRole('link', { name: /Statistics|Статистика/ })).toHaveCount(0);
         await expect(nav.locator('[aria-expanded]')).toHaveAttribute('data-active', 'true');
+
+        // Open, the menu stays inside the window too.
+        await nav.locator('[aria-expanded]').click();
+
+        const menu = (await page.locator('#more-menu').boundingBox())!;
+
+        expect(menu.x).toBeGreaterThanOrEqual(0);
+        expect(menu.x + menu.width).toBeLessThanOrEqual(width);
+        expect(await overflow(page)).toBe(0);
       });
     }
   }
@@ -385,6 +399,23 @@ test.describe('the calendar on a phone', () => {
       expect(heading.y + heading.height).toBeLessThanOrEqual(height);
     });
   }
+
+  test('shows a newcomer on a wide screen no tile still waiting for a worked day', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await signIn(page, await newcomer());
+    await page.goto('/dashboard');
+    await expect(page.locator('[data-day]').first()).toBeVisible({ timeout: 15_000 });
+    await page.waitForLoadState('networkidle');
+
+    const tiles = page.locator('[data-tour="tiles"] .tile');
+
+    await expect(tiles.first()).toBeVisible();
+    expect(await tiles.count()).toBeLessThanOrEqual(6);
+
+    for (const name of ['Streak', 'Best day', 'Tips', 'Twelve weeks', 'Guests served', 'Shortest rest']) {
+      await expect(page.locator('[data-tour="tiles"]').getByText(name, { exact: true })).toHaveCount(0);
+    }
+  });
 
   test('keeps all twenty tiles on a wide screen once a day is worked', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -605,6 +636,21 @@ test.describe('the year in squares', () => {
     await expect(page).toHaveURL(/\/stats$/);
     await page.getByRole('button', { name: 'Open the day' }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
+  test('lets the cells shrink with a mouse on a wide screen, so a full year fits the card', async ({ page }) => {
+    // The demo holds fewer weeks than a year, so the year itself cannot be
+    // what is measured here: the floor is, and it is off where a pointer is fine.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await signIn(page, await demoUser());
+    await page.goto('/stats');
+    await expect(page.locator('[role="group"] button[data-date]').first()).toBeAttached({ timeout: 15_000 });
+
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--heat-min').trim())).toBe('0px');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--heat-min').trim())).toBe('20px');
   });
 
   for (const path of ['/stats', '/wrapped']) {

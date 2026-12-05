@@ -262,7 +262,7 @@ test.describe('screens', () => {
       const user = await registerUser();
 
       // A place that pays on the 10th and a shift that belongs to it, so the
-      // calendar is past its first run and August is a period still owed.
+      // calendar is past its first run.
       const place = (await apiPost(user.token, '/locations', {
         name: 'Кофейня на Прорезной',
         address: null,
@@ -299,13 +299,8 @@ test.describe('screens', () => {
         auto_clock: false,
       })) as { id: number };
 
-      for (const [day, worked] of [
-        ['2026-08-12', true],
-        ['2026-08-13', true],
-        ['2026-09-05', true],
-        ['2026-09-20', false],
-      ] as const) {
-        await apiPut(user.token, `/days/${day}`, {
+      const put = (day: string, worked: boolean) =>
+        apiPut(user.token, `/days/${day}`, {
           shifts: [{ shift_id: shift.id, worked, needs_cover: false, actual_start: null, actual_end: null, break_minutes: null, revenue: null }],
           sales: [],
           tips: null,
@@ -314,7 +309,9 @@ test.describe('screens', () => {
           deduction_reason: null,
           note: null,
         });
-      }
+
+      // Somebody just out of the first run: a few shifts planned, none worked.
+      for (const day of ['2026-09-18', '2026-09-20', '2026-09-23']) await put(day, false);
 
       await signIn(page, user);
       await holdStill(page);
@@ -324,11 +321,19 @@ test.describe('screens', () => {
 
       await page.setViewportSize({ width: 390, height: 844 });
 
-      // The first screen of the calendar: the month has to be on it.
+      // The newcomer's first screen of the calendar: the month has to be on
+      // it, under no wall of empty tiles.
       await page.goto('/dashboard');
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(600);
+
+      const heading = (await page.locator('[data-day]').first().locator('xpath=ancestor::*[.//h2][1]').locator('h2').first().boundingBox())!;
+
+      expect(heading.y).toBeLessThanOrEqual(600);
       await expect(page).toHaveScreenshot(`calendar-phone-${theme}.png`, { maxDiffPixelRatio: 0.02, animations: 'disabled' });
+
+      // Then a month worked and not paid for: August is owed since the 10th.
+      for (const day of ['2026-08-12', '2026-08-13', '2026-09-05']) await put(day, true);
 
       await page.goto('/payouts');
       await page.waitForLoadState('networkidle');

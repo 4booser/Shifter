@@ -110,7 +110,7 @@ export function TileStrip() {
   const saving = useCalendar((state) => state.saving);
 
   const [windowDays, setWindowDays] = useState<CalendarDayData[]>([]);
-  /** Whether the window has been read once: until it has, nothing is known to be empty, and the strip draws as it always did rather than hiding tiles a seasoned account will want a moment later. */
+  /** Whether the window has been read once. Until it has, nobody knows which tiles are empty, and the default strip waits rather than show twenty and take fourteen back. */
   const [windowRead, setWindowRead] = useState(false);
   const narrow = useNarrow();
   // The month's own response, for the money its days do not carry (a wage
@@ -125,9 +125,13 @@ export function TileStrip() {
   const bounds = monthBounds(today);
   // Twelve weeks back and the month ahead: a worked day anywhere in them is
   // enough for the zeros to have become figures.
-  const worked = !windowRead || windowDays.some((day) => day.shifts.some((entry) => entry.worked));
+  const worked = windowDays.some((day) => day.shifts.some((entry) => entry.worked));
   const order = tileOrder(tiles, narrow, worked);
-  const paceShown = order.includes('pace');
+  // What the picker switches from: the whole default for this width, so a
+  // switch flipped before the first worked day does not freeze the short set
+  // and keep the other tiles away for good.
+  const base = tileOrder(tiles, narrow, true);
+  const paceShown = base.includes('pace');
 
   // The tiles' own window: six weeks back for streaks, the month for totals.
   // Re-fetched after every save, debounced so a burst of painting is one call.
@@ -139,7 +143,8 @@ export function TileStrip() {
           setWindowDays(response.days);
           setWindowRead(true);
         })
-        .catch(() => undefined);
+        // Unread for good: the strip shows what it can rather than nothing.
+        .catch(() => setWindowRead(true));
     }, 400);
 
     return () => clearTimeout(handle);
@@ -182,6 +187,7 @@ export function TileStrip() {
   const visible = order;
 
   if (visible.length === 0 && !customising) return null;
+  if (tiles == null && !windowRead) return null;
 
   return (
     <section aria-label={t('Overview')} data-tour="tiles">
@@ -198,7 +204,7 @@ export function TileStrip() {
             <Icon name="sliders" size={13} />
             {t('Tiles')}
           </button>
-          {customising && <TilePicker order={order} setCustomising={setCustomising} />}
+          {customising && <TilePicker order={base} setCustomising={setCustomising} />}
         </div>
       </div>
 

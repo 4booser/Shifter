@@ -499,9 +499,9 @@ export function Heatmap({
   };
 
   /* Неделя — колонка, и колонки тянутся под ширину карточки: раньше здесь стояли квадраты ровно в десять… */
-  /* Never under 20px with 4px between, so a finger lands on the day it meant; a phone scrolls the strip instead of shrinking it to six pixels. */
+  /* On a phone never under 20px with 4px between, so a finger lands on the day it meant; the strip scrolls instead of shrinking to six pixels. */
   const template = fill
-    ? `repeat(${weeks.length}, minmax(20px, 1fr))`
+    ? `repeat(${weeks.length}, minmax(max(6px, var(--heat-min)), 1fr))`
     : `repeat(${weeks.length}, 16px)`;
   const cell = fill ? 'aspect-square w-full' : 'h-4 w-4';
   // Высота подписи месяцев, на которую надо опустить колонку дней недели.

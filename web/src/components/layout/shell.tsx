@@ -24,7 +24,7 @@ import { Profile, accountApi } from '@/lib/api/auth';
 import { LiveTitle } from '@/components/layout/live-title';
 import { SignOutQuestion, signOut } from '@/components/layout/sign-out';
 import { MoreList, useMore } from '@/components/layout/more';
-import { PRIMARY, inMore, isHere } from '@/components/layout/nav';
+import { PRIMARY, SERVICE, inMore, isHere } from '@/components/layout/nav';
 
 /** The signed-in frame: one sticky top bar on wide screens, a tab bar on narrow ones, and the client-side guard… */
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -225,12 +225,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
                   <div className="card absolute right-0 z-50 mt-1.5 w-52 overflow-hidden py-1 shadow-(--shadow-lg)">
-                    {[
-                      { href: '/account', label: 'Account', icon: 'user' },
-                      { href: '/roster', label: 'Schedule for a team', icon: 'users' },
-                      { href: '/webhooks', label: 'Webhooks', icon: 'swap' },
-                      { href: '/whats-new', label: 'What’s new', icon: 'spark' },
-                    ].map((item) => (
+                    {SERVICE.items.map((item) => (
                       <Link
                         key={item.href}
                         href={item.href}
@@ -283,7 +278,8 @@ function TabBar({ pathname }: { pathname: string }) {
   const { t } = useI18n();
   const bar = useRef<HTMLElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
-  const { open, toggle, close } = useMore(pathname, useMemo(() => [bar, sheet], []));
+  const button = useRef<HTMLButtonElement>(null);
+  const { open, toggle, close } = useMore(pathname, useMemo(() => [bar, sheet], []), button);
 
   const cell = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2 text-[0.75rem] font-medium leading-tight tracking-tight';
   const tone = (active: boolean) => (active ? 'text-(--accent-read)' : 'text-muted');
@@ -291,16 +287,6 @@ function TabBar({ pathname }: { pathname: string }) {
 
   return (
     <>
-      {open && (
-        <div
-          ref={sheet}
-          id="more-sheet"
-          className="card fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 max-h-[70dvh] overflow-y-auto py-1 shadow-(--shadow-lg) md:hidden"
-        >
-          <MoreList pathname={pathname} onPick={close} />
-        </div>
-      )}
-
       <nav
         ref={bar}
         aria-label={t('Tab bar')}
@@ -323,6 +309,7 @@ function TabBar({ pathname }: { pathname: string }) {
         })}
 
         <button
+          ref={button}
           type="button"
           aria-expanded={open}
           aria-controls="more-sheet"
@@ -333,6 +320,17 @@ function TabBar({ pathname }: { pathname: string }) {
           <span className="max-w-full truncate">{t('More')}</span>
         </button>
       </nav>
+
+      {/* After the bar, so the next Tab from «More» lands in it; placed above the bar all the same. */}
+      {open && (
+        <div
+          ref={sheet}
+          id="more-sheet"
+          className="card fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 max-h-[70dvh] overflow-y-auto py-1 shadow-(--shadow-lg) md:hidden"
+        >
+          <MoreList pathname={pathname} onPick={close} />
+        </div>
+      )}
     </>
   );
 }
@@ -351,7 +349,8 @@ function DesktopNav({ pathname }: { pathname: string }) {
   const host = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const { open, toggle, close } = useMore(pathname, useMemo(() => [menu], []));
+  const button = useRef<HTMLButtonElement>(null);
+  const { open, toggle, close } = useMore(pathname, useMemo(() => [menu], []), button);
   const elsewhere = inMore(pathname);
 
   useEffect(() => {
@@ -411,6 +410,7 @@ function DesktopNav({ pathname }: { pathname: string }) {
 
       <div ref={menu} className="relative">
         <button
+          ref={button}
           type="button"
           data-active={elsewhere}
           aria-expanded={open}
@@ -425,7 +425,7 @@ function DesktopNav({ pathname }: { pathname: string }) {
         {open && (
           <div
             id="more-menu"
-            className="card absolute left-0 z-50 mt-1.5 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto py-1 shadow-(--shadow-lg)"
+            className="card absolute right-0 z-50 mt-1.5 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto py-1 shadow-(--shadow-lg)"
           >
             <MoreList pathname={pathname} onPick={close} />
           </div>

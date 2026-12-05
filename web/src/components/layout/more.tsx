@@ -46,38 +46,35 @@ export function MoreList({ pathname, onPick }: { pathname: string; onPick: () =>
 }
 
 /**
- * Closes a popover on a press anywhere outside it.
- *
- * Not a full-screen layer under the popover, as the account menu has: the
- * header and the tab bar both blur what is behind them, and a blurred box is
- * the containing block of every fixed element inside it, so a layer meant to
- * cover the screen covered only the bar it was drawn in.
+ * Open or shut, the way both bars' «More» behave: Escape, a press outside, or a
+ * new page shuts it. Escape hands focus back to the button that opened it, or
+ * it would fall to the page with the link it was on.
  */
-export function useOutside(open: boolean, refs: RefObject<HTMLElement | null>[], onClose: () => void): void {
+export function useMore(pathname: string, refs: RefObject<HTMLElement | null>[], trigger: RefObject<HTMLElement | null>) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const escape = useCallback(() => {
+    setOpen(false);
+    trigger.current?.focus();
+  }, [trigger]);
+
+  useEscape(open, escape);
+
+  // A press anywhere outside shuts it. Not a full-screen layer under it, as
+  // the account menu has: the header and the tab bar both blur what is behind
+  // them, and a blurred box is the containing block of every fixed element
+  // inside it, so a layer meant to cover the screen covered only the bar.
   useEffect(() => {
     if (!open) return;
 
     const press = (event: PointerEvent) => {
-      const target = event.target as Node;
-
-      if (refs.some((ref) => ref.current?.contains(target) === true)) return;
-
-      onClose();
+      if (!refs.some((ref) => ref.current?.contains(event.target as Node) === true)) close();
     };
 
     document.addEventListener('pointerdown', press);
 
     return () => document.removeEventListener('pointerdown', press);
-  }, [open, refs, onClose]);
-}
-
-/** Open or shut, the way both bars' «More» behave: Escape, a press outside, or a new page shuts it. */
-export function useMore(pathname: string, refs: RefObject<HTMLElement | null>[]) {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
-
-  useEscape(open, close);
-  useOutside(open, refs, close);
+  }, [open, refs, close]);
 
   // A page changed under it — by a link in it or by the back button — and it
   // goes with the page it was opened over.

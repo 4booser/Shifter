@@ -41,11 +41,10 @@ describe('the default tiles', () => {
     expect(tileOrder(['today', 'gone'], false, true)).toEqual(['today']);
   });
 
-  it('hand the picker the narrow set, so the first switch on a phone saves four plus or minus one', () => {
-    const order = tileOrder(null, true, true);
-    const saved = [...order, 'tips'];
-
-    expect(saved).toHaveLength(NARROW_TILES.length + 1);
-    expect(tileOrder(saved, true, true)).toEqual(saved);
+  it('give the picker the whole default for the width to switch from, even before a day is worked', () => {
+    // The strip shows the short set; a switch flipped then saves from the
+    // whole default, or the tiles still waiting for data would stay away for good.
+    expect(tileOrder(null, true, false)).toEqual(['today', 'pace', 'goal']);
+    expect([...tileOrder(null, true, true), 'tips']).toEqual(['today', 'pace', 'payday', 'goal', 'tips']);
   });
 });

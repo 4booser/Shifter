@@ -645,8 +645,6 @@ const RU: Dictionary = {
   'The venue opened your contacts': 'Заведение открывало ваши контакты',
   'last': 'последний раз',
   'Bring in another app’s records': 'Перенести записи из другого приложения',
-  'A CSV from anywhere. Nothing is written until you have looked at the columns below.':
-    'CSV откуда угодно. Ничего не запишется, пока вы не посмотрите на колонки ниже.',
   'Could not import the file.': 'Не удалось перенести файл.',
   'Day starts at': 'День начинается в',
   'Days you already have are left as they are.': 'Дни, которые уже есть, остаются как были.',
@@ -654,10 +652,6 @@ const RU: Dictionary = {
   'The file has no times in it, so this hour is yours, not the file’s. Only the length of the day comes from the import.':
     'В файле нет времени, поэтому этот час — ваш, а не файла. Из переноса берётся только продолжительность дня.',
   'Written': 'Записано',
-  'A CSV with one row per day. It adds the days you do not have yet and leaves the ones you have exactly as they are. An Excel sheet goes in once saved as CSV: File → Save as → CSV UTF-8.':
-    'CSV, одна строка — один день. Добавляет дни, которых ещё нет, а те, что уже есть, оставляет ровно как были. Таблицу Excel сначала сохраните как CSV: Файл → Сохранить как → CSV UTF-8.',
-  'This is an Excel file. Save it as CSV first (File → Save as → CSV UTF-8) and choose that.':
-    'Это файл Excel. Сначала сохраните его как CSV (Файл → Сохранить как → CSV UTF-8) и выберите уже его.',
   'Already on your calendar, so these stay as they are': 'Уже есть в календаре — эти дни останутся как были',
   'on days you already have': 'на днях, которые уже есть',
   'repeating a date': 'повторяют дату',
@@ -669,6 +663,51 @@ const RU: Dictionary = {
   'Too many attempts. Wait a moment and try again.': 'Слишком много запросов подряд. Подождите немного и попробуйте снова.',
   'new places': 'новых мест',
   'not in the file': 'нет в файле',
+  // The spreadsheet import: what it reads, and the server's words for a row or a file it leaves out.
+  'A CSV or an Excel workbook with one row per day. It adds the days you do not have yet and leaves the ones you have exactly as they are.':
+    'CSV или книга Excel, одна строка — один день. Добавляет дни, которых ещё нет, а те, что уже есть, оставляет ровно как были.',
+  'A CSV or an Excel workbook from anywhere. Nothing is written until you have looked at the columns below.':
+    'CSV или книга Excel откуда угодно. Ничего не запишется, пока вы не посмотрите на колонки ниже.',
+  'Columns it reads:':
+    'Читает колонки:',
+  'Place or shift':
+    'Место или смена',
+  'with hours that are not a day’s':
+    'с непонятными часами или от суток',
+  'with amounts a day cannot keep':
+    'с суммами, которые день не примет',
+  'with a currency that is not a code':
+    'с непонятной валютой',
+  'notes cut to 500 characters':
+    'заметок обрезано до 500 знаков',
+  'Some words in the file did not read. Save it as CSV UTF-8, or as an Excel workbook, and choose it again.':
+    'Часть слов в файле не прочиталась. Сохраните его как «CSV UTF-8» или как книгу Excel и выберите снова.',
+  'Dates are written':
+    'Даты записаны',
+  'day first: 03/04 is the 3rd of April':
+    'сначала день: 03/04 — это 3 апреля',
+  'month first: 03/04 is the 4th of March':
+    'сначала месяц: 03/04 — это 4 марта',
+  'Salary cannot be negative.':
+    'Оплата не может быть отрицательной.',
+  'Hours must be from 0 to under 24.':
+    'Часов должно быть от 0 и меньше 24.',
+  'The hours are not readable.':
+    'Часы не читаются.',
+  'The date is not readable.':
+    'Дата не читается.',
+  'The amount is not readable.':
+    'Сумма не читается.',
+  'The currency is not a code such as EUR.':
+    'Валюта не похожа на код вроде EUR.',
+  'The spreadsheet is too large once unpacked.':
+    'Таблица слишком большая после распаковки.',
+  'The spreadsheet could not be read. Save it as CSV UTF-8 and choose that.':
+    'Не удалось прочитать таблицу. Сохраните её как «CSV UTF-8» и выберите уже его.',
+  'The workbook has no sheet in it.':
+    'В книге нет ни одного листа.',
+  'An old .xls workbook, or one under a password, cannot be read. Save it without a password as .xlsx or as CSV UTF-8.':
+    'Старую книгу .xls или книгу под паролем прочитать нельзя. Сохраните её без пароля как .xlsx или «CSV UTF-8».',
   'without a readable date': 'без читаемой даты',
   'official': 'официальный',
   'a bank buys at': 'банк купит по',

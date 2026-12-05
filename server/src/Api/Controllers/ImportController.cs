@@ -39,12 +39,24 @@ public class ImportController : ControllerBase
 
     /// <summary>Reads a file and writes nothing.</summary>
     /// <param name="date">The date column a person chose over the guess, where they did.</param>
+    /// <param name="order">"dmy" or "mdy", where a person said which way round the dates are written.</param>
     [HttpPost("csv/preview")]
     [RequestSizeLimit(CsvMaxBytes + 1024)]
+    /// <param name="mapping">The columns a person pointed at, as the import takes them, so the preview reads by those.</param>
     public async Task<ActionResult> CsvPreview(
-        [FromForm] IFormFile file, [FromForm] int? date, CancellationToken ct)
+        [FromForm] IFormFile file,
+        [FromForm] int? date,
+        [FromForm] string? mapping,
+        [FromForm] string? order,
+        CancellationToken ct)
     {
-        var preview = await _csv.ReadAsync(CurrentUserId(), await ReadCsvAsync(file, ct), date, ct);
+        var preview = await _csv.ReadAsync(
+            CurrentUserId(),
+            await ReadTableAsync(file, ct),
+            date,
+            mapping is null ? null : Columns(mapping),
+            ParseOrder(order),
+            ct);
 
         return Ok(new
         {
@@ -55,15 +67,24 @@ public class ImportController : ControllerBase
             // The days of the file that are here already, which the import
             // will not touch: named before anything is written.
             taken = preview.Taken.Select(date => date.ToString("yyyy-MM-dd")),
+            // Which way round 03/04 was read, and whether the file itself
+            // settled it or the person should be asked.
+            order = OrderName(preview.Order),
+            ambiguous = preview.Ambiguous,
             rows = preview.Rows.Select(row => new
             {
                 date = row.Date,
+                // The date as it will be written, beside what the file said,
+                // so a month moved by a misread order shows before it lands.
+                day = row.Day?.ToString("yyyy-MM-dd"),
                 hours = row.Hours,
                 earned = row.Earned,
                 tips = row.Tips,
                 place = row.Place,
+                currency = row.Currency,
                 note = row.Note,
                 taken = row.Taken,
+                problem = row.Problem,
             }),
         });
     }
@@ -75,11 +96,10 @@ public class ImportController : ControllerBase
         [FromForm] IFormFile file,
         [FromForm] string mapping,
         [FromForm] string? start,
+        [FromForm] string? order,
         CancellationToken ct)
     {
-        var columns = System.Text.Json.JsonSerializer
-            .Deserialize<Dictionary<string, int>>(mapping ?? "{}")
-            ?? throw new ValidationException("The column mapping did not parse.");
+        var columns = Columns(mapping ?? "{}");
 
         // Midday where the file has no times. The app does not invent an
         // evening shift out of a row that only says eight hours — the person
@@ -87,7 +107,7 @@ public class ImportController : ControllerBase
         var from = TimeOnly.TryParse(start, out var parsed) ? parsed : new TimeOnly(12, 0);
 
         var written = await _csv.ApplyAsync(
-            CurrentUserId(), await ReadCsvAsync(file, ct), columns, from, ct);
+            CurrentUserId(), await ReadTableAsync(file, ct), columns, from, ParseOrder(order), ct);
 
         return Ok(new
         {
@@ -96,6 +116,29 @@ public class ImportController : ControllerBase
             places = written.Places,
         });
     }
+
+    private static Dictionary<string, int> Columns(string mapping)
+    {
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(mapping)
+                ?? throw new ValidationException("The column mapping did not parse.");
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            throw new ValidationException("The column mapping did not parse.");
+        }
+    }
+
+    /// <summary>Nothing said, or anything else, is the file's own reading.</summary>
+    private static DateOrder? ParseOrder(string? order) => order switch
+    {
+        "dmy" => DateOrder.DayFirst,
+        "mdy" => DateOrder.MonthFirst,
+        _ => null,
+    };
+
+    private static string OrderName(DateOrder order) => order == DateOrder.MonthFirst ? "mdy" : "dmy";
 
     /// <summary>A photographed receipt, read into the beginnings of an expense.</summary>
     // A model call costs money, and a photograph is the most expensive one in
@@ -143,14 +186,17 @@ public class ImportController : ControllerBase
 
     private const int CsvMaxBytes = 4 * 1024 * 1024;
 
-    private static async Task<string> ReadCsvAsync(IFormFile file, CancellationToken ct)
+    /// <summary>The upload as rows of cells: a CSV in any encoding Excel writes, or an Excel workbook.</summary>
+    private static async Task<List<string[]>> ReadTableAsync(IFormFile file, CancellationToken ct)
     {
         if (file is null || file.Length is 0 or > CsvMaxBytes)
             throw new ValidationException("The file must be under 4 MB.");
 
-        using var reader = new StreamReader(file.OpenReadStream());
+        using var buffer = new MemoryStream((int)file.Length);
 
-        return await reader.ReadToEndAsync(ct);
+        await file.CopyToAsync(buffer, ct);
+
+        return CsvImportService.Grid(buffer.ToArray());
     }
 
     [HttpPost("schedule")]

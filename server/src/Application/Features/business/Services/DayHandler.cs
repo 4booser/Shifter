@@ -11,7 +11,6 @@ namespace Shifter.Application.Features.business.Services;
 
 public partial class DayHandler : IDayHandler
 {
-    private const int NoteMaxLength = 500;
     private const int MaxBulkDates = 400;
 
     private readonly IShifterCommand _shifterCommand;
@@ -148,34 +147,10 @@ public partial class DayHandler : IDayHandler
         DateOnly date,
         CancellationToken ct)
     {
-        if (request.note?.Length > NoteMaxLength)
-            throw new ValidationException($"Note must be at most {NoteMaxLength} characters.");
+        if (DayRules.Refusal(request) is { } refusal)
+            throw new ValidationException(refusal);
 
-        if (new[] { request.tips, request.tips_cash, request.tip_pool, request.deductions }
-                .Concat((request.shifts ?? []).Select(entry => entry.revenue))
-                .Any(MoneyLimits.Exceeds))
-            throw new ValidationException(MoneyLimits.TooLarge);
-
-        // Money is kept to the kopeck, by the same rule it is reported by. A
-        // figure typed by hand never has more; a longer one is a client's
-        // floating-point tail, and stored as it came it would add fractions
-        // of a kopeck to every total the day is part of.
-        request = request with
-        {
-            tips = Kopecks.Round(request.tips),
-            tips_cash = Kopecks.Round(request.tips_cash),
-            tip_pool = Kopecks.Round(request.tip_pool),
-            deductions = Kopecks.Round(request.deductions),
-        };
-
-        if (request.tips < 0 || request.tips_cash < 0)
-            throw new ValidationException("Tips cannot be negative.");
-
-        if (request.tips_cash > (request.tips ?? 0m))
-            throw new ValidationException("Cash tips cannot exceed the total.");
-
-        if (request.deductions < 0)
-            throw new ValidationException("Deductions cannot be negative.");
+        request = DayRules.Rounded(request);
 
         // Two devices, one day: whoever saves over a version they never saw
         // gets stopped, not merged. The day is always sent whole, so a stale

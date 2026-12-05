@@ -100,28 +100,56 @@ public partial class ShiftHandler : IShiftHandler
         return ToDto(shift);
     }
 
-    /// <summary>Validation and assignment, shared by create and update.</summary>
-    private static void Apply(ShiftCreateDto request, Shift shift)
+    /// <summary>The longest name a template keeps.</summary>
+    public const int NameLimit = NameMaxLength;
+
+    /// <summary>
+    /// Why a template's name, hours or rate cannot be kept, or null where they
+    /// can. Asked by the template form and by the spreadsheet import, which
+    /// makes templates of its own and must not make one the form would refuse.
+    /// </summary>
+    public static string? Refusal(ShiftCreateDto request)
     {
         if (string.IsNullOrWhiteSpace(request.name))
-            throw new ValidationException("Name is empty.");
+            return "Name is empty.";
 
         if (request.name.Length > NameMaxLength)
-            throw new ValidationException($"Name must be at most {NameMaxLength} characters.");
+            return $"Name must be at most {NameMaxLength} characters.";
 
-        TimeOnly start = ParseTime(request.start_time, "start_time");
-        TimeOnly end = ParseTime(request.end_time, "end_time");
+        if (!TimeOnly.TryParseExact(request.start_time, "HH:mm", out TimeOnly start))
+            return "start_time must look like HH:mm.";
+
+        if (!TimeOnly.TryParseExact(request.end_time, "HH:mm", out TimeOnly end))
+            return "end_time must look like HH:mm.";
 
         // Equal times would mean a zero-length shift, which is never intended;
         // end < start is fine and simply means the shift runs past midnight.
         if (start == end)
-            throw new ValidationException("Start and end time must differ.");
+            return "Start and end time must differ.";
 
-        if (request.salary_amount < 0)
-            throw new ValidationException("Salary cannot be negative.");
+        return SalaryRefusal(request.salary_amount);
+    }
 
-        if (MoneyLimits.Exceeds(request.salary_amount))
-            throw new ValidationException(MoneyLimits.TooLarge);
+    /// <summary>Why a rate or a day's pay cannot be kept, or null where it can.</summary>
+    public static string? SalaryRefusal(decimal? amount)
+    {
+        if (amount < 0)
+            return "Salary cannot be negative.";
+
+        if (MoneyLimits.Exceeds(amount))
+            return MoneyLimits.TooLarge;
+
+        return null;
+    }
+
+    /// <summary>Validation and assignment, shared by create and update.</summary>
+    private static void Apply(ShiftCreateDto request, Shift shift)
+    {
+        if (Refusal(request) is { } refusal)
+            throw new ValidationException(refusal);
+
+        TimeOnly start = ParseTime(request.start_time, "start_time");
+        TimeOnly end = ParseTime(request.end_time, "end_time");
 
         if (request.symbol?.Length > 8)
             throw new ValidationException("Symbol is too long for a badge.");

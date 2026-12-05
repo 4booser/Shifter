@@ -298,9 +298,10 @@ test('a spreadsheet of tips leaves a filled day in another month as it was', asy
   const choose = (name: string, content: string) =>
     dialog.locator('input[type="file"]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(content) });
 
-  // A workbook is not sent off to be read as text: it is turned away, with the way round it.
-  await choose('tips.xlsx', 'PK');
-  await expect(dialog.getByText('This is an Excel file.')).toBeVisible();
+  // A workbook goes to the same reader as a CSV; one that is not a workbook
+  // at all comes back in words, not as the exception that read it.
+  await choose('tips.xlsx', 'PK\u0003\u0004 not a workbook');
+  await expect(dialog.getByText('The spreadsheet could not be read.', { exact: false })).toBeVisible({ timeout: 15_000 });
 
   await choose('tips.csv', `Дата;Чаевые\n${written};700\n`);
 

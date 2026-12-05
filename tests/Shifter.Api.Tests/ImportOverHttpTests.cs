@@ -399,4 +399,298 @@ public sealed class ImportOverHttpTests(Api api)
 
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, refused.StatusCode);
     }
+
+    private static MultipartFormDataContent Bytes(byte[] bytes, string name, params (string, string)[] fields)
+    {
+        var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(bytes);
+
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        form.Add(file, "file", name);
+
+        foreach (var (field, value) in fields) form.Add(new StringContent(value), field);
+
+        return form;
+    }
+
+    private static string[] Problems(JsonElement preview)
+        => preview.GetProperty("problems").EnumerateArray().Select(one => one.GetString()!).ToArray();
+
+    [Fact]
+    public async Task A_row_the_day_panel_would_refuse_is_named_in_the_preview_and_not_written()
+    {
+        // Minus tips and a minus wage, hours past a day, hours written as a
+        // clock, and a note longer than any day keeps.
+        var (client, _) = await api.SignInAsync("importrules");
+        var longNote = new string('н', 600);
+
+        var file =
+            "Дата;Часы;Заработано;Чаевые;Место;Заметка\r\n"
+            + "01.03.2019;8;800;-300;Bar;\r\n"
+            + "02.03.2019;8;-5000;100;Bar;\r\n"
+            + "03.03.2019;30;800;100;Bar;\r\n"
+            + "04.03.2019;8:30;800;100;Bar;\r\n"
+            + $"05.03.2019;6;600;0;Bar;{longNote}\r\n"
+            + "06.03.2019;8 ч 30 мин;600;0;Bar;\r\n";
+
+        var preview = await Read(await client.PostAsync("/shifter/v1/import/csv/preview", File(file)));
+        var problems = Problems(preview);
+
+        Assert.Contains("invalid:2", problems);
+        Assert.Contains("hours:2", problems);
+        Assert.Contains("note-cut:1", problems);
+
+        Assert.Equal(
+            ["Tips cannot be negative.", "Salary cannot be negative.", "Hours must be from 0 to under 24.", null, null, "The hours are not readable."],
+            preview.GetProperty("rows").EnumerateArray().Select(row =>
+                row.GetProperty("problem").ValueKind == JsonValueKind.Null ? null : row.GetProperty("problem").GetString()));
+
+        var written = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            File(file, ("mapping", """{"date":0,"hours":1,"earned":2,"tips":3,"place":4,"note":5}"""), ("start", "18:00"))));
+
+        Assert.Equal(2, written.GetProperty("days").GetInt32());
+        Assert.Equal(4, written.GetProperty("skipped").GetInt32());
+
+        var days = (await Read(await client.GetAsync("/shifter/v1/days?from=2019-03-01&to=2019-03-31")))
+            .GetProperty("days").EnumerateArray().ToArray();
+
+        Assert.Equal(["2019-03-04", "2019-03-05"], days.Select(day => day.GetProperty("date").GetString()));
+
+        // «8:30» is eight and a half hours, not eight hundred and thirty.
+        var clock = days[0].GetProperty("shifts")[0];
+
+        Assert.Equal("18:00", clock.GetProperty("start_time").GetString());
+        Assert.Equal("02:30", clock.GetProperty("end_time").GetString());
+        Assert.Equal(8.5, clock.GetProperty("hours").GetDouble());
+
+        // The note was cut to what a day keeps, so the day saves again as it is.
+        var note = days[1].GetProperty("note").GetString()!;
+
+        Assert.Equal(500, note.Length);
+
+        (await client.PutAsJsonAsync("/shifter/v1/days/2019-03-05", new
+        {
+            shifts = Array.Empty<object>(),
+            sales = Array.Empty<object>(),
+            tips = (decimal?)null,
+            tips_cash = (decimal?)null,
+            deductions = 0m,
+            deduction_reason = (string?)null,
+            note,
+            version = days[1].GetProperty("version").GetInt32(),
+        })).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task A_place_the_import_makes_is_one_the_template_form_takes_back_unchanged()
+    {
+        var (client, _) = await api.SignInAsync("importplace");
+        var name = new string('Б', 60);
+
+        await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            File($"Дата;Часы;Место\r\n01.03.2019;;{name}\r\n02.03.2019;6;{name}\r\n",
+                ("mapping", """{"date":0,"hours":1,"place":2}"""), ("start", "10:00"))));
+
+        var template = (await Read(await client.GetAsync("/shifter/v1/shifts"))).EnumerateArray().Single();
+
+        Assert.Equal(40, template.GetProperty("name").GetString()!.Length);
+        // As long as the first row of it that says how long, not a shift that
+        // ends when it starts.
+        Assert.Equal("10:00", template.GetProperty("start_time").GetString());
+        Assert.Equal("16:00", template.GetProperty("end_time").GetString());
+
+        // Saved back through the form exactly as it stands.
+        (await client.PutAsJsonAsync($"/shifter/v1/shifts/{template.GetProperty("id").GetInt32()}", new
+        {
+            name = template.GetProperty("name").GetString(),
+            symbol = (string?)null,
+            location_id = (int?)null,
+            start_time = template.GetProperty("start_time").GetString(),
+            end_time = template.GetProperty("end_time").GetString(),
+            salary_period = template.GetProperty("salary_period").GetString(),
+            salary_amount = template.GetProperty("salary_amount").GetDecimal(),
+            break_minutes = 0,
+        })).EnsureSuccessStatusCode();
+
+        // The row without hours has no length rather than one made up for it.
+        var first = (await Read(await client.GetAsync("/shifter/v1/days?from=2019-03-01&to=2019-03-01")))
+            .GetProperty("days")[0].GetProperty("shifts")[0];
+
+        Assert.Equal(0d, first.GetProperty("hours").GetDouble());
+    }
+
+    [Fact]
+    public async Task A_CSV_saved_by_Excel_in_windows_1251_is_read_and_written_in_Cyrillic()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+        var (client, _) = await api.SignInAsync("import1251");
+
+        var bytes = Encoding.GetEncoding(1251).GetBytes(
+            "Дата;Часы;Заработано;Чаевые;Место;Заметка\r\n01.10.2026;8;1500;300;Бар Ромашка;норм\r\n");
+
+        var preview = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv/preview", Bytes(bytes, "days.csv")));
+
+        var mapping = preview.GetProperty("mapping");
+
+        Assert.Equal(0, mapping.GetProperty("date").GetInt32());
+        Assert.Equal(4, mapping.GetProperty("place").GetInt32());
+        Assert.Empty(Problems(preview));
+
+        await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            Bytes(bytes, "days.csv", ("mapping", mapping.GetRawText()), ("start", "12:00"))));
+
+        var day = (await Read(await client.GetAsync("/shifter/v1/days?from=2026-10-01&to=2026-10-01")))
+            .GetProperty("days")[0];
+
+        Assert.Equal("норм", day.GetProperty("note").GetString());
+        Assert.Equal("Бар Ромашка", day.GetProperty("shifts")[0].GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task American_dates_are_read_month_first_from_the_whole_column_and_shown_as_read()
+    {
+        var (client, _) = await api.SignInAsync("importus");
+
+        const string file =
+            "Date,Hours,Pay,Tips,Venue\r\n"
+            + "03/04/2025,8,100,10,Diner\r\n"
+            + "03/05/2025,8,100,10,Diner\r\n"
+            + "03/15/2025,8,100,10,Diner\r\n"
+            + "03/16/2025,8,100,10,Diner\r\n";
+
+        var preview = await Read(await client.PostAsync("/shifter/v1/import/csv/preview", File(file)));
+
+        Assert.Equal("mdy", preview.GetProperty("order").GetString());
+        Assert.False(preview.GetProperty("ambiguous").GetBoolean());
+        Assert.Empty(Problems(preview));
+        Assert.Equal(
+            ["2025-03-04", "2025-03-05", "2025-03-15", "2025-03-16"],
+            preview.GetProperty("rows").EnumerateArray().Select(row => row.GetProperty("day").GetString()));
+
+        var written = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            File(file, ("mapping", preview.GetProperty("mapping").GetRawText()), ("start", "12:00"))));
+
+        Assert.Equal(4, written.GetProperty("days").GetInt32());
+
+        var march = (await Read(await client.GetAsync("/shifter/v1/days?from=2025-03-01&to=2025-03-31")))
+            .GetProperty("days").EnumerateArray().Select(day => day.GetProperty("date").GetString());
+
+        Assert.Equal(["2025-03-04", "2025-03-05", "2025-03-15", "2025-03-16"], march);
+    }
+
+    [Fact]
+    public async Task A_file_whose_dates_never_say_which_way_round_asks_and_takes_the_answer()
+    {
+        var (client, _) = await api.SignInAsync("importmdy");
+
+        const string file = "Date,Tips\r\n03/04/2025,10\r\n05/06/2025,20\r\n";
+
+        var guessed = await Read(await client.PostAsync("/shifter/v1/import/csv/preview", File(file)));
+
+        Assert.Equal("dmy", guessed.GetProperty("order").GetString());
+        Assert.True(guessed.GetProperty("ambiguous").GetBoolean());
+        Assert.Equal("2025-04-03", guessed.GetProperty("rows")[0].GetProperty("day").GetString());
+
+        var answered = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv/preview", File(file, ("order", "mdy"))));
+
+        Assert.Equal("mdy", answered.GetProperty("order").GetString());
+        Assert.Equal("2025-03-04", answered.GetProperty("rows")[0].GetProperty("day").GetString());
+
+        await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            File(file, ("mapping", """{"date":0,"tips":1}"""), ("start", "12:00"), ("order", "mdy"))));
+
+        var days = (await Read(await client.GetAsync("/shifter/v1/days?from=2025-03-01&to=2025-05-31")))
+            .GetProperty("days").EnumerateArray().Select(day => day.GetProperty("date").GetString());
+
+        Assert.Equal(["2025-03-04", "2025-05-06"], days);
+    }
+
+    [Fact]
+    public async Task An_Excel_workbook_goes_through_the_same_door_as_a_CSV()
+    {
+        var (client, _) = await api.SignInAsync("importxlsx");
+
+        var output = new MemoryStream();
+
+        using (var zip = new System.IO.Compression.ZipArchive(output, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            void Part(string name, string body)
+            {
+                using var entry = zip.CreateEntry(name).Open();
+
+                entry.Write(Encoding.UTF8.GetBytes(body));
+            }
+
+            Part("xl/workbook.xml",
+                """<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Лист1" sheetId="1" r:id="rId1"/></sheets></workbook>""");
+            Part("xl/_rels/workbook.xml.rels",
+                """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>""");
+            Part("xl/styles.xml",
+                """<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>""");
+            Part("xl/worksheets/sheet1.xml",
+                """<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>"""
+                + """<row r="1"><c r="A1" t="inlineStr"><is><t>Дата</t></is></c><c r="B1" t="inlineStr"><is><t>Часы</t></is></c><c r="C1" t="inlineStr"><is><t>Заработано</t></is></c><c r="D1" t="inlineStr"><is><t>Чаевые</t></is></c></row>"""
+                + """<row r="2"><c r="A2" s="1"><v>43525</v></c><c r="B2"><v>8</v></c><c r="C2"><v>800</v></c><c r="D2"><v>200</v></c></row>"""
+                + """</sheetData></worksheet>""");
+        }
+
+        var bytes = output.ToArray();
+
+        var preview = await Read(await client.PostAsync("/shifter/v1/import/csv/preview", Bytes(bytes, "days.xlsx")));
+
+        Assert.Equal("2019-03-01", preview.GetProperty("rows")[0].GetProperty("day").GetString());
+
+        await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            Bytes(bytes, "days.xlsx", ("mapping", preview.GetProperty("mapping").GetRawText()), ("start", "12:00"))));
+
+        var range = await Read(await client.GetAsync("/shifter/v1/days?from=2019-03-01&to=2019-03-31"));
+
+        Assert.Equal(1_000m, range.GetProperty("total_earned").GetDecimal());
+    }
+
+    [Fact]
+    public async Task The_preview_reads_by_the_columns_a_person_pointed_at()
+    {
+        // «Смена» holds the clock here, and the hours are in the next column.
+        // The preview says what the import will leave out of the columns it
+        // will write, not of the ones it guessed.
+        var (client, _) = await api.SignInAsync("previewcols");
+
+        const string file =
+            "Дата;Часы;Длина;Чаевые\r\n"
+            + "01.03.2019;08:00-16:00;8;100\r\n"
+            + "02.03.2019;10:00-18:00;23:59:59;100\r\n";
+
+        var guessed = await Read(await client.PostAsync("/shifter/v1/import/csv/preview", File(file)));
+
+        Assert.Contains("hours:2", Problems(guessed));
+
+        var mapping = guessed.GetProperty("mapping").EnumerateObject()
+            .ToDictionary(field => field.Name, field => field.Value.GetInt32());
+
+        mapping["hours"] = 2;
+
+        var pointed = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv/preview", File(file, ("mapping", JsonSerializer.Serialize(mapping)))));
+
+        Assert.Equal(2, pointed.GetProperty("mapping").GetProperty("hours").GetInt32());
+        // A minute short of a day rounds to a whole day, which is no length at all.
+        Assert.Contains("hours:1", Problems(pointed));
+
+        var written = await Read(await client.PostAsync(
+            "/shifter/v1/import/csv",
+            File(file, ("mapping", JsonSerializer.Serialize(mapping)), ("start", "12:00"))));
+
+        Assert.Equal(1, written.GetProperty("days").GetInt32());
+        Assert.Equal(1, written.GetProperty("skipped").GetInt32());
+    }
 }

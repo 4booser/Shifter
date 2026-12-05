@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Shifter.Application.Features.Import;
 
 /// <summary>A CSV reader that assumes as little as possible about the file.</summary>
@@ -36,6 +38,83 @@ public static class Csv
     /// <remarks>Exactly the mark <see cref="Guarded"/> puts there: one apostrophe, in front of what it would have marked.</remarks>
     public static string Unguarded(string cell)
         => cell.Length > 1 && cell[0] == '\'' && Guarded(cell[1..]) != cell[1..] ? cell[1..] : cell;
+
+    static Csv()
+    {
+        // The code pages Windows still saves in ship with .NET but stay off
+        // until they are asked for. Asked once, here, before any file is read.
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    }
+
+    /// <summary>
+    /// The file's bytes as text, in the encoding it was saved in. A byte-order
+    /// mark settles it. Without one the file is UTF-8 if it reads as UTF-8,
+    /// and otherwise Windows-1251: what Excel on a Russian or Ukrainian
+    /// Windows writes for a plain «CSV», and what a reader that assumed UTF-8
+    /// turned into rows of «����» with no column it could recognise.
+    /// </summary>
+    /// <remarks>
+    /// «Reads as UTF-8» is decided by the letters past ASCII rather than by
+    /// the first byte that does not fit: a UTF-8 file with one stray byte in a
+    /// note is still UTF-8 with one unreadable letter, and read as 1251 every
+    /// Cyrillic word in it, the header included, would be noise. Windows-1251
+    /// Cyrillic almost never forms a valid UTF-8 sequence, so a file whose
+    /// sequences mostly do not fit is 1251.
+    /// </remarks>
+    public static string Decode(byte[] bytes)
+    {
+        // The mark itself comes off with the decoding, so «Дата» is not
+        // «\uFEFFДата».
+        if (bytes is [0xEF, 0xBB, 0xBF, ..]) return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        if (bytes is [0xFF, 0xFE, ..]) return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes is [0xFE, 0xFF, ..]) return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+
+        var (valid, broken) = Utf8Sequences(bytes);
+
+        return broken > valid
+            ? Encoding.GetEncoding(1251).GetString(bytes)
+            : Encoding.UTF8.GetString(bytes);
+    }
+
+    /// <summary>How many letters past ASCII the bytes spell in valid UTF-8, and how many bytes past ASCII do not fit it.</summary>
+    private static (int Valid, int Broken) Utf8Sequences(byte[] bytes)
+    {
+        var valid = 0;
+        var broken = 0;
+
+        for (var index = 0; index < bytes.Length;)
+        {
+            var lead = bytes[index];
+
+            if (lead < 0x80) { index += 1; continue; }
+
+            var length = lead switch
+            {
+                >= 0xC2 and <= 0xDF => 2,
+                >= 0xE0 and <= 0xEF => 3,
+                >= 0xF0 and <= 0xF4 => 4,
+                _ => 0,
+            };
+
+            var fits = length > 0 && index + length <= bytes.Length;
+
+            for (var next = 1; fits && next < length; next += 1)
+                fits = bytes[index + next] is >= 0x80 and <= 0xBF;
+
+            if (fits)
+            {
+                valid += 1;
+                index += length;
+            }
+            else
+            {
+                broken += 1;
+                index += 1;
+            }
+        }
+
+        return (valid, broken);
+    }
 
     /// <summary>The separator this file actually uses.</summary>
     public static char Delimiter(string text)

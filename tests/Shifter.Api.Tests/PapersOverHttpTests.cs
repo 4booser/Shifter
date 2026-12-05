@@ -584,6 +584,127 @@ public sealed class PapersOverHttpTests(Api api)
     }
 
     [Fact]
+    public async Task The_takeouts_spreadsheet_read_back_in_keeps_each_place_in_its_currency()
+    {
+        // A place in euros beside the app's own hryvnias. Read back without the
+        // currency column the euros came back as hryvnias, the same figures in
+        // the wrong money.
+        var (owner, _) = await api.SignInAsync("sheeteur");
+
+        var place = await owner.PostAsJsonAsync("/shifter/v1/locations", new
+        {
+            name = "Paris",
+            address = (string?)null,
+            colour = "#1F3A5F",
+            pay_period = "monthly",
+            pay_day = 10,
+            pay_anchor = (DateOnly?)null,
+            overtime_weekly_hours = 40d,
+            overtime_multiplier = 1m,
+            night_multiplier = 1m,
+            night_from = "22:00",
+            night_to = "06:00",
+            public_holiday_multiplier = 1m,
+            holiday_country = "",
+            tip_out_of_tips_percent = 0m,
+            tip_out_of_sales_percent = 0m,
+            meal_deduction = 0m,
+            tax_percent = 0m,
+            tax_tips = false,
+            holiday_percent = 0m,
+            currency = "EUR",
+        });
+
+        place.EnsureSuccessStatusCode();
+
+        async Task<int> ShiftAsync(string name, int? at, decimal rate)
+        {
+            var made = await owner.PostAsJsonAsync("/shifter/v1/shifts", new
+            {
+                name,
+                symbol = (string?)null,
+                location_id = at,
+                start_time = "10:00",
+                end_time = "18:00",
+                salary_period = "hour",
+                salary_amount = rate,
+                break_minutes = 0,
+            });
+
+            made.EnsureSuccessStatusCode();
+
+            return (await made.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        }
+
+        var euros = await ShiftAsync("Вечер", (await place.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32(), 20m);
+        var hryvnias = await ShiftAsync("Дом", null, 200m);
+
+        foreach (var (day, shift, tips) in new[] { (Day(3), euros, 50m), (Day(4), hryvnias, 100m) })
+        {
+            (await owner.PutAsJsonAsync($"/shifter/v1/days/{day}", new
+            {
+                shifts = new[]
+                {
+                    new
+                    {
+                        shift_id = shift,
+                        worked = true,
+                        needs_cover = false,
+                        actual_start = (string?)null,
+                        actual_end = (string?)null,
+                        break_minutes = (int?)null,
+                        revenue = (decimal?)null,
+                    },
+                },
+                sales = Array.Empty<object>(),
+                tips,
+                tips_cash = (decimal?)null,
+                deductions = 0m,
+                deduction_reason = (string?)null,
+                note = (string?)null,
+            })).EnsureSuccessStatusCode();
+        }
+
+        var sheet = Encoding.UTF8.GetBytes(await SheetOfDaysAsync(owner));
+
+        var (fresh, _) = await api.SignInAsync("sheeteurin");
+
+        MultipartFormDataContent Upload(params (string Name, string Value)[] fields)
+        {
+            var form = new MultipartFormDataContent();
+
+            form.Add(new ByteArrayContent(sheet), "file", "days.csv");
+
+            foreach (var (name, value) in fields) form.Add(new StringContent(value), name);
+
+            return form;
+        }
+
+        var preview = await (await fresh.PostAsync("/shifter/v1/import/csv/preview", Upload()))
+            .Content.ReadFromJsonAsync<JsonElement>();
+
+        (await fresh.PostAsync(
+            "/shifter/v1/import/csv",
+            Upload(("mapping", preview.GetProperty("mapping").GetRawText()), ("start", "10:00"))))
+            .EnsureSuccessStatusCode();
+
+        async Task<string[]> MoneyAsync(HttpClient client)
+            => JsonDocument.Parse(await client.GetStringAsync($"/shifter/v1/days?from={Day(1)}&to={Day(31)}"))
+                .RootElement.GetProperty("by_location").EnumerateArray()
+                .Select(total =>
+                {
+                    var code = total.GetProperty("currency").GetString();
+
+                    return $"{(string.IsNullOrEmpty(code) ? "UAH" : code)} {total.GetProperty("earned").GetDecimal():0.##} {total.GetProperty("tips").GetDecimal():0.##}";
+                })
+                .Order()
+                .ToArray();
+
+        Assert.Equal(["EUR 210", "UAH 1700"], (await MoneyAsync(owner)).Select(line => line[..line.LastIndexOf(' ')]));
+        Assert.Equal(await MoneyAsync(owner), await MoneyAsync(fresh));
+    }
+
+    [Fact]
     public async Task The_chronicle_derives_the_chapters_and_keeps_the_note_private_shaped()
     {
         var (client, _) = await api.SignInAsync("chron");

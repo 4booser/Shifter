@@ -370,7 +370,9 @@ public static class Xlsx
             || number < 0)
             return value;
 
-        if (kind == Kind.Date && number >= 1 && number < 2_958_466)
+        // The last day a date can be counts from this book's own start: a book
+        // on the 1904 system reaches the end of the calendar four years sooner.
+        if (kind == Kind.Date && number >= 1 && number <= DateOnly.MaxValue.DayNumber - epoch.DayNumber)
             return epoch.AddDays((int)Math.Floor(number)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         if (kind == Kind.Time || number < 1)

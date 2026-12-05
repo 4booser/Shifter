@@ -423,6 +423,23 @@ public class XlsxTests
     }
 
     [Fact]
+    public void A_1904_date_past_the_end_of_the_calendar_is_left_as_a_number_and_does_not_stop_the_book()
+    {
+        const string book =
+            """<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">"""
+            + """<workbookPr date1904="1"/><sheets><sheet name="Смены" sheetId="1" r:id="rId1"/></sheets></workbook>""";
+
+        // Past 9999-12-31 when counted from 1904, though not from 1899.
+        var rows = Xlsx.Read(Zip(
+            ("xl/workbook.xml", book),
+            ("xl/_rels/workbook.xml.rels", WorkbookRels),
+            ("xl/styles.xml", Styles),
+            ("xl/worksheets/sheet1.xml", SheetOf(1, 1, """<c s="1"><v>2958000</v></c>"""))));
+
+        Assert.Equal("2958000", rows[0][0]);
+    }
+
+    [Fact]
     public void Something_that_is_not_a_workbook_is_refused_in_words_a_person_can_read()
     {
         byte[] broken = [0x50, 0x4B, 0x03, 0x04, 1, 2, 3, 4, 5, 6, 7, 8];

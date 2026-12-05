@@ -21,6 +21,7 @@ import { TimeAgo } from '@/components/ui/time-ago';
 import { SeekersBoard } from '@/components/gigs/seekers';
 import { PendingReviews, Stars } from '@/components/gigs/reviews';
 import { CallBack } from '@/components/gigs/call-back';
+import { BlockedPeople, ReportButton, ReportModal } from '@/components/gigs/report';
 import { Segmented } from '@/components/ui/bits';
 import { useTitle } from '@/lib/use-title';
 
@@ -59,6 +60,14 @@ function Gigs() {
   const [callingBack, setCallingBack] = useState<Gig | null>(null);
   const [editing, setEditing] = useState<GigSave & { id: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** A complaint asked for from a listing's public page, which links here with its slug. */
+  const [reportSlug, setReportSlug] = useState<string | null>(null);
+
+  useEffect(() => {
+    const slug = new URLSearchParams(window.location.search).get('report');
+
+    if (slug !== null && /^[a-z0-9]{12}$/.test(slug)) setReportSlug(slug);
+  }, []);
 
   const range = useMemo(() => {
     if (span === 'week') return weekBounds(anchor);
@@ -79,6 +88,14 @@ function Gigs() {
   }, [range, category, city, employment]);
 
   useEffect(refresh, [refresh]);
+
+  // Somebody just went out of sight: the board looks again, and so does the
+  // list of the people hidden, which would otherwise not know until a reload.
+  const [hiddenCount, setHiddenCount] = useState(0);
+  const hidden = useCallback(() => {
+    setHiddenCount((count) => count + 1);
+    refresh();
+  }, [refresh]);
 
   const step = (delta: number) => {
     const date = new Date(`${anchor}T00:00:00`);
@@ -281,6 +298,7 @@ function Gigs() {
               focusDay={focusDay}
               onFocus={setFocusDay}
               onRespond={setResponding}
+              onHidden={hidden}
               onWithdraw={(gig) => {
                 void gigApi.withdraw(gig.id).then(refresh).catch((caught) => setError(apiErrorMessage(caught)));
               }}
@@ -300,7 +318,7 @@ function Gigs() {
                 </h2>
                 <div className="grid items-start gap-2 md:grid-cols-2 xl:grid-cols-3">
                   {gigs.map((gig) => (
-                    <GigCard key={gig.id} gig={gig} onRespond={() => setResponding(gig)} onWithdraw={() => {
+                    <GigCard key={gig.id} gig={gig} onHidden={hidden} onRespond={() => setResponding(gig)} onWithdraw={() => {
                       void gigApi.withdraw(gig.id).then(refresh).catch((caught) => setError(apiErrorMessage(caught)));
                     }} />
                   ))}
@@ -308,6 +326,8 @@ function Gigs() {
               </section>
             ))
           )}
+
+          <BlockedPeople version={hiddenCount} onChanged={refresh} />
         </>
       )}
 
@@ -362,7 +382,7 @@ function Gigs() {
           )}
           {replies.map((gig) => (
             <div key={gig.id} className="flex flex-col gap-1">
-              <GigCard gig={gig} onRespond={() => setResponding(gig)} onWithdraw={() => {
+              <GigCard gig={gig} onHidden={hidden} onRespond={() => setResponding(gig)} onWithdraw={() => {
                 void gigApi.withdraw(gig.id).then(refresh).catch((caught) => setError(apiErrorMessage(caught)));
               }} />
               <ContactAudit gig={gig} />
@@ -372,6 +392,23 @@ function Gigs() {
       )}
 
       {callingBack !== null && <CallBack gig={callingBack} onClose={() => setCallingBack(null)} />}
+
+      {reportSlug !== null && (
+        <ReportModal
+          target={{ kind: 'gig', slug: reportSlug }}
+          title={t('A listing from a link')}
+          onClose={() => {
+            setReportSlug(null);
+            // Off the address, so a reload does not ask again.
+            window.history.replaceState(null, '', window.location.pathname);
+          }}
+          onDone={() => {
+            setReportSlug(null);
+            window.history.replaceState(null, '', window.location.pathname);
+            hidden();
+          }}
+        />
+      )}
 
       {responding !== null && (
         <RespondModal
@@ -421,6 +458,7 @@ function GigCalendar({
   onFocus,
   onRespond,
   onWithdraw,
+  onHidden,
 }: {
   from: string;
   to: string;
@@ -429,6 +467,7 @@ function GigCalendar({
   onFocus: (day: string | null) => void;
   onRespond: (gig: Gig) => void;
   onWithdraw: (gig: Gig) => void;
+  onHidden: () => void;
 }) {
   const { t, lang, n } = useI18n();
   const { format } = useMoney();
@@ -504,7 +543,7 @@ function GigCalendar({
       {focusDay !== null && (
         <div className="grid items-start gap-2 md:grid-cols-2 xl:grid-cols-3">
           {focused.map((gig) => (
-            <GigCard key={gig.id} gig={gig} onRespond={() => onRespond(gig)} onWithdraw={() => onWithdraw(gig)} />
+            <GigCard key={gig.id} gig={gig} onHidden={onHidden} onRespond={() => onRespond(gig)} onWithdraw={() => onWithdraw(gig)} />
           ))}
         </div>
       )}
@@ -521,7 +560,18 @@ function payLine(format: (v: number) => string, t: (k: string) => string, gig: G
   return [base, percent].filter((part) => part !== null).join(' + ');
 }
 
-function GigCard({ gig, onRespond, onWithdraw }: { gig: Gig; onRespond: () => void; onWithdraw: () => void }) {
+function GigCard({
+  gig,
+  onRespond,
+  onWithdraw,
+  onHidden,
+}: {
+  gig: Gig;
+  onRespond: () => void;
+  onWithdraw: () => void;
+  /** The reader hid whoever posted it, so the board should look again. */
+  onHidden?: () => void;
+}) {
   const { t } = useI18n();
   const { format } = useMoney();
   const trade = categoryOf(gig.category);
@@ -640,6 +690,7 @@ function GigCard({ gig, onRespond, onWithdraw }: { gig: Gig; onRespond: () => vo
       <footer className="mt-auto flex items-center gap-2 pt-1 text-[0.78rem]">
         <TimeAgo iso={gig.created_at} />
         <ShareGig gig={gig} />
+        {!gig.is_mine && <ReportButton target={{ kind: 'gig', id: gig.id }} title={gig.title} onHidden={onHidden} />}
         {gig.status === 'filled' && <span className="chip chip-good">{t('filled')}</span>}
         {gig.is_mine && <span className="chip">{t('Yours')}</span>}
         {!gig.is_mine && gig.my_response === null && gig.status === 'open' && !past && (
@@ -804,6 +855,12 @@ function MyListings({
             <span className={`chip ${gig.status === 'open' ? 'chip-accent' : gig.status === 'filled' ? 'chip-good' : ''}`}>
               {t(gig.status)}
             </span>
+            {/* Nobody else sees it, and this is the one place its owner learns why nobody answers. */}
+            {gig.hidden === true && (
+              <span className="chip chip-danger" title={t('The team or complaints took it off the board. Nobody else sees it now.')}>
+                {t('Taken down')}
+              </span>
+            )}
             <span className="ml-auto flex gap-1.5">
               {gig.status === 'open' && (
                 <button type="button" className="btn btn-sm" onClick={() => onCallBack(gig)}>

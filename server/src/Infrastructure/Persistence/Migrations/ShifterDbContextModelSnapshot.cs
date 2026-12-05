@@ -725,6 +725,40 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("ExpenseRules");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.GigBlock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BlockedUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BlockedUserId");
+
+                    b.HasIndex("UserId", "BlockedUserId", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("GigBlocks");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.GigContactView", b =>
                 {
                     b.Property<int>("Id")
@@ -784,6 +818,9 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time without time zone");
 
+                    b.Property<DateTime?>("HiddenAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("OwnerUserId")
                         .HasColumnType("integer");
 
@@ -838,6 +875,51 @@ namespace Shifter.Migrations.ShifterDb
                     b.HasIndex("Status", "Date");
 
                     b.ToTable("GigListings");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.GigReport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ReporterUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TargetId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TargetUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TargetUserId");
+
+                    b.HasIndex("Kind", "TargetId");
+
+                    b.HasIndex("ReporterUserId", "Kind", "TargetId")
+                        .IsUnique();
+
+                    b.ToTable("GigReports");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.GigResponse", b =>
@@ -965,6 +1047,9 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.Property<int?>("Employment")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("HiddenAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
@@ -2285,6 +2370,9 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("GigBannedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("GoogleSubject")
                         .HasColumnType("text");
 
@@ -2751,6 +2839,25 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.GigBlock", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", "Blocked")
+                        .WithMany()
+                        .HasForeignKey("BlockedUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Blocked");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.GigContactView", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.GigSeeker", "Seeker")
@@ -2779,6 +2886,25 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired();
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.GigReport", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", "Reporter")
+                        .WithMany()
+                        .HasForeignKey("ReporterUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shifter.Domain.Entities.User", "TargetUser")
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Reporter");
+
+                    b.Navigation("TargetUser");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.GigResponse", b =>

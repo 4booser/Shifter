@@ -117,6 +117,7 @@ public class GlobalExceptionMiddleware
             UnauthorizedException coded => coded.Code,
             ValidationException coded => coded.Code,
             ConflictException coded => coded.Code,
+            ForbiddenException coded => coded.Code,
             UnavailableException coded => coded.Code,
             TooManyAttemptsException => "auth.locked",
             _ => null,

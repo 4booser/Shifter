@@ -67,6 +67,8 @@ export interface Gig {
   } | null;
   /** Somebody has not turned up and the shift starts today. */
   urgent: boolean;
+  /** Taken off the board by the team or by complaints. Only ever true on the owner's own copy; an older server sends nothing. */
+  hidden?: boolean;
 }
 
 export interface GigSave {
@@ -253,6 +255,8 @@ export interface Seeker {
   worker_rating: number | null;
   worker_count: number;
   updated_at: string;
+  /** Off the board by the team's hand; only ever true on the reader's own card. */
+  hidden?: boolean;
 }
 
 /** How to reach the person on a card. */
@@ -355,4 +359,34 @@ export const inviteApi = {
   known: () => api<KnownWorker[]>(`${GIGS}/known-workers`),
   invite: (listingId: number, userId: number) =>
     api<void>(`${GIGS}/${listingId}/invite/${userId}`, { method: 'POST', body: {} }),
+};
+
+// ==== Complaints and blocks ====
+
+export type ReportReason = 'fraud' | 'abuse' | 'not-a-job' | 'other';
+
+/** The short list a complaint is chosen from, in the order a person reaches for them. */
+export const REPORT_REASONS: { id: ReportReason; label: string }[] = [
+  { id: 'fraud', label: 'A scam: money up front, a card number' },
+  { id: 'abuse', label: 'Rude or offensive' },
+  { id: 'not-a-job', label: 'Not a job in our trade' },
+  { id: 'other', label: 'Something else' },
+];
+
+/** What a complaint or a block is about: a listing or a card by its id, or a listing by the slug of its public page. */
+export type ReportTarget = { kind: 'gig' | 'seeker'; id: number } | { kind: 'gig'; slug: string };
+
+/** Somebody the reader chose not to see, by the name they saw them under. */
+export interface BlockedPerson {
+  id: number;
+  label: string;
+  created_at: string;
+}
+
+export const moderationApi = {
+  report: (target: ReportTarget, body: { reason: ReportReason; text: string | null; block: boolean }) =>
+    api<{ id: number; blocked: boolean }>(`${GIGS}/reports`, { body: { ...target, ...body } }),
+  block: (target: ReportTarget) => api<void>(`${GIGS}/blocks`, { body: target }),
+  blocks: () => api<BlockedPerson[]>(`${GIGS}/blocks`),
+  unblock: (id: number) => api<void>(`${GIGS}/blocks/${id}`, { method: 'DELETE' }),
 };

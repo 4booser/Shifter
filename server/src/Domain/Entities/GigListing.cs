@@ -123,6 +123,9 @@ public sealed class GigListing
 
     public GigStatus Status { get; set; } = GigStatus.Open;
 
+    /// <summary>Taken off the board by the team, or by enough complaints from people with a history. Apart from Status, which is the owner's: reopening a listing does not bring back one that was taken down.</summary>
+    public DateTime? HiddenAt { get; set; }
+
     /// <summary>The half of the share link that cannot be guessed.</summary>
     public string ShareSlug { get; set; } = NewSlug();
 

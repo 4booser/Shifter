@@ -88,6 +88,7 @@ const CODED: Record<string, string> = {
   'auth.password.long': PASSWORD_TOO_LONG,
   'currency.format': 'Валюта — это три буквы, например EUR.',
   'currency.unknown': 'Такой валюты нет. Укажите её международный код: UAH, EUR или PLN.',
+  'gig.closed': 'Биржа для этого аккаунта закрыта.',
 };
 
 const wordError = (status: number, body: { message?: string; code?: string | null }, retryAfter: number | null): ApiError => {

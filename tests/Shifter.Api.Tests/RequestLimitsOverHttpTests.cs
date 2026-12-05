@@ -110,6 +110,8 @@ public sealed class RequestLimitsOverHttpTests(Api api)
             "POST shifter/v1/auth/user/login → auth",
             "POST shifter/v1/auth/user/login/2fa → auth",
             "POST shifter/v1/auth/user/register → auth",
+            "POST shifter/v1/gigs/blocks → gig-report",
+            "POST shifter/v1/gigs/reports → gig-report",
             "POST shifter/v1/gigs/{id:int}/invite/{inviteeUserId:int} → contact",
             "POST shifter/v1/gigs/{id:int}/respond → contact",
             "POST shifter/v1/gigs/{id:int}/respond/open → contact",

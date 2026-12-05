@@ -35,10 +35,12 @@ public sealed class GigService
         if (to.DayNumber - from.DayNumber > 400)
             throw new ValidationException("At most a year and a bit at a time.");
 
-        var query = _db.GigListings
-            .AsNoTracking()
-            .Include(gig => gig.Responses)
-            .Where(gig => gig.Status != GigStatus.Closed);
+        var query = Shown(
+            _db.GigListings
+                .AsNoTracking()
+                .Include(gig => gig.Responses)
+                .Where(gig => gig.Status != GigStatus.Closed),
+            userId);
 
         var wanted = GigRules.ParseEmployment(employment);
 
@@ -91,6 +93,8 @@ public sealed class GigService
 
     public async Task<GigDto> SaveAsync(int userId, int? id, GigSaveDto request, CancellationToken ct)
     {
+        await EnsureOpenToAsync(userId, ct);
+
         var venue = GigRules.CleanRequired(request.venue, GigListing.VenueMax, "Venue");
         var title = GigRules.CleanRequired(request.title, GigListing.TitleMax, "Title");
         var city = GigRules.CleanRequired(request.city, GigListing.CityMax, "City");
@@ -214,6 +218,7 @@ public sealed class GigService
     {
         var rows = await _db.GigListings
             .AsNoTracking()
+            .Include(gig => gig.Owner)
             .Include(gig => gig.Responses)!
             .ThenInclude(reply => reply.User)
             .Where(gig => gig.OwnerUserId == userId)
@@ -284,8 +289,17 @@ public sealed class GigService
             .Take(100)
             .ToArrayAsync(ct);
 
+        // A listing the board no longer shows them leaves their replies too:
+        // taken down, its owner closed out, or one of the two blocked the
+        // other. Its contacts and its address are not theirs to keep reading.
+        var ids = rows.Select(reply => reply.ListingId).ToArray();
+        var shown = (await Shown(_db.GigListings, userId)
+            .Where(gig => ids.Contains(gig.Id))
+            .Select(gig => gig.Id)
+            .ToArrayAsync(ct)).ToHashSet();
+
         return rows
-            .Where(reply => reply.Listing is not null)
+            .Where(reply => reply.Listing is not null && shown.Contains(reply.ListingId))
             .Select(reply => ToDto(reply.Listing!, userId) with
             {
                 // Where their contacts went, attached to their own reply and
@@ -299,8 +313,12 @@ public sealed class GigService
 
     public async Task<GigDto> RespondAsync(int userId, int id, GigRespondDto request, CancellationToken ct)
     {
-        var gig = await _db.GigListings
-            .Include(row => row.Responses)
+        await EnsureOpenToAsync(userId, ct);
+
+        // A listing the board does not show this person is one they cannot
+        // answer either: taken down, posted by an account the board is closed
+        // to, or between two people one of whom blocked the other.
+        var gig = await Shown(_db.GigListings.Include(row => row.Responses), userId)
             .FirstOrDefaultAsync(row => row.Id == id, ct)
             ?? throw new NotFoundException("Gig does not exist.");
 
@@ -385,6 +403,8 @@ public sealed class GigService
     public async Task<GigResponseDto> AcceptAsync(
         int userId, int gigId, int replyId, GigAcceptDto? request, CancellationToken ct)
     {
+        await EnsureOpenToAsync(userId, ct);
+
         var gig = await _db.GigListings
             .Include(row => row.Responses)!
             .ThenInclude(reply => reply.User)
@@ -396,6 +416,16 @@ public sealed class GigService
 
         if (reply.AcceptedAt is null)
         {
+            // Taken down, it books nobody new: the person would be told
+            // "you are in" by a listing the team pulled for what it promised.
+            if (gig.HiddenAt is not null)
+                throw new ConflictException("This gig is no longer taking replies.");
+
+            // Nor somebody the board no longer shows this listing to: the
+            // owner blocked them, or they hid the owner's listings.
+            if (!await Shown(_db.GigListings, reply.UserId).AnyAsync(row => row.Id == gig.Id, ct))
+                throw new NotFoundException("Reply does not exist.");
+
             reply.AcceptedAt = DateTime.UtcNow;
 
             // The venue's half of the exchange. Optional, because a venue that
@@ -440,8 +470,10 @@ public sealed class GigService
     /// <summary>The person's own yes: the contacts they held back now go to the venue.</summary>
     public async Task<GigDto> OpenAsync(int userId, int gigId, GigRespondDto request, CancellationToken ct)
     {
-        var gig = await _db.GigListings
-            .Include(row => row.Responses)
+        await EnsureOpenToAsync(userId, ct);
+
+        // Contacts go only to a listing the board still shows this person.
+        var gig = await Shown(_db.GigListings.Include(row => row.Responses), userId)
             .FirstOrDefaultAsync(row => row.Id == gigId, ct)
             ?? throw new NotFoundException("Gig does not exist.");
 
@@ -645,12 +677,14 @@ public sealed class GigService
     /// <summary>"Come work this one too": a direct push to somebody who worked here before.</summary>
     public async Task InviteAsync(int userId, int listingId, int inviteeUserId, CancellationToken ct)
     {
+        await EnsureOpenToAsync(userId, ct);
+
         var gig = await _db.GigListings
             .Include(row => row.Responses)
             .FirstOrDefaultAsync(row => row.Id == listingId && row.OwnerUserId == userId, ct)
             ?? throw new NotFoundException("Gig does not exist.");
 
-        if (gig.Status != GigStatus.Open)
+        if (gig.Status != GigStatus.Open || gig.HiddenAt is not null)
             throw new ConflictException("This gig is no longer open.");
 
         var workedHere = await _db.GigResponses
@@ -661,6 +695,11 @@ public sealed class GigService
 
         if (!workedHere)
             throw new ValidationException("You can only call back somebody who has worked with you.");
+
+        // Called to a listing the board would not show them: the owner
+        // blocked them, or they hid the owner's listings.
+        if (!await Shown(_db.GigListings, inviteeUserId).AnyAsync(row => row.Id == gig.Id, ct))
+            throw new NotFoundException("They are not on the board.");
 
         if ((gig.Responses ?? []).Any(reply => reply.UserId == inviteeUserId))
             throw new ConflictException("They already answered this one.");
@@ -684,6 +723,8 @@ public sealed class GigService
     {
         if (request.rating is < 1 or > 5)
             throw new ValidationException("Rating is one to five stars.");
+
+        await EnsureOpenToAsync(userId, ct);
 
         var gig = await _db.GigListings
             .Include(row => row.Responses)
@@ -733,16 +774,21 @@ public sealed class GigService
         _db.GigReviews.Add(review);
         await _db.SaveChangesAsync(ct);
 
-        await _push.NotifyAsync(
-            request.target_user_id,
-            language => language switch
-            {
-                "ru" => ("Новый отзыв ⭐", $"{review.Rating}/5 за «{gig.Title}»."),
-                "uk" => ("Новий відгук ⭐", $"{review.Rating}/5 за «{gig.Title}»."),
-                _ => ("A new review ⭐", $"{review.Rating}/5 for “{gig.Title}”."),
-            },
-            "/gigs",
-            ct);
+        // The shift was worked and the review stands, but somebody who
+        // blocked the author is not pinged by them.
+        if (!await ApartAsync(userId, request.target_user_id, ct))
+        {
+            await _push.NotifyAsync(
+                request.target_user_id,
+                language => language switch
+                {
+                    "ru" => ("Новый отзыв ⭐", $"{review.Rating}/5 за «{gig.Title}»."),
+                    "uk" => ("Новий відгук ⭐", $"{review.Rating}/5 за «{gig.Title}»."),
+                    _ => ("A new review ⭐", $"{review.Rating}/5 for “{gig.Title}”."),
+                },
+                "/gigs",
+                ct);
+        }
 
         var author = await _db.Users.AsNoTracking().FirstAsync(user => user.Id == userId, ct);
 
@@ -796,13 +842,22 @@ public sealed class GigService
     /// <summary>Whether this person has put themselves in front of the caller: an active card on the board, a listing of…</summary>
     private async Task<bool> OnTheBoardAsync(int targetUserId, int callerUserId, CancellationToken ct)
     {
-        if (await _db.GigSeekers.AnyAsync(
+        // Blocked by them, the caller has nothing of theirs in front of it.
+        // Whatever the caller hid is left to the board's own rule below: a
+        // venue hidden from its listing still has its owner's card showing,
+        // and the card answering here while the listing did not would tell
+        // whose venue it was.
+        if (await _db.GigBlocks.AnyAsync(
+                block => block.UserId == targetUserId && block.BlockedUserId == callerUserId, ct))
+            return false;
+
+        if (await ShownSeekers(_db.GigSeekers, callerUserId).AnyAsync(
                 seeker => seeker.UserId == targetUserId && seeker.IsActive, ct))
         {
             return true;
         }
 
-        if (await _db.GigListings.AnyAsync(
+        if (await Shown(_db.GigListings, callerUserId).AnyAsync(
                 listing => listing.OwnerUserId == targetUserId
                     && listing.Status != GigStatus.Closed, ct))
         {
@@ -886,10 +941,12 @@ public sealed class GigService
     public async Task<SeekerDto[]> SeekersAsync(
         int userId, string? category, string? city, string? employment, CancellationToken ct)
     {
-        var query = _db.GigSeekers
-            .AsNoTracking()
-            .Include(seeker => seeker.User)
-            .Where(seeker => seeker.IsActive);
+        var query = ShownSeekers(
+            _db.GigSeekers
+                .AsNoTracking()
+                .Include(seeker => seeker.User)
+                .Where(seeker => seeker.IsActive),
+            userId);
 
         if (!string.IsNullOrWhiteSpace(category))
         {
@@ -941,6 +998,13 @@ public sealed class GigService
 
         if (seeker.UserId == userId) return new SeekerContactDto(seeker.Phone, seeker.Telegram);
 
+        await EnsureOpenToAsync(userId, ct);
+
+        // The same for a card the board does not show this person: taken
+        // down, its owner closed off, or one of the two blocked the other.
+        if (!await ShownSeekers(_db.GigSeekers, userId).AnyAsync(row => row.Id == seekerId, ct))
+            throw new NotFoundException("Card does not exist.");
+
         // A demonstration account is made with one press and no name, and is
         // gone within the day. It can see who is on the board; there is
         // nobody behind it to hand a phone number to.
@@ -987,6 +1051,10 @@ public sealed class GigService
 
         if (request.is_active && phone is null && telegram is null)
             throw new ValidationException("An active card needs a phone or a Telegram — employers have to reach you.");
+
+        // Switching a card off is always allowed; putting one up is not, for
+        // an account the board is closed to.
+        if (request.is_active) await EnsureOpenToAsync(userId, ct);
 
         GigEmployment? employment = request.employment?.Trim().ToLowerInvariant() switch
         {
@@ -1049,7 +1117,9 @@ public sealed class GigService
         seeker.UserId == userId,
         ratings?.GetValueOrDefault(seeker.UserId).Count > 0 ? ratings[seeker.UserId].Avg : null,
         ratings?.GetValueOrDefault(seeker.UserId).Count ?? 0,
-        seeker.UpdatedAt.ToString("O"));
+        seeker.UpdatedAt.ToString("O"),
+        // Told to the person whose card it is, and nobody else.
+        seeker.UserId == userId && (seeker.HiddenAt is not null || seeker.User?.GigBannedAt is not null));
 
     /// <summary>What the caller's own hours have been worth lately.</summary>
     private async Task<LocationTotalDto[]> MyHoursAsync(int userId, CancellationToken ct)
@@ -1169,6 +1239,31 @@ public sealed class GigService
             // stranger's opinion; four evenings of their own is evidence.
             history?.GetValueOrDefault(gig.OwnerUserId).Times ?? 0,
             history?.GetValueOrDefault(gig.OwnerUserId).Rating,
-            trusted?.Contains(gig.OwnerUserId) ?? false);
+            trusted?.Contains(gig.OwnerUserId) ?? false)
+        {
+            // Told to the owner only: the board does not show it to anybody
+            // else, and they are the one who needs to know why nobody answers.
+            hidden = gig.OwnerUserId == userId && (gig.HiddenAt is not null || gig.Owner?.GigBannedAt is not null),
+        };
+    }
+
+    // ==== What the board shows whom ====
+
+    private IQueryable<GigListing> Shown(IQueryable<GigListing> query, int userId) => query.ShownTo(_db, userId);
+
+    private IQueryable<GigSeeker> ShownSeekers(IQueryable<GigSeeker> query, int userId) => query.ShownTo(_db, userId);
+
+    /// <summary>Whether either of the two blocked the other.</summary>
+    private Task<bool> ApartAsync(int one, int other, CancellationToken ct)
+        => _db.GigBlocks.AnyAsync(
+            block => (block.UserId == one && block.BlockedUserId == other)
+                || (block.UserId == other && block.BlockedUserId == one),
+            ct);
+
+    /// <summary>Refuses an account the team closed the board to: it can still read the board, and cannot post, answer or reach anybody through it.</summary>
+    private async Task EnsureOpenToAsync(int userId, CancellationToken ct)
+    {
+        if (await _db.Users.AnyAsync(user => user.Id == userId && user.GigBannedAt != null, ct))
+            throw new ForbiddenException("The gig board is closed to this account.", GigModeration.Closed);
     }
 }

@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { HOME, safeReturnUrl } from '@/lib/auth/return-url';
+import { HOME, loginFor, safeReturnUrl } from '@/lib/auth/return-url';
 import { ownPath } from '@/lib/navigation/own-path';
 
 interface Cases {
@@ -117,4 +117,16 @@ describe('the page to come back to after signing in', () => {
     expect(tried).toBeGreaterThan(100_000);
     expect(led.slice(0, 20)).toEqual([]);
   }, 60_000);
+});
+
+describe('the way back from the sign-in page', () => {
+  it('keeps what the address asked for, so it is still asked after signing in', () => {
+    const url = loginFor('/gigs', '?report=abcdefghjkmn');
+
+    expect(url).toBe('/login?returnUrl=%2Fgigs%3Freport%3Dabcdefghjkmn');
+    expect(safeReturnUrl(new URL(url, 'https://shifter.test').searchParams.get('returnUrl'), 'https://shifter.test')).toBe(
+      '/gigs?report=abcdefghjkmn',
+    );
+    expect(loginFor('/dashboard')).toBe('/login?returnUrl=%2Fdashboard');
+  });
 });

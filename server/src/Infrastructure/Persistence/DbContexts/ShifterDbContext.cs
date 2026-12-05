@@ -40,6 +40,8 @@ public class ShifterDbContext : DbContext
     public DbSet<GigSeeker> GigSeekers => Set<GigSeeker>();
     public DbSet<GigContactView> GigContactViews => Set<GigContactView>();
     public DbSet<GigReview> GigReviews => Set<GigReview>();
+    public DbSet<GigReport> GigReports => Set<GigReport>();
+    public DbSet<GigBlock> GigBlocks => Set<GigBlock>();
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
     public DbSet<ShiftSwap> ShiftSwaps => Set<ShiftSwap>();
     public DbSet<DailyBrief> DailyBriefs => Set<DailyBrief>();
@@ -189,6 +191,48 @@ public class ShifterDbContext : DbContext
         // Read as "who has been shown this card's contacts, latest first".
         modelBuilder.Entity<GigContactView>()
             .HasIndex(view => new { view.SeekerId, view.ViewedAt });
+
+        // A complaint names two people, the one who made it and the one it is
+        // about, and goes with either of them.
+        modelBuilder.Entity<GigReport>()
+            .HasOne(report => report.Reporter).WithMany()
+            .HasForeignKey(report => report.ReporterUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<GigReport>()
+            .HasOne(report => report.TargetUser).WithMany()
+            .HasForeignKey(report => report.TargetUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // One complaint per person per thing: a second is answered with 409
+        // rather than counted again towards hiding it.
+        modelBuilder.Entity<GigReport>()
+            .HasIndex(report => new { report.ReporterUserId, report.Kind, report.TargetId })
+            .IsUnique();
+        modelBuilder.Entity<GigReport>()
+            .HasIndex(report => new { report.Kind, report.TargetId });
+        modelBuilder.Entity<GigReport>()
+            .HasIndex(report => report.TargetUserId);
+        modelBuilder.Entity<GigReport>()
+            .Property(report => report.Text)
+            .HasMaxLength(GigReport.TextMax);
+
+        // The same for a block: it belongs to both people in it.
+        modelBuilder.Entity<GigBlock>()
+            .HasOne(block => block.User).WithMany()
+            .HasForeignKey(block => block.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<GigBlock>()
+            .HasOne(block => block.Blocked).WithMany()
+            .HasForeignKey(block => block.BlockedUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<GigBlock>()
+            .HasIndex(block => new { block.UserId, block.BlockedUserId, block.Kind })
+            .IsUnique();
+        modelBuilder.Entity<GigBlock>()
+            .HasIndex(block => block.BlockedUserId);
+        modelBuilder.Entity<GigBlock>()
+            .Property(block => block.Label)
+            .HasMaxLength(GigBlock.LabelMax);
 
         // One row per token, however many phones a person signs in on.
         modelBuilder.Entity<DeviceToken>()

@@ -368,6 +368,10 @@ jobs:
     env:
       ConnectionStrings__Shifter: "Host=localhost;Port=5432;Database=shifter;Username=shifter_user;Password=ci"
       ConnectionStrings__Tokens: "Host=localhost;Port=5432;Database=tokens;Username=shifter_user;Password=ci"
+      # Every account here was made a minute ago, and the public page of a
+      # listing waits until its account is a week old. The pages are checked
+      # for what they serve; the wait itself is GigModerationOverHttpTests'.
+      Moderation__NewAccountDays: "0"
     steps:
       - uses: actions/checkout@v7
         with:

@@ -104,6 +104,9 @@ public sealed class User
     /// <summary>When this account stops being a demonstration and starts being rubbish.</summary>
     public DateTime? DemoUntil { get; set; }
 
+    /// <summary>When the team closed the gig board to this account: it cannot post, answer or open contacts there, and what it already posted is off the board.</summary>
+    public DateTime? GigBannedAt { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime? LastLogin { get; set; }
 }

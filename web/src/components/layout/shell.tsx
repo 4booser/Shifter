@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { onSessionChange, readSession, sessionAccount } from '@/lib/api/http';
 import { useEscape } from '@/lib/a11y';
+import { loginFor } from '@/lib/auth/return-url';
 import { useI18n } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/store';
 import { flushOffline, loadCatalogues, useCalendar } from '@/lib/store/calendar';
@@ -67,7 +68,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const check = () => {
       if (readSession() === null) {
-        router.replace(`/login?returnUrl=${encodeURIComponent(pathname)}`);
+        router.replace(loginFor(pathname, window.location.search));
       } else {
         setReady(true);
       }

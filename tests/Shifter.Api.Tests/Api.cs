@@ -178,6 +178,17 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
         }
     }
 
+    /// <summary>Moves an account's start back by this many days, for what the board only gives an account that has been around: a public page for its listings.</summary>
+    public async Task AgeAsync(string login, int days)
+    {
+        using var scope = Services.CreateScope();
+        var then = DateTime.UtcNow.AddDays(-days);
+
+        await scope.ServiceProvider.GetRequiredService<ShifterDbContext>()
+            .Users.Where(user => user.Login == login)
+            .ExecuteUpdateAsync(row => row.SetProperty(user => user.CreatedAt, then));
+    }
+
     public sealed record Signed(HttpClient Client, string Login);
 
     private static int _address;

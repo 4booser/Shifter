@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Appear, Loading, Press } from '@/components/motion';
 import { PendingReviewsCard } from '@/components/pending-reviews';
+import { GigReport } from '@/components/gig-report';
 import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { addMonths, currentMonth, dayLabel, monthBounds, todayKey } from '@/lib/calendar';
@@ -656,6 +657,9 @@ function GigSheet({
               </Text>
             </Press>
           )}
+
+        {/* Hiding the poster closes the sheet and reloads the board, which no longer has them on it. */}
+        {!gig.is_mine && <GigReport gigId={gig.id} palette={palette} onHidden={onChanged} />}
       </ScrollView>
     </Modal>
   );

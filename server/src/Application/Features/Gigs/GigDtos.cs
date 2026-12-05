@@ -62,7 +62,11 @@ public record GigDto(
     string? contact_seen_at = null,
     string? contact_seen_last = null,
     /// <summary>Separate occasions, not page loads.</summary>
-    int contact_seen_count = 0);
+    int contact_seen_count = 0)
+{
+    /// <summary>Taken off the board by the team or by complaints; set on the owner's own copy only.</summary>
+    public bool hidden { get; init; }
+}
 
 /// <summary>The offered rate and the caller's own, both per hour, and the gap between them as a percentage.</summary>
 public record GigWorthDto(
@@ -141,7 +145,9 @@ public record SeekerDto(
     bool is_me,
     double? worker_rating,
     int worker_count,
-    string updated_at);
+    string updated_at,
+    /// <summary>Off the board by the team's hand; set on the person's own card only.</summary>
+    bool hidden = false);
 
 /// <summary>How to reach the person on a card, for the one account that asked.</summary>
 public record SeekerContactDto(string? phone, string? telegram);
@@ -189,3 +195,49 @@ public record KnownWorkerDto(
     string? telegram);
 
 public record InviteDto(int listing_id, int user_id);
+
+// ==== Complaints and blocks ====
+
+/// <summary>A complaint: what about (<paramref name="kind"/> gig, seeker or review, by <paramref name="id"/>, or a listing by the <paramref name="slug"/> of its public page), why, in a few words, and whether to stop seeing that person too.</summary>
+public record GigReportSaveDto(
+    string? kind,
+    int? id,
+    string? slug,
+    string? reason,
+    string? text,
+    bool block = false);
+
+public record GigReportAnswerDto(int id, bool blocked);
+
+/// <summary>Whom to stop seeing, named by something of theirs the caller has seen.</summary>
+public record GigBlockSaveDto(string? kind, int? id, string? slug);
+
+/// <summary>One person the caller chose not to see, by the name they saw them under.</summary>
+public record GigBlockDto(int id, string label, string created_at);
+
+/// <summary>One complaint as the team reads it.</summary>
+public record GigReportRowDto(
+    int id,
+    string kind,
+    int target_id,
+    int target_user_id,
+    string reason,
+    string? text,
+    int reporter_user_id,
+    /// <summary>Old enough, and not a demonstration: the kind of account whose complaint counts on its own.</summary>
+    bool reporter_established,
+    string created_at,
+    string? resolved_at,
+    /// <summary>Null when the thing is gone.</summary>
+    GigReportTargetDto? target,
+    /// <summary>Complaints about the same thing nobody has dealt with yet.</summary>
+    int open_on_target);
+
+public record GigReportTargetDto(
+    string? title,
+    string? venue,
+    string? city,
+    string? text,
+    string? slug,
+    bool hidden,
+    bool owner_banned);

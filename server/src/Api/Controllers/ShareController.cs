@@ -168,7 +168,7 @@ public class ShareController : ControllerBase
     [HttpGet("~/c/{slug:length(12)}")]
     public async Task<IActionResult> Card(
         [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IShifterQuery query,
-        [FromServices] Shifter.Application.Common.Time.AppClock clock,
+        [FromServices] Shifter.Application.Common.Time.UserToday userToday,
         string slug,
         CancellationToken ct)
     {
@@ -178,7 +178,10 @@ public class ShareController : ControllerBase
 
         if (user is null) return Redirect("/");
 
-        DateOnly today = clock.Today;
+        // The owner's date, not the app's and not the stranger's: it is their
+        // record, and it runs to the day their own screen says, so a shift
+        // they worked this evening is on the page they hand out tonight.
+        DateOnly today = await userToday.OfAsync(user.Id, ct);
 
         bool uk = PublicPage.WantsUkrainian(Request);
 

@@ -1082,6 +1082,27 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("GigSeekers");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.GigUrgentAlert", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "SentAt");
+
+                    b.ToTable("GigUrgentAlerts");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.Goal", b =>
                 {
                     b.Property<int>("Id")
@@ -2950,6 +2971,17 @@ namespace Shifter.Migrations.ShifterDb
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.GigSeeker", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.GigUrgentAlert", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.User", "User")
                         .WithMany()

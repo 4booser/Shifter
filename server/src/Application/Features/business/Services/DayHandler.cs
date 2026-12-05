@@ -20,6 +20,7 @@ public partial class DayHandler : IDayHandler
     private readonly Money.RateService? _rates;
     private readonly Money.MonoRateClient? _market;
     private readonly AppClock _clock;
+    private readonly UserToday? _today;
 
     // The audit hand is optional so the unit tests, which build this by
     // hand around fakes, stay ignorant of it.
@@ -33,7 +34,8 @@ public partial class DayHandler : IDayHandler
         // Optional like the rest: the tests that hand around fakes have no
         // business reaching a bank over the internet, and a second opinion
         // that is absent simply is not shown.
-        Money.MonoRateClient? market = null)
+        Money.MonoRateClient? market = null,
+        UserToday? today = null)
     {
         _shifterCommand = shifterCommand;
         _shifterQuery = shifterQuery;
@@ -42,7 +44,12 @@ public partial class DayHandler : IDayHandler
         _rates = rates;
         _market = market;
         _clock = clock ?? new AppClock();
+        _today = today;
     }
+
+    /// <summary>The date on the person's own clock; the app's when nothing here can ask where they are.</summary>
+    private Task<DateOnly> TodayAsync(int userId, CancellationToken ct)
+        => _today is null ? Task.FromResult(_clock.Today) : _today.OfAsync(userId, ct);
 
     public async Task<DaysDto> ListAsync(
         int userId,
@@ -77,8 +84,10 @@ public partial class DayHandler : IDayHandler
         Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
 
         // One today for every share in the answer, so the parts and the
-        // places agree on what a running month is divided between.
-        DateOnly today = _clock.Today;
+        // places agree on what a running month is divided between. The
+        // person's own: past midnight in Kyiv it is still yesterday in New
+        // York, and a shift planned for this evening there is not behind them.
+        DateOnly today = await TodayAsync(userId, ct);
 
         // What the work cost. Read here rather than folded into any total: a
         // taxi home is money that left after the wage arrived, and subtracting
@@ -115,7 +124,7 @@ public partial class DayHandler : IDayHandler
             DeductionRule.ByReason(days)
                 .Select(fine => new DeductionReasonDto(fine.Reason, fine.Amount, fine.Days))
                 .ToArray(),
-            RaiseHistory.Of(days, _clock.Today),
+            RaiseHistory.Of(days, today),
             ExpenseRules.ByKind(expenses),
             ExpenseRules.Total(expenses),
             ExpenseRules.TravelShareOfTips(expenses, earned.TipsEarned),

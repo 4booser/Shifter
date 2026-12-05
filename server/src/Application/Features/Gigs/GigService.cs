@@ -1140,10 +1140,11 @@ public sealed class GigService
     /// <summary>What the caller's own hours have been worth lately.</summary>
     private async Task<LocationTotalDto[]> MyHoursAsync(int userId, CancellationToken ct)
     {
-        // The app's own date, as /days and the payout check have it: past
-        // midnight in Kyiv a shift left unworked yesterday is behind us, and
-        // still counting it as planned shares the month's wage too thinly.
-        DateOnly today = _clock.Today;
+        // The person's own date, as /days has it: past midnight where they
+        // are, a shift left unworked yesterday is behind them, and still
+        // counting it as planned shares the month's wage too thinly; before
+        // midnight where they are, this evening's shift is not behind them yet.
+        DateOnly today = await _today.OfAsync(userId, ct);
         DateOnly from = today.AddMonths(-3);
 
         // Read wider than the three months that are counted. A monthly wage

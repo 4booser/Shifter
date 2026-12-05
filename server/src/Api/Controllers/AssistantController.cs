@@ -33,11 +33,16 @@ public class AssistantController : ControllerBase
         [FromServices] IShifterQuery query,
         [FromServices] IDayHandler days,
         [FromServices] ShifterDbContext db,
-        [FromServices] AppClock clock,
+        [FromServices] UserToday userToday,
         CancellationToken ct)
     {
-        DateOnly today = clock.Today;
         int userId = UserId();
+
+        // The person's own date, as /ask and /gaps have it: the year of record
+        // ends on the day their screen says, not on the app's. Past midnight in
+        // Kyiv it is still yesterday evening in New York, and the shift worked
+        // there tonight belongs in the case.
+        DateOnly today = await userToday.OfAsync(userId, ct);
 
         // A year back: long enough for the record to mean something, short
         // enough that a rate from another era does not muddy the comparison.

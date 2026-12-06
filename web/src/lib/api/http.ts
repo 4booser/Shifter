@@ -1,5 +1,6 @@
 'use client';
 
+import type * as Wire from '@/lib/api/schema';
 import { forgetPerson } from '@/lib/auth/device';
 import { PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/auth/password';
 import { loginFor } from '@/lib/auth/return-url';
@@ -9,11 +10,7 @@ import { useSettings } from '@/lib/settings/store';
 
 /** The one place requests go through: attaches the bearer token, renews the session in place on a 401 and… */
 
-export interface AuthResponse {
-  access_token: string;
-  refresh_token: string;
-  expires_at: string;
-}
+export type AuthResponse = Wire.AuthResponseDto;
 
 export interface ApiError {
   status: number;

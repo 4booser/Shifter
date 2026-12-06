@@ -44,6 +44,7 @@ public class AuthController : Controller
     [AllowAnonymous]
     [Route("password/forgot")]
     [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> Forgot([FromBody] ForgotBody request, CancellationToken ct)
     {
         var token = await _resets.RequestAsync(request.email, _environment.IsDevelopment(), ct);
@@ -55,6 +56,7 @@ public class AuthController : Controller
     [AllowAnonymous]
     [Route("password/reset")]
     [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Reset([FromBody] ResetBody request, CancellationToken ct)
     {
         await _resets.RedeemAsync(request.token, request.password, ct);
@@ -79,7 +81,7 @@ public class AuthController : Controller
     [AllowAnonymous]
     [Route("user/login")]
     [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
-    public async Task<IActionResult> Login(
+    public async Task<ActionResult<AuthResponseDto>> Login(
         [FromBody] LoginDto request,
         CancellationToken ct)
     {
@@ -91,9 +93,12 @@ public class AuthController : Controller
         {
             // 200 on purpose: the password was right, and the client's next
             // move is a code, not an error banner.
-            return Ok(new { two_factor_required = true, ticket = challenge.Ticket });
+            return Ok(new TwoFactorChallengeDto(true, challenge.Ticket));
         }
     }
+
+    /// <summary>What a right password with a second factor on answers instead of tokens: the ticket the code is sent back with.</summary>
+    public record TwoFactorChallengeDto(bool two_factor_required, string ticket);
 
     /// <summary>The second half of a two-factor sign-in.</summary>
     [HttpPost]
@@ -121,24 +126,28 @@ public class AuthController : Controller
     [Microsoft.AspNetCore.Authorization.Authorize]
     [Route("2fa/setup")]
     [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
-    public async Task<ActionResult> TwoFactorSetup(
+    public async Task<ActionResult<TwoFactorSetupDto>> TwoFactorSetup(
         [FromServices] TwoFactorService twoFactor,
         CancellationToken ct)
     {
         var (secret, url) = await twoFactor.BeginAsync(AuthenticatedUserId(), ct);
 
-        return Ok(new { secret, otpauth_url = url });
+        return Ok(new TwoFactorSetupDto(secret, url));
     }
+
+    public record TwoFactorSetupDto(string secret, string otpauth_url);
+
+    public record BackupCodesDto(string[] backup_codes);
 
     [HttpPost]
     [Microsoft.AspNetCore.Authorization.Authorize]
     [Route("2fa/enable")]
     [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
-    public async Task<ActionResult> TwoFactorEnable(
+    public async Task<ActionResult<BackupCodesDto>> TwoFactorEnable(
         [FromBody] CodeBody request,
         [FromServices] TwoFactorService twoFactor,
         CancellationToken ct)
-        => Ok(new { backup_codes = await twoFactor.EnableAsync(AuthenticatedUserId(), request.code.Trim(), ct) });
+        => Ok(new BackupCodesDto(await twoFactor.EnableAsync(AuthenticatedUserId(), request.code.Trim(), ct)));
 
     [HttpPost]
     [Microsoft.AspNetCore.Authorization.Authorize]
@@ -218,39 +227,39 @@ public class AuthController : Controller
     [HttpGet]
     [AllowAnonymous]
     [Route("google/config")]
-    public IActionResult GoogleConfig([FromServices] IConfiguration configuration)
+    public ActionResult<GoogleConfigDto> GoogleConfig([FromServices] IConfiguration configuration)
     {
         // Without the web id the handler refuses every token, so the phones hide their button too.
         string? web = Blank(configuration["Google:ClientId"]);
 
-        return Ok(new
-        {
-            client_id = configuration["Google:ClientId"],
-            ios_client_id = web is null ? null : Blank(configuration["Google:IosClientId"]),
-            android_client_id = web is null ? null : Blank(configuration["Google:AndroidClientId"]),
-        });
+        return Ok(new GoogleConfigDto(
+            configuration["Google:ClientId"],
+            web is null ? null : Blank(configuration["Google:IosClientId"]),
+            web is null ? null : Blank(configuration["Google:AndroidClientId"])));
     }
+
+    public record GoogleConfigDto(string? client_id, string? ios_client_id, string? android_client_id);
 
     private static string? Blank(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value;
 
     [HttpGet]
     [Route("goal")]
-    public async Task<IActionResult> GetGoal(
+    public async Task<ActionResult<GoalDto>> GetGoal(
         [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserQuery users,
         CancellationToken ct)
     {
         var user = await users.GetByIdAsync(CurrentUserId(), ct)
             ?? throw new UnauthorizedException("Token is missing the required claims.");
 
-        return Ok(new { monthly_goal = user.MonthlyGoal });
+        return Ok(new GoalDto(user.MonthlyGoal));
     }
 
     public record GoalDto(decimal? monthly_goal);
 
     [HttpPut]
     [Route("goal")]
-    public async Task<IActionResult> SetGoal(
+    public async Task<ActionResult<GoalDto>> SetGoal(
         [FromBody] GoalDto request,
         [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserCommand users,
         [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserQuery query,
@@ -262,7 +271,7 @@ public class AuthController : Controller
 
         await users.SetMonthlyGoalAsync(CurrentUserId(), request.monthly_goal, ct);
 
-        return Ok(new { monthly_goal = request.monthly_goal });
+        return Ok(new GoalDto(request.monthly_goal));
     }
 
     public record TipJarDto(decimal percent, decimal goal);
@@ -270,7 +279,7 @@ public class AuthController : Controller
     /// <summary>A share of tips to put aside.</summary>
     [HttpPut]
     [Route("tip-jar")]
-    public async Task<IActionResult> SetTipJar(
+    public async Task<ActionResult<TipJarDto>> SetTipJar(
         [FromBody] TipJarDto request,
         [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserCommand users,
         [FromServices] Shifter.Application.Common.Time.UserToday today,
@@ -287,7 +296,7 @@ public class AuthController : Controller
         await users.SetTipJarAsync(
             CurrentUserId(), request.percent, request.goal, await today.OfAsync(CurrentUserId(), ct), ct);
 
-        return Ok(new { percent = request.percent, goal = request.goal });
+        return Ok(new TipJarDto(request.percent, request.goal));
     }
 
     public record TipJarStateDto(
@@ -340,7 +349,7 @@ public class AuthController : Controller
     /// <summary>The colours somebody saved to reuse.</summary>
     [HttpPut]
     [Route("colours")]
-    public async Task<IActionResult> SetColours(
+    public async Task<ActionResult<PresetsDto>> SetColours(
         [FromBody] PresetsDto request,
         [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserCommand users,
         CancellationToken ct)
@@ -355,7 +364,7 @@ public class AuthController : Controller
         await users.SetColourPresetsAsync(
             CurrentUserId(), System.Text.Json.JsonSerializer.Serialize(colours), ct);
 
-        return Ok(new { colours });
+        return Ok(new PresetsDto(colours));
     }
 
     public record RestDto(double rest_hours);
@@ -365,7 +374,7 @@ public class AuthController : Controller
     /// <summary>How much rest between shifts this person counts as enough.</summary>
     [HttpPut]
     [Route("rest")]
-    public async Task<IActionResult> SetRest(
+    public async Task<ActionResult<RestDto>> SetRest(
         [FromBody] RestDto request,
         [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserCommand users,
         CancellationToken ct)
@@ -376,7 +385,7 @@ public class AuthController : Controller
 
         await users.SetRestHoursAsync(CurrentUserId(), request.rest_hours, ct);
 
-        return Ok(new { rest_hours = request.rest_hours });
+        return Ok(new RestDto(request.rest_hours));
     }
 
     /// <summary>The caller's id, straight from the token.</summary>
@@ -391,7 +400,7 @@ public class AuthController : Controller
     /// <summary>Returns the identity carried by the bearer token.</summary>
     [HttpGet]
     [Route("me")]
-    public IActionResult Me()
+    public ActionResult<MeDto> Me()
     {
         var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var login = User.FindFirstValue(ClaimTypes.Name);
@@ -399,8 +408,10 @@ public class AuthController : Controller
         if (!int.TryParse(id, out var userId) || string.IsNullOrWhiteSpace(login))
             throw new UnauthorizedException("Token is missing the required claims.");
 
-        return Ok(new { id = userId, login });
+        return Ok(new MeDto(userId, login));
     }
+
+    public record MeDto(int id, string login);
 }
 
 public record ForgotBody(string? email);

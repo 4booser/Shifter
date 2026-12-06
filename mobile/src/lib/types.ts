@@ -1,19 +1,15 @@
 import { spanMinutes } from './real-hours';
 import { eyeShut } from './eye';
 
+import type * as Wire from '@/lib/api-schema';
 import { t } from '@/lib/i18n';
 import { DEFAULT_STYLE, moneyText } from '@/lib/money';
 
 import { tenth } from './format';
 /** Mirrors the server DTOs the calendar screens touch. */
 
-/** One weekday's own hours on a template, where they differ from its usual ones. */
-export interface WeekHours {
-  /** ISO: Monday is 1, Sunday is 7. */
-  weekday: number;
-  start_time: string;
-  end_time: string;
-}
+/** One weekday's own hours on a template, where they differ from its usual ones. ISO: Monday is 1, Sunday is 7. */
+export type WeekHours = Wire.WeekHoursDto;
 
 export interface ShiftTemplate {
   id: number;

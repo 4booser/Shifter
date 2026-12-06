@@ -17,6 +17,12 @@ sh scripts/today-check.sh
 echo "── server"
 dotnet test tests/Shifter.Tests/Shifter.Tests.csproj --nologo --verbosity quiet
 
+# The contract the clients are typed against, read off the compiled server.
+# A change to a route or a DTO that skipped `sh scripts/openapi.sh` stops here
+# rather than in a client that no longer matches.
+echo "── api contract"
+sh scripts/openapi.sh --check
+
 # The same application over real HTTP against a real Postgres. Skipped rather
 # than failed where there is no database to talk to: a laptop on a train should
 # still be able to run everything else, and CI has one either way.

@@ -1,5 +1,6 @@
 'use client';
 
+import type * as Wire from '@/lib/api/schema';
 import { dropDataCache, forgetPerson } from '@/lib/auth/device';
 import { AUTH_BASE, AUTH_PATHS } from '@/lib/auth/session';
 import { disablePush } from '@/lib/push';
@@ -14,25 +15,10 @@ async function begin(response: AuthResponse): Promise<void> {
   saveSession(response);
 }
 
-export interface CurrentUser {
-  id: number;
-  login: string;
-}
+export type CurrentUser = Wire.MeDto;
 
-/** What the rule says should have been put aside by now. */
-export interface TipJarState {
-  /** The share, as a percent. Zero means the rule is off. */
-  percent: number;
-  goal: number;
-  /** Tips earned since the rule started. */
-  tips_since: number;
-  /** The share of them: what should be in the jar. */
-  saved: number;
-  days: number;
-  from: string | null;
-  /** When the goal is reached at this pace, where that can be said at all. */
-  reaches: string | null;
-}
+/** What the rule says should have been put aside by now: a percent of zero means the rule is off; saved is the share of the tips since it started; reaches is when the goal is met at this pace, where that can be said at all. */
+export type TipJarState = Wire.TipJarStateDto;
 
 /** Mirrors ProfileDto. */
 export interface Profile {
@@ -114,7 +100,7 @@ export const authApi = {
     await begin(await api<AuthResponse>('/shifter/v1/demo', { method: 'POST' }));
   },
 
-  googleConfig: () => api<{ client_id: string | null }>(`${AUTH}/google/config`),
+  googleConfig: () => api<Wire.GoogleConfigDto>(`${AUTH}/google/config`),
 
   me: () => api<CurrentUser>(`${AUTH}/me`),
 
@@ -124,8 +110,8 @@ export const authApi = {
     await begin(await api<AuthResponse>(AUTH_PATHS.loginSecondFactor, { body: { ticket, code } }));
   },
 
-  twoFactorSetup: () => api<{ secret: string; otpauth_url: string }>(`${AUTH}/2fa/setup`, { method: 'POST', body: {} }),
-  twoFactorEnable: (code: string) => api<{ backup_codes: string[] }>(`${AUTH}/2fa/enable`, { body: { code } }),
+  twoFactorSetup: () => api<Wire.TwoFactorSetupDto>(`${AUTH}/2fa/setup`, { method: 'POST', body: {} }),
+  twoFactorEnable: (code: string) => api<Wire.BackupCodesDto>(`${AUTH}/2fa/enable`, { body: { code } }),
   twoFactorDisable: (code: string) => api<void>(`${AUTH}/2fa/disable`, { body: { code } }),
 
   /**
@@ -183,7 +169,7 @@ export interface CardSettings {
 export const accountApi = {
   /** The palette this person saved to reuse, kept on the account. */
   setColours: (colours: string[]) =>
-    api<{ colours: string[] }>('/shifter/v1/auth/colours', { method: 'PUT', body: { colours } }),
+    api<Wire.PresetsDto>('/shifter/v1/auth/colours', { method: 'PUT', body: { colours } }),
   card: () => api<CardSettings>('/shifter/v1/account/card'),
   setCard: (body: { on: boolean; show_places: boolean; show_money: boolean }) =>
     api<CardSettings>('/shifter/v1/account/card', { method: 'PUT', body }),
@@ -208,13 +194,13 @@ export const accountApi = {
   /** A share of tips put aside on paper. */
   tipJar: () => api<TipJarState>('/shifter/v1/auth/tip-jar'),
   setTipJar: (percent: number, goal: number) =>
-    api<{ percent: number; goal: number }>('/shifter/v1/auth/tip-jar', {
+    api<Wire.TipJarDto>('/shifter/v1/auth/tip-jar', {
       method: 'PUT',
       body: { percent, goal },
     }),
   /** The rest between shifts to be told about. Eleven is the EU daily rule. */
   setRest: (rest_hours: number) =>
-    api<{ rest_hours: number }>('/shifter/v1/auth/rest', { method: 'PUT', body: { rest_hours } }),
+    api<Wire.RestDto>('/shifter/v1/auth/rest', { method: 'PUT', body: { rest_hours } }),
   remove: (password: string | null, confirm_login: string) =>
     api<void>('/shifter/v1/account', { method: 'DELETE', body: { password, confirm_login } }),
 };

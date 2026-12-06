@@ -87,6 +87,13 @@ jobs:
       - run: npm ci
         working-directory: web
 
+      # shared/api is what web and mobile are typed against, and the web tests
+      # hold every address the clients call to its routes. Rebuilt here from
+      # the server as compiled, so a pull request that changes a route or a DTO
+      # without running the script is red rather than quietly out of date.
+      - name: The API contract matches the server
+        run: sh scripts/openapi.sh --check
+
       - run: npm run lint
         working-directory: web
 

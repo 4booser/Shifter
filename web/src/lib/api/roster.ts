@@ -1,5 +1,6 @@
 'use client';
 
+import type * as Wire from '@/lib/api/schema';
 import type { WeekHours } from '@/lib/calendar/models';
 import type { RosterEdit } from '@/lib/roster/edits';
 import { HttpError, api } from './http';
@@ -7,44 +8,34 @@ import { HttpError, api } from './http';
 export type PositionHoursMode = 'none' | 'own' | 'venue';
 export type PersonHoursMode = 'inherit' | 'own';
 
-/** Mirrors RosterHoursDto. Times are set only in own mode. */
-export interface RosterHours<Mode extends string = string> {
+/*
+ * The shapes below are the server's, generated into shared/api/schema.ts.
+ * What is written here is only what the page knows better than the wire
+ * does: which words a mode or a kind can be, and that a list the server
+ * always fills is never null.
+ */
+
+/** RosterHoursDto. Times are set only in own mode. */
+export interface RosterHours<Mode extends string = string> extends Omit<Wire.RosterHoursDto, 'mode' | 'week_hours'> {
   mode: Mode;
-  start_time: string | null;
-  end_time: string | null;
   /** Weekdays that run other hours than the pair above. */
   week_hours: WeekHours[];
 }
 
-/** Mirrors RosterPatternDto: the days somebody usually works. */
-export interface RosterPattern {
+/** RosterPatternDto: the days somebody usually works. Weekdays are ISO, Monday 1; from is a first working day of the rhythm. */
+export interface RosterPattern extends Omit<Wire.RosterPatternDto, 'kind' | 'weekdays'> {
   kind: 'none' | 'weekdays' | 'cycle';
-  /** ISO, Monday 1. */
   weekdays: number[];
-  on: number | null;
-  off: number | null;
-  /** yyyy-MM-dd, a first working day of the rhythm. */
-  from: string | null;
 }
 
-/** Mirrors RosterPositionDto. */
-export interface RosterPosition {
-  id: number;
-  name: string;
+export interface RosterPosition extends Omit<Wire.RosterPositionDto, 'hours'> {
   hours: RosterHours<PositionHoursMode>;
 }
 
 export type RosterPositionSave = Omit<RosterPosition, 'id'>;
 
-/** A name on a roster. Mirrors RosterPersonDto; no account stands behind it. */
-export interface RosterPerson {
-  id: number;
-  name: string;
-  position_id: number | null;
-  /** The position's name, as the server last said it. */
-  position: string | null;
-  /** #rrggbb, lower case. */
-  colour: string;
+/** A name on a roster; no account stands behind it. Its position is the position's name, as the server last said it. */
+export interface RosterPerson extends Omit<Wire.RosterPersonDto, 'hours' | 'pattern'> {
   hours: RosterHours<PersonHoursMode>;
   pattern: RosterPattern;
 }
@@ -52,63 +43,31 @@ export interface RosterPerson {
 /** What the page sends: always every field, and never the position's name, which the server would take for an older client's. */
 export type RosterPersonSave = Omit<RosterPerson, 'id' | 'position'>;
 
-/** Mirrors RosterDto. */
-export interface Roster {
-  id: number;
-  title: string;
-  /** Null means the link is off. */
-  share_slug: string | null;
-  /** Open weekdays only; empty is "not set". */
+/** A share_slug of null means the link is off; venue_hours holds open weekdays only, and empty is "not set". */
+export interface Roster extends Omit<Wire.RosterDto, 'venue_hours' | 'positions' | 'people'> {
   venue_hours: WeekHours[];
   positions: RosterPosition[];
   people: RosterPerson[];
 }
 
 /** One filled cell, in "HH:mm". A shift past midnight is held on its start date. Null hours are a day with no set time. */
-export interface RosterShift {
-  person_id: number;
-  date: string;
-  start_time: string | null;
-  end_time: string | null;
-}
+export type RosterShift = Wire.RosterShiftDto;
 
-export interface RosterCellClear {
-  person_id: number;
-  date: string;
-}
+export type RosterCellClear = Pick<RosterShift, 'person_id' | 'date'>;
 
-/** Mirrors RosterMonthDto. */
-export interface RosterMonth extends Roster {
-  /** yyyy-MM. */
-  month: string;
-  shifts: RosterShift[];
-}
+/** The month is yyyy-MM. */
+export interface RosterMonth extends Roster, Pick<Wire.RosterMonthDto, 'month' | 'shifts'> {}
 
-export interface RosterRepeated {
-  added: number;
-  /** Cells that already held a shift and were left alone. */
-  kept: number;
-}
+/** Kept counts the cells that already held a shift and were left alone. */
+export type RosterRepeated = Wire.RosterRepeatedDto;
 
-export interface RosterFilled {
-  added: number;
-  kept: number;
-  /** Working days left empty because the venue is closed. */
-  skipped: number;
-  /** yyyy-MM-dd: today in the current month, the 1st in a later one. */
-  from: string;
-}
+/** Skipped counts working days left empty because the venue is closed; from is today in the current month, the 1st in a later one. */
+export type RosterFilled = Wire.RosterFilledDto;
 
-export interface RosterCleared {
-  cleared: number;
-  /** yyyy-MM-dd. */
-  from: string;
-}
+export type RosterCleared = Wire.RosterClearedDto;
 
 /** How many shifts already placed a save moved to the new usual time. */
-export interface Restamped {
-  restamped: number;
-}
+export type Restamped = Wire.RosterRestampedDto;
 
 const ROOT = '/shifter/v1/rosters';
 

@@ -94,6 +94,7 @@ scripts/
   deploy-by-hand.sh        выкат с ноутбука, когда GitHub Actions лежит
   host-check.sh            скрипты сервера на временном стеке: их проверка в CI и на ноутбуке
   certificate-check.sh     сколько дней осталось сертификатам; зовёт uptime.yml
+  openapi.sh               описание API и типы клиентов в shared/api; --check сверяет их с сервером
 
 .github/workflows/
   ci.yml                   проверки на каждый pull request; деплой зовёт его же
@@ -404,6 +405,16 @@ CONCURRENTLY …", suppressTransaction: true)`. Такой оператор не
 `userId` **всегда** берётся из claims токена и никогда из тела запроса.
 
 Swagger в режиме разработки: http://localhost:5208/swagger
+
+Контракт для клиентов лежит в `shared/api`: `openapi.json` — описание API,
+снятое с собранного сервера, и `schema.ts` — типы TypeScript по нему, которые
+импортируют web (`@/lib/api/schema`) и телефон (`@/lib/api-schema`). Оба файла
+генерируются, руками их не правят: после изменения маршрута или DTO запустите
+`sh scripts/openapi.sh`. `scripts/check.sh` и CI запускают его с `--check` и
+падают, если файлы отстали от сервера, а тест `web/tests/api-paths.spec.ts`
+сверяет каждый адрес `/shifter/v1/…` из web, mobile и `shared` с путями
+описания. Генератору нужен только .NET SDK и Node: Swashbuckle CLI ставится
+локальным инструментом из `dotnet-tools.json`, базы он не трогает.
 
 ### Аутентификация — `/shifter/v1/auth`
 

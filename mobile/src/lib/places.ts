@@ -1,50 +1,18 @@
+import type * as Wire from '@/lib/api-schema';
 import { t } from '@/lib/i18n';
-/** A place of work, as the server keeps it. */
-export interface WorkPlace {
-  id: number;
-  name: string;
-  address: string | null;
+/**
+ * A place of work, as the server keeps it: its LocationDto, generated into
+ * shared/api/schema.ts, with the period narrowed to the words this app knows.
+ * Two fields stay optional because a place read before the server had them
+ * may still be held on the phone: absent premiums_stack counted the old way
+ * (the holiday rate replaces the night rate), absent city is unsaid.
+ */
+export interface WorkPlace extends Omit<Wire.LocationDto, 'pay_period' | 'premiums_stack' | 'city'> {
+  pay_period: PayPeriod;
+  /** True: a night hour on a public holiday earns both premiums. */
+  premiums_stack?: boolean;
   /** The city, as its owner names it. Empty means unsaid. */
   city?: string;
-  colour: string;
-  pay_period: PayPeriod;
-  pay_day: number;
-  pay_anchor: string;
-  current_period_from: string;
-  current_period_to: string;
-  overtime_weekly_hours: number;
-  overtime_multiplier: number;
-  /** 1 means the place pays no night premium at all. */
-  night_multiplier: number;
-  night_from: string;
-  night_to: string;
-  public_holiday_multiplier: number;
-  holiday_country: string;
-  /** True: a night hour on a public holiday earns both premiums. False: the
-   * holiday rate replaces the night rate there, the rule a place made before
-   * the choice existed keeps until its owner switches. Absent from an older
-   * server, which counted the old way. */
-  premiums_stack?: boolean;
-  tip_out_of_tips_percent: number;
-  tip_out_of_sales_percent: number;
-  meal_deduction: number;
-  tax_percent: number;
-  tax_tips: boolean;
-  holiday_percent: number;
-  /** Empty means "whatever the app is set to". */
-  currency: string;
-  archived: boolean;
-  sales_pay_period: string;
-  sales_pay_day: number;
-  sales_pay_anchor: string;
-  latitude: number | null;
-  longitude: number | null;
-  auto_break_after_hours: number;
-  auto_break_minutes: number;
-  /** The hourly rate this person will not go under here. 0 is off. */
-  minimum_hourly: number;
-  commute_minutes: number;
-  commute_cost: number;
 }
 
 export type PayPeriod = 'monthly' | 'semimonthly' | 'biweekly' | 'weekly';

@@ -26,6 +26,9 @@ vi.mock('expo-notifications', () => ({
   getExpoPushTokenAsync: async () => ({ data: 'ExponentPushToken[phone]' }),
   setNotificationChannelAsync: async () => undefined,
 }));
+// A build that names its EAS project: without one nothing is registered at all.
+vi.mock('@/lib/build-info', () => ({ pushProjectId: () => 'project-1' }));
+vi.mock('@/lib/diagnostics', () => ({ reportProblem: vi.fn() }));
 vi.mock('@/lib/api', () => ({
   api: vi.fn(async (...args: unknown[]) => {
     sent.calls.push(args);

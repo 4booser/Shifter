@@ -184,6 +184,16 @@ public sealed class MonthlyOverHttpTests(Api api)
         Assert.Equal(780m, figures.GetProperty("tips").GetDecimal());
     }
 
+    [Theory]
+    [InlineData("/shifter/v1/days/monthly?from=2026-09-01&to=2026-11-30")]
+    [InlineData("/shifter/v1/badges")]
+    public async Task Nobody_signed_out_is_answered(string url)
+    {
+        var response = await api.CreateClient().GetAsync(url);
+
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     [Fact]
     public async Task A_run_that_runs_backwards_is_turned_down()
     {

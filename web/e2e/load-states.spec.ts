@@ -380,12 +380,11 @@ test.describe('requests', () => {
 
     const reads = asked.filter((line) => line.startsWith('GET '));
     const twice = reads.filter((line, index) => reads.indexOf(line) !== index);
-    const today = key(new Date());
+    const now = new Date();
+    const clock = `GET /shifter/v1/days?from=${key(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))}&to=${key(now)}`;
     // The frame reads yesterday and today for the clock on every page; the
     // rest of the family is the page's own.
-    const days = reads.filter(
-      (line) => line.startsWith('GET /shifter/v1/days') && !line.endsWith(`&to=${today}`),
-    );
+    const days = reads.filter((line) => line.startsWith('GET /shifter/v1/days') && line !== clock);
 
     console.log(`statistics after the calendar: ${reads.length} reads\n${reads.join('\n')}`);
 

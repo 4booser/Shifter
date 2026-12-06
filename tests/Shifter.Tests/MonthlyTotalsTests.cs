@@ -25,6 +25,7 @@ public class MonthlyTotalsTests
         Location office = Build.Place(2, name: "Office");
         Shift long_ = Build.Template(1, location: bar, start: "10:00", end: "20:00");
         Shift salaried = Build.Template(2, location: office, period: SalaryPeriod.Month, amount: 30000m);
+        Shift weekly = Build.Template(3, location: office, period: SalaryPeriod.Week, amount: 7000m);
 
         _query.Locations.AddRange([bar, office]);
 
@@ -36,6 +37,25 @@ public class MonthlyTotalsTests
 
         foreach (string date in new[] { "2026-09-07", "2026-09-14", "2026-10-05", "2026-10-12" })
             _query.Days.Add(Build.WorkedDay(date, salaried, sales: [Build.Sale(1, 2, 300m, 10m)]));
+
+        // A weekly wage for the week of Monday 28 September, which ends in October.
+        foreach (string date in new[] { "2026-09-29", "2026-10-02" })
+            _query.Days.Add(Build.WorkedDay(date, weekly));
+    }
+
+    private static void SameAs(DaysDto alone, MonthTotalDto month)
+    {
+        Assert.Equal(alone.hours, month.hours);
+        Assert.Equal(alone.planned_hours, month.planned_hours);
+        Assert.Equal(alone.shifts_earned, month.shifts_earned);
+        Assert.Equal(alone.sales_earned, month.sales_earned);
+        Assert.Equal(alone.tips_earned, month.tips_earned);
+        Assert.Equal(alone.period_earned, month.period_earned);
+        Assert.Equal(alone.overtime_earned, month.overtime_earned);
+        Assert.Equal(alone.premium_earned, month.premium_earned);
+        Assert.Equal(alone.total_earned, month.total_earned);
+        Assert.Equal(alone.planned_earned, month.planned_earned);
+        Assert.Equal(alone.days_worked, month.days_worked);
     }
 
     [Fact]
@@ -50,27 +70,17 @@ public class MonthlyTotalsTests
 
         foreach (MonthTotalDto month in run.months)
         {
-            DaysDto alone = await _handler.ListAsync(Build.UserId, month.from, month.to, CancellationToken.None);
-
-            Assert.Equal(alone.hours, month.hours);
-            Assert.Equal(alone.planned_hours, month.planned_hours);
-            Assert.Equal(alone.shifts_earned, month.shifts_earned);
-            Assert.Equal(alone.sales_earned, month.sales_earned);
-            Assert.Equal(alone.tips_earned, month.tips_earned);
-            Assert.Equal(alone.period_earned, month.period_earned);
-            Assert.Equal(alone.overtime_earned, month.overtime_earned);
-            Assert.Equal(alone.premium_earned, month.premium_earned);
-            Assert.Equal(alone.total_earned, month.total_earned);
-            Assert.Equal(alone.planned_earned, month.planned_earned);
-            Assert.Equal(alone.days_worked, month.days_worked);
+            SameAs(await _handler.ListAsync(Build.UserId, month.from, month.to, CancellationToken.None), month);
         }
 
         // The week over the turn of the month went past its threshold, and
         // each month kept its own part of the overtime rather than neither.
         Assert.True(run.months[1].overtime_earned > 0m);
         Assert.True(run.months[2].overtime_earned > 0m);
-        Assert.Equal(30000m, run.months[0].period_earned);
-        Assert.Equal(30000m, run.months[1].period_earned);
+        // The monthly wage, and the weekly one for a week over the turn of
+        // September counted in both months as the calendar counts it.
+        Assert.True(run.months[0].period_earned > 30000m);
+        Assert.True(run.months[1].period_earned > 30000m);
     }
 
     [Fact]
@@ -113,11 +123,16 @@ public class MonthlyTotalsTests
         Assert.Equal(new DateOnly(2026, 10, 31), run.months[0].to);
         Assert.Equal(new DateOnly(2026, 11, 1), run.months[1].from);
         Assert.Equal(new DateOnly(2026, 11, 1), run.months[1].to);
+
+        foreach (MonthTotalDto month in run.months)
+            SameAs(await _handler.ListAsync(Build.UserId, month.from, month.to, CancellationToken.None), month);
     }
 
     [Theory]
     [InlineData("2026-10-01", "2026-09-30")]
     [InlineData("2016-01-01", "2026-01-01")]
+    [InlineData("0001-01-01", "0001-02-01")]
+    [InlineData("9999-12-01", "9999-12-31")]
     public async Task ABackwardsOrRunawayRunIsTurnedDown(string from, string to)
     {
         await Assert.ThrowsAsync<Shifter.Application.Common.Exceptions.ValidationException>(() =>
@@ -131,6 +146,31 @@ public class BadgeFiguresTests
     private static readonly Shift Bar = Build.Template(1, start: "10:00", end: "18:00");
 
     private static Shift StartingAt(string start) => Build.Template(2, start: start, end: start == "21:00" ? "05:00" : "14:00");
+
+    [Theory]
+    [InlineData("03:59", 1, 0)]
+    [InlineData("04:00", 0, 1)]
+    [InlineData("06:59", 0, 1)]
+    [InlineData("07:00", 0, 0)]
+    [InlineData("19:59", 0, 0)]
+    [InlineData("20:00", 1, 0)]
+    public void NightAndEarlyAreTheHoursAShiftStartsIn(string start, int night, int early)
+    {
+        var figures = Of(Build.WorkedDay("2026-03-02", Build.Template(3, start: start, end: "23:00")));
+
+        Assert.Equal(night, figures.night_shifts);
+        Assert.Equal(early, figures.early_shifts);
+    }
+
+    [Fact]
+    public void TipsCountTheCashPartAgainAsTheBadgeAlwaysHas()
+    {
+        Day day = Build.WorkedDay("2026-03-02", Bar, tips: 100m);
+
+        day.TipsCash = 40m;
+
+        Assert.Equal(140m, Of(day).tips);
+    }
 
     private static BadgeFiguresDto Of(params Day[] days) => BadgeFigures.Of(days, [], []);
 

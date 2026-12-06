@@ -168,6 +168,11 @@ public partial class DayHandler : IDayHandler
         if ((to.Year - from.Year) * 12 + to.Month - from.Month + 1 > MaxMonths)
             throw new ValidationException($"At most {MaxMonths} months at a time.");
 
+        // The weeks around the range are read too, and a date a month from
+        // either end of the calendar has none: a refusal, not a crash.
+        if (from < DateOnly.MinValue.AddDays(35) || to > DateOnly.MaxValue.AddDays(-35))
+            throw new ValidationException("The range is outside the calendar.");
+
         // Read once, with the same 35 days either side the calendar reads, so
         // every month below finds its weeks and its salary month in here.
         Day[] around = await _shifterQuery.GetDaysInRangeAsync(

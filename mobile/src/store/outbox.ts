@@ -9,9 +9,14 @@ import { CalendarDayData, DaySave, DaysResponse, toSavePayload } from '@/lib/typ
 
 const KEY = 'shifter.outbox';
 
+/** Writes the server turned down, kept until somebody has looked at them. */
+const REFUSED_KEY = 'shifter.outbox.refused';
+
 interface OutboxState {
   pending: Pending[];
-  /** Writes the server refused outright. Shown once, then cleared by hand. */
+  /** Writes the server refused outright, kept with their days so somebody can look, send again or let go. */
+  turnedDown: Pending[];
+  /** How many of them there are. */
   refused: number;
   hydrate: () => Promise<void>;
   /** Puts work aside because the network is gone. */
@@ -22,11 +27,16 @@ interface OutboxState {
   flush: () => Promise<number>;
   /** Gets what is held for a date in before somebody reads or writes it. */
   settle: (date: string) => Promise<void>;
-  /** Counts a write refused where nobody was left to tell. */
-  noteRefused: () => void;
+  /** Keeps a write refused where nobody was left to tell. */
+  noteRefused: (entry: Omit<Pending, 'id' | 'at'>) => Promise<void>;
   /** Shows the writes of whoever is signed in now, and keeps everybody else's aside. */
   regroup: () => Promise<void>;
-  clearRefused: () => void;
+  /** Lets the refused writes go. */
+  clearRefused: () => Promise<void>;
+  /** Puts the refused writes back in the queue and tries them again. */
+  retryRefused: () => Promise<number>;
+  /** Drops everything held for the account signed in now, waiting and refused: its owner is signing out and said to. */
+  forget: () => Promise<void>;
 }
 
 let sending: Promise<number> | null = null;
@@ -34,6 +44,12 @@ let hydrated = false;
 
 /** Writes held for accounts other than the one signed in: kept on the phone, never sent or shown under this one. */
 let others: Pending[] = [];
+
+/** The same for writes turned down. */
+let othersRefused: Pending[] = [];
+
+/** Moves on when an account's writes are dropped, so a run that began before cannot put any back. */
+let epoch = 0;
 
 /** The account signed in last. A write the server turned back because that session just ended is still that account's. */
 let lastAccount: string | null = null;
@@ -54,6 +70,21 @@ const keepDown = async (pending: Pending[]) => {
     // Held in memory either way; it will be tried again on the next change.
   }
 };
+
+/** The refused writes on the disk: everybody's. Written before the queue lets go of them, so a killed app has them in one place or both, never in neither. */
+const keepRefused = async (mine: Pending[]) => {
+  try {
+    await AsyncStorage.setItem(REFUSED_KEY, JSON.stringify([...othersRefused, ...mine]));
+  } catch {
+    // Held in memory either way.
+  }
+};
+
+/** Without the ones already there: a write refused, sent again and refused again is one write. */
+const joined = (kept: Pending[], more: Pending[]): Pending[] => [
+  ...kept,
+  ...more.filter((entry) => !kept.some((had) => had.id === entry.id)),
+];
 
 /** A held day just moved the version under whoever has it open, and they would read that as another device. */
 const tellHeld = (entry: Pending, answer: CalendarDayData | undefined) => {
@@ -97,7 +128,13 @@ const send = async (entry: Pending): Promise<SendResult> => {
 
     return 'sent';
   } catch (caught) {
-    const stale = (caught as { status?: number } | null)?.status === 409 && entry.base != null;
+    const status = (caught as { status?: number } | null)?.status;
+
+    // Gone is what a removal asked for. Most often the first try did land and
+    // its answer was lost on the way back, which a time limit makes likelier.
+    if (status === 404 && entry.method === 'DELETE') return 'sent';
+
+    const stale = status === 409 && entry.base != null;
 
     return stale ? replay(entry) : failureOf(caught);
   }
@@ -106,6 +143,7 @@ const send = async (entry: Pending): Promise<SendResult> => {
 /** The queue behind every write the calendar makes. */
 export const useOutbox = create<OutboxState>((set, get) => ({
   pending: [],
+  turnedDown: [],
   refused: 0,
 
   hydrate: async () => {
@@ -114,13 +152,21 @@ export const useOutbox = create<OutboxState>((set, get) => ({
     if (hydrated) return;
 
     try {
-      const raw = await AsyncStorage.getItem(KEY);
+      const [raw, down] = await Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(REFUSED_KEY)]);
+      const who = account();
 
       if (raw !== null) {
-        const split = splitByOwner(JSON.parse(raw) as Pending[], account());
+        const split = splitByOwner(JSON.parse(raw) as Pending[], who);
 
         others = split.others;
         set({ pending: split.mine });
+      }
+
+      if (down !== null) {
+        const split = splitByOwner(JSON.parse(down) as Pending[], who);
+
+        othersRefused = split.others;
+        set({ turnedDown: split.mine, refused: split.mine.length });
       }
 
       hydrated = true;
@@ -131,6 +177,10 @@ export const useOutbox = create<OutboxState>((set, get) => ({
   },
 
   hold: async (entries) => {
+    // The disk holds other accounts' edits too, and writing the queue back
+    // before it was read would put them out.
+    if (!hydrated) await get().hydrate();
+
     const slots = new Set(entries.map((entry) => entry.slot));
     const next = [
       ...get().pending.filter((entry) => entry.slot === undefined || !slots.has(entry.slot)),
@@ -154,17 +204,36 @@ export const useOutbox = create<OutboxState>((set, get) => ({
     // One run at a time, and whoever asks meanwhile waits for it: they may be
     // about to read a day that has to have these writes in it.
     sending ??= (async () => {
+      const began = epoch;
       const before = get().pending;
-      const result = await drain(before, send, async (left) => {
-        const done = new Set(before.slice(0, before.length - left.length).map((entry) => entry.id));
-        // Off what is there now: a write can be held or released during a run.
-        const next = get().pending.filter((entry) => !done.has(entry.id));
+      const turned: Pending[] = [];
+      const result = await drain(
+        before,
+        async (entry) => {
+          // Its owner let the rest go while this run was out: nothing more of
+          // it goes, and the run stops as it would without a network.
+          if (epoch !== began) return 'offline';
 
-        set({ pending: next });
-        await keepDown(next);
-      });
+          const fate = await send(entry);
 
-      if (result.refused > 0) set({ refused: get().refused + result.refused });
+          if (fate === 'refused') turned.push(entry);
+
+          return fate;
+        },
+        async (left) => {
+          // Its owner let these go while the run was out.
+          if (epoch !== began) return;
+
+          const done = new Set(before.slice(0, before.length - left.length).map((entry) => entry.id));
+          // Off what is there now: a write can be held or released during a run.
+          const next = get().pending.filter((entry) => !done.has(entry.id));
+          const down = joined(get().turnedDown, turned);
+
+          set({ pending: next, turnedDown: down, refused: down.length });
+          await keepRefused(down);
+          await keepDown(next);
+        },
+      );
 
       return result.sent;
     })().finally(() => {
@@ -178,7 +247,17 @@ export const useOutbox = create<OutboxState>((set, get) => ({
     if (heldDays(get().pending).has(date)) await get().flush();
   },
 
-  noteRefused: () => set({ refused: get().refused + 1 }),
+  noteRefused: async (entry) => {
+    if (!hydrated) await get().hydrate();
+
+    const down = [
+      ...get().turnedDown,
+      ...stamp([{ ...entry, owner: account() ?? lastAccount ?? undefined }]),
+    ];
+
+    set({ turnedDown: down, refused: down.length });
+    await keepRefused(down);
+  },
 
   regroup: async () => {
     if (!hydrated) return;
@@ -186,14 +265,48 @@ export const useOutbox = create<OutboxState>((set, get) => ({
     // A run under the last account finishes under it first.
     await sending;
 
-    const split = splitByOwner([...others, ...get().pending], account());
+    const who = account();
+    const split = splitByOwner([...others, ...get().pending], who);
+    const down = splitByOwner([...othersRefused, ...get().turnedDown], who);
 
     others = split.others;
-    set({ pending: split.mine, refused: 0 });
+    othersRefused = down.others;
+    set({ pending: split.mine, turnedDown: down.mine, refused: down.mine.length });
+    await keepRefused(down.mine);
     await keepDown(split.mine);
   },
 
-  clearRefused: () => set({ refused: 0 }),
+  clearRefused: async () => {
+    set({ turnedDown: [], refused: 0 });
+    await keepRefused([]);
+  },
+
+  retryRefused: async () => {
+    const again = get().turnedDown;
+
+    if (again.length === 0) return 0;
+
+    const next = joined(get().pending, again);
+
+    // Into the queue first: the disk has them in one place or both.
+    set({ pending: next });
+    await keepDown(next);
+    set({ turnedDown: [], refused: 0 });
+    await keepRefused([]);
+
+    return get().flush();
+  },
+
+  forget: async () => {
+    // A phone signed out of before its queue was ever opened still has the
+    // other accounts' edits on the disk, kept for their owners.
+    if (!hydrated) await get().hydrate();
+
+    epoch += 1;
+    set({ pending: [], turnedDown: [], refused: 0 });
+    await keepRefused([]);
+    await keepDown([]);
+  },
 }));
 
 /**

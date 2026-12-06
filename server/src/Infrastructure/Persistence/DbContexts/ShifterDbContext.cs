@@ -798,6 +798,13 @@ public class ShifterDbContext : DbContext
         modelBuilder.Entity<Event>()
             .HasIndex(item => new { item.UserId, item.StartDate, item.EndDate });
 
+        // One event per name the client gave it. Events made without one, by
+        // the web and by older phones, are left out of the index altogether.
+        modelBuilder.Entity<Event>()
+            .HasIndex(item => new { item.UserId, item.ClientId })
+            .IsUnique()
+            .HasFilter("\"ClientId\" IS NOT NULL");
+
         // Deleting an account takes its events with it.
         modelBuilder.Entity<Event>()
             .HasOne(item => item.User)

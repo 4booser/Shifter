@@ -133,9 +133,10 @@ export const authApi = {
    * the bank token, the offline copy of their answers, their reminders. The
    * caller then loads the sign-in page afresh, which leaves nothing of them in
    * memory either. Days saved without a network stay, marked as theirs, for
-   * when they are back.
+   * when they are back, unless `letGo` takes them: it runs while the session
+   * still says whose they are.
    */
-  async logout(): Promise<void> {
+  async logout(letGo?: () => Promise<void>): Promise<void> {
     const session = readSession();
 
     // While the session still speaks for them, so the server lets go of this
@@ -148,13 +149,16 @@ export const authApi = {
       );
     }
 
+    await letGo?.();
     await forgetPerson();
     clearSession();
   },
 
-  async logoutEverywhere(): Promise<void> {
+  /** The same for every device of the account. Where the server cannot be told, nothing here is touched, `letGo` included. */
+  async logoutEverywhere(letGo?: () => Promise<void>): Promise<void> {
     await disablePush().catch(() => undefined);
     await api<{ revoked: number }>(AUTH_PATHS.logoutEverywhere, { method: 'POST', body: {} });
+    await letGo?.();
     await forgetPerson();
     clearSession();
   },

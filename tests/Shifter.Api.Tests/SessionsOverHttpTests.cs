@@ -336,6 +336,132 @@ public sealed class SessionsOverHttpTests(Api api)
         Assert.Equal(HttpStatusCode.OK, await api.ProfileAsync((await EnterAsync(api, login)).Access));
     }
 
+    /// <summary>The account id behind a login, and the push rows a test puts on it by hand.</summary>
+    private async Task<int> UserIdAsync(string login)
+    {
+        using var scope = api.Services.CreateScope();
+
+        return (await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().Users
+            .SingleAsync(row => row.Login == login, Ct)).Id;
+    }
+
+    private async Task<T> WithDbAsync<T>(Func<ShifterDbContext, Task<T>> work)
+    {
+        using var scope = api.Services.CreateScope();
+
+        return await work(scope.ServiceProvider.GetRequiredService<ShifterDbContext>());
+    }
+
+    private Task<int> AddPhoneAsync(int user, string token) => WithDbAsync(db =>
+    {
+        db.DeviceTokens.Add(new DeviceToken { UserId = user, Token = token, Platform = "ios" });
+
+        return db.SaveChangesAsync(Ct);
+    });
+
+    private Task<int> AddBrowserAsync(int user) => WithDbAsync(db =>
+    {
+        db.PushSubscriptions.Add(new PushSubscription
+        {
+            UserId = user,
+            Endpoint = $"https://fcm.googleapis.com/fcm/send/{Guid.NewGuid():N}",
+            P256dh = "key",
+            Auth = "auth",
+            TimeZone = "Europe/Kyiv",
+            Language = "ru",
+            NotifyAt = "19:00",
+        });
+
+        return db.SaveChangesAsync(Ct);
+    });
+
+    private Task<int> PhonesAsync(int user)
+        => WithDbAsync(db => db.DeviceTokens.CountAsync(row => row.UserId == user, Ct));
+
+    private Task<int> BrowsersAsync(int user)
+        => WithDbAsync(db => db.PushSubscriptions.CountAsync(row => row.UserId == user, Ct));
+
+    [Fact]
+    public async Task Signing_out_with_the_phone_s_push_token_stops_its_reminders_without_an_access_token()
+    {
+        var login = await RegisterAsync(api, "phoneout");
+        int user = await UserIdAsync(login);
+        var phone = await EnterAsync(api, login);
+        var tablet = await EnterAsync(api, login);
+
+        string token = $"ExponentPushToken[{Guid.NewGuid():N}]";
+        string other = $"ExponentPushToken[{Guid.NewGuid():N}]";
+
+        // The phone registers itself the way the app does.
+        var registered = await api.As(phone.Access).PostAsJsonAsync(
+            "/shifter/v1/push/device", new { token, platform = "ios" }, Ct);
+
+        Assert.True(registered.IsSuccessStatusCode);
+        await AddPhoneAsync(user, other);
+
+        // Somebody else's phone, named by mistake or on purpose, is theirs.
+        var neighbour = await UserIdAsync(await RegisterAsync(api, "phoneneighbour"));
+        string theirs = $"ExponentPushToken[{Guid.NewGuid():N}]";
+
+        await AddPhoneAsync(neighbour, theirs);
+
+        // No bearer at all: the access token is long gone by the time somebody
+        // signs out of a phone they have not opened for an hour.
+        var done = await ReadAsync(await api.CreateClient().PostAsJsonAsync(
+            "/shifter/v1/auth/logout", new { refresh_token = phone.Refresh, device_token = token }, Ct));
+
+        Assert.Equal(1, done.GetProperty("revoked").GetInt32());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.RefreshAsync(phone.Refresh)).StatusCode);
+        Assert.Equal(0, await WithDbAsync(db => db.DeviceTokens.CountAsync(row => row.Token == token, Ct)));
+
+        // The account's other phone keeps its reminders.
+        Assert.Equal(1, await PhonesAsync(user));
+
+        await ReadAsync(await api.CreateClient().PostAsJsonAsync(
+            "/shifter/v1/auth/logout", new { refresh_token = tablet.Refresh, device_token = theirs }, Ct));
+
+        Assert.Equal(1, await PhonesAsync(neighbour));
+    }
+
+    [Fact]
+    public async Task Signing_out_without_a_push_token_leaves_the_phones_be()
+    {
+        var login = await RegisterAsync(api, "plainout");
+        int user = await UserIdAsync(login);
+        var laptop = await EnterAsync(api, login);
+
+        await AddPhoneAsync(user, $"ExponentPushToken[{Guid.NewGuid():N}]");
+
+        await ReadAsync(await api.CreateClient().PostAsJsonAsync(
+            "/shifter/v1/auth/logout", new { refresh_token = laptop.Refresh }, Ct));
+
+        Assert.Equal(1, await PhonesAsync(user));
+    }
+
+    [Fact]
+    public async Task Signing_out_everywhere_stops_the_reminders_on_every_phone_and_browser_of_the_account()
+    {
+        var login = await RegisterAsync(api, "pusheverywhere");
+        int user = await UserIdAsync(login);
+        var phone = await EnterAsync(api, login);
+
+        await AddPhoneAsync(user, $"ExponentPushToken[{Guid.NewGuid():N}]");
+        await AddPhoneAsync(user, $"ExponentPushToken[{Guid.NewGuid():N}]");
+        await AddBrowserAsync(user);
+
+        int neighbour = await UserIdAsync(await RegisterAsync(api, "pushneighbour"));
+
+        await AddPhoneAsync(neighbour, $"ExponentPushToken[{Guid.NewGuid():N}]");
+        await AddBrowserAsync(neighbour);
+
+        await ReadAsync(await api.As(phone.Access).PostAsJsonAsync("/shifter/v1/auth/logout/all", new { }, Ct));
+
+        Assert.Equal(0, await PhonesAsync(user));
+        Assert.Equal(0, await BrowsersAsync(user));
+        Assert.Equal(1, await PhonesAsync(neighbour));
+        Assert.Equal(1, await BrowsersAsync(neighbour));
+    }
+
     // ==== The devices list ====
 
     [Fact]

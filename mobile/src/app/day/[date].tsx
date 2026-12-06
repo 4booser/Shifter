@@ -197,21 +197,20 @@ export default function DayScreen() {
 
         const fate = afterFailure(caught, here && AppState.currentState === 'active');
 
-        if (fate === 'refused' && !here) useOutbox.getState().noteRefused();
+        const write = {
+          method: 'PUT' as const,
+          path: `/shifter/v1/days/${date}`,
+          body: payload,
+          base: known,
+          slot,
+          days: [date],
+          label: dayLabel(date),
+        };
 
-        if (fate === 'hold') {
-          void useOutbox.getState().hold([
-            {
-              method: 'PUT',
-              path: `/shifter/v1/days/${date}`,
-              body: payload,
-              base: known,
-              slot,
-              days: [date],
-              label: dayLabel(date),
-            },
-          ]);
-        }
+        // Kept with its day, so the calendar can say which day to look at.
+        if (fate === 'refused' && !here) void useOutbox.getState().noteRefused(write);
+
+        if (fate === 'hold') void useOutbox.getState().hold([write]);
       },
     });
     // Everything it reaches for afterwards is a ref or stable.

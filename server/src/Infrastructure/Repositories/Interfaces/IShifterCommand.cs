@@ -34,7 +34,8 @@ public interface IShifterCommand
         int userId, int locationId, DateOnly periodFrom, string stream,
         string? kind, string? note, CancellationToken ct);
 
-    Task<bool> AddEventAsync(Event item, CancellationToken ct);
+    /// <summary>Adds the event, unless this account already has one under the same <see cref="Event.ClientId"/>; hands back the one that stands.</summary>
+    Task<Event> AddEventAsync(Event item, CancellationToken ct);
     Task DeleteEventAsync(Event item, CancellationToken ct);
 
     Task<bool> AddExpenseRuleAsync(ExpenseRule rule, CancellationToken ct);

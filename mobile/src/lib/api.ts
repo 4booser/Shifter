@@ -1,4 +1,4 @@
-import { AUTH_PATHS } from '@/lib/auth-session';
+import { accountOf, AUTH_PATHS } from '@/lib/auth-session';
 import { t } from '@/lib/i18n';
 import { PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/password-words';
 import Constants from 'expo-constants';
@@ -125,8 +125,75 @@ const wordError = (status: number, body: { message?: string; code?: string | nul
   return new ApiError(status, body.message ?? `HTTP ${status}`, code, retryAfter);
 };
 
+/**
+ * No answer from the server: the network is gone, or the request waited
+ * longer than any answer takes. It carries no status on purpose: a held write
+ * that met this stays in the queue, where a status would read as a refusal.
+ */
+export class NoAnswer extends Error {
+  constructor(public cause: unknown) {
+    super(t('Нет связи с сервером.'));
+  }
+}
+
+/**
+ * How long a request may go unanswered. The phone's own fetch waits for ever
+ * on Android, and a half-open connection after a change of network, or a bar's
+ * wifi asking for a sign-in page, then holds up the queue and every save
+ * behind it until the app is restarted.
+ */
+export const ANSWER_WAIT_MS = 20_000;
+
+/** A file takes longer to go out on a weak network. */
+export const UPLOAD_WAIT_MS = 60_000;
+
+/**
+ * Ends the request, the answer's body included, once `ms` have passed. A
+ * plain timer rather than AbortSignal.timeout: the same on every runtime the
+ * app runs on, the browser build among them.
+ */
+export const within = (ms: number): { signal: AbortSignal } => {
+  const controller = new AbortController();
+
+  setTimeout(() => controller.abort(), ms);
+
+  return { signal: controller.signal };
+};
+
+/** An answer read to its end: what the callers here look at in one. */
+type Answer = Pick<Response, 'status' | 'ok' | 'headers' | 'json'>;
+
+/** Statuses that carry no body to read. */
+const BODILESS = new Set([204, 205, 304]);
+
+/**
+ * A fetch that gives up after `ms`, and says so in the reader's language. The
+ * body is read under the same clock, since a connection can stall halfway
+ * through an answer as well, and the clock stops once it is in.
+ */
+async function reach(url: string, init: RequestInit, ms: number): Promise<Answer> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const text = BODILESS.has(response.status) ? '' : await response.text();
+
+    return {
+      status: response.status,
+      ok: response.ok,
+      headers: response.headers,
+      json: async () => JSON.parse(text) as unknown,
+    };
+  } catch (caught) {
+    throw new NoAnswer(caught);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** A refusal as the error everything here throws. */
-const errorOf = async (response: Response): Promise<ApiError> => {
+const errorOf = async (response: Answer): Promise<ApiError> => {
   const retryAfter = Number(response.headers.get('Retry-After')) || null;
   let body: { message?: string; code?: string | null } = {};
 
@@ -162,7 +229,22 @@ const errorOf = async (response: Response): Promise<ApiError> => {
  * one offered again later as a stolen one and signs the account out
  * everywhere. Signing out here alone is the smaller loss.
  */
-type Renewal = { outcome: 'renewed' } | { outcome: 'ended' } | { outcome: 'later'; error: unknown };
+type Renewal =
+  | { outcome: 'renewed' }
+  | { outcome: 'ended' }
+  | { outcome: 'later'; error: unknown }
+  // The session the request went out under is no longer the one here: its
+  // person signed out, or somebody else signed in, while it was out. Whatever
+  // the answer, it is not this session's to end or to renew.
+  | { outcome: 'gone' };
+
+/**
+ * How long the first offer of a refresh token waits. Short, so that offering
+ * it again straight away still reaches the server within the seconds it
+ * forgives a token offered twice (ten); after that the second offer reads as
+ * a stolen token and signs the account out on every device.
+ */
+export const RENEW_WAIT_MS = 6_000;
 
 /** Answered before the request reached anything that could spend the token. */
 // Not 502: the proxy says that as well when the request did reach the
@@ -174,7 +256,8 @@ const NEVER_READ = new Set([408, 429, 503]);
 const LONGEST_PAUSE_SECONDS = 300;
 
 let current: Session | null = null;
-let refreshing: Promise<Renewal> | null = null;
+/** The renewal under way, and the session it is renewing. */
+let refreshing: { from: Session; renewal: Promise<Renewal> } | null = null;
 let authLost: (() => void) | null = null;
 
 /** Until when the server asked not to be asked again, and what it said then. */
@@ -206,7 +289,11 @@ export function getSession(): Session | null {
 async function refresh(used: string | null): Promise<Renewal> {
   if (current === null) return { outcome: 'ended' };
 
-  if (used !== null && current.access_token !== used) return { outcome: 'renewed' };
+  // Renewed meanwhile, and the request only has to go again; unless the
+  // session here now is somebody else's, whose token must not carry it.
+  if (used !== null && current.access_token !== used) {
+    return accountOf(current.access_token) === accountOf(used) ? { outcome: 'renewed' } : { outcome: 'gone' };
+  }
 
   // Told to wait, and still waiting: asking again now only gets the same
   // answer and counts against whoever shares this address.
@@ -216,25 +303,32 @@ async function refresh(used: string | null): Promise<Renewal> {
     pause = null;
   }
 
-  refreshing ??= (async (): Promise<Renewal> => {
-    const offered = current?.refresh_token;
-    const offer = () =>
-      fetch(`${API_BASE}${AUTH_PATHS.refresh}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: offered }),
-      });
+  if (refreshing !== null && refreshing.from === current) return refreshing.renewal;
+
+  const from = current;
+  const renewal = (async (): Promise<Renewal> => {
+    const offered = from.refresh_token;
+    const offer = (ms: number) =>
+      reach(
+        `${API_BASE}${AUTH_PATHS.refresh}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: offered }),
+        },
+        ms,
+      );
 
     try {
-      let response: Response;
+      let response: Answer;
 
       try {
-        response = await offer();
+        response = await offer(RENEW_WAIT_MS);
       } catch {
         try {
           // Once more, at once, while a renewal that did get through is
           // still recent enough for the server to tell the two apart.
-          response = await offer();
+          response = await offer(ANSWER_WAIT_MS);
         } catch (error) {
           // Still nothing. The phone is most likely offline, and the token
           // most likely never left it: the session waits for the network.
@@ -243,10 +337,29 @@ async function refresh(used: string | null): Promise<Renewal> {
       }
 
       if (response.ok) {
+        const next = (await response.json()) as Session;
+
+        // Signed out, or somebody else signed in, while it was out: the new
+        // pair is nobody's here, and the server is asked to end it rather
+        // than keep a session alive that no device holds.
+        if (current !== from) {
+          void reach(
+            `${API_BASE}${AUTH_PATHS.logout}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ refresh_token: next.refresh_token }),
+            },
+            ANSWER_WAIT_MS,
+          ).catch(() => undefined);
+
+          return { outcome: 'gone' };
+        }
+
         // Kept on the device before anything goes again: the token just
         // offered is spent, and a restart that found it still stored would
         // offer it a second time, which the server reads as a stolen one.
-        await setSession((await response.json()) as Session);
+        await setSession(next);
 
         return { outcome: 'renewed' };
       }
@@ -264,19 +377,21 @@ async function refresh(used: string | null): Promise<Renewal> {
         return { outcome: 'later', error };
       }
 
-      return { outcome: 'ended' };
+      return current === from ? { outcome: 'ended' } : { outcome: 'gone' };
     } catch {
       // A yes that could not be read: the token was spent on the way to it.
-      return { outcome: 'ended' };
+      return current === from ? { outcome: 'ended' } : { outcome: 'gone' };
     } finally {
       // Everybody waiting already holds this promise. A request that went out
       // with the old token and comes back refused after this is answered
       // from the session check at the top, not by another renewal.
-      refreshing = null;
+      if (refreshing?.from === from) refreshing = null;
     }
   })();
 
-  return refreshing;
+  refreshing = { from, renewal };
+
+  return renewal;
 }
 
 /** A 429 on a read is asked again once, after the wait the server named, but never after a wait longer than this. */
@@ -288,20 +403,25 @@ const RETRY_WITHOUT_WAIT_SECONDS = 1;
 /** The one door to the backend: bearer header, one retry through a refresh, and one more for a read the limit turned away. */
 export async function api<T>(
   path: string,
-  options: { method?: string; body?: unknown } = {},
+  /** `wait`: how long to wait for an answer, where the usual is too long for the caller. */
+  options: { method?: string; body?: unknown; wait?: number } = {},
   retried = false,
   waited = false,
 ): Promise<T> {
   const used = current?.access_token ?? null;
   const method = options.method ?? (options.body !== undefined ? 'POST' : 'GET');
-  const response = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(used !== null ? { Authorization: `Bearer ${used}` } : {}),
+  const response = await reach(
+    `${API_BASE}${path}`,
+    {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(used !== null ? { Authorization: `Bearer ${used}` } : {}),
+      },
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     },
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
+    options.wait ?? ANSWER_WAIT_MS,
+  );
 
   if (response.status === 401 && !retried && current !== null) {
     const renewal = await refresh(used);
@@ -311,6 +431,9 @@ export async function api<T>(
     // Thrown as it came, so the wait the server named goes with it and a
     // write that ran into this waits in the queue like any other held one.
     if (renewal.outcome === 'later') throw renewal.error;
+
+    // Its session left while it was out; the one here now is not touched.
+    if (renewal.outcome === 'gone') throw await errorOf(response);
 
     // The key is dead — a stale simulator session, a revoked device.
     await setSession(null);
@@ -353,17 +476,22 @@ export async function api<T>(
 /** The same door for a file. */
 export async function upload<T>(path: string, form: FormData, retried = false): Promise<T> {
   const used = current?.access_token ?? null;
-  const response = await fetch(`${API_BASE}${path}`, {
-    method: 'POST',
-    headers: used !== null ? { Authorization: `Bearer ${used}` } : {},
-    body: form,
-  });
+  const response = await reach(
+    `${API_BASE}${path}`,
+    {
+      method: 'POST',
+      headers: used !== null ? { Authorization: `Bearer ${used}` } : {},
+      body: form,
+    },
+    UPLOAD_WAIT_MS,
+  );
 
   if (response.status === 401 && !retried && current !== null) {
     const renewal = await refresh(used);
 
     if (renewal.outcome === 'renewed') return upload<T>(path, form, true);
     if (renewal.outcome === 'later') throw renewal.error;
+    if (renewal.outcome === 'gone') throw await errorOf(response);
 
     await setSession(null);
     authLost?.();

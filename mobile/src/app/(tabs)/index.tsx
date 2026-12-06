@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { randomUUID } from 'expo-crypto';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -70,7 +71,7 @@ import { useAutoStart } from '@/store/autostart';
 import { dueAutoStart, dueAutoStop, plannedClocks, stopHourFor } from '@/lib/autostart';
 import { closesItself, placedWorked, thrownAway, toldNo } from '@/lib/shift-window';
 import { writeFinishedShift, writeStartedShift } from '@/lib/live-finish';
-import { heldDays, Pending, sendInOrder } from '@/lib/outbox';
+import { heldDays, madeOnce, Pending, sendInOrder } from '@/lib/outbox';
 import { useOutbox } from '@/store/outbox';
 import { t } from '@/lib/i18n';
 import { buzz } from '@/lib/haptics';
@@ -102,6 +103,8 @@ export default function CalendarScreen() {
   const live = useLive((state) => state.live);
   const held = useOutbox((state) => state.pending);
   const refused = useOutbox((state) => state.refused);
+  const turnedDown = useOutbox((state) => state.turnedDown);
+  const retryRefused = useOutbox((state) => state.retryRefused);
   const hydrateOutbox = useOutbox((state) => state.hydrate);
   const holdWrites = useOutbox((state) => state.hold);
   const flushOutbox = useOutbox((state) => state.flush);
@@ -619,7 +622,7 @@ export default function CalendarScreen() {
         writes.push({
           method: 'POST',
           path: '/shifter/v1/events',
-          body,
+          body: madeOnce(body, randomUUID),
           days: keys.filter((key) => key >= run.from && key <= run.to),
           label,
         });
@@ -933,12 +936,44 @@ export default function CalendarScreen() {
         )}
 
         {refused > 0 && (
-          <Press style={styles.refusedBar} onPress={clearRefused}>
-            <Ionicons name="alert-circle-outline" size={17} color={palette.danger} />
-            <Text style={styles.refusedText}>
-              Сервер не принял {refused} {changeWord(refused)}. Проверьте эти дни вручную.
-            </Text>
-          </Press>
+          <View style={styles.refusedBar}>
+            <View style={styles.refusedHead}>
+              <Ionicons name="alert-circle-outline" size={17} color={palette.danger} />
+              <Text style={styles.refusedText}>
+                {t('Сервер не принял')} {refused} {changeWord(refused)}. {t('Проверьте эти дни:')}
+              </Text>
+            </View>
+            {/* Each day opens where it can be put right; a write with no day says what it was. */}
+            <View style={styles.refusedMarks}>
+              {[...new Set(turnedDown.flatMap((entry) => entry.days))].sort().map((date) => (
+                <Press key={date} style={styles.refusedDay} onPress={() => router.push(`/day/${date}`)}>
+                  <Text style={styles.refusedDayText}>{dayLabel(date)}</Text>
+                </Press>
+              ))}
+              {turnedDown
+                .filter((entry) => entry.days.length === 0)
+                .map((entry) => (
+                  <Text key={entry.id} style={styles.refusedLabel}>
+                    {entry.label}
+                  </Text>
+                ))}
+            </View>
+            <View style={styles.refusedActions}>
+              <Press
+                hitSlop={8}
+                onPress={() => {
+                  void retryRefused().then((sent) => {
+                    if (sent > 0) void refresh();
+                  });
+                }}
+              >
+                <Text style={styles.heldAction}>{t('Отправить снова')}</Text>
+              </Press>
+              <Press hitSlop={8} onPress={() => void clearRefused()}>
+                <Text style={styles.refusedDismiss}>{t('Убрать')}</Text>
+              </Press>
+            </View>
+          </View>
         )}
 
         <FlatList
@@ -1361,7 +1396,7 @@ const writesToUndo = (undo: Undo): Omit<Pending, 'id' | 'at'>[] => {
     ...undo.events.map((event) => ({
       method: 'POST' as const,
       path: '/shifter/v1/events',
-      body: event,
+      body: madeOnce(event, randomUUID),
       days: [],
       label: undo.label,
     })),
@@ -1468,8 +1503,6 @@ const makeStyles = (palette: Palette) =>
     heldText: { flex: 1, color: palette.textSecondary, fontSize: 12.5 },
     heldAction: { color: palette.accent, fontWeight: '700', fontSize: 12.5 },
     refusedBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
       gap: 8,
       borderWidth: 1,
       borderColor: palette.danger,
@@ -1477,6 +1510,19 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 10,
     },
+    refusedHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    refusedMarks: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    refusedDay: {
+      borderWidth: 1,
+      borderColor: palette.border,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    refusedDayText: { color: palette.text, fontSize: 12.5, fontVariant: ['tabular-nums'] },
+    refusedLabel: { color: palette.textSecondary, fontSize: 12.5, paddingVertical: 4 },
+    refusedActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 18 },
+    refusedDismiss: { color: palette.textSecondary, fontWeight: '600', fontSize: 12.5 },
     refusedText: { flex: 1, color: palette.danger, fontSize: 12.5 },
 
     quickRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, flexWrap: 'wrap' },

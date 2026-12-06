@@ -5,13 +5,26 @@ import { eyeShut } from '@/lib/eye';
 import { bankLock, lockStore } from '@/lib/lock';
 import { CalendarDayData } from '@/lib/types';
 import { WidgetMoney, WidgetMonth, WidgetToday, buildSnapshot, nextShift } from '@/lib/widget';
-import { publishSnapshot } from '@/lib/widget-publish';
+import { clearSnapshot, publishSnapshot } from '@/lib/widget-publish';
 
 /** Keeps the widget fed from whatever the screens already know. */
 
 let lastToday: WidgetToday | null = null;
 let lastMonth: WidgetMonth | null = null;
 let lastMoney: WidgetMoney | null = null;
+
+/**
+ * Forgets what the widget was told and empties it: whoever signs in next is
+ * not shown the last person's month or balance, on the screen or on the
+ * home screen.
+ */
+export function forgetWidget(): void {
+  lastToday = null;
+  lastMonth = null;
+  lastMoney = null;
+
+  clearSnapshot();
+}
 
 /** Publishes whatever is currently known, under both locks. */
 async function publish(): Promise<void> {

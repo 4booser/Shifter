@@ -18,6 +18,38 @@ let registered: string | null = null;
 
 export const deviceToken = (): string | null => registered;
 
+/** How long signing out waits to learn the phone's push token. */
+const TOKEN_WAIT_MS = 3_000;
+
+/**
+ * The phone's push token, for signing out: the one registered in this run,
+ * or, where registering failed (the app opened without a network), the one
+ * the system holds, as long as notifications were allowed. Without it the
+ * server keeps sending this account's reminders to a phone it has left. Never
+ * asks for permission, and gives up rather than hold the sign-out.
+ */
+export async function phoneToken(): Promise<string | null> {
+  if (registered !== null) return registered;
+
+  if (!Device.isDevice) return null;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  try {
+    if (!(await Notifications.getPermissionsAsync()).granted) return null;
+
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), TOKEN_WAIT_MS);
+    });
+
+    return await Promise.race([Notifications.getExpoPushTokenAsync().then((token) => token.data), late]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** What a phone is set to be notified about. */
 export interface DeviceSettings {
   time_zone: string;

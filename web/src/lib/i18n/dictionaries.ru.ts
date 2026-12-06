@@ -3081,6 +3081,9 @@ const RU: Dictionary = {
     'Они останутся на этом устройстве и уйдут на сервер, когда вы снова войдёте здесь.',
   'Sign out anyway': 'Всё равно выйти',
   'Send and sign out': 'Отправить и выйти',
+  'Signing out without them removes them from this device.': 'Если выйти без них, они пропадут с этого устройства.',
+  'Not all of them went. Try again, or sign out without them.': 'Ушли не все. Попробуйте ещё раз или выйдите без них.',
+  'Sign out without them': 'Выйти без них',
   // Getting into a team, and what of your work elsewhere it sees
   'Waiting to be let into': 'Ждёте, когда впустят в',
   'Take the request back': 'Отозвать заявку',

@@ -249,3 +249,49 @@ describe('a bundle made for release', () => {
     expect(bundleProblem({ NODE_ENV: 'development', EXPO_PUBLIC_API_BASE: 'http://192.168.1.20:5208' })).toBeNull();
   });
 });
+
+describe('the system’s permission dialogs', () => {
+  /*
+   * iOS writes these itself, from the build, before the app has said a word:
+   * the app's own language switch never reaches them. They follow the
+   * phone's language through the locale files, which prebuild turns into
+   * InfoPlist.strings, and every dialog the build asks for needs a line in each.
+   */
+  const plugin = (name: string) =>
+    (APP.plugins as unknown[]).find((entry) => Array.isArray(entry) && entry[0] === name) as
+      | [string, Record<string, string>]
+      | undefined;
+
+  const asked: Record<string, string> = {
+    NSCameraUsageDescription: plugin('expo-image-picker')![1].cameraPermission,
+    NSPhotoLibraryUsageDescription: plugin('expo-image-picker')![1].photosPermission,
+    NSFaceIDUsageDescription: plugin('expo-local-authentication')![1].faceIDPermission,
+    ...Object.fromEntries(
+      Object.entries(APP.ios.infoPlist as Record<string, unknown>).filter(([key]) => key.endsWith('UsageDescription')),
+    ),
+  };
+
+  const locale = (code: string) => JSON.parse(read(APP.locales[code])).ios as Record<string, string>;
+
+  it('come in Russian and Ukrainian, chosen by the phone’s language', () => {
+    expect(Object.keys(APP.locales).sort()).toEqual(['ru', 'uk']);
+    expect(APP.ios.infoPlist.CFBundleAllowMixedLocalizations).toBe(true);
+  });
+
+  it('say in Russian exactly what the build itself says', () => {
+    expect(locale('ru')).toEqual(asked);
+  });
+
+  it('say every one of them in Ukrainian', () => {
+    const uk = locale('uk');
+
+    expect(Object.keys(uk).sort()).toEqual(Object.keys(asked).sort());
+
+    for (const [key, text] of Object.entries(uk)) {
+      expect(text, key).not.toBe(asked[key]);
+      // Letters Ukrainian does not have: a line left in Russian has them.
+      expect(text, key).not.toMatch(/[ыэъё]/i);
+      expect(text, key).toMatch(/[іїєґ]/i);
+    }
+  });
+});

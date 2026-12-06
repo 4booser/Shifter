@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Shifter включает камеру, чтобы снять график со стены.",
+    "NSPhotoLibraryUsageDescription": "Shifter открывает галерею, чтобы прочитать фото графика.",
+    "NSFaceIDUsageDescription": "Shifter спрашивает Face ID, чтобы никто, кроме вас, не открыл ваши заработки.",
+    "NSMicrophoneUsageDescription": "Shifter включает микрофон только пока вы держите кнопку записи.",
+    "NSSpeechRecognitionUsageDescription": "Shifter слушает, чтобы записать смену голосом. На большинстве телефонов распознавание идёт прямо на устройстве; где так нельзя — речь уходит в Apple, как и при диктовке с клавиатуры."
+  }
+}

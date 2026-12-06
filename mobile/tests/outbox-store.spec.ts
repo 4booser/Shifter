@@ -398,6 +398,29 @@ describe('sending the queue', () => {
     expect(useOutbox.getState().pending.map((entry) => entry.days[0])).toEqual(['2026-11-03']);
   });
 
+  it('sends nothing more once the writes are let go mid-run', async () => {
+    let open = () => undefined as void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+
+    server.reply = () => gate;
+
+    await useOutbox.getState().hold([held()]);
+    await useOutbox.getState().hold([held({ path: '/shifter/v1/days/2026-11-03', days: ['2026-11-03'] })]);
+    await useOutbox.getState().hold([held({ path: '/shifter/v1/days/2026-11-04', days: ['2026-11-04'] })]);
+
+    const running = useOutbox.getState().flush();
+
+    // Signing out without them while the first is on its way.
+    await useOutbox.getState().forget();
+    open();
+    await running;
+
+    expect(puts()).toHaveLength(1);
+    expect(useOutbox.getState().pending).toEqual([]);
+  });
+
   it('does not read the disk back over what memory has since held', async () => {
     await useOutbox.getState().hydrate();
 

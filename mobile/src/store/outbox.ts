@@ -210,6 +210,10 @@ export const useOutbox = create<OutboxState>((set, get) => ({
       const result = await drain(
         before,
         async (entry) => {
+          // Its owner let the rest go while this run was out: nothing more of
+          // it goes, and the run stops as it would without a network.
+          if (epoch !== began) return 'offline';
+
           const fate = await send(entry);
 
           if (fate === 'refused') turned.push(entry);

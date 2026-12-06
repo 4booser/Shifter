@@ -16,14 +16,17 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DateField } from '@/components/date-field';
 import { Loading, Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { dayLabel, pad, todayKey } from '@/lib/calendar';
+import { coverMove, leaveProblem, swapChoices, teamMoves } from '@/lib/cover';
 import { inviteCode } from '@/lib/invite-link';
 import { answerable } from '@/lib/swaps';
 import { hoursOn, plural, rateLine, ShiftTemplate } from '@/lib/types';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 
 interface Team {
   id: number;
@@ -98,6 +101,9 @@ interface RotaEntry {
   end_time: string;
   needs_cover: boolean;
   is_mine: boolean;
+  worked: boolean;
+  /** Who offered to take the shift while it needs cover. */
+  offers?: Wire.RotaOfferDto[];
 }
 
 /** A crew member busy elsewhere that day — the hours, not the money and not what kind of work it is. */
@@ -157,10 +163,19 @@ interface Rota {
 /** Fourteen days: the horizon a crew actually argues about. */
 const HORIZON = 14;
 
-const windowDates = (): string[] => {
+/**
+ * How far ahead the rota is read, past the fortnight drawn day by day: as
+ * far as the server answers for at once. A shift can be marked as needing
+ * cover on any day, and the push that somebody is ready to take it opens
+ * this tab, so a request months out has to be on it too, and so do the
+ * shifts a swap can be made of.
+ */
+const COVER_HORIZON = 120;
+
+const windowDates = (length: number = HORIZON): string[] => {
   const today = new Date(`${todayKey()}T00:00:00`);
 
-  return Array.from({ length: HORIZON }, (_, step) => {
+  return Array.from({ length }, (_, step) => {
     const at = new Date(today);
 
     at.setDate(at.getDate() + step);
@@ -179,8 +194,13 @@ export default function ScheduleScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  const dates = useMemo(windowDates, []);
+  const dates = useMemo(() => windowDates(), []);
   const span = { from: dates[0], to: dates[dates.length - 1] };
+  const rotaTo = useMemo(() => {
+    const ahead = windowDates(COVER_HORIZON);
+
+    return ahead[ahead.length - 1];
+  }, []);
 
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [teamId, setTeamId] = useState<number | null>(null);
@@ -197,6 +217,10 @@ export default function ScheduleScreen() {
   const [accepting, setAccepting] = useState<Assignment | null>(null);
   const [requests, setRequests] = useState<JoinRequest[]>([]);
   const [waiting, setWaiting] = useState<Waiting[]>([]);
+  const [proposing, setProposing] = useState(false);
+  const [askingLeave, setAskingLeave] = useState(false);
+  /** The shift a cover move is on its way for: a second tap would only be refused. */
+  const [covering, setCovering] = useState<number | null>(null);
 
   const loadTeams = useCallback(async () => {
     try {
@@ -300,7 +324,7 @@ export default function ScheduleScreen() {
     try {
       const [boardData, rotaData, mineData, shifts, swapRows, leaveRows] = await Promise.all([
         api<Board>(`/shifter/v1/teams/${teamId}/planner?from=${span.from}&to=${span.to}`),
-        api<Rota>(`/shifter/v1/teams/${teamId}/rota?from=${span.from}&to=${span.to}`),
+        api<Rota>(`/shifter/v1/teams/${teamId}/rota?from=${span.from}&to=${rotaTo}`),
         api<Assignment[]>(`/shifter/v1/teams/${teamId}/planner/mine`),
         api<ShiftTemplate[]>('/shifter/v1/shifts'),
         api<Swap[]>(`/shifter/v1/teams/${teamId}/swaps`),
@@ -317,7 +341,7 @@ export default function ScheduleScreen() {
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : t('Не дотянулись до сервера.'));
     }
-  }, [teamId, span.from, span.to]);
+  }, [teamId, span.from, span.to, rotaTo]);
 
   // On focus as well: a place bound on the team screen changes what the rota holds.
   useFocusEffect(
@@ -397,6 +421,52 @@ export default function ScheduleScreen() {
     }
   };
 
+  /**
+   * Offering to take a colleague's shift, or taking the offer back. A
+   * refusal usually means the shift moved on — handed to somebody else,
+   * worked, no longer needing cover — so the rota is read again before the
+   * reason goes up, as with the swaps.
+   */
+  const coverStep = async (dayShiftId: number, step: () => Promise<unknown>) => {
+    setCovering(dayShiftId);
+
+    try {
+      await step();
+      await load();
+    } catch (caught) {
+      const said = caught instanceof ApiError ? caught.message : t('Не получилось.');
+
+      await load();
+      setError(said);
+    } finally {
+      setCovering(null);
+    }
+  };
+
+  /** Handing your shift to whoever offered: it leaves your calendar, and they are told it is theirs. */
+  const handOver = async (dayShiftId: number, offerId: number) => {
+    if (teamId === null) return;
+
+    setCovering(dayShiftId);
+
+    try {
+      const given = await teamMoves.acceptCover(teamId, offerId);
+
+      await load();
+      Alert.alert(
+        t('Смена передана'),
+        tf('{name} поставит её себе в календарь по своей ставке.', { name: given.taken_by }),
+      );
+    } catch (caught) {
+      const said = caught instanceof ApiError ? caught.message : t('Не получилось.');
+
+      await load();
+      setError(said);
+    } finally {
+      setCovering(null);
+    }
+  };
+
   const offered = mine.filter((row) => row.status === 'published');
   const openSwaps = answerable(swaps, todayKey());
   const blockedDays = new Set((board?.blocked ?? []).filter((row) => row.mine).map((row) => row.date));
@@ -411,6 +481,13 @@ export default function ScheduleScreen() {
 
   for (const outing of rota?.gig_outings ?? [])
     gigsByDate.set(outing.date, [...(gigsByDate.get(outing.date) ?? []), outing]);
+
+  // Shifts that need covering, with what the person looking can do about
+  // each: the push «somebody is ready to take your shift» opens this tab.
+  const coverRows = (rota?.entries ?? [])
+    .map((entry) => ({ entry, move: coverMove(entry, todayKey()) }))
+    .filter(({ move }) => move.kind !== 'none')
+    .sort((a, b) => a.entry.date.localeCompare(b.entry.date));
 
   const rosterEntry = (
     <Press style={styles.rosterEntry} onPress={() => router.push('/roster')}>
@@ -544,6 +621,69 @@ export default function ScheduleScreen() {
           </View>
         )}
 
+        {teamId !== null && coverRows.length > 0 && (
+          <View style={styles.offerBox}>
+            <Text style={styles.offerTitle}>{t('Ищут замену')}</Text>
+            {coverRows.map(({ entry, move }) => (
+              <View key={entry.day_shift_id} style={styles.coverItem}>
+                <View style={styles.offerRow}>
+                  <View style={styles.grow}>
+                    <Text style={styles.offerWhen}>
+                      {entry.is_mine ? t('Ваша смена') : (names.get(entry.member_id)?.display_name ?? t('кто-то'))}
+                      {' · '}
+                      {dayLabel(entry.date)}
+                    </Text>
+                    <Text style={styles.offerWhat}>
+                      {entry.shift_name} · {entry.start_time}–{entry.end_time}
+                    </Text>
+                  </View>
+                  {move.kind === 'take' && (
+                    <Press
+                      style={[styles.yes, covering === entry.day_shift_id && styles.waitingButton]}
+                      disabled={covering === entry.day_shift_id}
+                      onPress={() =>
+                        void coverStep(entry.day_shift_id, () => teamMoves.offerCover(teamId, entry.day_shift_id))
+                      }
+                    >
+                      <Text style={styles.yesText}>{t('Заберу')}</Text>
+                    </Press>
+                  )}
+                  {move.kind === 'take-back' && (
+                    <Press
+                      style={[styles.no, covering === entry.day_shift_id && styles.waitingButton]}
+                      disabled={covering === entry.day_shift_id}
+                      onPress={() =>
+                        void coverStep(entry.day_shift_id, () => teamMoves.withdrawCover(teamId, move.offerId))
+                      }
+                    >
+                      <Text style={styles.noText}>{t('Отозвать отклик')}</Text>
+                    </Press>
+                  )}
+                </View>
+
+                {move.kind === 'hand-over' && move.offers.length === 0 && (
+                  <Text style={styles.hint}>{t('Пока никто не откликнулся.')}</Text>
+                )}
+                {move.kind === 'hand-over' &&
+                  move.offers.map((offer) => (
+                    <View key={offer.offer_id} style={styles.offerRow}>
+                      <Text style={[styles.offerWhat, styles.grow]}>
+                        {tf('Хочет взять: {name}', { name: offer.display_name })}
+                      </Text>
+                      <Press
+                        style={[styles.yes, covering === entry.day_shift_id && styles.waitingButton]}
+                        disabled={covering === entry.day_shift_id}
+                        onPress={() => void handOver(entry.day_shift_id, offer.offer_id)}
+                      >
+                        <Text style={styles.yesText}>{t('Отдать')}</Text>
+                      </Press>
+                    </View>
+                  ))}
+              </View>
+            ))}
+          </View>
+        )}
+
         {/* Time off. Waiting requests only: an answered holiday is history,
             and history belongs on the web where there is room for it. */}
         {leave.filter((row) => row.status === 'pending').length > 0 && (
@@ -639,6 +779,17 @@ export default function ScheduleScreen() {
 
         {teamId !== null && board !== null && (
           <>
+            <View style={styles.moveRow}>
+              <Press style={styles.moveButton} onPress={() => setProposing(true)}>
+                <Ionicons name="swap-vertical-outline" size={16} color={palette.accent} />
+                <Text style={styles.moveButtonText}>{t('Предложить обмен')}</Text>
+              </Press>
+              <Press style={styles.moveButton} onPress={() => setAskingLeave(true)}>
+                <Ionicons name="sunny-outline" size={16} color={palette.accent} />
+                <Text style={styles.moveButtonText}>{t('Попросить выходные')}</Text>
+              </Press>
+            </View>
+
             <Text style={styles.sectionTitle}>{t('Кто выходит')}</Text>
 
             {dates.map((date) => {
@@ -776,7 +927,267 @@ export default function ScheduleScreen() {
         }}
         onMade={() => void load()}
       />
+
+      {teamId !== null && (
+        <SwapModal
+          open={proposing}
+          teamId={teamId}
+          entries={rota?.entries ?? []}
+          names={names}
+          palette={palette}
+          onClose={() => setProposing(false)}
+          onSent={() => {
+            setProposing(false);
+            void load();
+          }}
+        />
+      )}
+
+      {teamId !== null && (
+        <LeaveModal
+          open={askingLeave}
+          teamId={teamId}
+          palette={palette}
+          onClose={() => setAskingLeave(false)}
+          onSent={(rows) => {
+            setAskingLeave(false);
+            setLeave(rows);
+            void load();
+          }}
+        />
+      )}
     </>
+  );
+}
+
+/** Offering a colleague one of your shifts for one of theirs. They agree on their side. */
+function SwapModal({
+  open,
+  teamId,
+  entries,
+  names,
+  palette,
+  onClose,
+  onSent,
+}: {
+  open: boolean;
+  teamId: number;
+  entries: RotaEntry[];
+  names: Map<number, RotaMember>;
+  palette: Palette;
+  onClose: () => void;
+  onSent: () => void;
+}) {
+  const styles = makeStyles(palette);
+  const [mine, setMine] = useState<number | null>(null);
+  const [theirs, setTheirs] = useState<number | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    setMine(null);
+    setTheirs(null);
+    setNote('');
+    setFailed(null);
+  }, [open]);
+
+  const { ours, theirs: crew } = swapChoices(entries, todayKey());
+  const label = (entry: RotaEntry) => `${dayLabel(entry.date)} · ${entry.shift_name} ${entry.start_time}–${entry.end_time}`;
+
+  const send = async () => {
+    if (mine === null || theirs === null) return;
+
+    setBusy(true);
+    setFailed(null);
+
+    try {
+      await teamMoves.proposeSwap(teamId, {
+        my_day_shift_id: mine,
+        their_day_shift_id: theirs,
+        note: note.trim() === '' ? null : note.trim(),
+      });
+      onSent();
+    } catch (caught) {
+      setFailed(caught instanceof ApiError ? caught.message : t('Не отправилось.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
+      <Pressable
+        style={styles.backdrop}
+        accessibilityRole="button"
+        accessibilityLabel={t('Закрыть')}
+        onPress={onClose}
+      />
+      <ScrollView style={styles.tallSheet} contentContainerStyle={styles.tallSheetInner}>
+        <Text style={styles.sheetTitle}>{t('Предложить обмен')}</Text>
+
+        <Text style={styles.fieldLabel}>{t('Отдаю')}</Text>
+        {ours.length === 0 && <Text style={styles.hint}>{t('Впереди нет ваших смен, которые можно отдать.')}</Text>}
+        {ours.map((entry) => (
+          <Press
+            key={entry.day_shift_id}
+            selected={mine === entry.day_shift_id}
+            style={[styles.templateRow, mine === entry.day_shift_id && styles.pickOn]}
+            onPress={() => setMine(entry.day_shift_id)}
+          >
+            <Text style={styles.templateTime}>{label(entry)}</Text>
+          </Press>
+        ))}
+
+        <Text style={styles.fieldLabel}>{t('Беру')}</Text>
+        {crew.length === 0 && <Text style={styles.hint}>{t('Ни у кого больше нет смен впереди.')}</Text>}
+        {crew.map((entry) => (
+          <Press
+            key={entry.day_shift_id}
+            selected={theirs === entry.day_shift_id}
+            style={[styles.templateRow, theirs === entry.day_shift_id && styles.pickOn]}
+            onPress={() => setTheirs(entry.day_shift_id)}
+          >
+            <View style={styles.grow}>
+              <Text style={styles.templateName}>{names.get(entry.member_id)?.display_name ?? t('кто-то')}</Text>
+              <Text style={styles.templateTime}>{label(entry)}</Text>
+            </View>
+          </Press>
+        ))}
+
+        <Text style={styles.fieldLabel}>{t('Пару слов коллеге')}</Text>
+        <TextInput
+          style={styles.input}
+          value={note}
+          onChangeText={setNote}
+          maxLength={200}
+          placeholder={t('поменяемся? у меня в пятницу поезд')}
+          placeholderTextColor={palette.textSecondary}
+        />
+        <Text style={styles.hint}>
+          {t('Когда коллега согласится, обе смены уйдут из обоих календарей, и каждый поставит себе взятую по своей ставке.')}
+        </Text>
+
+        {failed !== null && <Text style={styles.error}>{failed}</Text>}
+
+        <Press
+          style={[styles.primary, (busy || mine === null || theirs === null) && { opacity: 0.5 }]}
+          disabled={busy || mine === null || theirs === null}
+          onPress={() => void send()}
+        >
+          <Text style={styles.primaryText}>{busy ? t('Отправляем…') : t('Отправить предложение')}</Text>
+        </Press>
+      </ScrollView>
+    </Modal>
+  );
+}
+
+/** Asking for days off: a range and, if the person wants to say, why. A planner answers it. */
+function LeaveModal({
+  open,
+  teamId,
+  palette,
+  onClose,
+  onSent,
+}: {
+  open: boolean;
+  teamId: number;
+  palette: Palette;
+  onClose: () => void;
+  onSent: (rows: Leave[]) => void;
+}) {
+  const styles = makeStyles(palette);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    // A single day is the common ask: both ends start on today.
+    setFrom(todayKey());
+    setTo(todayKey());
+    setReason('');
+    setFailed(null);
+  }, [open]);
+
+  const send = async () => {
+    const problem = leaveProblem(from, to, todayKey());
+
+    if (problem !== null) {
+      setFailed(t(problem));
+
+      return;
+    }
+
+    setBusy(true);
+    setFailed(null);
+
+    try {
+      onSent(
+        await teamMoves.requestLeave<Leave>(teamId, {
+          from,
+          to,
+          reason: reason.trim() === '' ? null : reason.trim(),
+        }),
+      );
+    } catch (caught) {
+      setFailed(caught instanceof ApiError ? caught.message : t('Не отправилось.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
+      <Pressable
+        style={styles.backdrop}
+        accessibilityRole="button"
+        accessibilityLabel={t('Закрыть')}
+        onPress={onClose}
+      />
+      <ScrollView style={styles.tallSheet} contentContainerStyle={styles.tallSheetInner}>
+        <Text style={styles.sheetTitle}>{t('Попросить выходные')}</Text>
+
+        <Text style={styles.fieldLabel}>{t('С какого дня')}</Text>
+        <DateField
+          value={from}
+          palette={palette}
+          onChange={(value) => {
+            setFrom(value);
+            // Moving the start past the end drags the end along.
+            if (to < value) setTo(value);
+          }}
+        />
+
+        <Text style={styles.fieldLabel}>{t('По какой день')}</Text>
+        <DateField value={to} palette={palette} onChange={setTo} />
+
+        <Text style={styles.fieldLabel}>{t('Почему, если хотите сказать')}</Text>
+        <TextInput
+          style={styles.input}
+          value={reason}
+          onChangeText={setReason}
+          maxLength={200}
+          placeholderTextColor={palette.textSecondary}
+        />
+        <Text style={styles.hint}>{t('Заявку увидит тот, кто составляет график, и ответит здесь же.')}</Text>
+
+        {failed !== null && <Text style={styles.error}>{failed}</Text>}
+
+        <Press
+          style={[styles.primary, busy && { opacity: 0.5 }]}
+          disabled={busy}
+          onPress={() => void send()}
+        >
+          <Text style={styles.primaryText}>{busy ? t('Отправляем…') : t('Отправить заявку')}</Text>
+        </Press>
+      </ScrollView>
+    </Modal>
   );
 }
 
@@ -1148,6 +1559,26 @@ const makeStyles = (palette: Palette) =>
     noText: { color: palette.textSecondary, fontSize: 13 },
 
     sectionTitle: { color: palette.text, fontSize: 17, fontWeight: '700', marginTop: 8 },
+    coverItem: {
+      borderTopColor: palette.border,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      paddingTop: 10,
+      gap: 6,
+    },
+    waitingButton: { opacity: 0.5 },
+    moveRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+    moveButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      borderColor: palette.border,
+      borderWidth: 1,
+      borderRadius: 999,
+      paddingHorizontal: 13,
+      paddingVertical: 8,
+    },
+    moveButtonText: { color: palette.accent, fontSize: 13, fontWeight: '600' },
+    pickOn: { borderColor: palette.accent, backgroundColor: palette.accentSoft },
     swapBox: {
       backgroundColor: palette.backgroundElement,
       borderColor: palette.border,

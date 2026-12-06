@@ -303,6 +303,44 @@ test.describe('requests', () => {
     expect(reads.length).toBeLessThanOrEqual(20);
   });
 
+  test('the day page under the calendar does not wait for the paragraph, and asks for the brief twice at most', async ({ page }) => {
+    const { user, shift } = await worker();
+
+    await worked(user, shift, key(new Date()));
+    await signIn(page, user);
+
+    const asked: string[] = [];
+
+    page.on('request', (request) => {
+      if (isApi(request.url())) asked.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    });
+
+    // The paragraph is held back, as a slow model once held it.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+
+    await page.route('**/shifter/v1/brief/today*', async (route) => {
+      await held;
+      await route.continue();
+    });
+
+    await page.goto('/dashboard');
+
+    // The blocks are drawn while the paragraph is still on its way.
+    await expect(page.getByText('The whole month, charted')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('daily summary')).toHaveCount(0);
+
+    release();
+
+    await expect(page.getByText('daily summary')).toBeVisible({ timeout: 15_000 });
+
+    // The paragraph, and the blocks with the chart's facts beside them.
+    expect(asked.filter((line) => line.startsWith('GET /shifter/v1/brief/')).sort()).toEqual([
+      'GET /shifter/v1/brief/blocks',
+      'GET /shifter/v1/brief/today',
+    ]);
+  });
+
   test('the badges are counted at most once a day', async ({ page }) => {
     const { user } = await worker();
 

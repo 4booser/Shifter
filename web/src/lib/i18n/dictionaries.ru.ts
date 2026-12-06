@@ -3052,6 +3052,8 @@ const RU: Dictionary = {
     'Текст сводки скрыт вместе с суммами: модель может написать сумму в любом виде.',
   'Worded by Google Gemini, an outside model. It was sent this month’s figures: earnings, shifts and hours, the goal and how far along, the forecast, the best day, the share of tips, the next payout, and when today’s shift is. Not the shift’s name, and not who you are.':
     'Сформулировано внешней моделью Google Gemini. Ей отправлены цифры месяца: заработок, смены и часы, цель и прогресс к ней, прогноз, лучший день, доля чаевых, ближайшая выплата и время сегодняшней смены. Без названия смены и без того, кто вы.',
+  'Written by Shifter for now. With the outside model on, this month’s figures go to Google Gemini to be worded, and its words appear here once they are ready.':
+    'Пока написано самим Shifter. С включённой внешней моделью цифры месяца уходят Google Gemini, и её формулировка появится здесь, когда будет готова.',
   'Counted and written by Shifter. Nothing in this summary was sent to an outside service.':
     'Посчитано и написано самим Shifter. Ничего из этой сводки внешним сервисам не отправлялось.',
   'Outside services':

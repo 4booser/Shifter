@@ -54,6 +54,57 @@ export interface Brief {
   tip: string | null;
   mood: string | null;
   source: string;
+  /** Whether this account's figures go to the outside model to be worded: then our own words stand only until its words are in. Absent from an older server. */
+  model_wording?: boolean;
+}
+
+/** The figures the blocks were built from, which the chart under them draws. */
+export interface BriefFacts {
+  monthEarned: number;
+  projectedMonth: number | null;
+  bestDayAmount: number | null;
+  bestDayDate: string | null;
+  daysToPayday: number | null;
+  goal: number | null;
+}
+
+export interface BriefPage {
+  blocks: BriefBlock[];
+  /** Null from a server that answers with the blocks alone. */
+  facts: BriefFacts | null;
+}
+
+/** How long the card and the chart under it share one answer: they mount together, and either may ask first. */
+const SHARED_MS = 10_000;
+
+let shared: { path: string; at: number; answer: Promise<BriefPage> } | null = null;
+
+/**
+ * The blocks and the facts in one request. The card asks for the blocks and
+ * the chart for the facts, and whichever asks second is answered by the
+ * first: the server reads the month once, and the account's request limit
+ * is spent once.
+ */
+function briefPage(today: string): Promise<BriefPage> {
+  const path = `/shifter/v1/brief/blocks?date=${today}&lang=${useLang.getState().lang}&with=facts`;
+
+  if (shared !== null && shared.path === path && Date.now() - shared.at < SHARED_MS) return shared.answer;
+
+  const answer = api<BriefPage | BriefBlock[]>(path).then((page) =>
+    // A server from before the facts rode along answers with the blocks alone.
+    Array.isArray(page) ? { blocks: page, facts: null } : page,
+  );
+
+  const entry = { path, at: Date.now(), answer };
+
+  shared = entry;
+
+  // A failure is not kept: the next screen to ask asks again.
+  answer.catch(() => {
+    if (shared === entry) shared = null;
+  });
+
+  return answer;
 }
 
 export const assistant = {
@@ -72,6 +123,5 @@ export const assistant = {
   // The language goes with the request rather than being remembered on the account: the brief is cached per day…
   brief: (today: string) =>
     api<Brief>(`/shifter/v1/brief/today?date=${today}&lang=${useLang.getState().lang}`),
-  blocks: (today: string) =>
-    api<BriefBlock[]>(`/shifter/v1/brief/blocks?date=${today}&lang=${useLang.getState().lang}`),
+  page: briefPage,
 };

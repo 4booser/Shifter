@@ -3062,6 +3062,9 @@ const UK: Dictionary = {
     'Вони залишаться на цьому пристрої й підуть на сервер, коли ви знову ввійдете тут.',
   'Sign out anyway': 'Все одно вийти',
   'Send and sign out': 'Надіслати й вийти',
+  'Signing out without them removes them from this device.': 'Якщо вийти без них, вони зникнуть із цього пристрою.',
+  'Not all of them went. Try again, or sign out without them.': 'Пішли не всі. Спробуйте ще раз або вийдіть без них.',
+  'Sign out without them': 'Вийти без них',
   // Getting into a team, and what of your work elsewhere it sees
   'Waiting to be let into': 'Чекаєте, коли впустять до',
   'Take the request back': 'Відкликати заявку',

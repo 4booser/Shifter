@@ -31,6 +31,7 @@ public static class RosterRules
     public static string CleanName(string? value)
         => Required(value, RosterPerson.NameMax, "Name");
 
+    // Compat (README, «Версия приложения и ветки совместимости»): goes with the position by name in RosterPersonSaveDto.
     /// <summary>An older client's word for a position, or null where it typed none.</summary>
     public static string? CleanPosition(string? value)
         => Plain(value, "Position").Length == 0 ? null : ReadPositionName(value);

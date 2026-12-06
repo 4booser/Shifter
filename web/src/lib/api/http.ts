@@ -69,14 +69,22 @@ export function remember(key: string, value: string): void {
 }
 
 export function saveSession(response: AuthResponse): void {
+  const was = sessionAccount();
+
   remember(SESSION_KEY, JSON.stringify(response));
   forgetPause();
+
+  // A renewed token is the same person and what was read for them holds;
+  // somebody else signing in must not be handed the last person's reads.
+  if (accountOf(response.access_token) !== was) forgetReads();
+
   notifySession();
 }
 
 export function clearSession(): void {
   localStorage.removeItem(SESSION_KEY);
   forgetPause();
+  forgetReads();
   notifySession();
 }
 
@@ -281,8 +289,13 @@ function forgetPause(): void {
   pause = null;
 }
 
+/** Seconds the server asked to wait, where it named a number of them. */
+function retryAfterOf(response: Response): number | null {
+  return Number(response.headers.get('Retry-After')) || null;
+}
+
 async function errorFrom(response: Response): Promise<HttpError> {
-  const retryAfter = Number(response.headers.get('Retry-After')) || null;
+  const retryAfter = retryAfterOf(response);
 
   try {
     const body = (await response.json()) as Partial<ApiError>;
@@ -328,16 +341,28 @@ export function apiErrorMessage(error: unknown): string {
       : say('Too many attempts. Wait a moment and try again.');
   }
 
+  // The server broke, or a proxy in front of it did, as it does for the
+  // minute a deploy takes. Whatever it wrote then is a developer's sentence
+  // ("Internal server error.", "Service Unavailable") and says nothing to
+  // somebody whose records are all still there.
+  if (error instanceof HttpError && error.status >= 500) return say(SERVER_TROUBLE);
+
   /* The server's own words for everything not yet coded — through the dictionary, which is the same shape it… */
   if (error instanceof HttpError) return say(error.message);
 
-  // A request that never landed.
-  if (error instanceof TypeError) {
-    return `${say('Cannot reach the server. Is it running?')} ${location.origin}`;
-  }
+  // A request that never landed: no network, or nothing answering. Neither
+  // the address nor a question about whether the server is running is
+  // anything a person on a phone can act on.
+  if (error instanceof TypeError) return say(NO_CONNECTION);
 
   return error instanceof Error ? error.message : say('Something went wrong.');
 }
+
+/** What a 5xx is shown as, whatever the server or the proxy wrote. */
+export const SERVER_TROUBLE = 'The server did not answer properly. Your records are safe; try again in a minute.';
+
+/** What a request that never landed is shown as. */
+export const NO_CONNECTION = 'No connection to the server. Check the internet and try again.';
 
 /** The dictionary, read outside React. */
 function say(key: string): string {
@@ -355,6 +380,14 @@ interface RequestOptions {
   fresh?: boolean;
   /** Lets the request outlive the page that made it, for the last save on the way out. Browsers hold such a body to 64 KiB. */
   keepalive?: boolean;
+  /**
+   * For a read: answered from what the same path returned this many
+   * milliseconds ago or less, without asking again. For lists that change
+   * only when this person changes them — the catalogues, the profile — which
+   * every page used to fetch again on every visit. Any write through `api()`
+   * forgets everything read, so a change made here is never hidden by it.
+   */
+  keep?: number;
 }
 
 /** A file over the same authorized channel. */
@@ -385,7 +418,51 @@ export async function apiBlob(path: string): Promise<Blob> {
   return response.blob();
 }
 
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/** A 429 on a read is asked again once, after the wait the server named, but never after a wait longer than this. */
+const LONGEST_RETRY_SECONDS = 10;
+
+/** A refusal that named no wait is asked again after this long. */
+const RETRY_WITHOUT_WAIT_SECONDS = 1;
+
+/** Resolves after `ms`, or rejects the moment `signal` is aborted. */
+function waitFor(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted === true) {
+      reject(abortReason(signal));
+
+      return;
+    }
+
+    const stop = () => {
+      clearTimeout(timer);
+      reject(abortReason(signal as AbortSignal));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', stop);
+      resolve();
+    }, ms);
+
+    signal?.addEventListener('abort', stop, { once: true });
+  });
+}
+
+function abortReason(signal: AbortSignal): unknown {
+  return signal.reason ?? new DOMException('The request was cancelled.', 'AbortError');
+}
+
+/** Whether an error is a request that was cancelled on purpose, which nobody needs to be told about. */
+export function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
+/**
+ * Sends one request the whole way: the token, a renewal on a 401, one more
+ * try of a read the limit turned away, and the error the caller hears. The
+ * body comes back as text, so each reader of a shared answer parses an object
+ * of its own and none can change what another one holds.
+ */
+async function send(path: string, options: RequestOptions, signal: AbortSignal | undefined): Promise<string | undefined> {
+  const method = options.method ?? (options.body !== undefined || options.rawBody !== undefined ? 'POST' : 'GET');
   /** The access token the last attempt went out with, so a renewal can tell whether another tab has already made one. */
   let used: string | null = null;
 
@@ -406,10 +483,10 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     if (session !== null) headers['Authorization'] = `Bearer ${session.access_token}`;
 
     return fetch(path, {
-      method: options.method ?? (options.body !== undefined || options.rawBody !== undefined ? 'POST' : 'GET'),
+      method,
       headers,
       body: form ?? options.rawBody ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
-      signal: options.signal,
+      signal,
       cache: options.fresh === true ? 'no-store' : undefined,
       keepalive: options.keepalive,
     });
@@ -435,11 +512,199 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     }
   }
 
+  // The limit counts every request an account makes, and a page that opens
+  // with a dozen reads can meet it while somebody is only moving between
+  // tabs. A read asks again once, after the wait the server named: the bucket
+  // refills every few seconds, and an empty block on the page is worse than
+  // a short delay. A write is never sent twice from here. The offline queue
+  // and the save lanes own what happens to a refused write, and they hold
+  // it for the wait the error carries.
+  if (response.status === 429 && method === 'GET') {
+    const wait = retryAfterOf(response) ?? RETRY_WITHOUT_WAIT_SECONDS;
+
+    if (wait <= LONGEST_RETRY_SECONDS) {
+      await waitFor(wait * 1000, signal);
+      response = await call();
+    }
+  }
+
   if (!response.ok) throw await errorFrom(response);
 
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204) return undefined;
 
-  const text = await response.text();
+  return response.text();
+}
 
-  return (text === '' ? undefined : JSON.parse(text)) as T;
+function parse<T>(text: string | undefined): T {
+  return (text === undefined || text === '' ? undefined : JSON.parse(text)) as T;
+}
+
+/** One read on the wire, and how many are waiting for it. */
+interface Shared {
+  answer: Promise<string | undefined>;
+  stop: AbortController;
+  /** Readers still waiting for the answer. */
+  waiting: number;
+  /** Whether any reader came without a way to cancel: then nobody leaving cancels it. */
+  held: boolean;
+}
+
+/**
+ * The reads on the wire, by path. A page and the frame around it and three of
+ * its widgets each asked for the same lists as they mounted, and every copy
+ * reached a one-core server and the account's request limit. A read asked
+ * for while the same one is out now waits for it instead.
+ */
+const inFlight = new Map<string, Shared>();
+
+/** What each path returned lately, for readers that asked for it with `keep`. */
+const kept = new Map<string, { at: number; text: string | undefined }>();
+
+/** Nothing is kept longer than this, whatever a reader asks. */
+const LONGEST_KEEP_MS = 5 * 60_000;
+
+/** Moves on with every write, so a read that left before a write cannot be kept as if it came after it. */
+let era = 0;
+
+/**
+ * Forgets every read: what is kept, and the reads still out, which new
+ * readers no longer join. Called around every write and whenever the person
+ * signed in changes.
+ */
+export function forgetReads(): void {
+  era += 1;
+  inFlight.clear();
+  kept.clear();
+}
+
+/** Told the path of every write that went through, for whatever keeps something worked out from the data. */
+const writeListeners = new Set<(path: string) => void>();
+
+export function onWrite(listener: (path: string) => void): () => void {
+  writeListeners.add(listener);
+
+  return () => writeListeners.delete(listener);
+}
+
+/** Joins the read of `path` on the wire, or sends it. A reader that cancels leaves; the request itself is cancelled once every reader has. */
+function shared<T>(path: string, options: RequestOptions): Promise<T> {
+  let entry = inFlight.get(path);
+
+  if (entry === undefined) {
+    const stop = new AbortController();
+    const started = era;
+    const created: Shared = { answer: Promise.resolve(undefined), stop, waiting: 0, held: false };
+
+    created.answer = send(path, options, stop.signal).then(
+      (text) => {
+        if (started === era) {
+          const now = Date.now();
+
+          for (const [key, value] of kept) if (now - value.at > LONGEST_KEEP_MS) kept.delete(key);
+
+          kept.set(path, { at: now, text });
+        }
+
+        return text;
+      },
+    ).finally(() => {
+      if (inFlight.get(path) === created) inFlight.delete(path);
+    });
+
+    // Every reader may have left by the time it fails; nobody is listening then.
+    created.answer.catch(() => undefined);
+
+    inFlight.set(path, created);
+    entry = created;
+  }
+
+  const read = entry;
+  const signal = options.signal;
+
+  read.waiting += 1;
+
+  // A reader that cannot cancel keeps the request on the wire for everybody:
+  // the others still leave at once, they just no longer stop it. Rare in
+  // practice, since a page that cancels and a background read seldom ask for
+  // the very same path at the same moment.
+  if (signal === undefined) read.held = true;
+
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+
+    const leave = () => {
+      if (settled) return;
+
+      settled = true;
+      read.waiting -= 1;
+      reject(abortReason(signal as AbortSignal));
+
+      if (!read.held && read.waiting === 0) {
+        if (inFlight.get(path) === read) inFlight.delete(path);
+
+        read.stop.abort();
+      }
+    };
+
+    if (signal?.aborted === true) {
+      leave();
+
+      return;
+    }
+
+    signal?.addEventListener('abort', leave, { once: true });
+
+    read.answer.then(
+      (text) => {
+        if (settled) return;
+
+        settled = true;
+        signal?.removeEventListener('abort', leave);
+
+        try {
+          resolve(parse<T>(text));
+        } catch (error) {
+          reject(error);
+        }
+      },
+      (error: unknown) => {
+        if (settled) return;
+
+        settled = true;
+        signal?.removeEventListener('abort', leave);
+        reject(error);
+      },
+    );
+  });
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? (options.body !== undefined || options.rawBody !== undefined ? 'POST' : 'GET');
+
+  if (method !== 'GET') {
+    // Whatever was read before a write may be what it changes, and a read
+    // that answers while it is out may have been answered either side of it.
+    forgetReads();
+
+    try {
+      const text = await send(path, options, options.signal);
+
+      for (const listener of writeListeners) listener(path);
+
+      return parse<T>(text);
+    } finally {
+      forgetReads();
+    }
+  }
+
+  // Past every copy, the service worker's included: it goes on its own.
+  if (options.fresh === true || options.keepalive === true) return parse<T>(await send(path, options, options.signal));
+
+  if (options.keep !== undefined) {
+    const hit = kept.get(path);
+
+    if (hit !== undefined && Date.now() - hit.at <= Math.min(options.keep, LONGEST_KEEP_MS)) return parse<T>(hit.text);
+  }
+
+  return shared<T>(path, options);
 }

@@ -188,7 +188,9 @@ export const accountApi = {
     api<{ on: boolean }>('/shifter/v1/account/avatar/letter', { method: 'PUT', body: { on } }),
   setEmail: (email: string | null) =>
     api<{ email: string | null }>('/shifter/v1/account/avatar/email', { method: 'PUT', body: { email } }),
-  get: () => api<Profile>('/shifter/v1/account'),
+  // Kept for a minute: the frame asks for it on every page, the colour
+  // palette asks as well, and it changes only when this person changes it.
+  get: () => api<Profile>('/shifter/v1/account', { keep: 60_000 }),
   update: (first_name: string, last_name: string | null) =>
     api<Profile>('/shifter/v1/account', { method: 'PUT', body: { first_name, last_name } }),
   changePassword: (current_password: string | null, new_password: string) =>

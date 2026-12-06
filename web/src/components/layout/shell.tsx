@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { onSessionChange, readSession, sessionAccount } from '@/lib/api/http';
 import { useEscape } from '@/lib/a11y';
+import { clientHeaders } from '@/lib/build';
 import { loginFor } from '@/lib/auth/return-url';
 import { useI18n } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/store';
@@ -51,7 +52,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
     void fetch('/shifter/v1/status/seen', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...clientHeaders() },
       body: JSON.stringify({ screen }),
     }).catch(() => undefined);
   }, [pathname]);

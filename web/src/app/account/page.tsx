@@ -6,6 +6,7 @@ import { Profile, accountApi, authApi } from '@/lib/api/auth';
 import { HttpError, api, apiErrorMessage, readSession } from '@/lib/api/http';
 import { PASSWORD_HINT, PASSWORD_TOO_LONG } from '@/lib/auth/password';
 import { passwordProblem } from '@/lib/auth/password-rules';
+import { clientHeaders } from '@/lib/build';
 import { useI18n } from '@/lib/i18n';
 import { useTitle } from '@/lib/use-title';
 import { useReveal } from '@/lib/fx';
@@ -436,7 +437,7 @@ function ExportSection() {
 
     try {
       const response = await fetch('/shifter/v1/account/export', {
-        headers: { Authorization: `Bearer ${readSession()?.access_token ?? ''}` },
+        headers: { Authorization: `Bearer ${readSession()?.access_token ?? ''}`, ...clientHeaders() },
       });
 
       if (!response.ok) return;

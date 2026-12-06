@@ -114,8 +114,12 @@ jobs:
 
       # The bundle is what people actually load, and it fails for reasons the
       # tests never see — a missing export, a type only used at build time.
+      # Built with its commit, as the image is: the build stops if the bundle
+      # does not carry it (web/scripts/sync-wwwroot.mjs).
       - run: npm run build
         working-directory: web
+        env:
+          NEXT_PUBLIC_BUILD: ${{ github.sha }}
 
       # The leak check needs a running API and a database, so it lives in
       # "What the deploy checks" below rather than here. Said out loud because

@@ -59,8 +59,10 @@ const BUDGETS = {
   // even before, and when the lines were set again it kept what it had. The
   // frame the private pages show before the session is checked, and the box
   // that holds the page the build drew and hands it over without a second
-  // entrance, ride with every page (+2 kB).
-  'roster': 774_144,
+  // entrance, ride with every page (+2 kB). So do the calendar's strokes
+  // going day by day into the offline queue when there is no network, and the
+  // build every request names (+4 kB).
+  'roster': 778_240,
   'schedule': 889_856,
   'stats': 925_696,
   'status': 593_920,

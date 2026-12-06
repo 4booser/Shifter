@@ -28,7 +28,7 @@ public sealed class ClientVersionOverHttpTests(Api api)
     }
 
     [Fact]
-    public async Task The_request_log_says_which_build_asked_and_none_for_a_request_that_did_not_say()
+    public async Task The_request_log_says_which_build_asked_the_site_as_well_as_the_phone_and_none_for_a_request_that_did_not_say()
     {
         var seen = new Seen();
 
@@ -43,6 +43,13 @@ public sealed class ClientVersionOverHttpTests(Api api)
         {
             named.Headers.Add("X-Shifter-Client", "mobile/1.3.0+21 (android)");
             (await client.SendAsync(named)).EnsureSuccessStatusCode();
+        }
+
+        // The site names itself in the same header, by the commit it was built from.
+        using (var site = new HttpRequestMessage(HttpMethod.Get, "/shifter/v1/status"))
+        {
+            site.Headers.Add("X-Shifter-Client", "web/3f2a1bc");
+            (await client.SendAsync(site)).EnsureSuccessStatusCode();
         }
 
         (await client.GetAsync("/shifter/v1/auth/google/config")).EnsureSuccessStatusCode();
@@ -67,6 +74,7 @@ public sealed class ClientVersionOverHttpTests(Api api)
         }
 
         Assert.EndsWith("from \"mobile/1.3.0+21 (android)\"", await Line("/shifter/v1/client-policy"));
+        Assert.EndsWith("from \"web/3f2a1bc\"", await Line("/shifter/v1/status"));
         Assert.EndsWith("from \"none\"", await Line("/shifter/v1/auth/google/config"));
     }
 

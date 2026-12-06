@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Press } from '@/components/motion';
 import { Palette } from '@/constants/theme';
 import { api } from '@/lib/api';
-import { todayKey } from '@/lib/calendar';
+import { longDate, monthShort, todayKey } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { DaysResponse, money } from '@/lib/types';
 import { HeatCell, heatGrid } from '@/lib/year-heat';
@@ -36,14 +36,10 @@ export function YearHeatCard({ palette }: { palette: Palette }) {
 
   if (grid === null || days === null || days.length < 30) return null;
 
-  const monthName = (month: number) =>
-    new Date(2026, month - 1, 15).toLocaleDateString('ru', { month: 'short' });
+  const monthName = monthShort;
 
   const say = (cell: HeatCell) => {
-    const label = new Date(`${cell.date}T12:00:00`).toLocaleDateString('ru', {
-      day: 'numeric',
-      month: 'long',
-    });
+    const label = longDate(cell.date);
 
     return cell.earned === null ? `${label} — ${t('не записано')}` : `${label} · ${money(cell.earned)}`;
   };
@@ -86,6 +82,7 @@ export function YearHeatCard({ palette }: { palette: Palette }) {
               <View key={index} style={styles.week}>
                 {week.map((cell) => (
                   <Press
+                    accessibilityLabel={say(cell)}
                     key={cell.date}
                     haptic={false}
                     onPress={() => setPicked(picked?.date === cell.date ? null : cell)}

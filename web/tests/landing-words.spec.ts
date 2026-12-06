@@ -92,4 +92,17 @@ describe('the landing words', () => {
     // Nothing Russian slipped into the Ukrainian side.
     expect(Object.values(UK).filter((value) => /[ыэъё]/i.test(value))).toEqual([]);
   });
+
+  it('promises of the phone app only what it has', () => {
+    // The phone speaks Russian and Ukrainian, not English, and is not in the
+    // stores yet: «full parity with the web» was not true of it.
+    const said = [
+      ...FILES.map(source),
+      readFileSync(join(__dirname, '../src/components/dashboard/tips-ticker.tsx'), 'utf8'),
+      ...Object.values(RU),
+      ...Object.values(UK),
+    ].join('\n');
+
+    expect(said).not.toMatch(/parity|паритет/i);
+  });
 });

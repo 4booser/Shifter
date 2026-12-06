@@ -119,7 +119,7 @@ export default function SettingsScreen() {
     >
       <View style={styles.head}>
         <Text style={styles.title}>{t('Настройки')}</Text>
-        <Press hitSlop={12} onPress={() => router.back()}>
+        <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
           <Ionicons name="close" size={26} color={palette.textSecondary} />
         </Press>
       </View>
@@ -164,6 +164,7 @@ export default function SettingsScreen() {
           ] as const
         ).map(([code, name]) => (
           <Press
+            selected={lang === code}
             key={code}
             style={[styles.lang, lang === code && styles.langOn]}
             onPress={() => useLang.getState().choose(code)}
@@ -249,6 +250,7 @@ export default function SettingsScreen() {
             <View style={styles.restRow}>
               {[8, 10, 11, 12, 14].map((hours) => (
                 <Press
+                  selected={rest === hours}
                   key={hours}
                   style={[styles.restChip, rest === hours && styles.restChipOn]}
                   onPress={() => void chooseRest(hours)}

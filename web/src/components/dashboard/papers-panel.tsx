@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { papersApi } from '@/lib/api/papers';
+import { paperLang, papersApi } from '@/lib/api/papers';
 import { apiErrorMessage } from '@/lib/api/http';
 import { todayKey } from '@/lib/calendar/calendar-date';
 import { downloadBlob } from '@/lib/export/xlsx';
@@ -25,13 +25,8 @@ export function PapersPanel() {
 
     const call =
       kind === 'pdf'
-        ? // The statement exists in the two languages it can be shown in; an
-          // English UI still hands over a Ukrainian paper, because the bank
-          // clerk it is for reads Ukrainian, not the UI.
-          papersApi.incomePdf(from, to, lang === 'ru' ? 'ru' : 'ua')
-        : // Same rule as the statement above: the spreadsheet is read by an
-          // accountant here, not by the interface.
-          papersApi.accountantCsv(from, to, lang === 'ru' ? 'ru' : 'ua');
+        ? papersApi.incomePdf(from, to, paperLang(lang))
+        : papersApi.accountantCsv(from, to, paperLang(lang));
 
     void call
       .then((blob) =>

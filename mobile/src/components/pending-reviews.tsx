@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-nati
 import { Press } from '@/components/motion';
 import { Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 
 /** The debt collector, in the friendliest sense: after a worked gig both sides owe each other a verdict, and… */
 interface PendingReview {
@@ -98,7 +98,13 @@ export function PendingReviewsCard({ palette, onChanged }: { palette: Palette; o
         <>
           <View style={styles.starsRow}>
             {[1, 2, 3, 4, 5].map((value) => (
-              <Press key={value} hitSlop={6} onPress={() => setRating(value)}>
+              <Press
+                key={value}
+                hitSlop={6}
+                onPress={() => setRating(value)}
+                selected={value === rating}
+                accessibilityLabel={tf('Оценка {n} из 5', { n: value })}
+              >
                 <Text style={[styles.starPick, value <= rating && styles.starOn]}>★</Text>
               </Press>
             ))}
@@ -107,6 +113,7 @@ export function PendingReviewsCard({ palette, onChanged }: { palette: Palette; o
           <View style={styles.chipsRow}>
             {options.map((chip) => (
               <Press
+                checked={chips.includes(chip)}
                 key={chip}
                 style={[styles.chip, chips.includes(chip) && styles.chipOn]}
                 onPress={() =>

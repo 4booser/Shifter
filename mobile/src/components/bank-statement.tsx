@@ -6,6 +6,7 @@ import { Palette } from '@/constants/theme';
 import { MonoStatementItem, dayOf, fromMinor } from '@/lib/mono';
 import { CategoryRule, categorise } from '@/lib/mono-rules';
 import { categoryStyle } from '@/lib/spend-viz';
+import { clockOf, dayLabel } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { money } from '@/lib/types';
 import { tenth } from '../lib/format';
@@ -65,11 +66,9 @@ export function BankStatement({
 
   if (items.length === 0) return null;
 
-  const said = (day: string) =>
-    new Date(`${day}T12:00:00`).toLocaleDateString('ru', { weekday: 'short', day: 'numeric', month: 'short' });
+  const said = dayLabel;
 
-  const timeOf = (item: MonoStatementItem) =>
-    new Date(item.time * 1000).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
+  const timeOf = (item: MonoStatementItem) => clockOf(new Date(item.time * 1000));
 
   return (
     <View style={styles.card}>
@@ -84,6 +83,7 @@ export function BankStatement({
           ] as const
         ).map(([id, label]) => (
           <Press
+            selected={side === id}
             key={id}
             style={[styles.filter, side === id && styles.filterOn]}
             onPress={() => setSide(id)}

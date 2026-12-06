@@ -31,7 +31,7 @@ const TIPS: readonly (readonly [string, string, 'keys'?])[] = [
   ['🧵', 'Your avatar can be woven from your own last four weeks — Account → Your face here.'],
   ['📤', 'Everything you ever entered exports as ZIP in one click — it is your data.'],
   ['🌙', 'Themes, language, corner rounding and text size are in Settings: the sliders button by the calendar, or ⌘K → «Settings».'],
-  ['📱', 'The iOS and Android app is in the works — full parity with the web.'],
+  ['📱', 'The iOS and Android app is in the works — the same shifts and money, in Russian and Ukrainian.'],
 ];
 
 /** The tips worth showing on this device: all of them, or on a touch screen the ones a finger can follow. */

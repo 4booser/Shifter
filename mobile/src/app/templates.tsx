@@ -127,7 +127,7 @@ export default function TemplatesScreen() {
       >
         <View style={styles.head}>
           <Text style={styles.title}>{t('Смены')}</Text>
-          <Press hitSlop={12} onPress={() => router.back()}>
+          <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
             <Ionicons name="close" size={26} color={palette.textSecondary} />
           </Press>
         </View>
@@ -431,7 +431,7 @@ function EventTypeEditor({
             <Text style={styles.title}>
               {item === null ? t('Новое событие') : t('Событие')}
             </Text>
-            <Press hitSlop={12} onPress={onClose}>
+            <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={onClose}>
               <Ionicons name="close" size={26} color={palette.textSecondary} />
             </Press>
           </View>
@@ -465,6 +465,7 @@ function EventTypeEditor({
           <View style={styles.swatches}>
             {EVENT_COLOURS.map((value) => (
               <Press
+                selected={colour === value} accessibilityLabel={`${t('Цвет')} ${value}`}
                 key={value}
                 style={[
                   styles.swatch,
@@ -533,6 +534,7 @@ function EventTypeEditor({
           <View style={styles.segmentRow}>
             {(['ordinary', 'vacation', 'sick', 'dayoff'] as EventKind[]).map((value) => (
               <Press
+                selected={kind === value}
                 key={value}
                 style={[styles.segment, kind === value && styles.segmentOn]}
                 onPress={() => setKind(value)}
@@ -735,7 +737,7 @@ function TemplateEditor({
         <ScrollView contentContainerStyle={styles.editor}>
           <View style={styles.head}>
             <Text style={styles.title}>{template === null ? t('Новая смена') : t('Смена')}</Text>
-            <Press hitSlop={12} onPress={onClose}>
+            <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={onClose}>
               <Ionicons name="close" size={26} color={palette.textSecondary} />
             </Press>
           </View>
@@ -844,6 +846,7 @@ function TemplateEditor({
           <View style={styles.segmentRow}>
             {(Object.keys(PERIOD_LABEL) as Period[]).map((value) => (
               <Press
+                selected={period === value}
                 key={value}
                 style={[styles.segment, period === value && styles.segmentOn]}
                 onPress={() => setPeriod(value)}
@@ -915,6 +918,7 @@ function TemplateEditor({
               [true, t('доля общака')],
             ] as const).map(([value, label]) => (
               <Press
+                selected={pooled === value}
                 key={label}
                 style={[styles.segment, pooled === value && styles.segmentOn]}
                 onPress={() => setPooled(value)}
@@ -942,6 +946,7 @@ function TemplateEditor({
               <Text style={styles.fieldLabel}>{t('Место работы')}</Text>
               <View style={styles.placeRow}>
                 <Press
+                  selected={placeId === null}
                   style={[styles.place, placeId === null && styles.placeOn]}
                   onPress={() => setPlaceId(null)}
                 >
@@ -949,6 +954,7 @@ function TemplateEditor({
                 </Press>
                 {places.map((place) => (
                   <Press
+                    selected={placeId === place.id}
                     key={place.id}
                     style={[styles.place, placeId === place.id && styles.placeOn]}
                     onPress={() => setPlaceId(place.id)}
@@ -1035,6 +1041,7 @@ function WeekHoursRows({
 
               return (
                 <Press
+                  checked={on}
                   key={day}
                   style={[styles.weekDay, on && styles.weekDayOn]}
                   haptic={false}

@@ -54,7 +54,7 @@ export const searchDays = (days: CalendarDayData[], query: string): Hit[] => {
       title:
         day.shifts.length > 0
           ? day.shifts.map((shift) => `${shift.symbol ?? ''}${shift.name}`).join(', ')
-          : 'День без смены',
+          : t('День без смены'),
       // A comma, because that is how this language writes a half.
       meta: day.note ?? (day.hours > 0 ? `${`${day.hours}`.replace('.', ',')} ${t('ч')}` : ''),
       amount: day.earned > 0 ? day.earned : day.planned,
@@ -80,7 +80,7 @@ export const searchStatement = (items: MonoStatementItem[], query: string): Hit[
       kind: 'money' as const,
       date: dayOf(item),
       title: item.amount > 0 ? payerName(item) : item.description,
-      meta: item.hold ? 'не подтверждено' : '',
+      meta: item.hold ? t('не подтверждено') : '',
       amount: fromMinor(item.amount),
     }))
     .sort((one, two) => (one.date < two.date ? 1 : -1))

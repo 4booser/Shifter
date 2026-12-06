@@ -5,7 +5,7 @@ import { Palette } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { money } from '@/lib/types';
-import { todayKey } from '@/lib/calendar';
+import { clockOf, dayKeyOf, shortDate, todayKey } from '@/lib/calendar';
 
 interface RestWindow {
   ended: string;
@@ -61,7 +61,7 @@ export function RhythmCard({ palette }: { palette: Palette }) {
   const said = (iso: string) => {
     const date = new Date(iso);
 
-    return `${date.toLocaleDateString('ru', { day: 'numeric', month: 'short' })}, ${date.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })}`;
+    return `${shortDate(dayKeyOf(date))}, ${clockOf(date)}`;
   };
 
   return (

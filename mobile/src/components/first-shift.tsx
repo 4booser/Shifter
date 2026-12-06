@@ -152,7 +152,7 @@ export function FirstShift({
 
           <View style={styles.head}>
             <Text style={styles.title}>{t('Ваша смена')}</Text>
-            <Press onPress={onClose} hitSlop={10}>
+            <Press accessibilityLabel={t('Закрыть')} onPress={onClose} hitSlop={10}>
               <Ionicons name="close" size={22} color={palette.textSecondary} />
             </Press>
           </View>
@@ -161,6 +161,7 @@ export function FirstShift({
             <View style={styles.shapes}>
               {SHAPES.map((shape) => (
                 <Press
+                  selected={name === shape.name}
                   key={t(shape.name)}
                   style={[styles.shape, name === shape.name && styles.shapeOn]}
                   onPress={() => {
@@ -242,6 +243,7 @@ export function FirstShift({
               <View style={styles.periods}>
                 {PERIODS.map((entry) => (
                   <Press
+                    selected={period === entry.id}
                     key={entry.id}
                     style={[styles.period, period === entry.id && styles.periodOn]}
                     onPress={() => setPeriod(entry.id)}

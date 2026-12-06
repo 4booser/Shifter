@@ -18,7 +18,7 @@ import {
   tint,
   toSavePayload,
 } from '@/lib/types';
-import { t, useLangValue } from '@/lib/i18n';
+import { t, tf, useLangValue } from '@/lib/i18n';
 import { Listening, askToListen, listen, speechAvailable } from 'dictation';
 import { voiceLocale } from '@/lib/voice';
 import { Phrase, readPhrase } from '@/lib/phrase';
@@ -179,7 +179,7 @@ export function DayPeek({
 
           {(day?.earned ?? 0) > 0 && <Text style={styles.earned}>{money(day!.earned)}</Text>}
           {(day?.earned ?? 0) === 0 && (day?.planned ?? 0) > 0 && (
-            <Text style={styles.plannedMoney}>план {money(day!.planned)}</Text>
+            <Text style={styles.plannedMoney}>{tf('план {sum}', { sum: money(day!.planned) })}</Text>
           )}
         </View>
 
@@ -199,7 +199,7 @@ export function DayPeek({
                 <Text style={styles.shiftName} numberOfLines={1}>{entry.name}</Text>
                 <Text style={styles.shiftMeta}>
                   {entry.start_time.slice(0, 5)}–{entry.end_time.slice(0, 5)} ·{' '}
-                  {entry.hours.toString().replace('.', ',')} ч
+                  {entry.hours.toString().replace('.', ',')} {t('ч')}
                   {entry.earned > 0 ? ` · ${money(entry.earned)}` : ''}
                 </Text>
                 {entry.worked && entry.auto_closed && (
@@ -229,7 +229,7 @@ export function DayPeek({
                 <Text style={styles.shiftName} numberOfLines={1}>{entry.name}</Text>
                 {entry.days > 1 && (
                   <Text style={styles.shiftMeta}>
-                    {entry.start_date.slice(8)}–{entry.end_date.slice(8)} · {entry.days} дн.
+                    {entry.start_date.slice(8)}–{entry.end_date.slice(8)} · {entry.days} {t('дн.')}
                   </Text>
                 )}
               </View>
@@ -254,6 +254,9 @@ export function DayPeek({
               <Press
                 style={[styles.mic, hearing && styles.micOn]}
                 onPress={hear}
+                // A button whose name says what pressing it does now; the
+                // lit state is in the name, not a checkbox beside it.
+                role="button"
                 accessibilityLabel={t(hearing ? 'Перестать слушать' : 'Записать голосом')}
               >
                 <Ionicons

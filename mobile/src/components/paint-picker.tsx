@@ -137,7 +137,7 @@ export function PaintPicker({
 
         <View style={styles.head}>
           <Text style={styles.title}>{t('Чем закрасить дни')}</Text>
-          <Press onPress={onClose} hitSlop={10}>
+          <Press accessibilityLabel={t('Закрыть')} onPress={onClose} hitSlop={10}>
             <Ionicons name="close" size={22} color={palette.textSecondary} />
           </Press>
         </View>

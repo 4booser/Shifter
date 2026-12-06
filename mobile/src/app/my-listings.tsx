@@ -129,10 +129,10 @@ export default function MyListingsScreen() {
       <View className="mb-1.5 flex-row items-center justify-between">
         <Text className="text-2xl font-extrabold text-ink">{t('Мои объявления')}</Text>
         <View style={styles.headActions}>
-          <Press hitSlop={10} onPress={() => router.push('/create-gig')}>
+          <Press accessibilityLabel={t('Новое объявление')} hitSlop={10} onPress={() => router.push('/create-gig')}>
             <Ionicons name="add-circle-outline" size={26} color={palette.accent} />
           </Press>
-          <Press hitSlop={12} onPress={() => router.back()}>
+          <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
             <Ionicons name="close" size={26} color={palette.textSecondary} />
           </Press>
         </View>

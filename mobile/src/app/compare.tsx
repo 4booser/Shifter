@@ -81,19 +81,19 @@ export default function CompareScreen() {
     >
       <View style={styles.head}>
         <Text style={styles.title}>{t('Сравнение месяцев')}</Text>
-        <Press hitSlop={12} onPress={() => router.back()}>
+        <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
           <Ionicons name="close" size={24} color={palette.textSecondary} />
         </Press>
       </View>
 
       <View style={styles.picker}>
-        <Press hitSlop={10} onPress={() => setAt(addMonths(at, -1))}>
+        <Press accessibilityLabel={t('Предыдущий месяц')} hitSlop={10} onPress={() => setAt(addMonths(at, -1))}>
           <Ionicons name="chevron-back" size={20} color={palette.textSecondary} />
         </Press>
         <Text style={styles.pickerLabel}>
           {monthLabel(addMonths(at, -1))} → {monthLabel(at)}
         </Text>
-        <Press hitSlop={10} onPress={() => setAt(addMonths(at, 1))}>
+        <Press accessibilityLabel={t('Следующий месяц')} hitSlop={10} onPress={() => setAt(addMonths(at, 1))}>
           <Ionicons name="chevron-forward" size={20} color={palette.textSecondary} />
         </Press>
       </View>

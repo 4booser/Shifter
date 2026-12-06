@@ -525,13 +525,28 @@ function LandingPage({ lang }: { lang: LandingLang }) {
         {/* ==== Screens ==== */}
         <section className="grid gap-4 pb-16 md:grid-cols-2">
           {[
-            { src: '/landing/stats.jpg', title: say('Statistics you want to open'), text: say('Forecast, goal, «what if» and the month at a glance.') },
-            { src: '/landing/gigs.jpg', title: say('Gigs as a calendar'), text: say('Every day shows how many shifts are looking for people and how much they pay together.') },
+            { file: 'stats', title: say('Statistics you want to open'), text: say('Forecast, goal, «what if» and the month at a glance.') },
+            { file: 'gigs', title: say('Gigs as a calendar'), text: say('Every day shows how many shifts are looking for people and how much they pay together.') },
           ].map((shot) => (
-            <figure key={shot.src} className="reveal">
+            <figure key={shot.file} className="reveal">
               <div className="card overflow-hidden !p-1.5">
+                {/* Far below the first screen, so fetched only on the way
+                    there, and no sooner than the fonts and scripts the first
+                    screen waits on. Two widths of WebP (web/e2e/landing-shots
+                    bakes them); the size given up front keeps the page from
+                    jumping when one arrives. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={shot.src} alt={shot.title} className="w-full rounded-[calc(var(--radius)-2px)]" />
+                <img
+                  src={`/landing/${shot.file}-1080.webp`}
+                  srcSet={`/landing/${shot.file}-720.webp 720w, /landing/${shot.file}-1080.webp 1080w`}
+                  sizes="(min-width: 768px) 50vw, 100vw"
+                  width={1080}
+                  height={566}
+                  loading="lazy"
+                  decoding="async"
+                  alt={shot.title}
+                  className="h-auto w-full rounded-[calc(var(--radius)-2px)]"
+                />
               </div>
               <figcaption className="mt-2 px-1">
                 <b className="text-[0.95rem]">{shot.title}</b>
@@ -562,7 +577,17 @@ function LandingPage({ lang }: { lang: LandingLang }) {
             <div className="mx-auto w-[13.5rem] flex-none">
               <div className="rounded-[2.2rem] border-[6px] border-ink/85 bg-ink/85 shadow-(--shadow-lg)">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/landing/mobile.png" alt={say('Shifter on an iPhone')} className="w-full rounded-[1.85rem]" />
+                <img
+                  src="/landing/mobile-648.webp"
+                  srcSet="/landing/mobile-432.webp 432w, /landing/mobile-648.webp 648w"
+                  sizes="13.5rem"
+                  width={648}
+                  height={1409}
+                  loading="lazy"
+                  decoding="async"
+                  alt={say('Shifter on an iPhone')}
+                  className="h-auto w-full rounded-[1.85rem]"
+                />
               </div>
             </div>
           </div>

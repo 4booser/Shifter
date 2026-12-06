@@ -95,7 +95,8 @@ test('every page of the app allows exactly the inline scripts it was built with'
     const name = file.replace(/\.html$/, '');
     const response = await request.get(name === 'index' ? '/' : `/${name}`);
 
-    expect(response.ok(), file).toBe(true);
+    // The page for an address with no page says so in its status too.
+    expect(response.status(), file).toBe(name === '404' ? 404 : 200);
 
     const script = directive(policyOf(response.headers()), 'script-src');
     const html = await response.text();

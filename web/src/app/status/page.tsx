@@ -63,15 +63,22 @@ export default function StatusPage() {
   };
 
   const good = status?.ok === true && !unreachable;
+  // Before the first answer the page knows nothing either way, and it is also
+  // what the build writes into the HTML: it says it is asking, not that
+  // something is wrong.
+  const asking = status === null && !unreachable;
 
   return (
     <div ref={revealHost} className="min-h-dvh bg-(--bg) text-ink">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-          <Link href="/" className="flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
+          {/* A whole page load, not a step within the app: the landing's own
+              script, which sends a reader on to their language or to their
+              calendar, runs only when the page is loaded. */}
+          <a href="/" className="flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
             <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
             Shifter
-          </Link>
+          </a>
           <Link href="/roadmap" className="ml-auto text-[0.85rem] font-semibold text-(--accent-read)">
             {t('Roadmap')} →
           </Link>
@@ -85,15 +92,25 @@ export default function StatusPage() {
             className={`mx-auto mb-3 grid h-16 w-16 place-items-center rounded-full ${
               unreachable
                 ? 'bg-(--danger-soft) text-danger-read'
-                : good
-                  ? 'bg-(--good-soft) text-good-read'
-                  : 'bg-(--warn-soft) text-warn-read'
+                : asking
+                  ? 'bg-surface-2 text-muted'
+                  : good
+                    ? 'bg-(--good-soft) text-good-read'
+                    : 'bg-(--warn-soft) text-warn-read'
             }`}
           >
-            <Icon name={unreachable ? 'close' : good ? 'check' : 'warn'} size={30} />
+            <Icon name={unreachable ? 'close' : asking ? 'clock' : good ? 'check' : 'warn'} size={30} />
           </span>
           <h1 className="text-balance text-[clamp(1.6rem,4vw,2.2rem)] font-extrabold tracking-tight">
-            {t(unreachable ? 'Not responding' : good ? 'Everything is running' : 'Something is wrong')}
+            {t(
+              unreachable
+                ? 'Not responding'
+                : asking
+                  ? 'Asking the service'
+                  : good
+                    ? 'Everything is running'
+                    : 'Something is wrong',
+            )}
           </h1>
           <p className="mt-1 text-muted">
             {unreachable

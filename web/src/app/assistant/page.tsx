@@ -58,16 +58,6 @@ function spanBounds(span: Span, month: YearMonth): { from: string; to: string } 
   return monthBounds(firstOf(month));
 }
 
-/** What people actually want to know, offered before they have to phrase it. */
-const OPENERS = [
-  'Сколько я заработал в этом месяце?',
-  'Сколько стоит мой час?',
-  'Когда придут деньги?',
-  'Какой был лучший день?',
-  'Сколько принесли чаевые?',
-  'Где я заработал больше?',
-];
-
 /** The assistant. */
 function Assistant() {
   const { t, lang } = useI18n();
@@ -75,6 +65,18 @@ function Assistant() {
   const settings = useSettings((state) => state.settings);
 
   useTitle('Assistant');
+
+  // What people actually want to know, offered before they have to phrase
+  // it, in their own language: the server reads all three. Written out here
+  // rather than in a list so the dictionary check sees each one.
+  const openers = [
+    t('How much did I earn this month?'),
+    t('How much is my hour worth?'),
+    t('When will the money come?'),
+    t('What was the best day?'),
+    t('How much did tips bring?'),
+    t('Where did I earn more?'),
+  ];
 
   const [thread, setThread] = useState<AssistantMessage[]>([]);
   const [gaps, setGaps] = useState<AssistantGap[]>([]);
@@ -221,9 +223,13 @@ function Assistant() {
 
         {error !== null && <Alert>{error}</Alert>}
 
+        {thread.length === 0 && lang === 'en' && (
+          <p className="field-hint">{t('The assistant answers in Russian or Ukrainian for now.')}</p>
+        )}
+
         {thread.length === 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {OPENERS.map((opener) => (
+            {openers.map((opener) => (
               <button
                 key={opener}
                 type="button"

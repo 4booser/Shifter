@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-const UAH = (value: number) => `₴${Math.round(value).toLocaleString('ru')}`;
+import { useSay } from '@/components/landing/words';
 
 /** The bank tab's forecast, as a toy: a balance line that has already happened, then the dashed guess of where… */
 export function BankForecastDemo() {
+  const { say, uah: UAH } = useSay();
   const [salaryDay, setSalaryDay] = useState(10);
   const [rent, setRent] = useState(9000);
 
@@ -65,13 +66,13 @@ export function BankForecastDemo() {
 
   return (
     <div className="card min-w-0 !p-5 text-left">
-      <p className="mb-1 text-[0.8rem] font-bold uppercase tracking-wider text-faint">Вкладка «Банк» · демо</p>
-      <h3 className="mb-1 text-[1.05rem] font-bold">До следующих денег</h3>
+      <p className="mb-1 text-[0.8rem] font-bold uppercase tracking-wider text-faint">{say('«Bank» tab · demo')}</p>
+      <h3 className="mb-1 text-[1.05rem] font-bold">{say('Until the next money')}</h3>
       <p className="mb-3 text-[0.85rem] text-muted">
-        Сплошная линия уже случилась. Пунктир — прогноз, и он нарисован как прогноз.
+        {say('The solid line has already happened. The dashed one is a forecast, and it is drawn as a forecast.')}
       </p>
 
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="График остатка: прошлое сплошной линией, прогноз пунктиром">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={say('Balance chart: the past as a solid line, the forecast dashed')}>
         {/* the zero line only matters when threatened */}
         {crosses && (
           <line x1="0" y1={y(0)} x2={W} y2={y(0)} stroke="var(--danger)" strokeOpacity="0.5" strokeDasharray="2 4" />
@@ -86,13 +87,13 @@ export function BankForecastDemo() {
 
       <p className={`mt-2 text-[0.9rem] font-semibold tabular ${crosses ? 'text-danger-read' : ''}`}>
         {crosses
-          ? `Так не дотянуть: минимум ${UAH(thinnest.value)} — подвиньте зарплату ближе`
-          : `Самое тонкое место — ${UAH(thinnest.value)}, дотягиваете`}
+          ? say('You will not make it: the low point is {sum} — move the wage closer').replace('{sum}', UAH(thinnest.value))
+          : say('The thinnest point is {sum}, you make it').replace('{sum}', UAH(thinnest.value))}
       </p>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-[0.8rem] font-semibold text-muted">
-          Зарплата через {salaryDay} дн.
+          {say('Wage in {n} d.').replace('{n}', String(salaryDay))}
           <input
             type="range"
             min={2}
@@ -103,7 +104,7 @@ export function BankForecastDemo() {
           />
         </label>
         <label className="text-[0.8rem] font-semibold text-muted">
-          Аренда {UAH(rent)}
+          {say('Rent {sum}').replace('{sum}', UAH(rent))}
           <input
             type="range"
             min={4000}
@@ -117,28 +118,32 @@ export function BankForecastDemo() {
       </div>
 
       <p className="field-hint mt-2">
-        В настоящей вкладке всё это — из выписки monobank. Токен не покидает ваш браузер: серверу он не отправляется вовсе.
+        {say(
+          'In the real tab all of this comes from the monobank statement. The token never leaves your browser: it is never sent to the server at all.',
+        )}
       </p>
     </div>
   );
 }
 
 /** The papers desk, as a receipt that prints itself line by line. */
+const LINES = [
+  ['SHIFTER · INCOME STATEMENT', ''],
+  ["compiled from the owner's records", ''],
+  ['--------------------------------', ''],
+  ['June · 14 shifts · 118 h', '21 360'],
+  ['July · 16 shifts · 134 h', '24 180'],
+  ['August · 15 shifts · 126 h', '23 940'],
+  ['--------------------------------', ''],
+  ['TOTAL EARNED', '69 480'],
+  ['tips among it', '11 220'],
+  ['paid into the account', '58 260'],
+  ['--------------------------------', ''],
+  ['PDF · CSV for the accountant · the whole zip', ''],
+] as const;
+
 export function ReceiptDemo() {
-  const LINES = [
-    ['SHIFTER · СПРАВКА О ДОХОДЕ', ''],
-    ['составлено по записям владельца', ''],
-    ['--------------------------------', ''],
-    ['июнь · 14 смен · 118 ч', '21 360'],
-    ['июль · 16 смен · 134 ч', '24 180'],
-    ['август · 15 смен · 126 ч', '23 940'],
-    ['--------------------------------', ''],
-    ['ИТОГО НАЧИСЛЕНО', '69 480'],
-    ['из них чаевые', '11 220'],
-    ['поступило на счёт', '58 260'],
-    ['--------------------------------', ''],
-    ['PDF · CSV бухгалтеру · весь zip', ''],
-  ] as const;
+  const { say } = useSay();
 
   const [printed, setPrinted] = useState(0);
   const [run, setRun] = useState(0);
@@ -187,16 +192,16 @@ export function ReceiptDemo() {
 
   return (
     <div ref={host} className="card min-w-0 !p-5 text-left">
-      <p className="mb-1 text-[0.8rem] font-bold uppercase tracking-wider text-faint">Бумаги · демо</p>
-      <h3 className="mb-1 text-[1.05rem] font-bold">Справка печатается из ваших смен</h3>
+      <p className="mb-1 text-[0.8rem] font-bold uppercase tracking-wider text-faint">{say('Papers · demo')}</p>
+      <h3 className="mb-1 text-[1.05rem] font-bold">{say('The statement prints from your shifts')}</h3>
       <p className="mb-3 text-[0.85rem] text-muted">
-        PDF для банка, CSV для бухгалтера, zip со всем аккаунтом — из тех же записей, что и календарь.
+        {say('PDF for the bank, CSV for the accountant, a zip of the whole account — from the same records as the calendar.')}
       </p>
 
       <div className="mx-auto max-w-xs rounded-[4px] border border-border bg-surface px-4 pb-5 pt-4 font-mono text-[0.74rem] leading-relaxed shadow-(--shadow-lg) [mask-image:linear-gradient(black_calc(100%-8px),transparent)]">
         {LINES.slice(0, printed).map(([left, right], index) => (
           <p key={index} className="flex justify-between gap-3 whitespace-nowrap">
-            <span className={index === 0 ? 'font-bold' : index === 1 ? 'text-muted' : ''}>{left}</span>
+            <span className={index === 0 ? 'font-bold' : index === 1 ? 'text-muted' : ''}>{say(left)}</span>
             {right !== '' && <span className="font-bold tabular">{right}</span>}
           </p>
         ))}
@@ -208,11 +213,13 @@ export function ReceiptDemo() {
         className="btn btn-quiet btn-sm mt-3"
         onClick={() => setRun((r) => r + 1)}
       >
-        ⎙ Напечатать ещё раз
+        {say('⎙ Print again')}
       </button>
 
       <p className="field-hint mt-2">
-        Первая строка настоящей справки — честная: «составлено по записям владельца». Бумага, которая делает вид, что это не так, стоит меньше.
+        {say(
+          "The first line of the real statement is honest: «compiled from the owner's records». Paper that pretends otherwise is worth less.",
+        )}
       </p>
     </div>
   );

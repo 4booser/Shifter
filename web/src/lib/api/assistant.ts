@@ -58,8 +58,8 @@ export interface RaiseCase {
 }
 
 export const assistantApi = {
-  /** The case for a raise, per place, strongest first. */
-  raise: () => api<RaiseCase[]>(`${BASE}/raise`),
+  /** The case for a raise, per place, strongest first, its letter in the reader's language. */
+  raise: (lang: string) => api<RaiseCase[]>(`${BASE}/raise?lang=${lang}`),
   messages: () => api<AssistantMessage[]>(`${BASE}/messages`),
   /** The answer writes its sums the way the page does, from the settings given. */
   ask: (text: string, from: string, to: string, today: string, settings: Settings) =>

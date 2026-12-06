@@ -50,6 +50,9 @@ const BUDGETS = {
   'stats': 1_181_696,
   'status': 968_704,
   'team': 1_063_936,
+  // The landing in Ukrainian: the same page as 'index' with the other
+  // language's words, which arrive in the HTML rather than in a script.
+  'uk': 1_035_264,
   'webhooks': 1_073_152,
   'whats-new': 1_057_792,
   'wrapped': 1_103_872,

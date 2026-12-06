@@ -3181,6 +3181,21 @@ const RU: Dictionary = {
   'Service': 'Служебное',
   Filters: 'Фильтры',
   'Open the day': 'Открыть день',
+  'Internal server error.': 'Ошибка на сервере. Попробуйте ещё раз чуть позже.',
+  'User with this login already exists.': 'Такой логин уже занят.',
+  'This login is taken. Choose another, or sign in.': 'Этот логин уже занят. Выберите другой или войдите.',
+  '{shifts} still use this place.': 'Место ещё указано в шаблонах смен: {shifts}.',
+  'Shifts still use this place.': 'Место ещё указано в шаблонах смен.',
+  'Delete it anyway to remove it from them, or archive it to keep the history.': 'Удалите его всё равно, и оно исчезнет из этих смен, или отправьте в архив, чтобы сохранить историю.',
+  'None yet. First set up a shift.': 'Пусто. Сначала заведите смену.',
+  'None. Pick a shift in the «Shifts» block below, then tap this day.': 'Пусто. Выберите смену в блоке «Смены» ниже и коснитесь этого дня.',
+  'How much did I earn this month?': 'Сколько я заработал в этом месяце?',
+  'How much is my hour worth?': 'Сколько стоит мой час?',
+  'When will the money come?': 'Когда придут деньги?',
+  'What was the best day?': 'Какой был лучший день?',
+  'How much did tips bring?': 'Сколько принесли чаевые?',
+  'Where did I earn more?': 'Где я заработал больше?',
+  'The assistant answers in Russian or Ukrainian for now.': 'Помощник пока отвечает по-русски или по-украински.',
 };
 
 export default RU;

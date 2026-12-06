@@ -59,9 +59,12 @@ export interface Brief {
 export const assistant = {
   messages: () => api<AssistantMessage[]>(`${BASE}/messages`),
   ask: (text: string, from: string, to: string, today: string) =>
-    api<AssistantMessage>(`${BASE}/ask`, { method: 'POST', body: { text, from, to, today } }),
+    // The answer is written in the app's language; without it the server
+    // wrote Russian to everybody.
+    api<AssistantMessage>(`${BASE}/ask`, { method: 'POST', body: { text, from, to, today, lang: useLang.getState().lang } }),
   clear: () => api<void>(`${BASE}/messages`, { method: 'DELETE' }),
-  report: (from: string, to: string) => api<AssistantReport>(`${BASE}/report?from=${from}&to=${to}`),
+  report: (from: string, to: string) =>
+    api<AssistantReport>(`${BASE}/report?from=${from}&to=${to}&lang=${useLang.getState().lang}`),
   gaps: (today: string) =>
     api<AssistantGap[]>(`${BASE}/gaps?today=${today}&lang=${useLang.getState().lang}`),
   answerGap: (kind: string, date: string, shiftId: number | null, value: number) =>

@@ -137,3 +137,29 @@ for (const path of ['/team', '/gigs', '/assistant', '/bank', '/account']) {
     expect(fromPlaceholder).toEqual([]);
   });
 }
+
+test.describe('a login somebody already has', () => {
+  test.use({ locale: 'ru-RU' });
+
+  test('is said under the login field, in the reader’s language, not as the server’s English', async ({ page }) => {
+    const user = await registerUser();
+
+    await page.setExtraHTTPHeaders({ 'X-Forwarded-For': someAddress() });
+    await page.goto('/register');
+    await page.getByLabel('Имя', { exact: true }).fill('Аня');
+    await page.getByLabel('Логин', { exact: true }).fill(user.login);
+    await page.getByLabel('Пароль', { exact: true }).fill('e2e-password-12345');
+    await page.getByRole('button', { name: 'Создать аккаунт' }).click();
+
+    const login = page.getByLabel('Логин', { exact: true });
+
+    await expect(page.getByText('Этот логин уже занят. Выберите другой или войдите.')).toBeVisible({ timeout: 10_000 });
+    await expect(login).toHaveAttribute('aria-invalid', 'true');
+    await expect(login).toBeFocused();
+    await expect(page.getByText('User with this login already exists.')).toHaveCount(0);
+
+    // Changed, the complaint goes: it was about that login, not this one.
+    await login.fill(`${user.login}x`);
+    await expect(login).not.toHaveAttribute('aria-invalid', 'true');
+  });
+});

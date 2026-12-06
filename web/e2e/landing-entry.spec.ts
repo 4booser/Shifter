@@ -58,3 +58,45 @@ test('an example that would not open says why on the first press, where it was p
   await expect(said.getByRole('link', { name: 'Создать аккаунт' })).toHaveAttribute('href', /\/register\/?$/);
   await expect(page).toHaveURL(/\/$/);
 });
+
+test.describe('in Ukrainian', () => {
+  test.use({ locale: 'uk-UA' });
+
+  test('a Ukrainian browser is taken to the Ukrainian landing, which says so to the browser', async ({ page }) => {
+    await page.goto('/');
+
+    await page.waitForURL(/\/uk\/?$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
+    await expect(page).toHaveTitle(/зміни, гроші/);
+    await expect(page.getByText('Ви працюєте зміну.')).toBeVisible();
+    // The trades on the ribbon were Russian whatever the page said.
+    await expect(page.locator('main, body').first()).toContainText('Офіціант');
+    await expect(page.locator('body')).not.toContainText('Официант');
+    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'uk_UA');
+    await expect(page.locator('link[rel="alternate"][hreflang="ru"]')).toHaveAttribute('href', /shifter\.ink\/?$/);
+  });
+
+  test('«Почати безкоштовно» leads to sign-up, which then speaks Ukrainian', async ({ page }) => {
+    await page.goto('/uk');
+
+    await page.getByRole('link', { name: 'Почати безкоштовно' }).click();
+
+    await page.waitForURL('**/register**');
+    await expect(page.getByRole('heading', { level: 1, name: 'Створити акаунт' })).toBeVisible();
+  });
+
+  test('the switch takes a Ukrainian reader to Russian and the choice holds', async ({ page }) => {
+    await page.goto('/uk');
+
+    await page.getByRole('link', { name: 'Рус' }).first().click();
+
+    await page.waitForURL(/\/$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+    await expect(page.getByText('Вы работаете смену.')).toBeVisible();
+
+    // Chosen by hand, so a reload no longer follows the browser back to /uk.
+    await page.reload();
+    await expect(page.getByText('Вы работаете смену.')).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  });
+});

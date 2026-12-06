@@ -8,7 +8,7 @@ import { useMoney } from '@/lib/settings/money';
 
 /** The conversation about money, prepared in advance. */
 export function RaiseCasePanel() {
-  const { t, n } = useI18n();
+  const { t, n, lang } = useI18n();
   const { format } = useMoney();
 
   const [cases, setCases] = useState<RaiseCase[]>([]);
@@ -16,10 +16,10 @@ export function RaiseCasePanel() {
 
   useEffect(() => {
     void assistantApi
-      .raise()
+      .raise(lang)
       .then(setCases)
       .catch(() => setCases([]));
-  }, []);
+  }, [lang]);
 
   if (cases.length === 0) return null;
 

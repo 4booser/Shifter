@@ -15,8 +15,9 @@ public static class AssistantWriter
         $"{count} {say.Word(count, ("смена", "смены", "смен"), ("зміна", "зміни", "змін"))}";
 
     /// <summary>
-    /// What a question is about, read from the stems of both languages. Short
-    /// Ukrainian words are matched whole: «де» (where) sits inside «тиждень»
+    /// What a question is about, read from the stems of both languages, and
+    /// of English for somebody whose app speaks it: the answer is still in
+    /// Russian, but to the question they asked. Short words are matched whole: «де» (where) sits inside «тиждень»
     /// and «день», and a question about a week is not one about places.
     /// </summary>
     private sealed class Question(string text)
@@ -33,7 +34,7 @@ public static class AssistantWriter
 
         public bool Says(params string[] words) => words.Any(_words.Contains);
 
-        public bool AboutPlaces => Asks("где", "мест", "заведен", "місц", "заклад") || Says("де");
+        public bool AboutPlaces => Asks("где", "мест", "заведен", "місц", "заклад", "venue") || Says("де", "where");
     }
 
     /// <summary>A plain reply to a plain question, from figures we counted.</summary>
@@ -66,12 +67,12 @@ public static class AssistantWriter
         // their own code, not a hryvnia mark.
         string Money(decimal value) => purse.Of(value);
 
-        bool AboutTips() => Asks("чаев", "чай", "типс");
+        bool AboutTips() => Asks("чаев", "чай", "типс") || asked.Says("tip", "tips");
 
         // First, because "в какой день лучше чай" contains both "лучш" and
         // "чай" and would otherwise be answered with the best day's takings.
-        if (AboutTips() && (Asks("какой день", "день недели", "лучш", "когда", "який день", "день тижня", "кращ")
-                            || asked.Says("коли")))
+        if (AboutTips() && (Asks("какой день", "день недели", "лучш", "когда", "який день", "день тижня", "кращ", "which day", "best")
+                            || asked.Says("коли", "when")))
             return facts.BestTipWeekday is null
                 ? say.Of(
                     "Чаевые пока не отмечены ни на одном дне, так что и сравнивать нечего.",
@@ -80,7 +81,7 @@ public static class AssistantWriter
                     $"Лучше всего платят в {facts.BestTipWeekday} — в среднем {Money(facts.BestTipAverage)} за такой день.",
                     $"Найкраще платять у {facts.BestTipWeekday} — в середньому {Money(facts.BestTipAverage)} за такий день.");
 
-        if (Asks("лучш", "самый денежн", "рекорд", "кращ", "найприбутков"))
+        if (Asks("лучш", "самый денежн", "рекорд", "кращ", "найприбутков", "best", "record"))
             return facts.BestDayDate is null
                 ? say.Of(
                     "Пока нет ни одного отработанного дня, так что и лучшего нет.",
@@ -94,7 +95,7 @@ public static class AssistantWriter
         // Under an hour there is no hour to price. The web pages settled this
         // the same way after a shift closed at fifty seconds priced the hour
         // at −₴3 805; the assistant was still saying it out loud.
-        if (Asks("час", "почас", "в час", "годин", "погодин"))
+        if (Asks("час", "почас", "в час", "годин", "погодин", "hour"))
             return facts.Hours < 1
                 ? say.Of(
                     "За этот период отработанного часа не набралось, так что и ставки в час не выходит.",
@@ -116,7 +117,7 @@ public static class AssistantWriter
                       ? say.Of($" Из них {Money(facts.TipOut)} ушло персоналу.", $" З них {Money(facts.TipOut)} пішло персоналу.")
                       : "");
 
-        if (Asks("процент", "выручк", "виторг", "відсот"))
+        if (Asks("процент", "выручк", "виторг", "відсот", "percent", "revenue"))
             return facts.RevenueEarned <= 0
                 ? say.Of(
                     "Процент от выручки за этот период ничего не принёс — либо его нет в шаблонах, либо выручка не записана.",
@@ -129,8 +130,8 @@ public static class AssistantWriter
 
         // "когда зарплата" is about the date; "какая зарплата" is about the
         // figure and falls through to the earnings answer below.
-        if (((Asks("когда") || asked.Says("коли")) && Asks("зарплат", "деньги", "аванс", "придут", "гроші", "прийд"))
-            || Asks("выплат", "виплат"))
+        if (((Asks("когда") || asked.Says("коли", "when")) && Asks("зарплат", "деньги", "аванс", "придут", "гроші", "прийд", "money", "paid", "salary"))
+            || Asks("выплат", "виплат", "payout", "payday"))
             return facts.DaysToPayday is not int wait
                 ? say.Of(
                     "Сверка выплат молчит: либо всё уже выплачено, либо у мест не задан день зарплаты.",
@@ -142,7 +143,7 @@ public static class AssistantWriter
                       + $"{wait} {say.Word(wait, ("день", "дня", "дней"), ("день", "дні", "днів"))}"
                       + (Owed(facts) ? $" — {purse.Sums(facts.PaydayAmounts!)}." : ".");
 
-        if (Asks("налог", "на руки", "нетто", "податк", "податок"))
+        if (Asks("налог", "на руки", "нетто", "податк", "податок", "tax", "take-home"))
             return facts.Tax <= 0
                 ? say.Of(
                     $"Налог нигде не удерживался, так что на руки — все {Money(facts.Earned)}.",
@@ -151,14 +152,14 @@ public static class AssistantWriter
                     $"Удержано налога {Money(facts.Tax)}, на руки выходит {Money(facts.Net)}.",
                     $"Утримано податку {Money(facts.Tax)}, на руки виходить {Money(facts.Net)}.");
 
-        if (Asks("перераб", "сверхуроч", "переробк", "понаднормов"))
+        if (Asks("перераб", "сверхуроч", "переробк", "понаднормов", "overtime"))
             return facts.OvertimeHours <= 0
                 ? say.Of("Переработок за этот период не было.", "Переробок за цей період не було.")
                 : say.Of(
                     $"Переработки: {Hours(facts.OvertimeHours, say)}, и они добавили {Money(facts.OvertimeEarned)}.",
                     $"Переробки: {Hours(facts.OvertimeHours, say)}, і вони додали {Money(facts.OvertimeEarned)}.");
 
-        if (Asks("сколько смен", "смен ", "смены", "скільки змін", "змін ", "зміни"))
+        if (Asks("сколько смен", "смен ", "смены", "скільки змін", "змін ", "зміни", "shifts"))
             return say.Of(
                 $"Смен за {facts.Period} — {facts.Shifts}, часов {Hours(facts.Hours, say)}. "
                 + $"Выходных дней {facts.DaysOff}.",

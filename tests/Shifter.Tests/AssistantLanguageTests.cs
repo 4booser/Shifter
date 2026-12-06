@@ -125,6 +125,24 @@ public class AssistantLanguageTests
         Assert.Contains(paragraphs, paragraph => paragraph.StartsWith("Звідки гроші:"));
     }
 
+    [Theory]
+    [InlineData("How much did I earn this month?", "Сколько я заработал в этом месяце?")]
+    [InlineData("How much is my hour worth?", "Сколько стоит мой час?")]
+    [InlineData("When will the money come?", "Когда придут деньги?")]
+    [InlineData("What was the best day?", "Какой был лучший день?")]
+    [InlineData("How much did tips bring?", "Сколько принесли чаевые?")]
+    [InlineData("Where did I earn more?", "Где я заработал больше?")]
+    public void The_page_s_ready_questions_in_english_get_the_answer_the_russian_ones_get(string english, string russian)
+    {
+        // The web page offers its ready questions in the reader's language;
+        // in English every one of them fell through to the general answer.
+        var facts = Facts("декабрь 2026");
+
+        Assert.Equal(
+            AssistantWriter.Answer(russian, facts, MoneyStyle.Default),
+            AssistantWriter.Answer(english, facts, MoneyStyle.Default));
+    }
+
     [Fact]
     public void Russian_stays_russian()
     {

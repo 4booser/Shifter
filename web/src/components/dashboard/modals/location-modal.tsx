@@ -26,7 +26,7 @@ export function LocationModal({
   editLocation: WorkLocation | null;
   onClose: () => void;
 }) {
-  const { t, lang } = useI18n();
+  const { t, n, lang } = useI18n();
   const allLocations = useCalendar((state) => state.locations);
   const locations = allLocations.filter((location) => !location.archived);
   const archived = allLocations.filter((location) => location.archived);
@@ -236,7 +236,7 @@ export function LocationModal({
                 <button
                   type="button"
                   className="btn btn-quiet btn-sm btn-danger"
-                  onClick={() => confirmDeleteLocation(t, location)}
+                  onClick={() => confirmDeleteLocation({ t, n }, location)}
                   aria-label={t('Delete')}
                 >
                   <Icon name="trash" size={13} />

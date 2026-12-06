@@ -18,6 +18,7 @@ import {
 } from '@/lib/calendar/models';
 import { atLocal, hoursLabel, shiftWindow, spanMinutes } from '@/lib/calendar/shift-hours';
 import { api } from '@/lib/api/http';
+import { useWide } from '@/lib/use-wide';
 import { useI18n } from '@/lib/i18n';
 import { BreakTimer } from '@/components/dashboard/break-timer';
 import { foldBreak } from '@/lib/calendar/break-timer';
@@ -108,6 +109,8 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
   const settings = useSettings((state) => state.settings);
   const day = useCalendar((state) => state.days.get(key));
   const templates = useCalendar((state) => state.templates);
+  // Below lg the shift list stands under this panel rather than beside it.
+  const beside = useWide('64rem');
   const live = useLive((state) => state.live);
   const allDays = useCalendar((state) => state.days);
 
@@ -459,7 +462,13 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
         <h3 className="field-label">{t('Shifts')}</h3>
 
         {shifts.length === 0 ? (
-          <p className="field-hint">{t('None. Pick a shift on the left, then click this day.')}</p>
+          <p className="field-hint">
+            {!templates.some((item) => !item.archived)
+              ? t('None yet. First set up a shift.')
+              : beside
+                ? t('None. Pick a shift on the left, then click this day.')
+                : t('None. Pick a shift in the «Shifts» block below, then tap this day.')}
+          </p>
         ) : (
           <ul className="flex flex-col gap-1.5">
             {shifts.map((entry) => {
@@ -1242,7 +1251,10 @@ function ActualClockRow({
 
 /** The week this day sits in, day by day. */
 function DayWeek({ dayKey }: { dayKey: string }) {
-  const { t, num } = useI18n();
+  const { t, num, lang } = useI18n();
+  // The reader's own short names: the English letters stood in every
+  // language, and a single letter cannot tell «вт» from «ср» anyway.
+  const weekday = useMemo(() => new Intl.DateTimeFormat(lang, { weekday: 'short' }), [lang]);
   const { format } = useMoney();
   const allDays = useCalendar((state) => state.days);
   const allEvents = useCalendar((state) => state.events);
@@ -1300,7 +1312,7 @@ function DayWeek({ dayKey }: { dayKey: string }) {
                 onClick={() => calendarActions.select(entry.key)}
               >
                 <span className={`w-7 flex-none text-[0.72rem] ${here ? '' : 'text-faint'}`}>
-                  {WEEK_LETTERS[(fromKey(entry.key).getDay() + 6) % 7]}
+                  {weekday.format(fromKey(entry.key))}
                 </span>
                 <span className={`min-w-0 flex-1 truncate ${empty ? 'text-faint' : ''}`}>
                   {entry.names.length > 0
@@ -1346,9 +1358,6 @@ function DayWeek({ dayKey }: { dayKey: string }) {
     </section>
   );
 }
-
-/** Single letters: the column is narrow and the day is obvious from position. */
-const WEEK_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /** Monday-first, the shape the rest of the calendar speaks. */
 const weekdayOf = (key: string): number => (fromKey(key).getDay() + 6) % 7;

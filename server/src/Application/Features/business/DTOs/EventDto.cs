@@ -40,5 +40,7 @@ public record EventSaveDto(
     string? repeat_weekdays = null,
     DateOnly? repeat_until = null,
     decimal cost = 0,
-    int? template_id = null
+    int? template_id = null,
+    /// <summary>Read on create only: the client's own name for this event, so that sending it twice makes it once.</summary>
+    Guid? client_id = null
     );

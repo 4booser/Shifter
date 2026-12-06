@@ -388,11 +388,17 @@ public sealed class FakeShifterCommand : IShifterCommand
         return Task.CompletedTask;
     }
 
-    public Task<bool> AddEventAsync(Event item, CancellationToken ct)
+    public Task<Event> AddEventAsync(Event item, CancellationToken ct)
     {
+        Event? made = item.ClientId is null
+            ? null
+            : Events.FirstOrDefault(row => row.UserId == item.UserId && row.ClientId == item.ClientId);
+
+        if (made is not null) return Task.FromResult(made);
+
         Events.Add(item);
 
-        return Task.FromResult(true);
+        return Task.FromResult(item);
     }
 
     public Task DeleteEventAsync(Event item, CancellationToken ct)

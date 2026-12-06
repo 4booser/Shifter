@@ -43,6 +43,14 @@ public sealed class Event
     /// <summary>Inclusive end of the repetition; null repeats indefinitely.</summary>
     public DateOnly? RepeatUntil { get; set; }
 
+    /// <summary>
+    /// The name the client gave this event before sending it, where it gave
+    /// one. A write held without a network can reach the server and lose its
+    /// answer on the way back, and then it goes again: under the same name it
+    /// finds the event it already made instead of making a second.
+    /// </summary>
+    public Guid? ClientId { get; set; }
+
     public bool Repeats => RepeatWeekdays is not null;
 
     /// <summary>Whether this event covers the given date.</summary>

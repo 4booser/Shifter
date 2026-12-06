@@ -121,7 +121,7 @@ export function FirstRun() {
       // somebody turned up to a shift that has not happened.
       if (dates.length > 0) await calendarApi.bulk(dates, template.id, 'add');
 
-      await loadCatalogues();
+      await loadCatalogues({ force: true });
       reload();
     } catch (caught) {
       // Thrown on, so the lock opens again for another try.

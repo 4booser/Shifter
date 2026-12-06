@@ -159,6 +159,9 @@ describe('the dictionaries', () => {
     // What a limit says when it refuses, worded in http.ts outside any t().
     'Too many attempts. Wait a moment and try again.',
     'Too many requests. Try again in',
+    // What a broken server and a missing network are called, the same in http.ts.
+    'The server did not answer properly. Your records are safe; try again in a minute.',
+    'No connection to the server. Check the internet and try again.',
     // The board's refusals to hand over a contact.
     'A demo account cannot open contacts. Sign up to see them.',
     'Card does not exist.',

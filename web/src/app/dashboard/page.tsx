@@ -11,9 +11,9 @@ import { formatMoney } from '@/lib/settings/money';
 import { useSettings } from '@/lib/settings/store';
 import {
   calendarActions,
-  loadCatalogues,
   redo,
   reload,
+  retryLoads,
   undo,
   useCalendar,
 } from '@/lib/store/calendar';
@@ -25,7 +25,7 @@ import { DraftWeek } from '@/components/dashboard/draft-week';
 import { MonthGrid } from '@/components/dashboard/month-grid';
 import { Sidebar } from '@/components/dashboard/sidebar';
 import { InsightsPanel } from '@/components/dashboard/insights-panel';
-import { TileStrip } from '@/components/dashboard/tiles';
+import { TileStrip, TileStripSkeleton } from '@/components/dashboard/tiles';
 import { TipsTicker } from '@/components/dashboard/tips-ticker';
 import { DailyBrief } from '@/components/dashboard/daily-brief';
 import { BriefChart } from '@/components/dashboard/brief-chart';
@@ -34,6 +34,7 @@ import { useReveal } from '@/lib/fx';
 import { SearchModal } from '@/components/dashboard/modals/search-modal';
 import { SettingsModal } from '@/components/dashboard/modals/settings-modal';
 import { Alert } from '@/components/ui/bits';
+import { LoadFailed } from '@/components/ui/load-failed';
 import { Icon } from '@/components/ui/icon';
 import { useTitle } from '@/lib/use-title';
 
@@ -59,12 +60,10 @@ function Dashboard() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [reminderDismissed, setReminderDismissed] = useState(false);
 
-  useEffect(() => {
-    void loadCatalogues();
-    reload();
-  }, []);
-
-  // The grid spills into neighbouring months and follows the view setting.
+  // Once on arrival and again when the view changes: the grid spills into
+  // neighbouring months and follows the view setting. One effect, because the
+  // settings are read before the first render and a second effect for the
+  // arrival read everything twice. The lists are the frame's to read.
   useEffect(() => {
     reload();
   }, [view, mondayFirst]);
@@ -260,13 +259,23 @@ function Dashboard() {
     };
   }, [state.days, state.templates, state.locations]);
 
+  // Only lists that have been read can say the account is new. Before they
+  // arrive, and when they could not be read, an account with a year in it
+  // looks exactly like an empty one, and the wizard offered it a fresh start.
+  const known = state.cataloguesStatus === 'ready';
+  const failed = state.cataloguesStatus === 'error' || state.summaryStatus === 'error';
   const needsSetup =
-    state.locations.filter((location) => !location.archived).length === 0 ||
-    state.templates.filter((template) => !template.archived).length === 0;
+    known &&
+    (state.locations.filter((location) => !location.archived).length === 0 ||
+      state.templates.filter((template) => !template.archived).length === 0);
+  const settled = known && !needsSetup;
 
   return (
     <div ref={revealHost} className="flex flex-col gap-3">
-      {state.error !== null && <Alert onDismiss={calendarActions.clearError}>{state.error}</Alert>}
+      {/* The card below says the same thing with a way to try again. */}
+      {state.error !== null && !(failed && state.error === state.loadError) && (
+        <Alert onDismiss={calendarActions.clearError}>{state.error}</Alert>
+      )}
 
       {settings.remindUnclosed && unclosed.length > 0 && !reminderDismissed && (
         <Alert kind="info" onDismiss={() => setReminderDismissed(true)}>
@@ -303,11 +312,24 @@ function Dashboard() {
         </Alert>
       )}
 
-      {needsSetup && <FirstRun />}
-
-      {!needsSetup && <TileStrip />}
-      {!needsSetup && <TipsTicker />}
-      {!needsSetup && <InsightsPanel />}
+      {failed ? (
+        <LoadFailed message={state.loadError} onRetry={retryLoads} />
+      ) : !known ? (
+        <>
+          <TileStripSkeleton />
+          {/* Reads nothing, so it takes its place at once and the grid below does not move when the lists arrive. */}
+          <TipsTicker />
+        </>
+      ) : needsSetup ? (
+        <FirstRun />
+      ) : (
+        <>
+          <TileStrip />
+          <TipsTicker />
+          {/* Read off the period's totals, which are zeros until they arrive. */}
+          {state.summaryStatus === 'ready' && <InsightsPanel />}
+        </>
+      )}
 
       {/* Three columns of cards, each ending where its content does. */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
@@ -319,9 +341,9 @@ function Dashboard() {
           <MonthGrid onSearch={() => setSearchOpen(true)} onSettings={() => setSettingsOpen(true)} />
           {/* The page used to trail off under the grid; the day in words
               belongs exactly there. */}
-          {!needsSetup && <DailyBrief />}
-          {!needsSetup && <BriefChart />}
-          {!needsSetup && <DraftWeek />}
+          {settled && <DailyBrief />}
+          {settled && <BriefChart />}
+          {settled && <DraftWeek />}
         </div>
         <div
           className="order-2 w-full flex-none lg:order-none lg:sticky lg:top-[4.25rem] lg:max-h-[calc(100dvh-5.5rem)] lg:w-72 lg:overflow-y-auto lg:pr-0.5 xl:w-80"

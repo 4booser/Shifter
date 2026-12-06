@@ -120,7 +120,7 @@ function RosterDesk() {
   const { t, lang, n } = useI18n();
   const wide = useWide();
 
-  useTitle('Schedule for a team');
+  useTitle('Schedule by link');
 
   const [rosters, setRosters] = useState<Roster[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -736,7 +736,7 @@ function RosterDesk() {
   if (rosters !== null && rosters.length === 0) {
     return (
       <div ref={revealHost} className="mx-auto max-w-md">
-        <h1 className="sr-only">{t('Schedule for a team')}</h1>
+        <h1 className="sr-only">{t('Schedule by link')}</h1>
         <Empty
           icon="users"
           title={t('No schedule yet')}

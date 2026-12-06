@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test';
 
 import { createShiftTemplate, openDashboard, registerUser, signIn } from './helpers';
 
+// The site's service worker, once it has taken the page over, sends the page's
+// requests itself, where page.route never sees them; whether it has taken over
+// by the time a request goes is a race. Without it every request is the page's.
+test.use({ serviceWorkers: 'block' });
+
 /** What a camera writes after the start of a JPEG: an APP1 segment, «Exif\0\0», and a GPS tag in it. */
 function withExif(jpeg: Buffer): Buffer {
   const payload = Buffer.concat([

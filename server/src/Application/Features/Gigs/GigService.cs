@@ -329,6 +329,11 @@ public sealed class GigService
     {
         await EnsureOpenToAsync(userId, ct);
 
+        // A demonstration sees the real board, but a reply from it would reach
+        // a real venue with an invented person behind it, and a push with it.
+        if (await _db.Users.AnyAsync(user => user.Id == userId && user.DemoUntil != null, ct))
+            throw new ForbiddenException("A demo account cannot reply to listings. Sign up to reply.");
+
         // A listing the board does not show this person is one they cannot
         // answer either: taken down, posted by an account the board is closed
         // to, or between two people one of whom blocked the other.

@@ -280,6 +280,221 @@ public sealed class DemoOverHttpTests(Api api)
         }
     }
 
+    // ==== The crew's month and the bar's own listings ====
+
+    /// <summary>The schedule tab of the example opens on a month somebody keeps for a whole crew, and its link works for a stranger.</summary>
+    [Fact]
+    public async Task The_example_keeps_a_crew_month_with_its_link_on()
+    {
+        var (client, _) = await VisitorAsync();
+
+        var rosters = await Read(await client.GetAsync("/shifter/v1/rosters"));
+        var roster = Assert.Single(rosters.EnumerateArray());
+
+        Assert.True(roster.GetProperty("positions").GetArrayLength() >= 2);
+        Assert.InRange(roster.GetProperty("people").GetArrayLength(), 5, 6);
+
+        var slug = roster.GetProperty("share_slug").GetString();
+
+        Assert.False(string.IsNullOrEmpty(slug));
+
+        // Filled the way «Заполнить месяц» fills it: everybody on some days,
+        // and nobody on the day the bar is shut.
+        var today = new AppClock().Today;
+        var month = await Read(await client.GetAsync(
+            $"/shifter/v1/rosters/{roster.GetProperty("id").GetInt32()}/month/{today:yyyy-MM}?bare=1"));
+        var shifts = month.GetProperty("shifts").EnumerateArray().ToArray();
+
+        Assert.True(shifts.Length > 40, $"{shifts.Length} shifts in the month");
+        Assert.All(
+            roster.GetProperty("people").EnumerateArray(),
+            person => Assert.Contains(shifts, shift => shift.GetProperty("person_id").GetInt32() == person.GetProperty("id").GetInt32()));
+        Assert.DoesNotContain(shifts, shift => DateOnly.Parse(shift.GetProperty("date").GetString()!).DayOfWeek == DayOfWeek.Monday);
+
+        // Somebody with no account opens the link and sees the crew.
+        var page = await api.CreateClient().GetAsync($"/r/{slug}");
+
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Contains("Олег", await page.Content.ReadAsStringAsync(Ct));
+    }
+
+    /// <summary>The example has listings of its own to show, and nobody else is ever offered them: not on the board, and not a card of somebody looking for work.</summary>
+    [Fact]
+    public async Task The_example_listings_and_cards_are_seen_by_the_example_alone()
+    {
+        var (demo, _) = await VisitorAsync();
+        var (real, _) = await api.SignInAsync("demoreader");
+
+        var mine = (await Read(await demo.GetAsync("/shifter/v1/gigs/mine"))).EnumerateArray()
+            .Select(entry => entry.GetProperty("gig").GetProperty("id").GetInt32())
+            .ToArray();
+
+        Assert.Equal(3, mine.Length);
+
+        var today = new AppClock().Today;
+        var window = $"from={today:yyyy-MM-dd}&to={today.AddDays(14):yyyy-MM-dd}";
+
+        int[] Ids(JsonElement board) => board.EnumerateArray().Select(gig => gig.GetProperty("id").GetInt32()).ToArray();
+
+        // The example sees its own on the board, one-off and permanent alike.
+        var ownFreelance = Ids(await Read(await demo.GetAsync($"/shifter/v1/gigs?{window}")));
+        var ownPermanent = Ids(await Read(await demo.GetAsync($"/shifter/v1/gigs?{window}&employment=permanent")));
+
+        Assert.Equal(mine.Order(), ownFreelance.Concat(ownPermanent).Intersect(mine).Order());
+
+        // A real account does not, in either list.
+        var theirFreelance = Ids(await Read(await real.GetAsync($"/shifter/v1/gigs?{window}")));
+        var theirPermanent = Ids(await Read(await real.GetAsync($"/shifter/v1/gigs?{window}&employment=permanent")));
+
+        Assert.Empty(theirFreelance.Concat(theirPermanent).Intersect(mine));
+
+        // Nor the card of a visitor who put themselves on the board as looking for work.
+        string city = $"Пример{Random.Shared.Next(100_000, 999_999)}";
+
+        var card = await Read(await demo.PutAsJsonAsync("/shifter/v1/gigs/seeker", new
+        {
+            categories = new[] { "bartender" },
+            employment = "any",
+            city,
+            about = "Пример.",
+            availability = "вечера",
+            pay_amount = (decimal?)null,
+            pay_period = (string?)null,
+            phone = "+380501112233",
+            telegram = (string?)null,
+            is_active = true,
+        }));
+
+        var seekers = $"/shifter/v1/gigs/seekers?employment=any&city={Uri.EscapeDataString(city)}";
+
+        Assert.Contains(
+            (await Read(await demo.GetAsync(seekers))).EnumerateArray(),
+            seeker => seeker.GetProperty("id").GetInt32() == card.GetProperty("id").GetInt32());
+        Assert.Empty((await Read(await real.GetAsync(seekers))).EnumerateArray());
+    }
+
+    private const string Pixel = "data:image/jpeg;base64,/9j/wAARCAFAAUADASIAAhEBAxEB/9k=";
+
+    private static async Task<JsonElement> PostGigAsync(HttpClient owner, string city, string category, DateOnly date)
+        => await Read(await owner.PostAsJsonAsync("/shifter/v1/gigs", new
+        {
+            venue = "Кафе",
+            category,
+            employment = "freelance",
+            photos = new[] { Pixel, Pixel, Pixel },
+            schedule = (string?)null,
+            title = "Нужен человек",
+            details = (string?)null,
+            date = date.ToString("yyyy-MM-dd"),
+            start = "18:00",
+            end = "23:00",
+            pay_amount = 200m,
+            pay_period = "hour",
+            pay_percent = (decimal?)null,
+            city,
+            slots = 1,
+            urgent = false,
+        }, Ct));
+
+    /// <summary>The example reads the real board, but its replies would reach a real venue with nobody behind them.</summary>
+    [Fact]
+    public async Task The_example_cannot_reply_to_a_real_listing()
+    {
+        var (demo, _) = await VisitorAsync();
+        var (venue, _) = await api.SignInAsync("demovenue");
+
+        var gig = await PostGigAsync(venue, $"Місто{Random.Shared.Next(100_000, 999_999)}", "waiter", new AppClock().Today.AddDays(2));
+
+        var reply = await demo.PostAsJsonAsync(
+            $"/shifter/v1/gigs/{gig.GetProperty("id").GetInt32()}/respond",
+            new { message = "Готов", phone = "+380 50 111 22 33", telegram = (string?)null },
+            Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, reply.StatusCode);
+
+        var mine = await Read(await venue.GetAsync("/shifter/v1/gigs/mine"));
+
+        Assert.Empty(mine.EnumerateArray().Single().GetProperty("replies").EnumerateArray());
+    }
+
+    /// <summary>A listing of the example has no page for strangers, even from an account old enough to have one.</summary>
+    [Fact]
+    public async Task The_example_listings_have_no_public_page()
+    {
+        var (demo, id) = await VisitorAsync();
+
+        await WithDbAsync(db => db.Users
+            .Where(user => user.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(user => user.CreatedAt, DateTime.UtcNow.AddDays(-30)), Ct));
+
+        var slug = (await Read(await demo.GetAsync("/shifter/v1/gigs/mine"))).EnumerateArray()
+            .First().GetProperty("gig").GetProperty("share_slug").GetString();
+
+        using var stranger = api.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        Assert.Equal(HttpStatusCode.Redirect, (await stranger.GetAsync($"/g/{slug}", Ct)).StatusCode);
+    }
+
+    /// <summary>The example's invented wages are not part of what the market pays in its city.</summary>
+    [Fact]
+    public async Task The_example_listings_are_not_counted_in_the_market_rate()
+    {
+        // Enough separate venues for the city's barbacks to have a band at all.
+        var today = new AppClock().Today;
+
+        for (int venue = 0; venue < 5; venue++)
+        {
+            var (owner, _) = await api.SignInAsync($"demomkt{venue}");
+
+            await PostGigAsync(owner, "Киев", "barback", today.AddDays(1));
+            await PostGigAsync(owner, "Киев", "barback", today.AddDays(2));
+        }
+
+        var (reader, _) = await api.SignInAsync("demomktread");
+        const string market = "/shifter/v1/gigs/market?city=Киев&category=barback";
+
+        var before = (await Read(await reader.GetAsync(market))).GetProperty("listings").GetInt32();
+
+        await VisitorAsync();
+
+        var after = (await Read(await reader.GetAsync(market))).GetProperty("listings").GetInt32();
+
+        Assert.True(before >= 10, $"{before} listings");
+        Assert.Equal(before, after);
+    }
+
+    /// <summary>The crew's month and the listings go with the example when its time is up.</summary>
+    [Fact]
+    public async Task The_example_month_and_listings_are_swept_with_it()
+    {
+        var (_, id) = await VisitorAsync();
+
+        Assert.Equal(
+            (1, 3),
+            await WithDbAsync(async db => (
+                await db.Rosters.CountAsync(row => row.UserId == id, Ct),
+                await db.GigListings.CountAsync(row => row.OwnerUserId == id, Ct))));
+
+        var rosterId = await WithDbAsync(db => db.Rosters.Where(row => row.UserId == id).Select(row => row.Id).SingleAsync(Ct));
+
+        await WithDbAsync(db => db.Users
+            .Where(user => user.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(user => user.DemoUntil, DateTime.UtcNow.AddMinutes(-1)), Ct));
+
+        using (var scope = api.Services.CreateScope())
+        {
+            Assert.True(await DemoSweeper.SweepAsync(scope.ServiceProvider, DateTime.UtcNow, Ct) >= 1);
+        }
+
+        Assert.Equal(
+            (0, 0, 0, 0),
+            await WithDbAsync(async db => (
+                await db.Rosters.CountAsync(row => row.UserId == id, Ct),
+                await db.RosterPeople.CountAsync(row => row.RosterId == rosterId, Ct),
+                await db.RosterShifts.CountAsync(row => row.RosterId == rosterId, Ct),
+                await db.GigListings.CountAsync(row => row.OwnerUserId == id, Ct))));
+    }
+
     // ==== When the example is over ====
 
     /// <summary>A visitor of their own, from an address of their own: the example is rationed by address.</summary>

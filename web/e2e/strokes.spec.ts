@@ -2,6 +2,11 @@ import { Page, Request, expect, test } from '@playwright/test';
 
 import { E2eUser, apiGet, apiPost, apiPut, openDashboard, registerUser, signIn } from './helpers';
 
+// The site's service worker, once it has taken the page over, sends the page's
+// requests itself, where page.route never sees them; whether it has taken over
+// by the time a request goes is a race. Without it every request is the page's.
+test.use({ serviceWorkers: 'block' });
+
 /*
  * Everything on the calendar that changes many days at once, and the undo of
  * each, against days that are already filled in. The page holds the grid it

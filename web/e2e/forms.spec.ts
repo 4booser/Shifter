@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test';
 
 import { registerUser, signIn, someAddress } from './helpers';
 
+// The site's service worker, once it has taken the page over, sends the page's
+// requests itself, where page.route never sees them; whether it has taken over
+// by the time a request goes is a race. Without it every request is the page's.
+test.use({ serviceWorkers: 'block' });
+
 const WIDTHS = [390, 1280];
 
 test.describe('the sign-in form', () => {

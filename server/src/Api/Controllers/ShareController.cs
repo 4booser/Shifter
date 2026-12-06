@@ -46,6 +46,9 @@ public class ShareController : ControllerBase
                 && row.Status != GigStatus.Closed
                 && row.HiddenAt == null
                 && row.Owner!.GigBannedAt == null
+                // A demonstration's listing is on nobody else's board, so it
+                // has no page for strangers either, whatever the wait above.
+                && row.Owner.DemoUntil == null
                 && row.Owner.CreatedAt <= established, ct);
     }
 

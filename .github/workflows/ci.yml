@@ -341,7 +341,7 @@ jobs:
       # Warnings and errors only. The notes below those change from one
       # shellcheck to the next, and the runner's is not the newest.
       - name: The host's scripts, read by shellcheck
-        run: shellcheck -x --severity=warning docker/*.sh scripts/host-check.sh scripts/certificate-check.sh
+        run: shellcheck -x --severity=warning docker/*.sh scripts/host-check.sh scripts/certificate-check.sh scripts/headers-check.sh
 
       # The database of compose.prod.yaml, started by itself, with dumps made
       # of it and then cut short, emptied, and loaded with statements that

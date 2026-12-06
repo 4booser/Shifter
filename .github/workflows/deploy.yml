@@ -291,6 +291,16 @@ jobs:
             # wait for "(healthy)".
             bash docker/release.sh "$RELEASE"
 
+      # The proxy's headers as a browser receives them, asked from outside the
+      # box once the release is up. Geolocation was switched off here for the
+      # site itself the same day the app started asking for it, and in
+      # Chromium «I am here now» died before a person was ever asked; nothing
+      # looked at the header, so nobody noticed. scripts/headers-check.sh says
+      # what is checked; EdgeHeadersTests reads the same rule off the Caddyfile
+      # before anything ships.
+      - name: Headers as shipped
+        run: sh scripts/headers-check.sh https://shifter.ink/
+
   # A skipped job is a grey line nobody reads. This one is yellow: a run that
   # shipped nothing says so where the eye lands, with the way back.
   paused:

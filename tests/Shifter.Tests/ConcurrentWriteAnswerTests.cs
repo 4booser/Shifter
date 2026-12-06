@@ -98,7 +98,8 @@ public class ConcurrentWriteAnswerTests
         Assert.Equal(StatusCodes.Status500InternalServerError, status);
         Assert.Equal(GlobalExceptionMiddleware.ServerError, body.GetProperty("code").GetString());
         Assert.Equal("Internal server error.", body.GetProperty("message").GetString());
-        Assert.Equal(JsonValueKind.Null, body.GetProperty("count").ValueKind);
+        // Absent rather than null: every other refusal reads as it did.
+        Assert.False(body.TryGetProperty("count", out _));
     }
 
     [Fact]

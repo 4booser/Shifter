@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -128,20 +129,16 @@ public class GlobalExceptionMiddleware
             _ => null,
         };
 
-        var response = new
-        {
-            status = statusCode,
-            error = GetErrorTitle(statusCode),
+        var response = new Answer(
+            statusCode,
+            GetErrorTitle(statusCode),
             code,
-            // The number a coded refusal is about, for the client to decline;
-            // null where there is none, like the code.
-            count = concurrent ? null : (exception as ConflictException)?.Count,
+            concurrent ? null : (exception as ConflictException)?.Count,
             // Neither the constraint nor the table: the database's own words
             // say more about the schema than about what happened.
-            message = statusCode == StatusCodes.Status500InternalServerError
+            statusCode == StatusCodes.Status500InternalServerError
                 ? "Internal server error."
-                : concurrent ? ConcurrentMessage : exception.Message
-        };
+                : concurrent ? ConcurrentMessage : exception.Message);
 
         context.Response.ContentType = "application/json";
         context.Response.StatusCode = statusCode;
@@ -154,6 +151,18 @@ public class GlobalExceptionMiddleware
 
         await context.Response.WriteAsync(json);
     }
+
+    /// <summary>
+    /// The body of every refusal. The count — the number a coded refusal is
+    /// about, for the client to decline — is left out where there is none,
+    /// so every other refusal reads exactly as it did before it existed.
+    /// </summary>
+    private sealed record Answer(
+        int status,
+        string error,
+        string? code,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? count,
+        string message);
 
     private static string GetErrorTitle(int statusCode)
     {

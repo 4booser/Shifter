@@ -181,3 +181,92 @@ describe('registering a phone for pushes', () => {
     expect(native.tokenAskedWith).toEqual([]);
   });
 });
+
+describe('the language pushes come in', () => {
+  it('follows a language chosen in settings at once, for the token already registered', async () => {
+    const { followLanguage, registerForPush } = await load();
+    const { useLang } = await import('@/lib/i18n');
+
+    useLang.getState().choose('ru');
+    const stop = followLanguage();
+
+    await registerForPush('ru');
+    native.server.mockClear();
+
+    useLang.getState().choose('uk');
+    await Promise.resolve();
+
+    expect(native.server).toHaveBeenCalledTimes(1);
+    expect(native.server).toHaveBeenCalledWith('/shifter/v1/push/device', {
+      method: 'POST',
+      body: { token: 'ExponentPushToken[abc]', language: 'uk' },
+    });
+
+    stop();
+    useLang.getState().choose('ru');
+
+    expect(native.server).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a language chosen while the registration was on its way, once it lands', async () => {
+    const { followLanguage, registerForPush } = await load();
+    const { useLang } = await import('@/lib/i18n');
+
+    useLang.getState().choose('ru');
+    const stop = followLanguage();
+
+    let land: () => void = () => undefined;
+
+    native.server.mockImplementationOnce(() => new Promise<undefined>((resolve) => (land = () => resolve(undefined))));
+
+    const registering = registerForPush('ru');
+
+    // Still on its way: the server holds no row to change yet.
+    await vi.waitFor(() => expect(native.server).toHaveBeenCalledTimes(1));
+    useLang.getState().choose('uk');
+    expect(native.server).toHaveBeenCalledTimes(1);
+
+    land();
+    await registering;
+
+    expect(native.server).toHaveBeenLastCalledWith('/shifter/v1/push/device', {
+      method: 'POST',
+      body: { token: 'ExponentPushToken[abc]', language: 'uk' },
+    });
+    stop();
+  });
+
+  it('leaves a phone whose registration did not go through to the next one', async () => {
+    const { NoAnswer } = await import('@/lib/api');
+    const { followLanguage, registerForPush } = await load();
+    const { useLang } = await import('@/lib/i18n');
+
+    native.server.mockImplementationOnce(async () => {
+      throw new NoAnswer('offline');
+    });
+
+    useLang.getState().choose('ru');
+    const stop = followLanguage();
+
+    await registerForPush('ru');
+    native.server.mockClear();
+    useLang.getState().choose('uk');
+
+    expect(native.server).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('asks nothing of the server while the phone has no token, or when the language did not change', async () => {
+    const { followLanguage } = await load();
+    const { useLang } = await import('@/lib/i18n');
+
+    useLang.getState().choose('ru');
+    const stop = followLanguage();
+
+    useLang.getState().choose('uk');
+    useLang.getState().choose('uk');
+
+    expect(native.server).not.toHaveBeenCalled();
+    stop();
+  });
+});

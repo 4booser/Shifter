@@ -125,6 +125,50 @@ const wordError = (status: number, body: { message?: string; code?: string | nul
   return new ApiError(status, body.message ?? `HTTP ${status}`, code, retryAfter);
 };
 
+/**
+ * No answer from the server: the network is gone, or the request waited
+ * longer than any answer takes. It carries no status on purpose: a held write
+ * that met this stays in the queue, where a status would read as a refusal.
+ */
+export class NoAnswer extends Error {
+  constructor(public cause: unknown) {
+    super(t('Нет связи с сервером.'));
+  }
+}
+
+/**
+ * How long a request may go unanswered. The phone's own fetch waits for ever
+ * on Android, and a half-open connection after a change of network, or a bar's
+ * wifi asking for a sign-in page, then holds up the queue and every save
+ * behind it until the app is restarted.
+ */
+export const ANSWER_WAIT_MS = 20_000;
+
+/** A file takes longer to go out on a weak network. */
+export const UPLOAD_WAIT_MS = 60_000;
+
+/**
+ * Ends the request, the answer's body included, once `ms` have passed. A
+ * plain timer rather than AbortSignal.timeout: the same on every runtime the
+ * app runs on, the browser build among them.
+ */
+export const within = (ms: number): { signal: AbortSignal } => {
+  const controller = new AbortController();
+
+  setTimeout(() => controller.abort(), ms);
+
+  return { signal: controller.signal };
+};
+
+/** A fetch that gives up after `ms`, and says so in the reader's language. */
+async function reach(url: string, init: RequestInit, ms: number): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, ...within(ms) });
+  } catch (caught) {
+    throw new NoAnswer(caught);
+  }
+}
+
 /** A refusal as the error everything here throws. */
 const errorOf = async (response: Response): Promise<ApiError> => {
   const retryAfter = Number(response.headers.get('Retry-After')) || null;
@@ -219,11 +263,15 @@ async function refresh(used: string | null): Promise<Renewal> {
   refreshing ??= (async (): Promise<Renewal> => {
     const offered = current?.refresh_token;
     const offer = () =>
-      fetch(`${API_BASE}${AUTH_PATHS.refresh}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: offered }),
-      });
+      reach(
+        `${API_BASE}${AUTH_PATHS.refresh}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: offered }),
+        },
+        ANSWER_WAIT_MS,
+      );
 
     try {
       let response: Response;
@@ -288,20 +336,25 @@ const RETRY_WITHOUT_WAIT_SECONDS = 1;
 /** The one door to the backend: bearer header, one retry through a refresh, and one more for a read the limit turned away. */
 export async function api<T>(
   path: string,
-  options: { method?: string; body?: unknown } = {},
+  /** `wait`: how long to wait for an answer, where the usual is too long for the caller. */
+  options: { method?: string; body?: unknown; wait?: number } = {},
   retried = false,
   waited = false,
 ): Promise<T> {
   const used = current?.access_token ?? null;
   const method = options.method ?? (options.body !== undefined ? 'POST' : 'GET');
-  const response = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(used !== null ? { Authorization: `Bearer ${used}` } : {}),
+  const response = await reach(
+    `${API_BASE}${path}`,
+    {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(used !== null ? { Authorization: `Bearer ${used}` } : {}),
+      },
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     },
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
+    options.wait ?? ANSWER_WAIT_MS,
+  );
 
   if (response.status === 401 && !retried && current !== null) {
     const renewal = await refresh(used);
@@ -353,11 +406,15 @@ export async function api<T>(
 /** The same door for a file. */
 export async function upload<T>(path: string, form: FormData, retried = false): Promise<T> {
   const used = current?.access_token ?? null;
-  const response = await fetch(`${API_BASE}${path}`, {
-    method: 'POST',
-    headers: used !== null ? { Authorization: `Bearer ${used}` } : {},
-    body: form,
-  });
+  const response = await reach(
+    `${API_BASE}${path}`,
+    {
+      method: 'POST',
+      headers: used !== null ? { Authorization: `Bearer ${used}` } : {},
+      body: form,
+    },
+    UPLOAD_WAIT_MS,
+  );
 
   if (response.status === 401 && !retried && current !== null) {
     const renewal = await refresh(used);

@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { TabBar } from '@/components/tab-bar';
-import { API_BASE } from '@/lib/api';
+import { ANSWER_WAIT_MS, API_BASE, within } from '@/lib/api';
 import { Colors } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 
@@ -43,6 +43,7 @@ export default function TabsLayout() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ screen }),
+      ...within(ANSWER_WAIT_MS),
     }).catch(() => undefined);
   }, [segment]);
 

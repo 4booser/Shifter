@@ -22,6 +22,18 @@ export interface Pending {
   owner?: string;
 }
 
+/**
+ * A write that makes something rather than sets it, under a name of its own.
+ * A day written twice is the same day; an event sent twice would be two, and a
+ * held write can reach the server and lose its answer on the way back. The
+ * name is given once, when the write is made, and goes with it on every try,
+ * so the server can tell a second try from a second event.
+ */
+export const madeOnce = <T extends object>(body: T, name: () => string): T & { client_id: string } => ({
+  ...body,
+  client_id: name(),
+});
+
 /** What happened to one attempt. */
 export type SendResult = 'sent' | 'refused' | 'offline';
 

@@ -18,6 +18,7 @@ import { Colors, Palette } from '@/constants/theme';
 import { api, API_BASE } from '@/lib/api';
 import { Consents, consents } from '@/lib/consents';
 import { lockKind, LockKind, lockNameBy, lockStore, unlock } from '@/lib/lock';
+import { askBeforeLeaving } from '@/lib/leaving';
 import { useSession } from '@/store/session';
 import { useEye } from '@/lib/eye';
 import { t, useLang } from '@/lib/i18n';
@@ -306,7 +307,7 @@ export default function SettingsScreen() {
         <Ionicons name="open-outline" size={16} color={palette.textSecondary} />
       </Press>
 
-      <Press style={styles.signOut} onPress={signOut}>
+      <Press style={styles.signOut} onPress={() => askBeforeLeaving(() => signOut())}>
         <Ionicons name="log-out-outline" size={18} color={palette.danger} />
         <Text style={styles.signOutText}>{t('Выйти')}</Text>
       </Press>

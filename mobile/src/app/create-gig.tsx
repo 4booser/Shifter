@@ -25,7 +25,7 @@ import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { todayKey } from '@/lib/calendar';
-import { Gig, TRADES } from '@/lib/gigs';
+import { Gig, GIG_DRAFT_KEY, TRADES } from '@/lib/gigs';
 import { t } from '@/lib/i18n';
 
 /** The listing, born where the shift fell through. */
@@ -46,8 +46,6 @@ interface Draft {
   urgent: boolean;
   photos: string[];
 }
-
-const DRAFT_KEY = 'shifter.gig-draft';
 
 const BLANK: Draft = {
   venue: '',
@@ -143,14 +141,14 @@ export default function CreateGigScreen() {
       return;
     }
 
-    void AsyncStorage.getItem(DRAFT_KEY)
+    void AsyncStorage.getItem(GIG_DRAFT_KEY)
       .then((raw) => setDraft(raw !== null ? { ...BLANK, ...(JSON.parse(raw) as Draft) } : BLANK))
       .catch(() => setDraft(BLANK));
   }, [sourceId, editId]);
 
   useEffect(() => {
     if (draft !== null && sourceId === null)
-      void AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(draft)).catch(() => undefined);
+      void AsyncStorage.setItem(GIG_DRAFT_KEY, JSON.stringify(draft)).catch(() => undefined);
   }, [draft, sourceId]);
 
   const put = (patch: Partial<Draft>) => setDraft((have) => (have === null ? have : { ...have, ...patch }));
@@ -232,7 +230,7 @@ export default function CreateGigScreen() {
         },
       });
 
-      if (sourceId === null) await AsyncStorage.removeItem(DRAFT_KEY).catch(() => undefined);
+      if (sourceId === null) await AsyncStorage.removeItem(GIG_DRAFT_KEY).catch(() => undefined);
       router.replace('/my-listings');
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : t('Сеть молчит. Сервер доступен?'));
@@ -354,7 +352,7 @@ export default function CreateGigScreen() {
           <Press
             onPress={() => {
               setDraft(BLANK);
-              void AsyncStorage.removeItem(DRAFT_KEY).catch(() => undefined);
+              void AsyncStorage.removeItem(GIG_DRAFT_KEY).catch(() => undefined);
             }}
           >
             <Text style={styles.wipe}>{t('Очистить черновик')}</Text>

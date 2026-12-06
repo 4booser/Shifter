@@ -25,6 +25,8 @@ interface AutoStartState {
   /** The hour the running shift closes itself. Null takes it off. */
   setStop: (shiftId: number, stopAt: string | null) => void;
   markFired: (shiftId: number, day: string) => void;
+  /** Forgets every rule: their owner signed out. */
+  clear: () => Promise<void>;
 }
 
 export const useAutoStart = create<AutoStartState>((set, get) => ({
@@ -80,5 +82,15 @@ export const useAutoStart = create<AutoStartState>((set, get) => ({
 
     set({ fired });
     quietly(AsyncStorage.setItem(FIRED_KEY, JSON.stringify(fired)));
+  },
+
+  clear: async () => {
+    set({ rules: [], fired: {} });
+
+    try {
+      await AsyncStorage.multiRemove([RULES_KEY, FIRED_KEY]);
+    } catch {
+      // Nothing left in memory to start a shift either way.
+    }
   },
 }));

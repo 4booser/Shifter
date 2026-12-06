@@ -16,7 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountKeys } from '@/components/account-keys';
 import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
-import { ApiError, api } from '@/lib/api';
+import { ApiError, NoAnswer, api } from '@/lib/api';
+import { askBeforeLeaving } from '@/lib/leaving';
 import { useSession } from '@/store/session';
 import { t } from '@/lib/i18n';
 
@@ -46,6 +47,18 @@ export default function SettingsKeysScreen() {
   const [removing, setRemoving] = useState(false);
   const [removeSaid, setRemoveSaid] = useState<string | null>(null);
   const signOut = useSession((state) => state.signOut);
+  const signOutEverywhere = useSession((state) => state.signOutEverywhere);
+  const [everywhereSaid, setEverywhereSaid] = useState<string | null>(null);
+
+  const leaveEverywhere = async () => {
+    setEverywhereSaid(null);
+
+    try {
+      await signOutEverywhere();
+    } catch (caught) {
+      setEverywhereSaid(caught instanceof ApiError || caught instanceof NoAnswer ? caught.message : t('Сеть молчит. Сервер доступен?'));
+    }
+  };
 
   const removeAccount = async () => {
     setRemoving(true);
@@ -59,7 +72,8 @@ export default function SettingsKeysScreen() {
           confirm_login: confirmLogin.trim(),
         },
       });
-      await signOut();
+      // The account and its session are gone already; only the phone is left to clear.
+      await signOut({ gone: true });
     } catch (caught) {
       setRemoveSaid(caught instanceof ApiError ? caught.message : t('Сеть молчит. Сервер доступен?'));
     } finally {
@@ -163,6 +177,31 @@ export default function SettingsKeysScreen() {
             twoFactor={profile.two_factor}
             onChanged={() => void reloadProfile()}
           />
+
+          <Text style={styles.section}>{t('Все устройства')}</Text>
+          <View style={styles.card}>
+            <Text style={styles.rowHint}>
+              {t('Закрывает аккаунт на всех телефонах и браузерах и в Telegram-боте, этот телефон тоже. Напоминания туда больше не приходят, пока там снова не войдут.')}
+            </Text>
+            <Press
+              style={styles.dangerDoor}
+              onPress={() => {
+                Alert.alert(t('Выйти на всех устройствах?'), t('Войти можно будет снова, как обычно.'), [
+                  { text: t('Отмена'), style: 'cancel' },
+                  {
+                    text: t('Выйти везде'),
+                    style: 'destructive',
+                    onPress: () => askBeforeLeaving(leaveEverywhere),
+                  },
+                ]);
+              }}
+            >
+              <Text style={styles.dangerDoorText}>{t('Выйти на всех устройствах')}</Text>
+            </Press>
+            {everywhereSaid !== null && (
+              <Text style={[styles.rowHint, { color: palette.danger }]}>{everywhereSaid}</Text>
+            )}
+          </View>
 
           {/* The red zone, last on purpose. */}
           <Text style={styles.sectionDanger}>{t('Удалить аккаунт')}</Text>

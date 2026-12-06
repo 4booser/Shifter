@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const disk = vi.hoisted(() => ({ raw: null as string | null }));
+/** The queue under its own key, everything else the store keeps under the rest. */
+const disk = vi.hoisted(() => ({ raw: null as string | null, other: new Map<string, string>() }));
 const server = vi.hoisted(() => ({
   calls: [] as { path: string; method?: string; body?: unknown }[],
   reply: (() => undefined) as (path: string, options?: { method?: string; body?: unknown }) => unknown,
@@ -8,9 +9,10 @@ const server = vi.hoisted(() => ({
 
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
-    getItem: async () => disk.raw,
-    setItem: async (_key: string, value: string) => {
-      disk.raw = value;
+    getItem: async (key: string) => (key === 'shifter.outbox' ? disk.raw : (disk.other.get(key) ?? null)),
+    setItem: async (key: string, value: string) => {
+      if (key === 'shifter.outbox') disk.raw = value;
+      else disk.other.set(key, value);
     },
     removeItem: async () => undefined,
   },
@@ -153,7 +155,8 @@ beforeEach(() => {
   server.calls.length = 0;
   server.reply = () => undefined;
   disk.raw = null;
-  useOutbox.setState({ pending: [], refused: 0 });
+  disk.other.clear();
+  useOutbox.setState({ pending: [], turnedDown: [], refused: 0 });
 });
 
 describe('a held day refused for its version', () => {

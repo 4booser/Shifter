@@ -100,6 +100,9 @@ public static partial class ContentPolicy
         return hashes;
     }
 
+    /// <summary>The export's page for an address it has no page for, sent by the fallback and by its own name.</summary>
+    public const string NotFoundPage = "404.html";
+
     /// <summary>Every page of the exported app gets its own policy, read from the file as it is served.</summary>
     /// <remarks>
     /// Computed from the very bytes going out, so the hashes cannot drift from
@@ -132,6 +135,16 @@ public static partial class ContentPolicy
             }
 
             context.Context.Response.Headers[header] = entry.Policy;
+
+            // The page that says there is no such page says it in the status
+            // too, so a search engine drops the address instead of keeping it
+            // as a page of the site. Only over a plain 200: an answer that a
+            // cached copy is still good keeps its own status.
+            if (file.Name.Equals(NotFoundPage, StringComparison.OrdinalIgnoreCase)
+                && context.Context.Response.StatusCode == StatusCodes.Status200OK)
+            {
+                context.Context.Response.StatusCode = StatusCodes.Status404NotFound;
+            }
         };
     }
 

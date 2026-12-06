@@ -35,6 +35,10 @@ public sealed class UrgentAlerts
 
     public async Task RaiseAsync(GigListing gig, CancellationToken ct)
     {
+        // The board shows a demonstration's listings to nobody else, so nobody
+        // else is woken for one either.
+        if (await _db.Users.AnyAsync(user => user.Id == gig.OwnerUserId && user.DemoUntil != null, ct)) return;
+
         // Looking for work, in this trade, in this city. The card is the
         // consent; without one nobody hears about this at all.
         GigSeeker[] seekers = await _db.GigSeekers

@@ -1,141 +1,65 @@
 'use client';
 
-import { stagger } from '@/lib/fx';
+import Link from 'next/link';
+import { useSyncExternalStore } from 'react';
+
+import { onSessionChange, readSession } from '@/lib/api/http';
+import { stagger, useReveal } from '@/lib/fx';
 import { useI18n } from '@/lib/i18n';
 import { useTitle } from '@/lib/use-title';
 import { Shell } from '@/components/layout/shell';
+import { RELEASES } from '@/components/whats-new/releases';
 
+/** Whether somebody is signed in on this device; nobody, as far as the build is concerned. */
+const signedIn = () => readSession() !== null;
+
+/**
+ * Inside the app for somebody signed in, and a page of its own for everybody
+ * else: the landing links here, and the landing is only ever seen by somebody
+ * who is not signed in, who used to be sent to the sign-in form instead.
+ */
 export default function WhatsNewPage() {
-  return (
+  const inside = useSyncExternalStore(onSessionChange, signedIn, () => false);
+
+  return inside ? (
     <Shell>
       <WhatsNew />
     </Shell>
+  ) : (
+    <OutsideFrame>
+      <WhatsNew />
+    </OutsideFrame>
   );
 }
 
-interface Release {
-  date: string;
-  icon: string;
-  title: string;
-  points: string[];
-}
+/** The frame of the pages a stranger opens, like /status: the way home, and the way in. */
+function OutsideFrame({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
+  // The app's frame lets the entries in as they arrive; out here nothing
+  // else would, and they would stay unseen.
+  const revealHost = useReveal<HTMLDivElement>();
 
-/** Newest first; hand-written because a changelog is an editorial act. */
-const RELEASES: Release[] = [
-  {
-    date: '2026-09-03',
-    icon: '🔎',
-    title: 'The pass over everything',
-    points: [
-      'Every hint, link and state colour is readable now — measured against the ground it sits on, not guessed at',
-      'The report and the payslip print on paper rather than on your theme: a dark screen used to hand you a blank page',
-      'A day cannot be lost in silence any more: where the browser refuses to hold it, the app says so instead of looking saved',
-      'Words bend after numbers everywhere — «1 день», «2 смены», «2 304 часа» — including in the letters and notifications the server writes',
-      'A shift can no longer be discarded by one stray press, and the panel says what the next press will do',
-      'Every field, button and day of the year can be reached and heard without a mouse',
-      'A deploy landing under an open tab reloads it instead of leaving it half-broken',
-    ],
-  },
-  {
-    date: '2026-08-30',
-    icon: '🌙',
-    title: 'The night of locks',
-    points: [
-      'Five wrong passwords shut the door for a quarter hour — on every door, not just the front one',
-      'Two-factor sign-in, password change and «forgot password» now work from the phone',
-      'Sign-in errors speak your language and say how long the lock lasts',
-      'The reset form sends one letter per ten minutes — nobody can point it at your inbox',
-    ],
-  },
-  {
-    date: '2026-08-30',
-    icon: '📱',
-    title: 'The phone catches up',
-    points: [
-      'Hide amounts on the phone too: ₴••• everywhere, even in the wage push',
-      'Sales get steppers in the day editor; the brief draws its month right under itself',
-      'A forgotten running shift knocks on its own and closes at the plan, not at the timer',
-      'Close a pay period — paid in full or written off — right from the payouts card',
-    ],
-  },
-  {
-    date: '2026-08-30',
-    icon: '🟪',
-    title: 'A year at a glance',
-    points: [
-      'A year of weeks as a heat strip on both platforms — an empty cell is not a zero',
-      'One payday everywhere: the chart, the brief and the assistant finally agree',
-      'Ask «когда придут деньги» — the assistant names the day and the figure',
-      'The rain card and the calendar-subscription switch reached the pocket',
-    ],
-  },
-  {
-    date: '2026-08-26',
-    icon: '🔐',
-    title: 'Security and the bot',
-    points: [
-      'Two-factor sign-in with QR setup and backup codes',
-      'A Telegram bot: «сегодня», «завтра», clock in and out from the chat',
-      'Every day keeps a history of who wrote to it',
-      'Download your whole account as one archive',
-    ],
-  },
-  {
-    date: '2026-08-26',
-    icon: '📋',
-    title: 'The manager’s board',
-    points: [
-      'Plan people × days, publish a week with one push per person',
-      'Accepting places the shift with the person’s own rate',
-      'Declines come back red with a replan badge',
-      'Invite by link: shifter.ink/join?code=…',
-    ],
-  },
-  {
-    date: '2026-08-26',
-    icon: '🎨',
-    title: 'Statistics redrawn',
-    points: [
-      'Months as bars that read well with one month of data',
-      'The money as one assembly bar with its cuts hanging under it',
-      'The week as seven bands on a 24-hour track',
-      'The clock as a ring; the hourly rate as a zoomed line with a verdict',
-    ],
-  },
-  {
-    date: '2026-08-25',
-    icon: '📸',
-    title: 'The rota, photographed',
-    points: [
-      'A photo of the wall schedule becomes days on the calendar',
-      'Preview with conflicts flagged; one Cmd+Z takes it all back',
-      'Real clock-in and clock-out times now price the shift',
-      'Pauses bank unpaid minutes into the day’s break',
-    ],
-  },
-  {
-    date: '2026-08-25',
-    icon: '⚡',
-    title: 'The living calendar',
-    points: [
-      'Twenty steps of undo behind Cmd+Z, with redo',
-      'Drag a shift between days; Alt copies it',
-      'Cmd-click gathers days for bulk actions',
-      'A flick turns the month on the phone',
-    ],
-  },
-  {
-    date: '2026-08-25',
-    icon: '🔔',
-    title: 'Push, properly',
-    points: [
-      'Tomorrow’s shift the evening before; unclosed days nudged',
-      'Payday mornings and a Sunday digest',
-      'A calendar-subscription feed for Google and Apple Calendar',
-      'The monthly report: waterfall, ledger, print and XLSX',
-    ],
-  },
-];
+  return (
+    <div ref={revealHost} className="min-h-dvh bg-(--bg) text-ink">
+      <header className="border-b border-border">
+        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+          {/* A whole page load, as from /status: the landing's own script sends a reader on to their language. */}
+          <a href="/" className="flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
+            <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
+            Shifter
+          </a>
+          <Link href="/roadmap" className="ml-auto text-[0.85rem] font-semibold text-(--accent-read)">
+            {t('Roadmap')}
+          </Link>
+          <Link href="/login" className="btn btn-primary btn-sm">
+            {t('Sign in')}
+          </Link>
+        </div>
+      </header>
+      <main className="px-4 py-8">{children}</main>
+    </div>
+  );
+}
 
 function WhatsNew() {
   const { t, lang } = useI18n();

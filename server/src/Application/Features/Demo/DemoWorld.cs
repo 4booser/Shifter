@@ -1,3 +1,4 @@
+using Shifter.Application.Features.Rosters;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Entities.Enums;
 using Shifter.Infrastructure.Persistence.DbContexts;
@@ -268,6 +269,138 @@ public static class DemoWorld
             Amount = 32_000m,
             Note = "Аренда и курс",
         });
+
+        await db.SaveChangesAsync(ct);
+
+        await SeedRosterAsync(db, user, today, ct);
+        await SeedGigsAsync(db, user, today, ct);
+    }
+
+    /// <summary>
+    /// The bar's month for its whole crew, filled the way «Заполнить месяц»
+    /// fills one, with its link on. Without it the schedule tab of the example
+    /// was an empty state, and the one feature written for the person who runs
+    /// the crew had nothing to show them.
+    /// </summary>
+    private static async Task SeedRosterAsync(ShifterDbContext db, User user, DateOnly today, CancellationToken ct)
+    {
+        // Tuesday to Sunday, late on the weekend; Monday the bar is shut, which
+        // is the day the fill skips and the page shows as closed.
+        List<WeekdayHours> venue =
+        [
+            .. Enumerable.Range(2, 4).Select(weekday => new WeekdayHours
+            {
+                Weekday = weekday, StartTime = new TimeOnly(16, 0), EndTime = new TimeOnly(2, 0),
+            }),
+            .. Enumerable.Range(6, 2).Select(weekday => new WeekdayHours
+            {
+                Weekday = weekday, StartTime = new TimeOnly(16, 0), EndTime = new TimeOnly(4, 0),
+            }),
+        ];
+
+        // One of each source of hours: a position with its own, one that
+        // follows the venue, and a kitchen that runs other hours on Fridays.
+        var bar = new RosterPosition
+        {
+            Name = "Бармен",
+            HoursMode = RosterHoursMode.Own,
+            StartTime = new TimeOnly(17, 0),
+            EndTime = new TimeOnly(2, 0),
+        };
+
+        var floor = new RosterPosition { Name = "Официант", HoursMode = RosterHoursMode.Venue };
+
+        var kitchen = new RosterPosition
+        {
+            Name = "Повар",
+            HoursMode = RosterHoursMode.Own,
+            StartTime = new TimeOnly(15, 0),
+            EndTime = new TimeOnly(23, 0),
+            WeekHours = [new WeekdayHours { Weekday = 5, StartTime = new TimeOnly(15, 0), EndTime = new TimeOnly(1, 0) }],
+        };
+
+        var roster = new Roster
+        {
+            UserId = user.Id,
+            Title = "Бар «Дым»",
+            ShareSlug = GigListing.NewSlug(),
+            VenueHours = venue,
+            Positions = [bar, floor, kitchen],
+        };
+
+        db.Rosters.Add(roster);
+        await db.SaveChangesAsync(ct);
+
+        DateOnly first = new(today.Year, today.Month, 1);
+
+        // Both kinds of usual days: weekdays, and cycles of days on and off in
+        // step with the first of the month.
+        RosterPerson Person(string name, string colour, RosterPosition position, int[]? weekdays = null, int on = 0, int off = 0)
+            => new()
+            {
+                RosterId = roster.Id,
+                Name = name,
+                Colour = colour,
+                RosterPositionId = position.Id,
+                Position = position.Name,
+                PatternWeekdays = weekdays,
+                CycleOn = weekdays is null ? on : null,
+                CycleOff = weekdays is null ? off : null,
+                CycleFrom = weekdays is null ? first : null,
+            };
+
+        RosterPerson[] people =
+        [
+            Person("Аня", "#7048e8", bar, weekdays: [3, 4, 5, 6]),
+            Person("Олег", "#1c7ed6", bar, on: 2, off: 2),
+            Person("Марина", "#e8590c", floor, weekdays: [2, 3, 5, 6]),
+            Person("Дима", "#2b8a3e", floor, on: 3, off: 2),
+            Person("Света", "#c2255c", kitchen, weekdays: [2, 4, 5, 7]),
+            Person("Ира", "#5f3dc4", kitchen, weekdays: [3, 6, 7]),
+        ];
+
+        db.RosterPeople.AddRange(people);
+        await db.SaveChangesAsync(ct);
+
+        // The whole month, the days already behind today too: the example is
+        // a month somebody kept, not one started this morning.
+        RosterFillPlan plan = RosterRules.PlanFill(people, [bar, floor, kitchen], venue, first, first, new HashSet<(int, DateOnly)>());
+
+        foreach (RosterShift shift in plan.Add) shift.RosterId = roster.Id;
+
+        db.RosterShifts.AddRange(plan.Add);
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>The bar looking for people of its own, so «Мои вакансии» has something in it. The board shows them to nobody but this account.</summary>
+    private static async Task SeedGigsAsync(ShifterDbContext db, User user, DateOnly today, CancellationToken ct)
+    {
+        GigListing Gig(GigCategory category, string title, int daysAhead, int slots, decimal pay, string? details)
+            => new()
+            {
+                OwnerUserId = user.Id,
+                Venue = "Бар «Дым»",
+                City = "Киев",
+                Category = category,
+                Title = title,
+                Details = details,
+                Date = today.AddDays(daysAhead),
+                StartTime = new TimeOnly(18, 0),
+                EndTime = new TimeOnly(2, 0),
+                PayAmount = pay,
+                PayPeriod = "hour",
+                Slots = slots,
+            };
+
+        var permanent = Gig(GigCategory.Waiter, "Официант в постоянный состав", 0, 1, 180m, "Смены 2/2, чаевые общие.");
+
+        permanent.Employment = GigEmployment.Permanent;
+        permanent.Schedule = "2/2";
+
+        db.GigListings.AddRange(
+            Gig(GigCategory.Bartender, "Бармен на вечер", 3, 1, 230m, "Коктейльная карта, поток с 22:00."),
+            Gig(GigCategory.Barback, "Помощники бармена на смену", 5, 2, 170m, null),
+            permanent);
 
         await db.SaveChangesAsync(ct);
     }

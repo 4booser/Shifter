@@ -197,7 +197,7 @@ export default function RosterScreen() {
         <Press onPress={() => router.back()} hitSlop={12} accessibilityLabel={t('Закрыть')}>
           <Ionicons name="chevron-down" size={22} color={palette.textSecondary} />
         </Press>
-        <Text style={styles.title}>{t('График команды')}</Text>
+        <Text style={styles.title}>{t('График по ссылке')}</Text>
         {rosters !== null && rosters.length > 0 && (
           <Press style={styles.newButton} onPress={startRoster}>
             <Ionicons name="add" size={15} color={palette.accent} />

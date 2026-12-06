@@ -14,7 +14,7 @@ const SIGNED_IN: [string, RegExp][] = [
   ['/wrapped', /^Your year — Shifter$/],
   ['/cv', /^Your record · .+ — Shifter$/],
   ['/account', /^Account — Shifter$/],
-  ['/roster', /^Schedule for a team — Shifter$/],
+  ['/roster', /^Schedule by link — Shifter$/],
   ['/webhooks', /^Webhooks — Shifter$/],
   ['/whats-new', /^What’s new — Shifter$/],
   ['/compare', /^.+ — Shifter$/],
@@ -28,6 +28,8 @@ const SIGNED_OUT: [string, RegExp][] = [
   ['/reset', /^Password recovery — Shifter$/],
   ['/status', /^.+ — Shifter$/],
   ['/roadmap', /^.+ — Shifter$/],
+  // The landing links here, and only somebody signed out ever sees the landing.
+  ['/whats-new', /^What’s new — Shifter$/],
 ];
 
 /** The page's one top heading, once the page has drawn past its loading state. */

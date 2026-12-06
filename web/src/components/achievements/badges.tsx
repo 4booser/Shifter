@@ -13,7 +13,6 @@ import { fireConfetti, stagger } from '@/lib/fx';
 import { useI18n } from '@/lib/i18n';
 import { useMoney } from '@/lib/settings/money';
 import { pushToast } from '@/lib/toast';
-import { ALL_TIME } from '@/lib/store/calendar';
 import { badgeCheckBegun, badgeCheckDue, badgesChecked, knownBadgeStats } from '@/lib/calendar/badge-check';
 import { sessionAccount } from '@/lib/api/http';
 
@@ -23,12 +22,11 @@ let checking = false;
 /** The latest translator, so a timer set early still speaks the right language. */
 let latestTranslate: (key: string) => string = (key) => key;
 
-/** Every day there is, worked into the badges' figures, and noted as the latest check. `current` is false where a day was written while the read was out. */
+/** The badges' figures over every day there is, counted by the server, and noted as the latest check. `current` is false where a day was written while the read was out. */
 async function allTimeStats(): Promise<{ stats: AchievementStats; current: boolean }> {
   const account = sessionAccount();
   const began = badgeCheckBegun();
-  const response = await calendarApi.days(ALL_TIME.from, ALL_TIME.to);
-  const stats = achievementStats(response.days);
+  const stats = achievementStats(await calendarApi.badges());
 
   return { stats, current: badgesChecked(account, stats, Date.now(), began) };
 }

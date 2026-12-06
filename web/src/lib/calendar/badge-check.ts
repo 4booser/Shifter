@@ -6,9 +6,9 @@ import { onWrite, remember } from '@/lib/api/http';
 /**
  * When the badges were last worked out, and for whom.
  *
- * Working them out reads every day the account has ever had, and the server
- * builds that answer in full, so it grows with every year somebody keeps
- * using the app. It used to run on every load of every page; badges move
+ * Working them out reads every day the account has ever had on the server,
+ * so it grows with every year somebody keeps using the app, even though only
+ * a few figures come back. It used to run on every load of every page; badges move
  * slowly, and once a day is often enough to notice one that arrived in the
  * background. A day saved from here makes the next check due at once, so a
  * badge somebody has just earned is still celebrated on their next page.

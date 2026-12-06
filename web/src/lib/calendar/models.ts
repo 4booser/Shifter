@@ -414,6 +414,56 @@ export interface Conversion {
   paid: number | null;
 }
 
+/** One month exactly as `/days` answers for it, under the same names. */
+export interface MonthTotals {
+  /** 'YYYY-MM'. */
+  month: string;
+  /** The first day counted: the first of the month, or where the run begins. */
+  from: string;
+  /** The last day counted. */
+  to: string;
+  hours: number;
+  planned_hours: number;
+  shifts_earned: number;
+  sales_earned: number;
+  tips_earned: number;
+  period_earned: number;
+  overtime_earned: number;
+  premium_earned: number;
+  total_earned: number;
+  planned_earned: number;
+  days_worked: number;
+}
+
+/** A day's money and nothing else, as the days of `/days` over the same run carry it. */
+export interface DayEarned {
+  date: string;
+  earned: number;
+  overtime: number;
+  salary: number;
+}
+
+/** A run of months with each month's totals, and its days in brief: what statistics draws its year from. */
+export interface MonthlyResponse {
+  months: MonthTotals[];
+  days: DayEarned[];
+}
+
+/** The figures the badges are measured against, as the server counts them over all of time. */
+export interface BadgeFigures {
+  shifts: number;
+  earned: number;
+  tips: number;
+  sales_units: number;
+  longest_streak: number;
+  longest_day: number;
+  heaviest_month: number;
+  night_shifts: number;
+  early_shifts: number;
+  weekdays_covered: number;
+  fullest_week: number;
+}
+
 export interface DaysResponse {
   days: CalendarDayData[];
   hours: number;

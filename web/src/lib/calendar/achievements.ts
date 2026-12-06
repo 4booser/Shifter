@@ -1,6 +1,4 @@
-import { earnedInRange } from '@/lib/calendar/earned';
-import { CalendarDayData } from './models';
-import { shiftDays } from './calendar-date';
+import { BadgeFigures } from './models';
 import { remember } from '@/lib/api/http';
 
 /** Achievements are computed, never stored: the calendar is the source of truth and a badge is just a question… */
@@ -23,70 +21,21 @@ export interface AchievementStats {
   fullestWeek: number;
 }
 
-export function achievementStats(days: readonly CalendarDayData[]): AchievementStats {
-  const stats: AchievementStats = {
-    shifts: 0,
-    earned: 0,
-    tips: 0,
-    salesUnits: 0,
-    longestStreak: 0,
-    longestDay: 0,
-    heaviestMonth: 0,
-    nightShifts: 0,
-    earlyShifts: 0,
-    weekdaysCovered: 0,
-    fullestWeek: 0,
+/** The server's figures under the names the badges read. */
+export function achievementStats(figures: BadgeFigures): AchievementStats {
+  return {
+    shifts: figures.shifts,
+    earned: figures.earned,
+    tips: figures.tips,
+    salesUnits: figures.sales_units,
+    longestStreak: figures.longest_streak,
+    longestDay: figures.longest_day,
+    heaviestMonth: figures.heaviest_month,
+    nightShifts: figures.night_shifts,
+    earlyShifts: figures.early_shifts,
+    weekdaysCovered: figures.weekdays_covered,
+    fullestWeek: figures.fullest_week,
   };
-
-  const weekdays = new Set<number>();
-  const months = new Map<string, number>();
-  const weeks = new Map<string, number>();
-  const workedDates: string[] = [];
-
-  for (const day of days) {
-    const worked = day.shifts.filter((entry) => entry.worked);
-
-    stats.earned += earnedInRange(day);
-    stats.tips += (day.tips ?? 0) + (day.tips_cash ?? 0);
-    stats.salesUnits += day.sales.reduce((sum, sale) => sum + sale.quantity, 0);
-
-    if (worked.length === 0) continue;
-
-    stats.shifts += worked.length;
-    stats.longestDay = Math.max(stats.longestDay, day.hours);
-    workedDates.push(day.date);
-
-    const date = new Date(`${day.date}T00:00:00`);
-
-    weekdays.add(date.getDay());
-    months.set(day.date.slice(0, 7), (months.get(day.date.slice(0, 7)) ?? 0) + day.hours);
-
-    const monday = shiftDays(day.date, -((date.getDay() + 6) % 7));
-
-    weeks.set(monday, (weeks.get(monday) ?? 0) + 1);
-
-    for (const entry of worked) {
-      const start = Number(entry.start_time.slice(0, 2));
-
-      if (start >= 20 || start < 4) stats.nightShifts += 1;
-      if (start >= 4 && start < 7) stats.earlyShifts += 1;
-    }
-  }
-
-  stats.weekdaysCovered = weekdays.size;
-  stats.heaviestMonth = Math.max(0, ...months.values());
-  stats.fullestWeek = Math.max(0, ...weeks.values());
-
-  workedDates.sort();
-
-  let run = 0;
-
-  for (let index = 0; index < workedDates.length; index += 1) {
-    run = index > 0 && shiftDays(workedDates[index - 1], 1) === workedDates[index] ? run + 1 : 1;
-    stats.longestStreak = Math.max(stats.longestStreak, run);
-  }
-
-  return stats;
 }
 
 export interface AchievementDef {

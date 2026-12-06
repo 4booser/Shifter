@@ -275,6 +275,32 @@ describe('a refusal by the request limit', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('renews the session when the read asked again meets an expired token', async () => {
+    vi.useFakeTimers();
+
+    const { calls, replies } = server();
+    const renewed = { access_token: 'renewed', refresh_token: 'refresh-2', expires_at: '2026-12-03T10:15:00Z' };
+
+    replies.push(
+      () => refused('1'),
+      () => json(401, { status: 401, error: 'Unauthorized', message: 'Token expired.' }),
+      () => json(200, renewed),
+    );
+
+    const { api } = await client();
+    const read = api('/shifter/v1/days?from=2026-08-01&to=2026-08-31');
+
+    await vi.advanceTimersByTimeAsync(1_100);
+
+    await expect(read).resolves.toEqual({ path: '/shifter/v1/days?from=2026-08-01&to=2026-08-31' });
+    expect(calls.map((call) => call.path)).toEqual([
+      '/shifter/v1/days?from=2026-08-01&to=2026-08-31',
+      '/shifter/v1/days?from=2026-08-01&to=2026-08-31',
+      '/shifter/v1/auth/refresh',
+      '/shifter/v1/days?from=2026-08-01&to=2026-08-31',
+    ]);
+  });
+
   it('does not hold a read for a wait longer than ten seconds', async () => {
     const { calls, replies } = server();
 

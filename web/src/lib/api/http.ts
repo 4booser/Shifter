@@ -492,25 +492,30 @@ async function send(path: string, options: RequestOptions, signal: AbortSignal |
     });
   };
 
-  let response = await call();
-
   // A 401 from a credential check or from refresh itself is the answer, not a
   // stale token: retrying those would loop.
   const isAuthCall = path.startsWith(`${AUTH_BASE}/user/`) || path === AUTH_PATHS.refresh;
 
-  if (response.status === 401 && !isAuthCall) {
+  /** Sends the request, and once more with a renewed token if the one it went out with had expired. */
+  const callRenewing = async (): Promise<Response> => {
+    const first = await call();
+
+    if (first.status !== 401 || isAuthCall) return first;
+
     const renewal = await refreshOnce(used);
 
-    if (renewal.outcome === 'renewed') {
-      response = await call();
-    } else if (renewal.outcome === 'later') {
-      // Thrown as it came, so a refusal keeps the wait the server named and
-      // a save that ran into it is held for that long instead of dropped.
-      throw renewal.error;
-    } else {
-      await sessionEnded();
-    }
-  }
+    if (renewal.outcome === 'renewed') return call();
+
+    // Thrown as it came, so a refusal keeps the wait the server named and
+    // a save that ran into it is held for that long instead of dropped.
+    if (renewal.outcome === 'later') throw renewal.error;
+
+    await sessionEnded();
+
+    return first;
+  };
+
+  let response = await callRenewing();
 
   // The limit counts every request an account makes, and a page that opens
   // with a dozen reads can meet it while somebody is only moving between
@@ -524,7 +529,9 @@ async function send(path: string, options: RequestOptions, signal: AbortSignal |
 
     if (wait <= LONGEST_RETRY_SECONDS) {
       await waitFor(wait * 1000, signal);
-      response = await call();
+      // The token can run out during the wait: the read asked again renews
+      // it the same way the first one would have.
+      response = await callRenewing();
     }
   }
 

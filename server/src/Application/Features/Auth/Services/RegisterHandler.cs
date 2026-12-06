@@ -61,7 +61,7 @@ public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
             FirstName = firstName,
             LastName = lastName,
             Login = request.login,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.password),
+            PasswordHash = PasswordCheck.Hash(request.password),
             CreatedAt = now,
             LastLogin = now
         };

@@ -156,7 +156,7 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordDto, ProfileD
             _throttle.EnsureOpen($"pw:{user.Id}");
 
             if (string.IsNullOrEmpty(request.current_password)
-                || !BCrypt.Net.BCrypt.Verify(request.current_password, user.PasswordHash))
+                || !PasswordCheck.Verify(request.current_password, user.PasswordHash))
             {
                 _throttle.RecordFailure($"pw:{user.Id}");
                 throw new UnauthorizedException("Current password is wrong.", "auth.current");
@@ -165,7 +165,7 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordDto, ProfileD
             _throttle.Reset($"pw:{user.Id}");
         }
 
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.new_password);
+        user.PasswordHash = PasswordCheck.Hash(request.new_password);
 
         await _command.SaveAsync(ct);
 
@@ -328,7 +328,7 @@ public class DeleteAccountHandler : IRequestHandler<DeleteAccountDto, Unit>
             _throttle.EnsureOpen($"pw:{user.Id}");
 
             if (string.IsNullOrEmpty(request.password)
-                || !BCrypt.Net.BCrypt.Verify(request.password, user.PasswordHash))
+                || !PasswordCheck.Verify(request.password, user.PasswordHash))
             {
                 _throttle.RecordFailure($"pw:{user.Id}");
                 throw new UnauthorizedException("Password is wrong.", "auth.current");

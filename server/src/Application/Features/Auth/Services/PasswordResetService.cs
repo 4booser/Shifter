@@ -116,7 +116,7 @@ public sealed class PasswordResetService
         if (reset.User is null)
             throw new NotFoundException("No such account.");
 
-        reset.User.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password);
+        reset.User.PasswordHash = PasswordCheck.Hash(password);
         reset.UsedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(ct);

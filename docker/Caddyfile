@@ -60,8 +60,11 @@
 		# stop asking. Harmless on the bare-IP :80 config — browsers ignore
 		# HSTS received over plain HTTP.
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		# The app asks for notifications itself; nothing here needs the rest.
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		# Geolocation for the app's own pages: «I am here now» pins a place of
+		# work, and the calendar offers to start a shift on arrival there. The
+		# browser still asks the person first. Notifications the app asks for
+		# itself; nothing here needs the rest.
+		Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=()"
 		-Server
 	}
 

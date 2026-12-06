@@ -152,6 +152,24 @@ public class PushController : ControllerBase
         if (request is null || !PushEndpointRules.IsAllowed(request.Endpoint))
             throw new ValidationException("That is not a browser push address.");
 
+        // The rest is written into a row the scheduler reads for every pass,
+        // so each field is held to what a browser actually sends: keys of
+        // their known size, a zone name, a language there are words in, a
+        // time of day.
+        if (!PushSubscriptionRules.IsPublicKey(request.P256dh) || !PushSubscriptionRules.IsAuth(request.Auth))
+            throw new ValidationException("Those are not the keys of a browser push subscription.");
+
+        if (!PushSubscriptionRules.IsZoneName(request.TimeZone))
+            throw new ValidationException("That is not the name of a time zone.");
+
+        string zone = PushSubscriptionRules.ZoneOr(request.TimeZone, Zone(null));
+
+        if (!PushSubscriptionRules.IsLanguage(request.Language))
+            throw new ValidationException("Notifications are written in English, Russian or Ukrainian.");
+
+        string notifyAt = PushSubscriptionRules.TimeOfDay(request.NotifyAt)
+            ?? throw new ValidationException("The time to send at must be a time of day.");
+
         var userId = CurrentUserId();
         var existing = await _db.PushSubscriptions
             .FirstOrDefaultAsync(s => s.Endpoint == request.Endpoint, ct);
@@ -172,9 +190,9 @@ public class PushController : ControllerBase
                 Endpoint = request.Endpoint,
                 P256dh = request.P256dh,
                 Auth = request.Auth,
-                TimeZone = request.TimeZone,
+                TimeZone = zone,
                 Language = request.Language,
-                NotifyAt = request.NotifyAt,
+                NotifyAt = notifyAt,
                 CreatedAt = DateTime.UtcNow,
             };
             _db.PushSubscriptions.Add(existing);
@@ -182,14 +200,14 @@ public class PushController : ControllerBase
 
         existing.P256dh = request.P256dh;
         existing.Auth = request.Auth;
-        existing.TimeZone = request.TimeZone;
+        existing.TimeZone = zone;
         existing.Language = request.Language;
         existing.NotifyTomorrow = request.NotifyTomorrow;
         existing.NotifyUnclosed = request.NotifyUnclosed;
         existing.NotifyPayday = request.NotifyPayday;
         existing.NotifyDigest = request.NotifyDigest;
         existing.NotifyOvertime = request.NotifyOvertime;
-        existing.NotifyAt = request.NotifyAt;
+        existing.NotifyAt = notifyAt;
 
         await _db.SaveChangesAsync(ct);
 
@@ -206,6 +224,26 @@ public class PushController : ControllerBase
             .ExecuteDeleteAsync(ct);
 
         return NoContent();
+    }
+
+    /// <summary>
+    /// Whether this browser is still on the list. The server drops an address
+    /// the push service no longer knows, or one that fails the rule, and the
+    /// browser goes on believing it is subscribed: the app asks here when it
+    /// starts and subscribes again when the answer is no.
+    /// </summary>
+    [HttpPost("subscription/check")]
+    public async Task<ActionResult<PushCheckAnswer>> Check([FromBody] PushCheckDto request, CancellationToken ct)
+    {
+        if (!_options.Enabled) return NotFound();
+
+        if (request is null || string.IsNullOrEmpty(request.Endpoint) || request.Endpoint.Length > PushEndpointRules.MaxLength)
+            throw new ValidationException("That is not a browser push address.");
+
+        bool kept = await _db.PushSubscriptions
+            .AnyAsync(s => s.UserId == CurrentUserId() && s.Endpoint == request.Endpoint, ct);
+
+        return Ok(new PushCheckAnswer(kept));
     }
 
     [HttpDelete("subscription")]

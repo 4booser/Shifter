@@ -250,4 +250,73 @@ public sealed class PasswordOverHttpTests(Api api)
         Assert.Equal(HttpStatusCode.BadRequest, (await EnterAsync(signed.Login, "")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await EnterAsync(signed.Login, First)).StatusCode);
     }
+
+    // ==== One letter, two ways to type it ====
+
+    /// <summary>«й» and «ё» as one character each, the way most keyboards type them.</summary>
+    private const string Composed = "Пароль йод ёж 2026";
+
+    /// <summary>The same letters as a letter and a mark after it, the way some systems hand them over.</summary>
+    private static readonly string Decomposed = Composed.Normalize(System.Text.NormalizationForm.FormD);
+
+    [Fact]
+    public async Task A_password_signs_in_however_its_letters_were_typed_when_it_was_set()
+    {
+        Assert.NotEqual(Composed, Decomposed);
+
+        foreach (string typedAtRegistration in new[] { Composed, Decomposed })
+        {
+            var login = $"nfcpw{Random.Shared.Next(100_000, 999_999)}";
+
+            var registered = await api.CreateClient().PostAsJsonAsync(
+                Register, new { login, password = typedAtRegistration, first_name = "Тест" }, Ct);
+
+            Assert.True(registered.IsSuccessStatusCode, $"{(int)registered.StatusCode}");
+
+            await SignsInAsync(login, Composed);
+            await SignsInAsync(login, Decomposed);
+        }
+    }
+
+    [Fact]
+    public async Task A_change_takes_the_current_password_in_either_form_and_keeps_the_new_one_in_both()
+    {
+        var signed = await api.SignInAsync("nfcchange");
+
+        var changed = await signed.Client.PutAsJsonAsync(
+            Change, new { current_password = First, new_password = Decomposed }, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+
+        await SignsInAsync(signed.Login, Composed);
+
+        var again = await signed.Client.PutAsJsonAsync(
+            Change, new { current_password = Composed, new_password = First }, Ct);
+
+        Assert.True(again.StatusCode == HttpStatusCode.OK, $"{(int)again.StatusCode}");
+    }
+
+    [Fact]
+    public async Task A_password_hashed_as_it_was_typed_before_still_signs_in_in_the_other_form()
+    {
+        var signed = await api.SignInAsync("nfcold");
+
+        foreach (var (stored, typed) in new[] { (Decomposed, Composed), (Composed, Decomposed) })
+        {
+            // As every password was stored before: hashed as it came, in
+            // whatever form the keyboard of the day sent it.
+            using (var scope = api.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+                var user = await db.Users.SingleAsync(row => row.Login == signed.Login, Ct);
+
+                user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(stored);
+
+                await db.SaveChangesAsync(Ct);
+            }
+
+            await SignsInAsync(signed.Login, typed);
+            await SignsInAsync(signed.Login, stored);
+        }
+    }
 }

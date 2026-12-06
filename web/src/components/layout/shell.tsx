@@ -11,7 +11,8 @@ import { useI18n } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/store';
 import { flushOffline, loadCatalogues, useCalendar } from '@/lib/store/calendar';
 import { PointerFx, PressRipple, RevealObserver } from '@/lib/fx';
-import { Toasts } from '@/lib/toast';
+import { Toasts, pushToast } from '@/lib/toast';
+import { keepPush, pushRefusalKnown } from '@/lib/push';
 import { useAutoClock } from '@/lib/live/use-auto-clock';
 import { useUnlockCheck } from '@/components/achievements/badges';
 import { CommandPalette, PALETTE_OPEN_EVENT } from '@/components/command/palette';
@@ -25,6 +26,9 @@ import { LiveTitle } from '@/components/layout/live-title';
 import { SignOutQuestion, signOut } from '@/components/layout/sign-out';
 import { MoreList, useMore } from '@/components/layout/more';
 import { PRIMARY, SERVICE, inMore, isHere } from '@/components/layout/nav';
+
+/** Whether this page load has asked the server about the browser's push subscription. The shell remounts with every page, and once is enough. */
+let pushAsked = false;
 
 /** The signed-in frame: one sticky top bar on wide screens, a tab bar on narrow ones, and the client-side guard… */
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -90,6 +94,32 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // Shift templates power the palette and the live bar on every page.
   useEffect(() => {
     if (ready) void loadCatalogues();
+  }, [ready]);
+
+  // A subscription the server dropped is taken out again, quietly; one it
+  // refuses is said out loud, since nothing else would ever show it.
+  useEffect(() => {
+    if (!ready || pushAsked) return;
+
+    pushAsked = true;
+
+    const toldBefore = pushRefusalKnown();
+
+    void keepPush(useSettings.getState().settings)
+      .then((state) => {
+        if (state !== 'refused' || toldBefore) return;
+
+        pushToast({
+          icon: '🔕',
+          title: t('Notifications are not reaching this browser'),
+          text: t('The server did not accept notifications for this browser, so reminders will not arrive here.'),
+        });
+      })
+      .catch(() => {
+        // No network, or no answer: asked again on the next page.
+        pushAsked = false;
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
   // Whatever the offline queue holds goes out as soon as a connection returns.

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { apiErrorMessage } from '@/lib/api/http';
 import { formatPeriod, todayKey } from '@/lib/calendar/calendar-date';
+import { noPositionReason } from '@/lib/calendar/geo';
 import { MARK_COLOURS, PAY_PERIODS, PayPeriodKind, WorkLocation } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
 import { useSubmitLock } from '@/lib/submit-lock';
@@ -36,6 +37,7 @@ export function LocationModal({
   const [city, setCity] = useState('');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
+  const [noPosition, setNoPosition] = useState<string | null>(null);
   const [colour, setColour] = useState('#1F3A5F');
   const [period, setPeriod] = useState<PayPeriodKind>('monthly');
   const [payDay, setPayDay] = useState(1);
@@ -72,6 +74,7 @@ export function LocationModal({
     setName('');
     setAddress('');
     setCoords(null);
+    setNoPosition(null);
     setColour('#1F3A5F');
     setPeriod('monthly');
     setPayDay(1);
@@ -266,14 +269,26 @@ export function LocationModal({
               type="button"
               className="btn btn-sm"
               disabled={locating}
+              aria-describedby={noPosition === null ? undefined : 'place-no-position'}
               onClick={() => {
+                setNoPosition(null);
+
+                if (!('geolocation' in navigator)) {
+                  setNoPosition(noPositionReason(null));
+
+                  return;
+                }
+
                 setLocating(true);
                 navigator.geolocation.getCurrentPosition(
                   (position) => {
                     setCoords({ lat: position.coords.latitude, lng: position.coords.longitude });
                     setLocating(false);
                   },
-                  () => setLocating(false),
+                  (failure) => {
+                    setNoPosition(noPositionReason(failure));
+                    setLocating(false);
+                  },
                   { enableHighAccuracy: true, timeout: 10_000 },
                 );
               }}
@@ -291,6 +306,11 @@ export function LocationModal({
               </>
             )}
           </span>
+          {noPosition !== null && (
+            <span id="place-no-position" className="field-error mt-1 block" role="alert">
+              {t(noPosition)}
+            </span>
+          )}
           <span className="field-hint">{t('With a pin, the app offers to start a shift when you open it at the place.')}</span>
         </label>
 

@@ -3,7 +3,7 @@
  *
  * The legacy worker survived three deploys because nothing in it ever
  * changed; this one carries a build stamp in its cache names, and on every
- * activation it deletes каждый cache that is not its own vintage. A deploy
+ * activation it deletes every cache that is not its own vintage. A deploy
  * rewrites the stamp, the browser sees new bytes, installs, skips waiting,
  * claims the clients and sweeps the old caches — death by version, by
  * construction.
@@ -20,21 +20,71 @@
  *    QUEUE owns writes, and a cache pretending a PUT happened would be the
  *    silent merge this app refuses everywhere else.
  *
- * The push half is unchanged from the previous worker.
+ * Offline, a page is answered by its own kept copy, then by the calendar's,
+ * then by a page of words that needs nothing kept at all.
+ *
+ * A notification opens only a path of the app's own.
  */
 const STAMP = '__BUILD__';
 const SHELL = `shifter-shell-${STAMP}`;
 const DATA = `shifter-data-${STAMP}`;
 
-const SHELL_PATHS = ['/', '/dashboard/', '/login/', '/payouts/', '/stats/', '/bank/'];
+/*
+ * The pages kept at install, by the addresses the server answers with them.
+ *
+ * The export writes dashboard.html, and the server rewrites /dashboard to it;
+ * /dashboard/ with a slash is no file at all, and what comes back for it is
+ * the landing page. Every page here once went into the cache that way, six
+ * copies of the landing under the app's own addresses, and the app opened
+ * offline as the landing, a blank page or an error in English. So: no
+ * trailing slash, and no root. These are the first-level tabs, the money pages
+ * under «More» and every shortcut in the manifest, which a test holds to the
+ * navigation and the manifest.
+ */
+const SHELL_PATHS = ['/dashboard', '/login', '/schedule', '/gigs', '/payouts', '/stats', '/bank', '/report'];
+
+/** The calendar, which every page the shell never met falls back to. Opening it shows the app's own offline state. */
+const FALLBACK = '/dashboard';
+
+/** The build's own files a page names in its HTML: its scripts, its styles, the chunks its payload lists. */
+const ASSETS = /\/_next\/static\/[^"'\s\\)]+/g;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL);
+      const taken = new Map();
+
+      /** Each file once, however many pages name it. */
+      const take = (asset) => {
+        if (!taken.has(asset)) taken.set(asset, cache.add(asset));
+
+        return taken.get(asset);
+      };
+
+      /*
+       * A page kept without its scripts opens offline as Next's «This page
+       * couldn't load». The scripts of a page the calendar links to on screen
+       * arrive by themselves, prefetched; the ones under «More», /stats among
+       * them, never did. So each page brings the files its HTML names, and
+       * is kept only once every one of them is: a page short of a file is
+       * better answered by the calendar's shell. Most files are shared and
+       * come once; the browser's own cache answers for the ones the page in
+       * front of it has just loaded.
+       */
+      const keep = async (path) => {
+        const response = await fetch(path);
+
+        if (!response.ok) return;
+
+        const html = await response.clone().text();
+        const files = await Promise.allSettled([...new Set(html.match(ASSETS) ?? [])].map(take));
+
+        if (files.every((file) => file.status === 'fulfilled')) await cache.put(path, response);
+      };
 
       // Best-effort: an uncached page at install simply stays online-only.
-      await Promise.allSettled(SHELL_PATHS.map((path) => cache.add(path)));
+      await Promise.allSettled(SHELL_PATHS.map(keep));
       await self.skipWaiting();
     })(),
   );
@@ -118,23 +168,137 @@ self.addEventListener('fetch', (event) => {
 
         return response;
       } catch {
-        const cached = await caches.match(request, { ignoreVary: true });
+        // A page is the same file whatever its query says: the shortcut that
+        // opens /dashboard?action=start is dashboard.html, which is kept as
+        // /dashboard. A read of the API is not, so its query still counts.
+        const cached = await caches.match(request, { ignoreVary: true, ignoreSearch: isPage });
 
         if (cached) return cached;
 
+        if (!isPage) throw new Error('offline and uncached');
+
         // A page the shell never met: fall back to the calendar shell so
         // the app can boot and show its own offline state.
-        if (isPage) {
-          const shell = await caches.match('/dashboard/');
+        const shell = await caches.match(FALLBACK);
 
-          if (shell) return shell;
-        }
+        if (shell) return shell;
 
-        throw new Error('offline and uncached');
+        // Nothing kept at all, as on a first visit cut short: words rather
+        // than the browser's own error, or a blank page.
+        return offlinePage();
       }
     })(),
   );
 });
+
+/** What the page that stands in for one never kept says, in the language the browser asks for, as the app guesses it on a first visit. */
+const OFFLINE_WORDS = {
+  en: {
+    title: 'No connection',
+    text: 'This page is not saved on this device yet. It will open once the network is back.',
+    again: 'Try again',
+  },
+  ru: {
+    title: 'Нет сети',
+    text: 'Эта страница ещё не сохранена на устройстве. Она откроется, когда появится сеть.',
+    again: 'Попробовать снова',
+  },
+  uk: {
+    title: 'Немає мережі',
+    text: 'Ця сторінка ще не збережена на пристрої. Вона відкриється, коли з’явиться мережа.',
+    again: 'Спробувати знову',
+  },
+};
+
+/** The page itself: no script, nothing fetched, so it shows with nothing kept at all. A link to its own address is the retry. */
+function offlinePage() {
+  const spoken = (self.navigator?.languages ?? [self.navigator?.language ?? ''])
+    .map((tag) => String(tag).slice(0, 2).toLowerCase())
+    .find((tag) => tag === 'ru' || tag === 'uk');
+  const lang = spoken ?? 'en';
+  const words = OFFLINE_WORDS[lang];
+
+  const html = `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${words.title} · Shifter</title>
+<style>
+:root { --bg: #f4f2ed; --text: #17181c; --faint: #5d5f66; --border: #d6d2c8; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #17181c; --text: #ecebe8; --faint: #a3a5ab; --border: #34363d; } }
+body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: var(--bg); color: var(--text);
+  font: 16px/1.5 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+main { max-width: 26rem; padding: 1.5rem 1rem; }
+h1 { margin: 0 0 0.5rem; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+p { margin: 0 0 1.25rem; color: var(--faint); }
+a { display: inline-block; padding: 0.6rem 1rem; border: 1px solid var(--border); border-radius: 0.6rem; color: inherit; text-decoration: none; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<h1>${words.title}</h1>
+<p>${words.text}</p>
+<a href="">${words.again}</a>
+</main>
+</body>
+</html>`;
+
+  return new Response(html, {
+    status: 503,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+    },
+  });
+}
+
+/*
+ * A path of the app's own, or null: the same rule as
+ * shared/navigation/own-path.ts, which the sign-in page and the phone use.
+ * This file is served as it is written, with nothing built into it, so the rule
+ * is repeated here and held to the same cases, own-path.cases.json, by
+ * web/tests/sw-shell.spec.ts.
+ */
+const hasWhatNoPathHolds = (text) => {
+  for (let index = 0; index < text.length; index++) {
+    const unit = text.charCodeAt(index);
+
+    if (unit === 0x5c || unit < 0x20 || unit === 0x7f) return true;
+  }
+
+  return false;
+};
+
+const isOwn = (address) => {
+  if (!address.startsWith('/') || hasWhatNoPathHolds(address)) return false;
+
+  const steps = address.split(/[?#]/, 1)[0].split('/').slice(1);
+
+  return steps.every(
+    (step, index) => step !== '.' && step !== '..' && (step !== '' || index === steps.length - 1),
+  );
+};
+
+const unescaped = (text) =>
+  text.replace(/%([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+
+function ownPath(target) {
+  if (typeof target !== 'string') return null;
+
+  let seen = target;
+
+  while (isOwn(seen)) {
+    const plain = unescaped(seen);
+
+    if (plain === seen) return target;
+
+    seen = plain;
+  }
+
+  return null;
+}
 
 self.addEventListener('push', (event) => {
   let data = { title: 'Shifter', body: '', url: '/dashboard' };
@@ -158,7 +322,9 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
-  const url = event.notification.data?.url ?? '/dashboard';
+  // Only our server sends these, and it sends only its own paths; this is the
+  // guard for the day it sends something else by mistake.
+  const url = ownPath(event.notification.data?.url) ?? '/dashboard';
 
   event.waitUntil(
     (async () => {

@@ -93,4 +93,48 @@ public class PasswordCheckTests
         Assert.True(check.Matches("Whatever1@", real));
         Assert.False(check.Matches("Whatever2@", real));
     }
+
+    // ==== One letter, two ways to type it ====
+
+    private const string Composed = "Пароль йод ёж";
+
+    private static readonly string Decomposed = Composed.Normalize(System.Text.NormalizationForm.FormD);
+
+    [Fact]
+    public void A_password_is_set_in_its_composed_form_and_matches_in_either()
+    {
+        Assert.NotEqual(Composed, Decomposed);
+
+        string hash = PasswordCheck.Hash(Decomposed);
+
+        Assert.True(BCrypt.Net.BCrypt.Verify(Composed, hash));
+        Assert.True(PasswordCheck.Verify(Composed, hash));
+        Assert.True(PasswordCheck.Verify(Decomposed, hash));
+        Assert.True(new PasswordCheck().Matches(Decomposed, hash));
+    }
+
+    [Fact]
+    public void A_password_hashed_as_it_was_typed_before_matches_in_the_other_form()
+    {
+        Assert.True(PasswordCheck.Verify(Composed, BCrypt.Net.BCrypt.HashPassword(Decomposed)));
+        Assert.True(PasswordCheck.Verify(Decomposed, BCrypt.Net.BCrypt.HashPassword(Composed)));
+        Assert.False(PasswordCheck.Verify(Composed + "!", BCrypt.Net.BCrypt.HashPassword(Decomposed)));
+    }
+
+    [Fact]
+    public void A_password_with_nothing_to_compose_is_compared_once_and_others_in_each_form()
+    {
+        Assert.Equal(["Whatever1@"], PasswordCheck.Forms("Whatever1@"));
+        Assert.Equal(["Пароль"], PasswordCheck.Forms("Пароль"));
+        Assert.Equal([Composed, Decomposed], PasswordCheck.Forms(Composed));
+        Assert.Equal([Composed, Decomposed], PasswordCheck.Forms(Decomposed));
+
+        // Neither form: a letter and its mark, then the same letter whole.
+        string mixed = "и\u0306й";
+
+        Assert.Equal(["йй", "и\u0306и\u0306", mixed], PasswordCheck.Forms(mixed));
+
+        // Half a surrogate pair has no normal form, and is compared as it came.
+        Assert.Equal(["ab\ud800"], PasswordCheck.Forms("ab\ud800"));
+    }
 }

@@ -17,3 +17,22 @@ export function distanceMetres(
 
   return 2 * radius * Math.asin(Math.sqrt(a));
 }
+
+/**
+ * Why the browser gave no position, as the English phrase that is also the
+ * dictionary key. A refusal is the person's or the browser's to undo, a
+ * timeout is worth another try, and anything else is the device itself; each
+ * says what to do next, where the button used to just stop spinning.
+ */
+export function noPositionReason(error: { code: number } | null): string {
+  switch (error?.code) {
+    case 1:
+      return 'The browser did not share your location. Allow location access for this site and try again.';
+    case 3:
+      return 'Finding your location took too long. Try again, ideally by a window or outside.';
+    case 2:
+      return 'The device could not tell where it is. Try again in a moment.';
+    default:
+      return 'This browser cannot tell where you are.';
+  }
+}

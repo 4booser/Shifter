@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { holidaysCountries } from './holiday-countries';
-import { PushState, pushState, syncPush, testPush } from '@/lib/push';
+import { PushState, keepPush, pushState, syncPush, testPush } from '@/lib/push';
 import { useI18n, LANGS } from '@/lib/i18n';
 import {
   ACCENT_PRESETS,
@@ -32,7 +32,11 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
 
     let cancelled = false;
 
-    void pushState(settings).then((state) => !cancelled && setPush(state));
+    // Asked of the server, not only of the browser: a subscription the server
+    // dropped is still held here, and «subscribed» would be untrue.
+    void keepPush(settings)
+      .catch(() => pushState(settings))
+      .then((state) => !cancelled && setPush(state));
 
     return () => {
       cancelled = true;
@@ -317,6 +321,11 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
                 {push === 'unsupported' && t('This browser cannot show push notifications.')}
                 {push === 'on' && t('This device is subscribed.')}
               </p>
+              {push === 'refused' && (
+                <p className="field-error" role="alert">
+                  {t('The server did not accept notifications for this browser, so reminders will not arrive here.')}
+                </p>
+              )}
               {push === 'on' && (
                 <button
                   type="button"

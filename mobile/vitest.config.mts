@@ -40,6 +40,10 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, 'tests/stubs/secure-store.ts'),
       },
       {
+        find: 'expo-crypto',
+        replacement: path.resolve(import.meta.dirname, 'tests/stubs/crypto.ts'),
+      },
+      {
         find: 'expo-notifications',
         replacement: path.resolve(import.meta.dirname, 'tests/stubs/notifications.ts'),
       },

@@ -11,6 +11,17 @@ public sealed class DeviceToken
     /// <summary>The Expo push token: "ExponentPushToken[...]".</summary>
     public required string Token { get; set; }
 
+    /// <summary>
+    /// SHA-256 of the secret the app made once on this installation and keeps
+    /// in its secure store, hex. A row passes to another account only when
+    /// the same secret comes with the token, which is a sign-in on the same
+    /// phone. Null for a row from an app that sent none: its owner's app binds
+    /// the first secret it sends. "moved-without-secret" for such a row that
+    /// passed to another account before that: it binds none and moves as rows
+    /// did before secrets (PushController).
+    /// </summary>
+    public string? InstallSecretHash { get; set; }
+
     /// <summary>"ios" | "android" — only for reading the table by eye.</summary>
     public required string Platform { get; set; }
 

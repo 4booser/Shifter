@@ -23,7 +23,7 @@ export type AskDto = {
   from: string | null;
   to: string | null;
   today: string | null;
-  money: MoneyQuery;
+  money: MoneyQuery | null;
   lang: string | null;
 };
 
@@ -319,7 +319,7 @@ export type DaysDto = {
   average_cheque: number | null;
   by_zone: ZoneTotalDto[];
   events: EventDto[];
-  conversion: ConversionDto;
+  conversion: ConversionDto | null;
 };
 
 export type DeductionReasonDto = {
@@ -360,6 +360,7 @@ export type DeviceTokenDto = {
   notify_tomorrow: boolean | null;
   notify_payday: boolean | null;
   notify_unclosed: boolean | null;
+  install_secret: string | null;
 };
 
 export type DocumentDto = {
@@ -516,6 +517,10 @@ export type FillSlotDto = {
   count: number;
 };
 
+export type ForgetDeviceDto = {
+  token: string | null;
+};
+
 export type ForgotBody = {
   email: string | null;
 };
@@ -637,13 +642,13 @@ export type IngestPreviewDto = {
   deductions: number | null;
   note: string | null;
   replace: boolean;
-  shift: IngestShiftDto;
+  shift: IngestShiftDto | null;
 };
 
 export type IngestResultDto = {
   status: string;
   date: string | null;
-  preview: IngestPreviewDto;
+  preview: IngestPreviewDto | null;
 };
 
 export type IngestShiftDto = {
@@ -806,7 +811,7 @@ export type LocationTotalDto = {
   net: number;
   holiday: number;
   currency: string;
-  commute: CommuteDto;
+  commute: CommuteDto | null;
 };
 
 export type LoginDto = {
@@ -1213,8 +1218,8 @@ export type RosterPersonSaveDto = {
   position: string | null;
   colour: string | null;
   position_id: number | null;
-  hours: RosterHoursDto;
-  pattern: RosterPatternDto;
+  hours: RosterHoursDto | null;
+  pattern: RosterPatternDto | null;
 };
 
 export type RosterPersonSavedDto = {
@@ -1236,7 +1241,7 @@ export type RosterPositionDto = {
 
 export type RosterPositionSaveDto = {
   name: string | null;
-  hours: RosterHoursDto;
+  hours: RosterHoursDto | null;
 };
 
 export type RosterPositionSavedDto = {

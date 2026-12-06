@@ -239,6 +239,42 @@ public sealed class PushSubscriptionOverHttpTests(Api api)
         Assert.Equal(browsers[2..], await StoredAsync(host, signed.Login));
     }
 
+    [Fact]
+    public async Task An_address_another_account_holds_moves_only_with_the_keys_it_was_given()
+    {
+        await using var host = WithPush();
+
+        var owner = await api.SignInAsync("pushkeys", host);
+        var other = await api.SignInAsync("pushnokeys", host);
+        string endpoint = $"https://fcm.googleapis.com/fcm/send/{owner.Login}-keys";
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SubscribeAsync(owner.Client, endpoint)).StatusCode);
+
+        // The same address with keys of another browser: not that browser.
+        var stranger = BodyWith(endpoint, "p256dh", VapidHelper.GenerateVapidKeys().PublicKey);
+
+        stranger["auth"] = "AAAAAAAAAAAAAAAAAAAAAA";
+
+        var refused = await other.Client.PutAsJsonAsync(Subscription, stranger, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal([endpoint], await StoredAsync(host, owner.Login));
+        Assert.Empty(await StoredAsync(host, other.Login));
+
+        // One key alone is not the browser either.
+        var half = BodyWith(endpoint, "auth", "AAAAAAAAAAAAAAAAAAAAAA");
+
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            (await other.Client.PutAsJsonAsync(Subscription, half, TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal([endpoint], await StoredAsync(host, owner.Login));
+
+        // The same browser, somebody else signed in on it: it follows them.
+        Assert.Equal(HttpStatusCode.NoContent, (await SubscribeAsync(other.Client, endpoint)).StatusCode);
+        Assert.Empty(await StoredAsync(host, owner.Login));
+        Assert.Equal([endpoint], await StoredAsync(host, other.Login));
+    }
+
     private const string Key = "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM";
     private const string Secret = "tBHItJI5svbpez7KI4CCXg";
 

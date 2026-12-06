@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { api } from './api';
 import { todayKey } from './calendar';
 import { t } from './i18n';
+import { installSecret } from './install-secret';
 import { writeStartedShift } from './live-finish';
 import { notificationRoute } from './notification-route';
 import { CalendarDayData, DaysResponse, ShiftTemplate } from './types';
@@ -105,6 +106,9 @@ export async function registerForPush(language: string): Promise<string | null> 
         language,
         // Where the phone is, so the evening nudge arrives in the evening.
         time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        // What tells the server this is the same phone, should the token
+        // already be on an account somebody signed out of here.
+        install_secret: await installSecret(),
       },
     });
 

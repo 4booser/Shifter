@@ -300,17 +300,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateProfileBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateProfileBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateProfileBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateProfileBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateProfileBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateProfileBody"
+                  }
+                ]
               }
             }
           }
@@ -346,17 +358,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeleteAccountBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DeleteAccountBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeleteAccountBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DeleteAccountBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/DeleteAccountBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DeleteAccountBody"
+                  }
+                ]
               }
             }
           }
@@ -377,17 +401,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AvatarDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AvatarDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/AvatarDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AvatarDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/AvatarDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AvatarDto"
+                  }
+                ]
               }
             }
           }
@@ -408,17 +444,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ContactsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ContactsDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ContactsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ContactsDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ContactsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ContactsDto"
+                  }
+                ]
               }
             }
           }
@@ -439,17 +487,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EmailDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EmailDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/EmailDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EmailDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/EmailDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EmailDto"
+                  }
+                ]
               }
             }
           }
@@ -470,17 +530,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LetterDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LetterDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/LetterDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LetterDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/LetterDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LetterDto"
+                  }
+                ]
               }
             }
           }
@@ -528,17 +600,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CardSettingsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CardSettingsDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/CardSettingsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CardSettingsDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/CardSettingsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CardSettingsDto"
+                  }
+                ]
               }
             }
           }
@@ -603,17 +687,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConsentsBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConsentsBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConsentsBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConsentsBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ConsentsBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConsentsBody"
+                  }
+                ]
               }
             }
           }
@@ -663,17 +759,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LinkGoogleBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LinkGoogleBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/LinkGoogleBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LinkGoogleBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/LinkGoogleBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LinkGoogleBody"
+                  }
+                ]
               }
             }
           }
@@ -738,17 +846,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChangePasswordBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ChangePasswordBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChangePasswordBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ChangePasswordBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ChangePasswordBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ChangePasswordBody"
+                  }
+                ]
               }
             }
           }
@@ -1036,17 +1156,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdvertDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AdvertDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdvertDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AdvertDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/AdvertDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AdvertDto"
+                  }
+                ]
               }
             }
           }
@@ -1067,17 +1199,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AskDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AskDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/AskDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AskDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/AskDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AskDto"
+                  }
+                ]
               }
             }
           }
@@ -1125,17 +1269,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GapAnswerDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GapAnswerDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GapAnswerDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GapAnswerDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GapAnswerDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GapAnswerDto"
+                  }
+                ]
               }
             }
           }
@@ -1298,17 +1454,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CodeBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CodeBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/CodeBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CodeBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/CodeBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CodeBody"
+                  }
+                ]
               }
             }
           }
@@ -1329,17 +1497,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CodeBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CodeBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/CodeBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CodeBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/CodeBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CodeBody"
+                  }
+                ]
               }
             }
           }
@@ -1406,17 +1586,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PresetsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PresetsDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PresetsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PresetsDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/PresetsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PresetsDto"
+                  }
+                ]
               }
             }
           }
@@ -1481,17 +1673,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoalDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GoalDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoalDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GoalDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GoalDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GoalDto"
+                  }
+                ]
               }
             }
           }
@@ -1529,17 +1733,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoogleSignInDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GoogleSignInDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoogleSignInDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GoogleSignInDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GoogleSignInDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GoogleSignInDto"
+                  }
+                ]
               }
             }
           }
@@ -1606,17 +1822,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LogoutDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LogoutDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/LogoutDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LogoutDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/LogoutDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LogoutDto"
+                  }
+                ]
               }
             }
           }
@@ -1712,17 +1940,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ForgotBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ForgotBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ForgotBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ForgotBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ForgotBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ForgotBody"
+                  }
+                ]
               }
             }
           }
@@ -1743,17 +1983,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ResetBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ResetBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ResetBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ResetBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ResetBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ResetBody"
+                  }
+                ]
               }
             }
           }
@@ -1774,17 +2026,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RefreshDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RefreshDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RefreshDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RefreshDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RefreshDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RefreshDto"
+                  }
+                ]
               }
             }
           }
@@ -1822,17 +2086,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RestDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RestDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RestDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RestDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RestDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RestDto"
+                  }
+                ]
               }
             }
           }
@@ -1870,17 +2146,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TipJarDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TipJarDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/TipJarDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TipJarDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/TipJarDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TipJarDto"
+                  }
+                ]
               }
             }
           }
@@ -1945,17 +2233,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LoginDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LoginDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/LoginDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LoginDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/LoginDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LoginDto"
+                  }
+                ]
               }
             }
           }
@@ -1993,17 +2293,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SecondFactorBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SecondFactorBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/SecondFactorBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SecondFactorBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/SecondFactorBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SecondFactorBody"
+                  }
+                ]
               }
             }
           }
@@ -2041,17 +2353,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RegisterDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RegisterDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RegisterDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RegisterDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RegisterDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RegisterDto"
+                  }
+                ]
               }
             }
           }
@@ -2277,17 +2601,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ContractDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ContractDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ContractDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ContractDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ContractDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ContractDto"
+                  }
+                ]
               }
             }
           }
@@ -2362,17 +2698,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BulkShiftDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BulkShiftDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/BulkShiftDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BulkShiftDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/BulkShiftDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BulkShiftDto"
+                  }
+                ]
               }
             }
           }
@@ -2419,17 +2767,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BulkColourDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BulkColourDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/BulkColourDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BulkColourDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/BulkColourDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BulkColourDto"
+                  }
+                ]
               }
             }
           }
@@ -2523,17 +2883,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DraftDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DraftDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/DraftDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DraftDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/DraftDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DraftDto"
+                  }
+                ]
               }
             }
           }
@@ -2565,17 +2937,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DaySaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DaySaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/DaySaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DaySaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/DaySaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DaySaveDto"
+                  }
+                ]
               }
             }
           }
@@ -2700,17 +3084,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DocumentSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DocumentSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DocumentSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -2759,17 +3155,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DocumentSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DocumentSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/DocumentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DocumentSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -2873,17 +3281,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EventTemplateSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventTemplateSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/EventTemplateSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventTemplateSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/EventTemplateSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventTemplateSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -2932,17 +3352,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EventTemplateSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventTemplateSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/EventTemplateSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventTemplateSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/EventTemplateSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventTemplateSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -3085,17 +3517,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EventSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/EventSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/EventSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -3144,17 +3588,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EventSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/EventSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/EventSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EventSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -3267,17 +3723,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExpenseCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExpenseCreateDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExpenseCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExpenseCreateDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ExpenseCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExpenseCreateDto"
+                  }
+                ]
               }
             }
           }
@@ -3351,17 +3819,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -3410,17 +3890,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExpenseRuleSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -3638,17 +4130,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GigSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -3669,17 +4173,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigBlockSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigBlockSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigBlockSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigBlockSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GigBlockSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigBlockSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -3809,17 +4325,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigReportSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigReportSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigReportSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigReportSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GigReportSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigReportSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -3885,17 +4413,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SeekerSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SeekerSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/SeekerSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SeekerSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/SeekerSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SeekerSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -3985,17 +4525,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GigSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -4068,17 +4620,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigAcceptDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigAcceptDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigAcceptDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigAcceptDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GigAcceptDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigAcceptDto"
+                  }
+                ]
               }
             }
           }
@@ -4110,17 +4674,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigRespondDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigRespondDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigRespondDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigRespondDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GigRespondDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigRespondDto"
+                  }
+                ]
               }
             }
           }
@@ -4173,17 +4749,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigRespondDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigRespondDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigRespondDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigRespondDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GigRespondDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigRespondDto"
+                  }
+                ]
               }
             }
           }
@@ -4215,17 +4803,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReviewSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ReviewSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReviewSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ReviewSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ReviewSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ReviewSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -4257,17 +4857,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigStatusDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigStatusDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GigStatusDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigStatusDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GigStatusDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GigStatusDto"
+                  }
+                ]
               }
             }
           }
@@ -4324,17 +4936,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoalSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GoalSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoalSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GoalSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/GoalSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GoalSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -4719,17 +5343,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LocationCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LocationCreateDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/LocationCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LocationCreateDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/LocationCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LocationCreateDto"
+                  }
+                ]
               }
             }
           }
@@ -4778,17 +5414,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LocationCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LocationCreateDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/LocationCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LocationCreateDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/LocationCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LocationCreateDto"
+                  }
+                ]
               }
             }
           }
@@ -4961,17 +5609,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NoteDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/NoteDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/NoteDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/NoteDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/NoteDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/NoteDto"
+                  }
+                ]
               }
             }
           }
@@ -5083,17 +5743,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PayoutCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PayoutCreateDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PayoutCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PayoutCreateDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/PayoutCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PayoutCreateDto"
+                  }
+                ]
               }
             }
           }
@@ -5242,17 +5914,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SettlePeriodDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SettlePeriodDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/SettlePeriodDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SettlePeriodDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/SettlePeriodDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SettlePeriodDto"
+                  }
+                ]
               }
             }
           }
@@ -5284,17 +5968,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PayoutCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PayoutCreateDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PayoutCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PayoutCreateDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/PayoutCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PayoutCreateDto"
+                  }
+                ]
               }
             }
           }
@@ -5353,17 +6049,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeviceTokenDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DeviceTokenDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeviceTokenDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DeviceTokenDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/DeviceTokenDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DeviceTokenDto"
+                  }
+                ]
               }
             }
           }
@@ -5390,26 +6098,45 @@
             }
           }
         }
-      }
-    },
-    "/shifter/v1/push/device/{token}": {
+      },
       "delete": {
         "tags": [
           "Push"
         ],
-        "parameters": [
-          {
-            "name": "token",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ForgetDeviceDto"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ForgetDeviceDto"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ForgetDeviceDto"
+                  }
+                ]
+              }
             }
           }
-        ],
+        },
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -5435,17 +6162,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PushSubscribeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushSubscribeDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PushSubscribeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushSubscribeDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/PushSubscribeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushSubscribeDto"
+                  }
+                ]
               }
             }
           }
@@ -5464,17 +6203,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PushUnsubscribeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushUnsubscribeDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PushUnsubscribeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushUnsubscribeDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/PushUnsubscribeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushUnsubscribeDto"
+                  }
+                ]
               }
             }
           }
@@ -5495,17 +6246,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PushCheckDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushCheckDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PushCheckDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushCheckDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/PushCheckDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PushCheckDto"
+                  }
+                ]
               }
             }
           }
@@ -5633,17 +6396,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -5692,17 +6467,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -5772,17 +6559,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterCellsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterCellsDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterCellsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterCellsDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterCellsDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterCellsDto"
+                  }
+                ]
               }
             }
           }
@@ -5814,17 +6613,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterFillDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterFillDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterFillDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterFillDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterFillDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterFillDto"
+                  }
+                ]
               }
             }
           }
@@ -5873,17 +6684,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterFillDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterFillDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterFillDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterFillDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterFillDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterFillDto"
+                  }
+                ]
               }
             }
           }
@@ -5987,17 +6810,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPersonSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPersonSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPersonSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPersonSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPersonSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPersonSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -6055,17 +6890,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPersonSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPersonSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPersonSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPersonSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPersonSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPersonSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -6144,17 +6991,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPositionSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPositionSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPositionSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPositionSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPositionSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPositionSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -6212,17 +7071,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPositionSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPositionSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPositionSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPositionSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterPositionSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterPositionSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -6318,17 +7189,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterRepeatDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterRepeatDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterRepeatDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterRepeatDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterRepeatDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterRepeatDto"
+                  }
+                ]
               }
             }
           }
@@ -6438,17 +7321,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterVenueSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterVenueSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterVenueSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterVenueSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RosterVenueSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RosterVenueSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -6531,17 +7426,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SalesCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SalesCreateDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/SalesCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SalesCreateDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/SalesCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SalesCreateDto"
+                  }
+                ]
               }
             }
           }
@@ -6611,17 +7518,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SalesCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SalesCreateDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/SalesCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SalesCreateDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/SalesCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SalesCreateDto"
+                  }
+                ]
               }
             }
           }
@@ -6751,17 +7670,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ShiftCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ShiftCreateDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ShiftCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ShiftCreateDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ShiftCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ShiftCreateDto"
+                  }
+                ]
               }
             }
           }
@@ -6810,17 +7741,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ShiftCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ShiftCreateDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ShiftCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ShiftCreateDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ShiftCreateDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ShiftCreateDto"
+                  }
+                ]
               }
             }
           }
@@ -6917,17 +7860,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ClientErrorDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ClientErrorDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/ClientErrorDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ClientErrorDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/ClientErrorDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ClientErrorDto"
+                  }
+                ]
               }
             }
           }
@@ -6960,17 +7915,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SeenDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SeenDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/SeenDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SeenDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/SeenDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SeenDto"
+                  }
+                ]
               }
             }
           }
@@ -7019,17 +7986,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SaveDto"
+                  }
+                ]
               }
             }
           }
@@ -7145,17 +8124,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateTeamBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateTeamBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateTeamBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateTeamBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateTeamBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateTeamBody"
+                  }
+                ]
               }
             }
           }
@@ -7193,17 +8184,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/JoinTeamBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/JoinTeamBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/JoinTeamBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/JoinTeamBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/JoinTeamBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/JoinTeamBody"
+                  }
+                ]
               }
             }
           }
@@ -7252,17 +8255,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VisibilityBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/VisibilityBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/VisibilityBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/VisibilityBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/VisibilityBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/VisibilityBody"
+                  }
+                ]
               }
             }
           }
@@ -7332,17 +8347,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RenameTeamBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RenameTeamBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/RenameTeamBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RenameTeamBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/RenameTeamBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RenameTeamBody"
+                  }
+                ]
               }
             }
           }
@@ -7412,17 +8439,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/JoinApprovalBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/JoinApprovalBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/JoinApprovalBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/JoinApprovalBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/JoinApprovalBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/JoinApprovalBody"
+                  }
+                ]
               }
             }
           }
@@ -7662,17 +8701,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MembershipBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MembershipBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/MembershipBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MembershipBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/MembershipBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MembershipBody"
+                  }
+                ]
               }
             }
           }
@@ -7721,17 +8772,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PlaceBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PlaceBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PlaceBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PlaceBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/PlaceBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PlaceBody"
+                  }
+                ]
               }
             }
           }
@@ -7887,17 +8950,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OwnerBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OwnerBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/OwnerBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OwnerBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/OwnerBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OwnerBody"
+                  }
+                ]
               }
             }
           }
@@ -8223,17 +9298,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AssignmentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AssignmentSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/AssignmentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AssignmentSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/AssignmentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AssignmentSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -8291,17 +9378,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AssignmentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AssignmentSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/AssignmentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AssignmentSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/AssignmentSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AssignmentSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -8389,17 +9488,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AcceptAssignmentDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AcceptAssignmentDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/AcceptAssignmentDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AcceptAssignmentDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/AcceptAssignmentDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AcceptAssignmentDto"
+                  }
+                ]
               }
             }
           }
@@ -8534,17 +9645,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AvailabilitySaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AvailabilitySaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/AvailabilitySaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AvailabilitySaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/AvailabilitySaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AvailabilitySaveDto"
+                  }
+                ]
               }
             }
           }
@@ -8607,17 +9730,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FillSlotDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/FillSlotDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/FillSlotDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/FillSlotDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/FillSlotDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/FillSlotDto"
+                  }
+                ]
               }
             }
           }
@@ -8695,17 +9830,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/HandoverSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/HandoverSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/HandoverSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/HandoverSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/HandoverSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/HandoverSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -8754,17 +9901,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StopItemSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/StopItemSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/StopItemSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/StopItemSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/StopItemSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/StopItemSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -8927,17 +10086,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LeaveSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LeaveSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/LeaveSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LeaveSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/LeaveSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LeaveSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -9062,17 +10233,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LeaveDecisionDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LeaveDecisionDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/LeaveDecisionDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LeaveDecisionDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/LeaveDecisionDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LeaveDecisionDto"
+                  }
+                ]
               }
             }
           }
@@ -9139,17 +10322,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LeaveRevokeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LeaveRevokeDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/LeaveRevokeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LeaveRevokeDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/LeaveRevokeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LeaveRevokeDto"
+                  }
+                ]
               }
             }
           }
@@ -9216,17 +10411,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetManagerBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SetManagerBody"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetManagerBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SetManagerBody"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/SetManagerBody"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SetManagerBody"
+                  }
+                ]
               }
             }
           }
@@ -9353,17 +10560,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PoolSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PoolSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/PoolSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PoolSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/PoolSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PoolSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -9520,17 +10739,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SwapProposeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SwapProposeDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/SwapProposeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SwapProposeDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/SwapProposeDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SwapProposeDto"
+                  }
+                ]
               }
             }
           }
@@ -9637,17 +10868,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LinkCodeRequest"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LinkCodeRequest"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/LinkCodeRequest"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LinkCodeRequest"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/LinkCodeRequest"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LinkCodeRequest"
+                  }
+                ]
               }
             }
           }
@@ -9726,17 +10969,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WebhookSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/WebhookSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/WebhookSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -9825,17 +11080,29 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WebhookSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookSaveDto"
+                  }
+                ]
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/WebhookSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookSaveDto"
+                  }
+                ]
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/WebhookSaveDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookSaveDto"
+                  }
+                ]
               }
             }
           }
@@ -10089,7 +11356,12 @@
             "nullable": true
           },
           "money": {
-            "$ref": "#/components/schemas/MoneyQuery"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyQuery"
+              }
+            ],
+            "nullable": true
           },
           "lang": {
             "type": "string",
@@ -11092,7 +12364,12 @@
             }
           },
           "conversion": {
-            "$ref": "#/components/schemas/ConversionDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConversionDto"
+              }
+            ],
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -11214,6 +12491,10 @@
           },
           "notify_unclosed": {
             "type": "boolean",
+            "nullable": true
+          },
+          "install_secret": {
+            "type": "string",
             "nullable": true
           }
         },
@@ -11741,6 +13022,16 @@
         },
         "additionalProperties": false
       },
+      "ForgetDeviceDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ForgotBody": {
         "type": "object",
         "properties": {
@@ -12133,7 +13424,12 @@
             "type": "boolean"
           },
           "shift": {
-            "$ref": "#/components/schemas/IngestShiftDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IngestShiftDto"
+              }
+            ],
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -12150,7 +13446,12 @@
             "nullable": true
           },
           "preview": {
-            "$ref": "#/components/schemas/IngestPreviewDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IngestPreviewDto"
+              }
+            ],
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -12683,7 +13984,12 @@
             "type": "string"
           },
           "commute": {
-            "$ref": "#/components/schemas/CommuteDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommuteDto"
+              }
+            ],
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -13989,10 +15295,18 @@
             "type": "string"
           },
           "hours": {
-            "$ref": "#/components/schemas/RosterHoursDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RosterHoursDto"
+              }
+            ]
           },
           "pattern": {
-            "$ref": "#/components/schemas/RosterPatternDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RosterPatternDto"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -14018,10 +15332,20 @@
             "nullable": true
           },
           "hours": {
-            "$ref": "#/components/schemas/RosterHoursDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RosterHoursDto"
+              }
+            ],
+            "nullable": true
           },
           "pattern": {
-            "$ref": "#/components/schemas/RosterPatternDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RosterPatternDto"
+              }
+            ],
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -14049,10 +15373,18 @@
             "type": "string"
           },
           "hours": {
-            "$ref": "#/components/schemas/RosterHoursDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RosterHoursDto"
+              }
+            ]
           },
           "pattern": {
-            "$ref": "#/components/schemas/RosterPatternDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RosterPatternDto"
+              }
+            ]
           },
           "restamped": {
             "type": "integer",
@@ -14072,7 +15404,11 @@
             "type": "string"
           },
           "hours": {
-            "$ref": "#/components/schemas/RosterHoursDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RosterHoursDto"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -14085,7 +15421,12 @@
             "nullable": true
           },
           "hours": {
-            "$ref": "#/components/schemas/RosterHoursDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RosterHoursDto"
+              }
+            ],
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -14101,7 +15442,11 @@
             "type": "string"
           },
           "hours": {
-            "$ref": "#/components/schemas/RosterHoursDto"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RosterHoursDto"
+              }
+            ]
           },
           "restamped": {
             "type": "integer",

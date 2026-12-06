@@ -7,7 +7,11 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { LockGate } from '@/components/lock-gate';
+import { StopScreen } from '@/components/stop-screen';
+import { ADDRESS_FAULT } from '@/lib/api';
+import { takeInvite } from '@/lib/invite-link';
 import { registerForPush, wireNotificationTaps } from '@/lib/notifications';
+import { useUpdateGate, watchForUpdates } from '@/lib/update-gate';
 // Imported for its side effect: the task has to be defined at module load,
 // before the system ever calls it, and it is defined nowhere else.
 import '@/lib/wage-watch';
@@ -30,6 +34,28 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (session !== undefined) void SplashScreen.hideAsync();
+  }, [session]);
+
+  // Whether the server still takes this build, asked on start and on every
+  // return to the app. A build pointed at the wrong server asks nothing.
+  useEffect(() => (ADDRESS_FAULT === null ? watchForUpdates() : undefined), []);
+
+  const verdict = useUpdateGate((state) => state.verdict);
+  const storeUrl = useUpdateGate((state) => state.storeUrl);
+
+  // An invite link opened before anybody was signed in: once somebody is,
+  // the rota tab opens with its code. After the sign-in screen has gone, not
+  // during: the guard below swaps the screens on the same change.
+  useEffect(() => {
+    if (session === null || session === undefined) return;
+
+    const invite = takeInvite();
+
+    if (invite === null) return;
+
+    const timer = setTimeout(() => router.push({ pathname: '/schedule', params: { join: invite } }), 0);
+
+    return () => clearTimeout(timer);
   }, [session]);
 
   /* Simulator convenience only, the sibling of EXPO_PUBLIC_AUTOLOGIN: EXPO_PUBLIC_START_AT="/(tabs)/stats" opens… */
@@ -75,6 +101,10 @@ export default function RootLayout() {
 
   if (session === undefined) return null;
 
+  if (ADDRESS_FAULT !== null) return <StopScreen reason="address" fault={ADDRESS_FAULT} />;
+
+  if (verdict === 'required') return <StopScreen reason="update" storeUrl={storeUrl} />;
+
   return (
     // Gesture handler needs a root of its own, and the calendar's paint gesture is the first thing in the app to…
     <GestureHandlerRootView key={`${lang}:${eyeIsShut ? 'shut' : 'open'}`} style={{ flex: 1 }}>
@@ -105,6 +135,8 @@ export default function RootLayout() {
           <Stack.Protected guard={session === null}>
             <Stack.Screen name="login" />
           </Stack.Protected>
+          {/* Open to everybody: it sends whoever is signed out to sign in, and keeps the code for after. */}
+          <Stack.Screen name="join" />
         </Stack>
       </LockGate>
     </GestureHandlerRootView>

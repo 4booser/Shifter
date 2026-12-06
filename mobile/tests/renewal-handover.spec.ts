@@ -46,7 +46,7 @@ beforeEach(() => {
 
   vi.stubGlobal('fetch', (input: unknown, init?: { body?: string; headers?: Record<string, string>; signal?: AbortSignal }) => {
     wire.sent.push({
-      url: String(input).replace('http://localhost:5208', ''),
+      url: String(input).replace(/^https?:\/\/[^/]+/, ''),
       body: init?.body === undefined ? undefined : JSON.parse(init.body),
       bearer: init?.headers?.Authorization?.slice('Bearer '.length) ?? null,
       at: Date.now(),

@@ -1,6 +1,8 @@
 import { accountOf, AUTH_PATHS } from '@/lib/auth-session';
 import { t } from '@/lib/i18n';
 import { PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/password-words';
+import { CLIENT } from '@/lib/build-info';
+import { addressFault } from '@/lib/client-version';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -40,11 +42,33 @@ export const sessionStore = {
   },
 };
 
-/** EXPO_PUBLIC_API_BASE wins (prod, LAN address for a physical phone), app.json extra second, localhost covers… */
+/**
+ * Where the server is. EXPO_PUBLIC_API_BASE wins: set by the EAS profile for
+ * a build, and by mobile/.env.local for a laptop's server during development.
+ * Then app.json's extra, which is the production site, and the production
+ * site once more where even that is missing: a build nobody configured talks
+ * to the real server rather than to the phone's own localhost.
+ */
 export const API_BASE: string =
   process.env.EXPO_PUBLIC_API_BASE
-  ?? (Constants.expoConfig?.extra as { apiBase?: string } | undefined)?.apiBase
-  ?? 'http://localhost:5208';
+  || (Constants.expoConfig?.extra as { apiBase?: string } | undefined)?.apiBase
+  || 'https://shifter.ink';
+
+/**
+ * Why this build must not use that address, or null. A release build talks
+ * only to a public https address (see addressFault); one built otherwise
+ * stops on a screen that says so instead of sending tokens in the clear, or
+ * handing out feed and roster links nobody outside this network can open.
+ */
+export const ADDRESS_FAULT: string | null = addressFault(
+  API_BASE,
+  typeof __DEV__ !== 'undefined' && __DEV__,
+);
+
+const CLIENT_HEADER = 'X-Shifter-Client';
+
+/** Every request to the server says which build it came from, so the server can tell an old build from a new one. */
+export const clientHeaders = (): Record<string, string> => ({ [CLIENT_HEADER]: CLIENT });
 
 export class ApiError extends Error {
   constructor(
@@ -172,11 +196,19 @@ const BODILESS = new Set([204, 205, 304]);
  * through an answer as well, and the clock stops once it is in.
  */
 async function reach(url: string, init: RequestInit, ms: number): Promise<Answer> {
+  // Never sent, rather than sent somewhere it should not go: the screen that
+  // says why covers the app, and a write that got this far stays queued.
+  if (ADDRESS_FAULT !== null) throw new NoAnswer(new Error(`API address refused: ${ADDRESS_FAULT}`));
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
 
   try {
-    const response = await fetch(url, { ...init, signal: controller.signal });
+    const response = await fetch(url, {
+      ...init,
+      headers: { ...(init.headers as Record<string, string> | undefined), ...clientHeaders() },
+      signal: controller.signal,
+    });
     const text = BODILESS.has(response.status) ? '' : await response.text();
 
     return {

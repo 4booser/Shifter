@@ -42,6 +42,15 @@ export default defineConfig({
         find: 'expo-notifications',
         replacement: path.resolve(import.meta.dirname, 'tests/stubs/notifications.ts'),
       },
+      // Native modules the build is read from; in node there is no build.
+      {
+        find: /^expo-application$/,
+        replacement: path.resolve(import.meta.dirname, 'tests/stubs/application.ts'),
+      },
+      {
+        find: /^expo-constants$/,
+        replacement: path.resolve(import.meta.dirname, 'tests/stubs/constants.ts'),
+      },
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
     ],
   },
@@ -49,6 +58,9 @@ export default defineConfig({
     include: ['tests/**/*.spec.ts'],
     environment: 'node',
     globals: true,
+    // Somewhere no request can reach: a spec that forgets to stand in for
+    // fetch fails here instead of talking to the production site.
+    env: { EXPO_PUBLIC_API_BASE: 'https://api.invalid' },
     // Moves the clock ahead when SHIFTER_TEST_DAYS_AHEAD says so, and is
     // otherwise empty. See the file.
     setupFiles: ['tests/setup/clock.ts'],

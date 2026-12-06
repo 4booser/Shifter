@@ -33,6 +33,11 @@ yarn-error.*
 # local env files
 .env*.local
 
+# Firebase's file for Android pushes: kept in the EAS project as the file
+# variable GOOGLE_SERVICES_JSON, and beside app.json only on a laptop that
+# builds Android with pushes itself (see README).
+google-services.json
+
 # typescript
 *.tsbuildinfo
 

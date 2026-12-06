@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { TabBar } from '@/components/tab-bar';
-import { ANSWER_WAIT_MS, API_BASE, within } from '@/lib/api';
+import { ADDRESS_FAULT, ANSWER_WAIT_MS, API_BASE, clientHeaders, within } from '@/lib/api';
 import { Colors } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 
@@ -37,11 +37,11 @@ export default function TabsLayout() {
   useEffect(() => {
     const screen = SEEN[segment[segment.length - 1] ?? ''] ?? null;
 
-    if (screen === null) return;
+    if (screen === null || ADDRESS_FAULT !== null) return;
 
     void fetch(`${API_BASE}/shifter/v1/status/seen`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...clientHeaders() },
       body: JSON.stringify({ screen }),
       ...within(ANSWER_WAIT_MS),
     }).catch(() => undefined);

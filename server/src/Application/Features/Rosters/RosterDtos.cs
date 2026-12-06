@@ -11,6 +11,8 @@ public record RosterPatternDto(string? kind, int[]? weekdays, int? on, int? off,
 
 public record RosterPositionDto(int id, string name, RosterHoursDto hours);
 
+// Compat (README, «Версия приложения и ветки совместимости»): position by name goes once ClientPolicy MinSupported on both
+// phones is a build that reads position_id, as every build since the store release does.
 /// <summary>A person as the owner's screens read them. Position is the linked position's name, kept for older clients and for display.</summary>
 public record RosterPersonDto(
     int id,
@@ -32,6 +34,8 @@ public record RosterDto(
 
 public record RosterSaveDto(string? title);
 
+// Compat (README, «Версия приложения и ветки совместимости»): a body without hours and pattern goes once ClientPolicy
+// MinSupported on both phones is a build that sends them, as every build since the store release does.
 /// <summary>A body carrying hours or pattern is a new client's, which names the position by id alone; one with neither is an older client's, which names it in words.</summary>
 public record RosterPersonSaveDto(
     string? name,

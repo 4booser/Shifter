@@ -254,6 +254,8 @@ public class PayoutHandler : IPayoutHandler
         _ => "all"
     };
 
+    // Compat (README, «Версия приложения и ветки совместимости»): no kind can be refused once ClientPolicy MinSupported on both
+    // phones is a build that names the kind.
     /// <summary>Same rule as the stream: an older client sends nothing and means the payment that closes the period, which is…</summary>
     private static string ParseKind(string? value) => value?.ToLowerInvariant() switch
     {

@@ -56,6 +56,7 @@ public record ShiftCreateDto(
     decimal? tip_pool_percent = null,
     /// <summary>Whether days carrying this shift take its colour.</summary>
     bool paints_day = false,
+    // Compat (README, «Версия приложения и ветки совместимости»): null as «leave them» goes with the same branch in ShiftHandler.
     /// <summary>Null leaves them as they are, which is what an older client sends; empty clears them.</summary>
     WeekHoursDto[]? week_hours = null,
     /// <summary>Null leaves it as it is; a new template starts with it on.</summary>

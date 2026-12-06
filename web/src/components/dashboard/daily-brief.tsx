@@ -148,7 +148,7 @@ export function DailyBrief() {
           {brief.source === 'model'
             ? t('Worded by Google Gemini, an outside model. It was sent this month’s figures: earnings, shifts and hours, the goal and how far along, the forecast, the best day, the share of tips, the next payout, and when today’s shift is. Not the shift’s name, and not who you are.')
             : brief.model_wording === true
-              ? t('Written by Shifter for now. With the outside model on, this month’s figures go to Google Gemini to be worded, and its words appear here once they are ready.')
+              ? t('Written by Shifter for now. With the outside model on, this month’s figures may go to Google Gemini to word the summary, and its words then take the place of these.')
               : t('Counted and written by Shifter. Nothing in this summary was sent to an outside service.')}{' '}
           <Link href="/account#outside" className="font-semibold text-(--accent-read) hover:underline">
             {t('Outside services')}

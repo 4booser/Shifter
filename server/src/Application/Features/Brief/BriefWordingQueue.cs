@@ -52,7 +52,9 @@ public sealed class BriefWordingQueue
 
             // Let go before the model is asked rather than after: a month
             // that moves while it is being asked needs to be able to queue
-            // another wording for the facts it moved to.
+            // another wording for the facts it moved to. The worker takes one
+            // only once it has room to ask, so until then a second request
+            // for the same brief is folded into this one.
             if (_queued.TryRemove(key, out var wording)) return wording;
         }
     }

@@ -33,9 +33,23 @@ public sealed class BriefWordingWorker : BackgroundService
         {
             while (!ct.IsCancellationRequested)
             {
-                var wording = await _queue.TakeAsync(ct);
-
+                // A slot first, then the brief: one still waiting stays where
+                // a second request for it is folded into it, rather than
+                // queueing a second call to the model behind the first.
                 await slots.WaitAsync(ct);
+
+                BriefWording wording;
+
+                try
+                {
+                    wording = await _queue.TakeAsync(ct);
+                }
+                catch
+                {
+                    slots.Release();
+
+                    throw;
+                }
 
                 running.RemoveAll(task => task.IsCompleted);
                 running.Add(RunAsync(wording, slots, ct));
@@ -66,7 +80,9 @@ public sealed class BriefWordingWorker : BackgroundService
         {
             _logger.LogWarning(exception, "The model's wording of a brief for {Date} failed", wording.Date);
         }
-        catch (OperationCanceledException)
+        // Whatever a wording cut short by the application stopping throws,
+        // the brief keeps our own words, which is all a failure costs.
+        catch (Exception) when (ct.IsCancellationRequested)
         {
         }
         finally

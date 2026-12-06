@@ -3033,8 +3033,8 @@ const UK: Dictionary = {
     'Текст зведення приховано разом із сумами: модель може написати суму в будь-якому вигляді.',
   'Worded by Google Gemini, an outside model. It was sent this month’s figures: earnings, shifts and hours, the goal and how far along, the forecast, the best day, the share of tips, the next payout, and when today’s shift is. Not the shift’s name, and not who you are.':
     'Сформульовано зовнішньою моделлю Google Gemini. Їй надіслано цифри місяця: заробіток, зміни й години, ціль і прогрес до неї, прогноз, найкращий день, частку чайових, найближчу виплату і час сьогоднішньої зміни. Без назви зміни і без того, хто ви.',
-  'Written by Shifter for now. With the outside model on, this month’s figures go to Google Gemini to be worded, and its words appear here once they are ready.':
-    'Поки написано самим Shifter. З увімкненою зовнішньою моделлю цифри місяця йдуть до Google Gemini, і її формулювання з’явиться тут, коли буде готове.',
+  'Written by Shifter for now. With the outside model on, this month’s figures may go to Google Gemini to word the summary, and its words then take the place of these.':
+    'Поки написано самим Shifter. З увімкненою зовнішньою моделлю цифри місяця можуть піти до Google Gemini, щоб вона сформулювала зведення, і тоді її слова стануть на місце цих.',
   'Counted and written by Shifter. Nothing in this summary was sent to an outside service.':
     'Пораховано й написано самим Shifter. Нічого з цього зведення зовнішнім сервісам не надсилалося.',
   'Outside services':

@@ -300,11 +300,18 @@ public sealed class OutsideConsentOverHttpTests(Api api)
 
         var ct = TestContext.Current.CancellationToken;
 
-        // The route once on another account first, so what is timed below is
-        // the brief and not the first request this host ever served.
+        // The same road once on another account first, the model answering,
+        // so what is timed below is the brief and not the first request this
+        // host ever served down it.
         var (warm, _) = await api.SignInAsync("hungwarm", host);
 
         await WorkedDayAsync(warm);
+        await Read(await warm.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }, ct));
+
+        outside.Wording = """{"body":"Слова модели.","tip":"Берегите силы.","mood":"🙂"}""";
+
+        await Read(await warm.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru", ct));
+        await api.BriefWordingsAsync(host.Services);
         await Read(await warm.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru", ct));
 
         var (client, login) = await api.SignInAsync("hung", host);
@@ -312,7 +319,6 @@ public sealed class OutsideConsentOverHttpTests(Api api)
         await WorkedDayAsync(client);
         await Read(await client.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }, ct));
 
-        outside.Wording = """{"body":"Слова модели.","tip":"Берегите силы.","mood":"🙂"}""";
         outside.Hang();
 
         var watch = Stopwatch.StartNew();
@@ -335,9 +341,9 @@ public sealed class OutsideConsentOverHttpTests(Api api)
         Assert.Equal("model", after.GetProperty("source").GetString());
         Assert.Equal("Слова модели.", after.GetProperty("body").GetString());
 
-        // The headline stays ours, and the model was asked once.
+        // The headline stays ours, and the model was asked once for each.
         Assert.Equal(brief.GetProperty("headline").GetString(), after.GetProperty("headline").GetString());
-        Assert.Single(outside.ToTheModel);
+        Assert.Equal(2, outside.ToTheModel.Length);
 
         // Kept against the same month's money our own words were written for.
         using var scope = host.Services.CreateScope();

@@ -64,6 +64,15 @@ describe('the card and the chart under it read the day page once', () => {
     expect(page).toEqual({ blocks, facts: null });
   });
 
+  it('keeps nothing once it has answered, so the next screen asks afresh', async () => {
+    const date = today();
+
+    await assistant.page(date);
+    await assistant.page(date);
+
+    expect(wire.sent).toHaveLength(2);
+  });
+
   it('asks again after a request that failed', async () => {
     const date = today();
 

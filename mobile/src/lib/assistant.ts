@@ -74,35 +74,35 @@ export interface BriefPage {
   facts: BriefFacts | null;
 }
 
-/** How long the card and the chart under it share one answer: they mount together, and either may ask first. */
-const SHARED_MS = 10_000;
-
-let shared: { path: string; at: number; answer: Promise<BriefPage> } | null = null;
+/** The request for the day page while it is out: the card and the chart under it mount together, and either may ask first. */
+let shared: { path: string; answer: Promise<BriefPage> } | null = null;
 
 /**
  * The blocks and the facts in one request. The card asks for the blocks and
- * the chart for the facts, and whichever asks second is answered by the
- * first: the server reads the month once, and the account's request limit
- * is spent once.
+ * the chart for the facts, and whichever asks second while the first is out
+ * is answered by it: the server reads the month once, and the account's
+ * request limit is spent once. Nothing is kept once it has answered, so a
+ * screen opened after a save or by somebody else signed in asks afresh.
  */
 function briefPage(today: string): Promise<BriefPage> {
   const path = `/shifter/v1/brief/blocks?date=${today}&lang=${useLang.getState().lang}&with=facts`;
 
-  if (shared !== null && shared.path === path && Date.now() - shared.at < SHARED_MS) return shared.answer;
+  if (shared !== null && shared.path === path) return shared.answer;
 
   const answer = api<BriefPage | BriefBlock[]>(path).then((page) =>
     // A server from before the facts rode along answers with the blocks alone.
     Array.isArray(page) ? { blocks: page, facts: null } : page,
   );
 
-  const entry = { path, at: Date.now(), answer };
+  const entry = { path, answer };
 
   shared = entry;
 
-  // A failure is not kept: the next screen to ask asks again.
-  answer.catch(() => {
+  const done = () => {
     if (shared === entry) shared = null;
-  });
+  };
+
+  answer.then(done, done);
 
   return answer;
 }

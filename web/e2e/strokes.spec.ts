@@ -1,6 +1,11 @@
-import { Locator, Page, Request, expect, test } from '@playwright/test';
+import { Page, Request, expect, test } from '@playwright/test';
 
 import { E2eUser, apiGet, apiPost, apiPut, openDashboard, registerUser, signIn } from './helpers';
+
+// The site's service worker, once it has taken the page over, sends the page's
+// requests itself, where page.route never sees them; whether it has taken over
+// by the time a request goes is a race. Without it every request is the page's.
+test.use({ serviceWorkers: 'block' });
 
 /*
  * Everything on the calendar that changes many days at once, and the undo of
@@ -283,30 +288,6 @@ const fillPattern = async (page: Page) => {
 const undo = (page: Page) => acted(page, () => page.getByRole('button', { name: 'Undo', exact: true }).click());
 
 /** Picks a shift up by its chip and drops it on another day, the way a mouse does. */
-type BoundingBox = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
-
-/** The boxes, once three readings a quarter of a second apart agree: the page has stopped moving under them. */
-const settled = async (...locators: Locator[]): Promise<BoundingBox[]> => {
-  const read = async () => JSON.stringify(await Promise.all(locators.map((locator) => locator.boundingBox())));
-  let last = await read();
-  let still = 0;
-
-  for (let attempt = 0; attempt < 60 && still < 2; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 250));
-
-    const now = await read();
-
-    still = now === last ? still + 1 : 0;
-    last = now;
-  }
-
-  const boxes = JSON.parse(last) as (BoundingBox | null)[];
-
-  if (still < 2 || boxes.some((box) => box === null)) throw new Error('the two days never stood still on screen');
-
-  return boxes as BoundingBox[];
-};
-
 const carry = async (page: Page, from: string, to: string, name: string): Promise<void> => {
   const chip = page.locator(`[data-day="${from}"]`).getByText(name, { exact: true });
   const target = page.locator(`[data-day="${to}"]`);
@@ -314,10 +295,9 @@ const carry = async (page: Page, from: string, to: string, name: string): Promis
   await expect(chip).toBeVisible({ timeout: 10_000 });
   await target.scrollIntoViewIfNeeded();
 
-  // Blocks above the grid arrive after it — the note about worked days with
-  // no tips, for one — and push it down. Measured before that, the press lands
-  // on the day rather than the shift, and opens the day instead of carrying.
-  const [start, end] = await settled(chip, target);
+  const [start, end] = [await chip.boundingBox(), await target.boundingBox()];
+
+  if (start === null || end === null) throw new Error('the two days are not on screen');
 
   const [x, y] = [start.x + start.width / 2, start.y + start.height / 2];
 

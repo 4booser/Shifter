@@ -2,7 +2,11 @@ import { expect, test } from '@playwright/test';
 
 // The landing speaks Russian whatever the browser says, and so the sign-up
 // page it leads to is read here in the language a visitor from it would have.
-test.use({ locale: 'ru-RU' });
+//
+// The site's service worker, once it has taken the page over, sends the page's
+// requests itself, where page.route never sees them; whether it has taken over
+// by the time a request goes is a race. Without it every request is the page's.
+test.use({ locale: 'ru-RU', serviceWorkers: 'block' });
 
 for (const width of [390, 1280]) {
   test(`«Начать бесплатно» opens the sign-up form, not the sign-in one (${width} px)`, async ({ page }) => {

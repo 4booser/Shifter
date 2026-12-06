@@ -303,7 +303,7 @@ test.describe('requests', () => {
     expect(reads.length).toBeLessThanOrEqual(20);
   });
 
-  test('all of time is read for the badges at most once a day', async ({ page }) => {
+  test('the badges are counted at most once a day', async ({ page }) => {
     const { user } = await worker();
 
     await signIn(page, user);
@@ -311,7 +311,7 @@ test.describe('requests', () => {
     let sweeps = 0;
 
     page.on('request', (request) => {
-      if (request.url().includes('from=2000-01-01&to=2099-12-31')) sweeps += 1;
+      if (new URL(request.url()).pathname === '/shifter/v1/badges') sweeps += 1;
     });
 
     for (let load = 0; load < 2; load += 1) {
@@ -333,7 +333,7 @@ test.describe('requests', () => {
     let sweeps = 0;
 
     page.on('request', (request) => {
-      if (request.url().includes('from=2000-01-01&to=2099-12-31')) sweeps += 1;
+      if (new URL(request.url()).pathname === '/shifter/v1/badges') sweeps += 1;
     });
 
     // The day's check is done, with nothing earned yet.
@@ -355,11 +355,49 @@ test.describe('requests', () => {
     expect(sweeps).toBe(2);
   });
 
-  test('a month the request limit turned away is marked, and the other eleven stay', async ({ page }) => {
+  test('statistics from the calendar asks for nothing twice, and for the twelve months once', async ({ page }) => {
+    const { user, shift } = await worker();
+
+    await worked(user, shift, key(new Date()));
+    await signIn(page, user);
+    await page.goto('/dashboard');
+    await expect(page.locator('[data-tour="tiles"]')).toBeVisible({ timeout: 15_000 });
+    // Past the badge check, which belongs to the first page of the tab.
+    await page.waitForTimeout(4_000);
+
+    const asked: string[] = [];
+
+    page.on('request', (request) => {
+      if (isApi(request.url())) asked.push(`${request.method()} ${new URL(request.url()).pathname}${new URL(request.url()).search}`);
+    });
+
+    // A step inside the app, as a person takes it, not a fresh load of the page.
+    await page.getByRole('button', { name: 'More' }).first().click();
+    await page.getByRole('link', { name: 'Statistics' }).first().click();
+    await expect(page.locator('.tile--hero')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Twelve months')).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(3_000);
+
+    const reads = asked.filter((line) => line.startsWith('GET '));
+    const twice = reads.filter((line, index) => reads.indexOf(line) !== index);
+    const now = new Date();
+    const clock = `GET /shifter/v1/days?from=${key(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))}&to=${key(now)}`;
+    // The frame reads yesterday and today for the clock on every page; the
+    // rest of the family is the page's own.
+    const days = reads.filter((line) => line.startsWith('GET /shifter/v1/days') && line !== clock);
+
+    console.log(`statistics after the calendar: ${reads.length} reads\n${reads.join('\n')}`);
+
+    expect(twice).toEqual([]);
+    // The period, the one before it, and the months.
+    expect(days).toHaveLength(3);
+    expect(days.filter((line) => line.startsWith('GET /shifter/v1/days/monthly?'))).toHaveLength(1);
+    expect(reads.length).toBeLessThanOrEqual(15);
+  });
+
+  test('when the months cannot be read, the card says so and the period stays', async ({ page }) => {
     const { user, shift } = await worker();
     const today = new Date();
-    const gone = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    const goneFrom = key(gone);
 
     for (let back = 0; back < 3; back += 1) {
       await worked(user, shift, key(new Date(today.getFullYear(), today.getMonth() - back, 1)));
@@ -368,21 +406,20 @@ test.describe('requests', () => {
     await signIn(page, user);
 
     // Refused on the first try and on the one retry the client makes.
-    await page.route(`**/shifter/v1/days?from=${goneFrom}&to=*`, (route) =>
-      new URL(route.request().url()).searchParams.has('base')
-        ? route.continue()
-        : route.fulfill({
-            status: 429,
-            headers: { 'Retry-After': '1', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 429, error: 'TooManyRequests', message: 'Too many attempts. Wait a moment and try again.' }),
-          }),
+    await page.route('**/shifter/v1/days/monthly?*', (route) =>
+      route.fulfill({
+        status: 429,
+        headers: { 'Retry-After': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 429, error: 'TooManyRequests', message: 'Too many attempts. Wait a moment and try again.' }),
+      }),
     );
 
     await page.goto('/stats');
 
-    await expect(page.getByTestId('month-missing')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('month-missing').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('Twelve months')).toBeVisible();
     await expect(page.getByText('Some months could not be loaded. Open the page again to fill them in.')).toBeVisible();
+    await expect(page.locator('.tile--hero')).toBeVisible();
   });
 });
 

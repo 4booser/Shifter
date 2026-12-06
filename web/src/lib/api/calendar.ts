@@ -2,6 +2,7 @@
 
 import { api } from './http';
 import {
+  BadgeFigures,
   CalendarDayData,
   CalendarEvent,
   DaySave,
@@ -16,6 +17,7 @@ import {
   ExpenseRuleSave,
   Goal,
   GoalSave,
+  MonthlyResponse,
   Payout,
   PayoutCreate,
   PayslipCheck,
@@ -71,6 +73,13 @@ export const calendarApi = {
       `${API}/days?from=${from}&to=${to}${base !== undefined && base !== '' ? `&base=${base}` : ''}`,
       { fresh, signal },
     ),
+  /**
+   * Each month of the run with the totals `/days` gives that month, and the
+   * days in brief, in one read: statistics used to ask month by month.
+   */
+  monthly: (from: string, to: string) => api<MonthlyResponse>(`${API}/days/monthly?from=${from}&to=${to}`),
+  /** The figures the badges are measured against, counted by the server over all of time. */
+  badges: () => api<BadgeFigures>(`${API}/badges`),
   saveDay: (date: string, request: DaySave) =>
     api<CalendarDayData>(`${API}/days/${date}`, { method: 'PUT', body: request }),
   colourDays: (days: { date: string; colour: string | null }[]) =>

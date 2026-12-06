@@ -11,8 +11,8 @@ import { seasonalIndex, yearShape } from '@/lib/calendar/seasonality';
 import { awayDaysOf, forecastOfRange, paceToGoal, projectionSeries } from '@/lib/calendar/forecast';
 import { averagesFor } from '@/lib/calendar/insights';
 import {
-  CalendarDayData,
   DaysResponse,
+  MonthlyResponse,
   DeductionSplit,
   EMPTY_SUMMARY,
   ExpenseSplit,
@@ -146,13 +146,12 @@ function Stats() {
   );
   const [customFrom, setCustomFrom] = useState(monthBounds(todayKey()).from);
   const [customTo, setCustomTo] = useState(monthBounds(todayKey()).to);
-  /** Three years back, for the shape of the year. Loaded once, read cheaply. */
-  const [history, setHistory] = useState<CalendarDayData[]>([]);
-  /** A month whose read failed is kept as a row that says so, rather than dropped along with the eleven that came. */
-  const [trendRaw, setTrendRaw] = useState<
-    { label: string; earned: number; planned: number; hours: number; missing: boolean }[]
-  >([]);
-  const [trendParts, setTrendParts] = useState<{ label: string; shifts: number; sales: number; tips: number }[]>([]);
+  /**
+   * Three years back and this one, a month at a time and their days in brief,
+   * in one read: the twelve months, the shape of the year and the year's
+   * squares are all drawn from it. 'failed' where it could not be read.
+   */
+  const [monthly, setMonthly] = useState<MonthlyResponse | 'failed' | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [weekMode, setWeekMode] = useState<WeekMode>('money');
@@ -193,13 +192,28 @@ function Stats() {
   useEffect(loadGoals, [again]);
 
   useEffect(() => {
-    const from = `${Number(todayKey().slice(0, 4)) - 3}-01-01`;
+    const now = currentMonth();
 
+    // A load started by "Try again" may finish before the one it replaced;
+    // only the latest lands.
+    let current = true;
+
+    // To the end of this month, so its shifts still ahead are in its planned.
     void calendarApi
-      .days(from, todayKey())
-      .then((range) => setHistory(range.days))
-      .catch(() => setHistory([]));
+      .monthly(`${now.year - 3}-01-01`, monthBounds(todayKey()).to)
+      .then((read) => {
+        if (current) setMonthly(read);
+      })
+      .catch(() => {
+        if (current) setMonthly('failed');
+      });
+
+    return () => {
+      current = false;
+    };
   }, [again]);
+
+  const history = useMemo(() => (monthly === null || monthly === 'failed' ? [] : monthly.days), [monthly]);
 
   // The period and the window before it, read together and only for the
   // range on screen now: a slow "all time" still on its way when somebody
@@ -230,67 +244,58 @@ function Stats() {
   const summary = period.data?.summary ?? EMPTY_SUMMARY;
   const previous = period.data?.previous ?? EMPTY_SUMMARY;
 
-  // Twelve months ending with this one, one request per month: overtime and
-  // period wages are computed per range and would smear across boundaries.
-  useEffect(() => {
+  // Twelve months ending with this one, each reckoned by the server on its
+  // own: overtime and period wages are computed per range and would smear
+  // across the boundaries of one long one. A read that failed leaves each
+  // month a row that says it could not be read, rather than no card at all.
+  const { trendRaw, trendParts } = useMemo(() => {
+    if (monthly === null) return { trendRaw: [], trendParts: [] };
+
     const anchor = currentMonth();
-    const months = Array.from({ length: 12 }, (_, index) => addMonths(anchor, index - 11));
-    const monthLabel = (month: { year: number; month: number }) =>
-      new Intl.DateTimeFormat(lang, { month: 'short' }).format(new Date(month.year, month.month - 1, 1));
+    const twelve = Array.from({ length: 12 }, (_, index) => addMonths(anchor, index - 11));
+    const byMonth = new Map(monthly === 'failed' ? [] : monthly.months.map((month) => [month.month, month]));
+    const read = twelve.map((month) => ({
+      label: new Intl.DateTimeFormat(lang, { month: 'short' }).format(new Date(month.year, month.month - 1, 1)),
+      totals: byMonth.get(`${month.year}-${`${month.month}`.padStart(2, '0')}`),
+    }));
 
-    // A month can wait out a refusal before it answers, so a load started by
-    // "Try again" may finish before the one it replaced; only the latest lands.
-    let current = true;
-
-    // Each month on its own: one refused by the request limit, or lost to the
-    // network, used to take the eleven that came with it and the whole card,
-    // without a word. Now it is a row that says it could not be read.
-    void Promise.allSettled(
-      months.map((month) => {
-        const { from, to } = monthBounds(`${month.year}-${`${month.month}`.padStart(2, '0')}-01`);
-
-        return calendarApi.days(from, to);
-      }),
-    ).then((results) => {
-      if (!current) return;
-
-      setTrendRaw(
-        results.map((result, index) =>
-          result.status === 'fulfilled'
-            ? {
-                label: monthLabel(months[index]),
-                earned: result.value.total_earned,
-                planned: result.value.planned_earned,
-                hours: result.value.hours,
-                missing: false,
-              }
-            : { label: monthLabel(months[index]), earned: 0, planned: 0, hours: 0, missing: true },
-        ),
-      );
-      setTrendParts(
-        results.flatMap((result, index) =>
-          result.status === 'fulfilled'
-            ? [
-                {
-                  label: monthLabel(months[index]),
-                  shifts:
-                    result.value.shifts_earned
-                    + result.value.period_earned
-                    + result.value.overtime_earned
-                    + result.value.premium_earned,
-                  sales: result.value.sales_earned,
-                  tips: result.value.tips_earned,
-                },
-              ]
-            : [],
-        ),
-      );
-    });
-
-    return () => {
-      current = false;
+    return {
+      trendRaw: read.map(({ label, totals }) =>
+        totals === undefined
+          ? { label, earned: 0, planned: 0, hours: 0, missing: true }
+          : { label, earned: totals.total_earned, planned: totals.planned_earned, hours: totals.hours, missing: false },
+      ),
+      trendParts: read.flatMap(({ label, totals }) =>
+        totals === undefined
+          ? []
+          : [
+              {
+                label,
+                shifts: totals.shifts_earned + totals.period_earned + totals.overtime_earned + totals.premium_earned,
+                sales: totals.sales_earned,
+                tips: totals.tips_earned,
+              },
+            ],
+      ),
     };
-  }, [lang, again]);
+  }, [monthly, lang]);
+
+  // The year in squares: the days of the last 53 weeks out of the same read.
+  const heatDays = useMemo(() => {
+    if (monthly === null) return null;
+    if (monthly === 'failed') return [];
+
+    const today = todayKey();
+    const start = new Date(`${today}T12:00:00`);
+
+    start.setDate(start.getDate() - 53 * 7);
+
+    const from = start.toISOString().slice(0, 10);
+
+    return monthly.days
+      .filter((day) => day.date >= from && day.date <= today)
+      .map((day) => ({ date: day.date, earned: day.earned }));
+  }, [monthly]);
 
   // ==== Derived ====
 
@@ -966,7 +971,7 @@ function Stats() {
       </div>
 
       {/* ==== The year, square by square ==== */}
-      <YearHeat />
+      <YearHeat days={heatDays} />
 
       {/* ==== Where the money came from, and when in the day ==== Каждая во всю ширину, а не парой. «Как собрались день */}
       {(waterfallSteps.length > 0 || dialTotal > 0) && (

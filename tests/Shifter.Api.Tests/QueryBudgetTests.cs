@@ -122,12 +122,22 @@ public sealed class QueryBudgetTests(Api api)
         var month = await CountAsync(client, "/shifter/v1/days?from=2026-06-01&to=2026-06-30");
         var everything = await CountAsync(client, "/shifter/v1/days?from=2020-01-01&to=2029-12-31");
 
-        // The budgets: a month view must not scale with the days in it, and
-        // «всё время» must cost the same shape as a month. Both numbers are
-        // deliberately loose — the failure this guards is O(days), which
-        // lands in the hundreds, not at eleven.
-        Assert.InRange(month, 1, 15);
-        Assert.InRange(everything, 1, 15);
+        // Exact, so a read that comes back is seen: the days with the weeks
+        // around them, read once; where their owner is, for the hours of the
+        // shifts on them; payouts, events, places, the person's today and
+        // what the work cost. «Всё время» is the same shape as a month.
+        Assert.Equal(7, month);
+        Assert.Equal(month, everything);
+
+        // Statistics: a run of months, and the badges over all of time. The
+        // days and their places once, whatever the length of the run.
+        var quarter = await CountAsync(client, "/shifter/v1/days/monthly?from=2026-04-01&to=2026-06-30");
+        var fourYears = await CountAsync(client, "/shifter/v1/days/monthly?from=2023-01-01&to=2026-12-31");
+        var badges = await CountAsync(client, "/shifter/v1/badges");
+
+        Assert.Equal(4, quarter);
+        Assert.Equal(quarter, fourYears);
+        Assert.Equal(quarter, badges);
     }
 
     [Fact]

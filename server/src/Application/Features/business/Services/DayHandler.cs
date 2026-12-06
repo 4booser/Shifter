@@ -12,6 +12,7 @@ namespace Shifter.Application.Features.business.Services;
 public partial class DayHandler : IDayHandler
 {
     private const int MaxBulkDates = 400;
+    private const int MaxMonths = 120;
 
     private readonly IShifterCommand _shifterCommand;
     private readonly IShifterQuery _shifterQuery;
@@ -155,6 +156,86 @@ public partial class DayHandler : IDayHandler
             events.Select(EventHandler.ToDto).ToArray(),
             await ConvertAsync(byLocation, baseCurrency, days, around, byId, from, to, today, payouts, ct)
         );
+    }
+
+    public async Task<MonthlyDto> MonthlyAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        if (from > to)
+            throw new ValidationException("Range start must not be after its end.");
+
+        // A guard against a runaway range rather than a rule: statistics asks
+        // for four years at most, and every month is reckoned on its own.
+        if ((to.Year - from.Year) * 12 + to.Month - from.Month + 1 > MaxMonths)
+            throw new ValidationException($"At most {MaxMonths} months at a time.");
+
+        // The weeks around the range are read too, and a date a month from
+        // either end of the calendar has none: a refusal, not a crash.
+        if (from < DateOnly.MinValue.AddDays(35) || to > DateOnly.MaxValue.AddDays(-35))
+            throw new ValidationException("The range is outside the calendar.");
+
+        // Read once, with the same 35 days either side the calendar reads, so
+        // every month below finds its weeks and its salary month in here.
+        Day[] around = await _shifterQuery.GetDaysInRangeAsync(
+            userId, from.AddDays(-35), to.AddDays(35), ct);
+        Day[] days = around.Where(day => day.Date >= from && day.Date <= to).ToArray();
+
+        Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
+        Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
+
+        DateOnly today = await TodayAsync(userId, ct);
+
+        MonthTotalDto[] months = Earnings.MonthByMonth(around, byId, from, to, today)
+            .Select(month => new MonthTotalDto(
+                month.From.ToString("yyyy-MM"),
+                month.From,
+                month.To,
+                month.Earned.Hours,
+                month.Earned.PlannedHours,
+                month.Earned.ShiftsEarned,
+                month.Earned.SalesEarned,
+                month.Earned.TipsEarned,
+                month.Earned.PeriodEarned,
+                month.Earned.OvertimeEarned,
+                month.Earned.PremiumEarned,
+                month.Earned.TotalEarned,
+                month.Earned.PlannedEarned,
+                month.Earned.DaysWorked))
+            .ToArray();
+
+        // The days with the parts the whole run gives them, as /days over the
+        // same run would: what the shape of a year and the year's squares were
+        // drawn from when they read the run as full days.
+        Dictionary<DateOnly, DayParts> parts = Earnings.PartsByDay(days, around, byId, from, to, today);
+
+        DayEarnedDto[] brief = days
+            .Select(day =>
+            {
+                DayParts part = parts.GetValueOrDefault(day.Date) ?? new DayParts(0m, 0m);
+
+                return new DayEarnedDto(day.Date, DayTotals.Of(day, byId).Earned, part.Overtime, part.Salary);
+            })
+            .ToArray();
+
+        return new MonthlyDto(months, brief);
+    }
+
+    public async Task<BadgeFiguresDto> BadgesAsync(int userId, CancellationToken ct)
+    {
+        // All of time as the calendar's "all time" reads it, so the money a
+        // badge counts is the figure that page shows.
+        DateOnly from = new(2000, 1, 1);
+        DateOnly to = new(2099, 12, 31);
+
+        Day[] around = await _shifterQuery.GetDaysInRangeAsync(
+            userId, from.AddDays(-35), to.AddDays(35), ct);
+        Day[] days = around.Where(day => day.Date >= from && day.Date <= to).ToArray();
+
+        Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
+        Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
+
+        DateOnly today = await TodayAsync(userId, ct);
+
+        return BadgeFigures.Of(days, byId, Earnings.PartsByDay(days, around, byId, from, to, today));
     }
 
     public async Task<DayDto> SaveAsync(

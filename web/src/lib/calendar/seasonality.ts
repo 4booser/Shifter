@@ -1,4 +1,4 @@
-import { earnedInRange, sumEarned } from '@/lib/calendar/earned';
+import { DayMoney, earnedInRange, sumEarned } from '@/lib/calendar/earned';
 import { CalendarDayData } from './models';
 
 /** The year's shape, from somebody's own months. */
@@ -14,8 +14,11 @@ export interface MonthShape {
   index: number;
 }
 
+/** A day's date and its money: all the shape of a year needs, from full days or from days in brief. */
+type DatedMoney = DayMoney & { date: string };
+
 /** Complete months only: a December half-recorded is not a December. */
-const monthlyTotals = (days: CalendarDayData[], upTo: string): Map<string, number> => {
+const monthlyTotals = (days: readonly DatedMoney[], upTo: string): Map<string, number> => {
   const totals = new Map<string, number>();
 
   for (const day of days) {
@@ -36,7 +39,7 @@ const monthlyTotals = (days: CalendarDayData[], upTo: string): Map<string, numbe
 
 /** How each month of the year compares with a typical one. */
 export function yearShape(
-  days: CalendarDayData[],
+  days: readonly DatedMoney[],
   today: string,
   leastYears = 2,
 ): MonthShape[] {

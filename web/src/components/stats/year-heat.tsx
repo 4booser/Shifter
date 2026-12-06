@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { calendarApi } from '@/lib/api/calendar';
 import { todayKey } from '@/lib/calendar/calendar-date';
 import { HeatCell, heatGrid } from '@/lib/stats/year-heat';
 import { heatEntry, heatTarget } from '@/lib/stats/heat-keys';
@@ -14,32 +13,21 @@ import { useI18n } from '@/lib/i18n';
 import { Icon } from '@/components/ui/icon';
 import { Panel } from './panel';
 
-/** The year as a strip of week columns — where the season fed the wallet and where it starved it. */
-export function YearHeat() {
+/**
+ * The year as a strip of week columns — where the season fed the wallet and where it starved it.
+ *
+ * `days` are the last 53 weeks, read by the page along with its months; null while they are on the way.
+ */
+export function YearHeat({ days }: { days: { date: string; earned: number }[] | null }) {
   const { t, lang } = useI18n();
   const { format } = useMoney();
 
   const router = useRouter();
-  const [days, setDays] = useState<{ date: string; earned: number }[] | null>(null);
   /** The day under the pointer, named in the line under the grid while it is there. */
   const [hover, setHover] = useState<HeatCell | null>(null);
   /** The day chosen with a tap, a click or the arrows: named under the grid, with the way to it. */
   const [chosen, setChosen] = useState<HeatCell | null>(null);
   const picked = hover ?? chosen;
-
-  useEffect(() => {
-    const today = todayKey();
-    const start = new Date(`${today}T12:00:00`);
-
-    start.setDate(start.getDate() - 53 * 7);
-
-    const from = start.toISOString().slice(0, 10);
-
-    void calendarApi
-      .days(from, today)
-      .then((summary) => setDays(summary.days.map((day) => ({ date: day.date, earned: day.earned }))))
-      .catch(() => setDays([]));
-  }, []);
 
   /* Сетка начинается с первой недели, где вообще есть запись. */
   const grid = useMemo(() => {

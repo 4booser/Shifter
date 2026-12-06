@@ -6,7 +6,7 @@ import { FormEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { authApi } from '@/lib/api/auth';
-import { apiErrorMessage } from '@/lib/api/http';
+import { HttpError, apiErrorMessage } from '@/lib/api/http';
 import { PASSWORD_HINT } from '@/lib/auth/password';
 import { registerProblems, type RegisterField } from '@/lib/auth/register-form';
 import { signUpNames } from '@/lib/auth/signup-names';
@@ -16,6 +16,9 @@ import { AuthCard } from '@/components/auth/auth-card';
 import { GoogleButton } from '@/components/auth/google-button';
 import { Alert } from '@/components/ui/bits';
 import { Field, focusFirstInvalid } from '@/components/ui/field';
+
+/** The server's code for a login somebody already has. */
+const LOGIN_TAKEN = 'auth.login_taken';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -28,6 +31,8 @@ export default function RegisterPage() {
   /** Fields somebody has been in and left; an empty one says so only after that, or after a press of the button. */
   const [touched, setTouched] = useState<Partial<Record<RegisterField, boolean>>>({});
   const [attempted, setAttempted] = useState(false);
+  /** A login the server said somebody already has: said under the field, until it is changed. */
+  const [taken, setTaken] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   // The same rules the server holds sign-up to, each said under its own field.
@@ -35,6 +40,8 @@ export default function RegisterPage() {
 
   /** A field's complaint, once it is fair to make: typed into, left, or the form sent. */
   const errorFor = (key: RegisterField): string | null => {
+    if (key === 'login' && taken !== null && form.login === taken) return t('This login is taken. Choose another, or sign in.');
+
     const problem = problems[key];
 
     if (problem === undefined) return null;
@@ -70,8 +77,17 @@ export default function RegisterPage() {
       });
       router.replace('/dashboard');
     } catch (caught) {
-      setError(apiErrorMessage(caught));
       setPending(false);
+
+      if (caught instanceof HttpError && caught.code === LOGIN_TAKEN) {
+        // Said where it can be fixed, not as an English sentence over the form.
+        flushSync(() => setTaken(form.login));
+        focusFirstInvalid(formRef.current);
+
+        return;
+      }
+
+      setError(apiErrorMessage(caught));
     }
   };
 

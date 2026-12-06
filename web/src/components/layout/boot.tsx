@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { reportCollectedErrors } from '@/lib/diagnostics/report';
@@ -11,10 +12,21 @@ export function Boot({ children }: { children: React.ReactNode }) {
   // The exported HTML is a shell: everything on screen depends on stored settings — language, theme, session …
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => bindSettingsToDocument(), []);
+  // The landings are the exception. They carry their own words, in the
+  // language of their address, so they are drawn into the HTML at build time
+  // and shown before any dictionary arrives; and the document's language is
+  // theirs, not the one the app's settings would write over it.
+  // The addresses are LANDING_PATHS, written out: importing them would put a
+  // module into the script every page of the app loads.
+  const path = usePathname();
+  const landing = path === '/' || path === '/uk';
 
-  /* The dictionary is fetched before the first word is drawn. */
+  useEffect(() => (landing ? undefined : bindSettingsToDocument()), [landing]);
+
+  /* The dictionary is fetched before the first word of the app is drawn. */
   useEffect(() => {
+    if (landing || mounted) return;
+
     let alive = true;
 
     void loadDictionary(useSettings.getState().settings.language).finally(() => {
@@ -24,7 +36,7 @@ export function Boot({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [landing, mounted]);
 
   /* A file dropped anywhere else is a file that is not opened. */
   useEffect(() => {
@@ -91,7 +103,7 @@ export function Boot({ children }: { children: React.ReactNode }) {
     return () => navigator.serviceWorker.removeEventListener('controllerchange', onSwap);
   }, []);
 
-  if (!mounted) return null;
+  if (!mounted && !landing) return null;
 
   return <>{children}</>;
 }

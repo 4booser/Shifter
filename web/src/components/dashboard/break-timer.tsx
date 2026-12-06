@@ -121,7 +121,7 @@ export function BreakTimer({
       >
         <Icon name="cup" size={13} />
         {t('Break')}
-        {already > 0 && <span className="ml-1 text-faint tabular">{already}m</span>}
+        {already > 0 && <span className="ml-1 text-faint tabular">{already} {t('min')}</span>}
       </button>
     );
   }

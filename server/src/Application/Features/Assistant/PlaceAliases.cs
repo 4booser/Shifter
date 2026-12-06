@@ -14,6 +14,9 @@ public sealed partial class PlaceAliases
     /// <summary>The bucket for shifts with no place set. Ours, not somebody's employer, so it goes as it is.</summary>
     public const string NoPlace = "без места";
 
+    /// <summary>The same bucket in Ukrainian.</summary>
+    public const string NoPlaceUk = "без місця";
+
     private const string Stem = "МЕСТО_";
 
     private readonly string[] _names;
@@ -23,7 +26,7 @@ public sealed partial class PlaceAliases
     public static PlaceAliases For(AssistantFacts facts)
         => new(facts.Places
             .Select(place => place.Name)
-            .Where(name => name != NoPlace)
+            .Where(name => name is not (NoPlace or NoPlaceUk))
             .Distinct()
             .ToArray());
 

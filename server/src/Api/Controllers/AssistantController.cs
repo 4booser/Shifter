@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Shifter.Api.Extensions;
 
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Text;
 using Shifter.Application.Features.Assistant;
 
 namespace Shifter.Api.Controllers;
@@ -34,6 +35,7 @@ public class AssistantController : ControllerBase
         [FromServices] IDayHandler days,
         [FromServices] ShifterDbContext db,
         [FromServices] UserToday userToday,
+        [FromQuery] string? lang,
         CancellationToken ct)
     {
         int userId = UserId();
@@ -86,7 +88,7 @@ public class AssistantController : ControllerBase
                 : ((today.Year - began.Year) * 12) + today.Month - began.Month;
 
             cases.Add(RaiseCase.Build(
-                place, here, year.by_location, year.raises, monthsHere, covers, today));
+                place, here, year.by_location, year.raises, monthsHere, covers, today, lang));
         }
 
         // The strongest case first: if somebody opens this once, it is the one
@@ -113,7 +115,14 @@ public class AssistantController : ControllerBase
         var to = request.to ?? today;
 
         return Ok(Shape(await _assistant.AskAsync(
-            UserId(), request.text ?? "", from, to, today, ct, request.money?.ToStyle(request.lang))));
+            UserId(),
+            request.text ?? "",
+            from,
+            to,
+            today,
+            ct,
+            request.money?.ToStyle(request.lang) ?? MoneyStyle.Default.In(request.lang),
+            request.lang)));
     }
 
     [HttpDelete("messages")]
@@ -128,7 +137,7 @@ public class AssistantController : ControllerBase
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
     public async Task<IActionResult> Report(
         [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] MoneyQuery money, [FromQuery] string? lang, CancellationToken ct)
-        => Ok(await _assistant.ReportAsync(UserId(), from, to, ct, money.ToStyle(lang)));
+        => Ok(await _assistant.ReportAsync(UserId(), from, to, ct, money.ToStyle(lang), lang));
 
     [HttpGet("gaps")]
     public async Task<IActionResult> Gaps(
@@ -168,7 +177,7 @@ public class AssistantController : ControllerBase
     }
 }
 
-/// <param name="lang">The page's language: the answer is Russian, and its sums take the page's comma and spaces.</param>
+/// <param name="lang">The page's language: the answer is written in it where the app writes it (Russian or Ukrainian; anything else gets Russian), and its sums take the page's comma and spaces.</param>
 public record AskDto(string? text, DateOnly? from, DateOnly? to, DateOnly? today, MoneyQuery? money = null, string? lang = null);
 
 public record GapAnswerDto(string kind, DateOnly date, int? shift_id, decimal value);

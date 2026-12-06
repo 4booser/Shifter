@@ -13,7 +13,7 @@ public sealed record MoneyStyle(string Mark, bool Before, int Decimals, bool Gro
     private const int MarkMaxLength = 8;
 
     /// <summary>The same style in another language: only the comma and the space between thousands change.</summary>
-    public MoneyStyle In(string? language) => this with { Language = language is "uk" or "en" ? language : Say.Default };
+    public MoneyStyle In(string? language) => this with { Language = language == "en" ? "en" : Say.Known(language) };
 
     /// <summary>A style from what a page sent, anything missing or unreadable left at the default.</summary>
     public static MoneyStyle Read(string? mark, bool? before, int? decimals, bool? group, string? currency, string? language)

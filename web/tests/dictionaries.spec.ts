@@ -218,6 +218,17 @@ describe('the dictionaries', () => {
     'venue_hours is required.',
     'That month is over.',
     'Schedule for a team',
+    // The server's answer to a fault of its own, and its refusal of a taken
+    // login where a client has not learned the code yet.
+    'Internal server error.',
+    'User with this login already exists.',
+    // A place still on shifts, said from its code and the page's own count.
+    '{shifts} still use this place.',
+    'Shifts still use this place.',
+    'Delete it anyway to remove it from them, or archive it to keep the history.',
+    // Chosen by a ternary inside t().
+    'None yet. First set up a shift.',
+    'None. Pick a shift in the «Shifts» block below, then tap this day.',
     // What the import is told when the server turns a file away.
     'The file must be under 4 MB.',
     'The file needs a header row and at least one row of data.',

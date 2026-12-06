@@ -38,7 +38,7 @@ import { ShiftModal } from './modals/shift-modal';
 import { confirmDeleteLocation } from './modals/location-delete';
 
 export function Sidebar() {
-  const { t, num } = useI18n();
+  const { t, n, num } = useI18n();
   const { format } = useMoney();
   const baseCurrency = useSettings((store) => store.settings.baseCurrency);
   const state = useCalendar();
@@ -133,7 +133,7 @@ export function Sidebar() {
                     type="button"
                     className="btn btn-quiet btn-sm btn-danger"
                     aria-label={t('Delete')}
-                    onClick={() => confirmDeleteLocation(t, location)}
+                    onClick={() => confirmDeleteLocation({ t, n }, location)}
                   >
                     <Icon name="trash" size={12} />
                   </button>

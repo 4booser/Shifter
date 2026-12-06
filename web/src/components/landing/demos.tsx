@@ -4,9 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { GIG_CATEGORIES } from '@/lib/api/gigs';
 import { whatIfProject } from '@/lib/calendar/whatif';
-import { pluralWord } from '@/lib/i18n/plural';
-
-const UAH = (value: number) => `₴${Math.round(value).toLocaleString('ru')}`;
+import { useSay } from '@/components/landing/words';
 
 /** Deterministic-enough randomness for demo data; reroll gives a new world. */
 const roll = (seed: number) => {
@@ -21,6 +19,7 @@ const roll = (seed: number) => {
 
 /** The hero's toy: a shift that actually runs. */
 export function LiveShiftDemo() {
+  const { say, uah: UAH } = useSay();
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [done, setDone] = useState<{ seconds: number; earned: number } | null>(null);
@@ -56,14 +55,14 @@ export function LiveShiftDemo() {
     <div className="card mx-auto w-full max-w-sm !p-5 text-left text-ink shadow-(--shadow-lg)">
       <p className="mb-1 flex items-center gap-2 text-[0.8rem] font-semibold text-muted">
         <span className={`h-2 w-2 rounded-full ${startedAt !== null ? 'animate-pulse bg-good' : 'bg-faint'}`} />
-        {startedAt !== null ? 'Смена идёт · демо-время ×60' : done !== null ? 'Смена закрыта' : 'Попробуйте прямо тут'}
+        {startedAt !== null ? say('Shift running · demo time ×60') : done !== null ? say('Shift closed') : say('Try it right here')}
       </p>
       <p className="text-[2.6rem] font-extrabold leading-none tabular tracking-tight">
         {pad(Math.floor(demoSeconds / 3600))}:{pad(Math.floor((demoSeconds % 3600) / 60))}
         <span className="text-[1.4rem] text-faint">:{pad(demoSeconds % 60)}</span>
       </p>
       <p className="mt-1 text-[1.05rem] font-bold text-good-read tabular">
-        {UAH(done?.earned ?? earned)} <span className="text-[0.8rem] font-semibold text-muted">уже ваши · {UAH(rate)}/ч</span>
+        {UAH(done?.earned ?? earned)} <span className="text-[0.8rem] font-semibold text-muted">{say('already yours')} · {UAH(rate)}{say('/h')}</span>
       </p>
       {startedAt === null ? (
         <button
@@ -75,7 +74,7 @@ export function LiveShiftDemo() {
             setStartedAt(Date.now());
           }}
         >
-          {done === null ? '▶ Начать смену' : '▶ Ещё одну'}
+          {done === null ? say('▶ Start a shift') : say('▶ One more')}
         </button>
       ) : (
         <button
@@ -86,12 +85,12 @@ export function LiveShiftDemo() {
             setStartedAt(null);
           }}
         >
-          ✓ Закончил — записать в день
+          {say('✓ Done — write it into the day')}
         </button>
       )}
       {done !== null && (
         <p className="field-hint mt-2">
-          В настоящем Shifter эти {UAH(done.earned)} и фактические часы уже лежали бы в календаре.
+          {say('In the real Shifter these {sum} and the actual hours would already be in the calendar.').replace('{sum}', UAH(done.earned))}
         </p>
       )}
     </div>
@@ -100,12 +99,13 @@ export function LiveShiftDemo() {
 
 /** A month you build the way the app is built: pick a shift preset, paint days with it. */
 const PRESETS = [
-  { id: 0, emoji: '🍸', name: 'Бар', pay: 1350, colour: '#4f46e5' },
-  { id: 1, emoji: '☕', name: 'Кофейня', pay: 950, colour: '#0d9488' },
-  { id: 2, emoji: '🛵', name: 'Доставка', pay: 1600, colour: '#d97706' },
+  { id: 0, emoji: '🍸', name: 'Bar', pay: 1350, colour: '#4f46e5' },
+  { id: 1, emoji: '☕', name: 'Coffee shop', pay: 950, colour: '#0d9488' },
+  { id: 2, emoji: '🛵', name: 'Delivery', pay: 1600, colour: '#d97706' },
 ] as const;
 
 export function CalendarDemo() {
+  const { say, uah: UAH, word } = useSay();
   const [seed, setSeed] = useState(7);
   const [brush, setBrush] = useState(0);
   const [overrides, setOverrides] = useState<Map<number, number | null>>(new Map());
@@ -131,11 +131,11 @@ export function CalendarDemo() {
   return (
     <div className="card reveal flex h-full min-w-0 flex-col !p-4">
       <header className="mb-2 flex items-baseline justify-between">
-        <b className="text-[0.95rem]">Смена описывается один раз</b>
+        <b className="text-[0.95rem]">{say('A shift is described once')}</b>
         <button
           type="button"
           className="btn btn-quiet btn-sm"
-          title="Другой случайный месяц"
+          title={say('Another random month')}
           onClick={() => {
             setOverrides(new Map());
             setSeed((value) => value + 1);
@@ -158,7 +158,7 @@ export function CalendarDemo() {
             }
             onClick={() => setBrush(preset.id)}
           >
-            {preset.emoji} {preset.name} · {UAH(preset.pay)}
+            {preset.emoji} {say(preset.name)} · {UAH(preset.pay)}
           </button>
         ))}
       </div>
@@ -177,7 +177,7 @@ export function CalendarDemo() {
                   ? { background: PRESETS[shift].colour, color: '#fff' }
                   : { background: 'var(--surface-2)', color: 'var(--faint)' }
               }
-              title={shift !== null ? `${PRESETS[shift].name} · ${UAH(PRESETS[shift].pay)}` : 'Поставить смену'}
+              title={shift !== null ? `${say(PRESETS[shift].name)} · ${UAH(PRESETS[shift].pay)}` : say('Put a shift')}
               onClick={() =>
                 setOverrides((current) => {
                   const next = new Map(current);
@@ -197,17 +197,17 @@ export function CalendarDemo() {
       <p className="mt-3 text-[0.92rem]">
         <b className="text-[1.15rem] tabular">{UAH(total)}</b>{' '}
         <span className="text-muted">
-          · {worked.length} {pluralWord('ru', 'shifts', worked.length)} · {worked.length * 8}{' '}
-          {pluralWord('ru', 'hours', worked.length * 8)}
+          · {worked.length} {word(worked.length, 'shifts')} · {worked.length * 8} {word(worked.length * 8, 'hours')}
         </span>
       </p>
-      <p className="field-hint mt-auto pt-1">Выберите пресет и накидайте смен по дням — как в настоящем календаре.</p>
+      <p className="field-hint mt-auto pt-1">{say('Pick a preset and throw shifts onto the days — as in the real calendar.')}</p>
     </div>
   );
 }
 
 /** The what-if card, verbatim product maths behind a landing toy. */
 export function WhatIfDemo() {
+  const { say, uah: UAH, word } = useSay();
   const [shiftsPerWeek, setShiftsPerWeek] = useState(3);
   const [perShift, setPerShift] = useState(1400);
   const target = 40_000;
@@ -215,10 +215,10 @@ export function WhatIfDemo() {
 
   return (
     <div className="card reveal flex h-full min-w-0 flex-col gap-3 !p-4">
-      <b className="text-[0.95rem]">«А если брать больше смен?»</b>
+      <b className="text-[0.95rem]">{say('«What if I take more shifts?»')}</b>
       <label className="block">
         <span className="field-hint flex justify-between">
-          <span>Смен в неделю</span>
+          <span>{say('Shifts a week')}</span>
           <b className="tabular text-ink">{shiftsPerWeek}</b>
         </span>
         <input
@@ -233,7 +233,7 @@ export function WhatIfDemo() {
       </label>
       <label className="block">
         <span className="field-hint flex justify-between">
-          <span>Смена приносит</span>
+          <span>{say('A shift brings')}</span>
           <b className="tabular text-ink">{UAH(perShift)}</b>
         </span>
         <input
@@ -249,47 +249,53 @@ export function WhatIfDemo() {
       <div className="rounded-(--radius) bg-surface-2/70 p-3 text-center">
         <p className="text-[1.5rem] font-extrabold tabular leading-tight">
           {UAH(result.monthly)}
-          <span className="text-[0.8rem] font-semibold text-muted"> / месяц</span>
+          <span className="text-[0.8rem] font-semibold text-muted"> {say('/ month')}</span>
         </p>
         {result.extraShifts !== null && (
           <p className="field-hint">
-            {UAH(target)} — это ещё {result.extraShifts} {pluralWord('ru', 'shifts', result.extraShifts)}
+            {UAH(target)} {say('— that is')} {result.extraShifts} {word(result.extraShifts, 'shifts')}
           </p>
         )}
       </div>
-      <p className="field-hint mt-auto">Та же математика, что и в приложении, — до копейки.</p>
+      <p className="field-hint mt-auto">{say('The same maths as in the app — to the kopeck.')}</p>
     </div>
   );
 }
 
 const DEMO_GIGS = [
-  { category: 'bartender', title: 'Бармен на закрытие', venue: 'Bar Dym', pay: '₴250/ч', slot: 'сб · 20:00–04:00' },
-  { category: 'barista', title: 'Бариста на утро', venue: 'Кофейня Свит', pay: '₴200/ч', slot: 'пт · 08:00–14:00' },
-  { category: 'grill', title: 'Мангальщик', venue: 'Двор на Подоле', pay: '₴1 800/смена', slot: 'сб · 16:00–23:00' },
+  { category: 'bartender', title: 'Bartender for the close', venue: 'Bar Dym', pay: 250, per: '/h', day: 'Sat', hours: '20:00–04:00' },
+  { category: 'barista', title: 'Barista for the morning', venue: 'Svit coffee shop', pay: 200, per: '/h', day: 'Fri', hours: '08:00–14:00' },
+  { category: 'grill', title: 'Barbecue cook', venue: 'A yard in Podil', pay: 1800, per: '/shift', day: 'Sat', hours: '16:00–23:00' },
 ] as const;
 
 /** Three gig cards you can actually answer. Nothing is sent anywhere. */
 export function GigsDemo() {
+  const { say, uah: UAH } = useSay();
   const [sent, setSent] = useState<Set<number>>(new Set());
 
   return (
     <div className="card reveal flex h-full min-w-0 flex-col gap-2 !p-4">
-      <b className="text-[0.95rem]">Биржа: «Я выйду» в один тап</b>
+      <b className="text-[0.95rem]">{say("Gig board: «I'll come» in one tap")}</b>
       {DEMO_GIGS.map((gig, index) => {
         const trade = GIG_CATEGORIES.find((entry) => entry.id === gig.category);
         const isSent = sent.has(index);
 
         return (
           // The price and the button take a line of their own when the title
-          // would otherwise be squeezed to «М…» on a 320px phone.
+          // would otherwise be squeezed to «B…» on a 320px phone.
           <div key={gig.title} className="flex flex-wrap items-center gap-2.5 rounded-(--radius) border border-border bg-surface p-2.5">
             <span className="text-[1.3rem]">{trade?.emoji}</span>
             <span className="min-w-[9rem] flex-1">
-              <b className="block truncate text-[0.88rem] leading-tight">{gig.title}</b>
-              <span className="field-hint block truncate">{gig.venue} · {gig.slot}</span>
+              <b className="block truncate text-[0.88rem] leading-tight">{say(gig.title)}</b>
+              <span className="field-hint block truncate">
+                {say(gig.venue)} · {say(gig.day)} · {gig.hours}
+              </span>
             </span>
             <span className="ml-auto flex items-center gap-2.5">
-              <b className="whitespace-nowrap text-[0.85rem] tabular text-(--accent-read)">{gig.pay}</b>
+              <b className="whitespace-nowrap text-[0.85rem] tabular text-(--accent-read)">
+                {UAH(gig.pay)}
+                {say(gig.per)}
+              </b>
               <button
                 type="button"
                 className={`btn btn-sm whitespace-nowrap ${isSent ? '!border-good !text-good-read' : 'btn-primary'}`}
@@ -304,21 +310,22 @@ export function GigsDemo() {
                   })
                 }
               >
-                {isSent ? '✓ Отправлено' : 'Я выйду'}
+                {isSent ? say('✓ Sent') : say("I'll come")}
               </button>
             </span>
           </div>
         );
       })}
-      <p className="field-hint mt-auto">Работодатель получает ваши контакты только после этого тапа.</p>
+      <p className="field-hint mt-auto">{say('The employer gets your contacts only after this tap.')}</p>
     </div>
   );
 }
 
-const STRETCH_DAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+const STRETCH_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** A week whose shifts you stretch. */
 export function StretchWeekDemo() {
+  const { say, uah: UAH, word } = useSay();
   const rate = 240;
   const [hours, setHours] = useState<number[]>([8, 0, 6, 8, 10, 12, 0]);
   const drag = useRef<{ day: number; startY: number; startHours: number } | null>(null);
@@ -342,12 +349,12 @@ export function StretchWeekDemo() {
       onPointerUp={() => (drag.current = null)}
       onPointerLeave={() => (drag.current = null)}
     >
-      <b className="mb-1 text-[0.95rem]">Неделя, которую тянут</b>
-      <p className="field-hint mb-2">Потяните столбик вверх или вниз — часы и деньги идут за рукой.</p>
+      <b className="mb-1 text-[0.95rem]">{say('A week you stretch')}</b>
+      <p className="field-hint mb-2">{say('Pull a bar up or down — the hours and the money follow your hand.')}</p>
       <div className="flex flex-1 items-end justify-between gap-1.5 pt-2" style={{ minHeight: '9rem' }}>
         {hours.map((value, day) => (
           <div key={day} className="flex flex-1 flex-col items-center gap-1">
-            <span className="text-[0.68rem] font-bold tabular text-muted">{value > 0 ? `${value}ч` : '·'}</span>
+            <span className="text-[0.68rem] font-bold tabular text-muted">{value > 0 ? `${value}${say('h')}` : '·'}</span>
             <div
               className="w-full cursor-ns-resize touch-none rounded-t-[8px] transition-[height] duration-75"
               style={{
@@ -360,15 +367,18 @@ export function StretchWeekDemo() {
                 drag.current = { day, startY: event.clientY, startHours: hours[day] };
               }}
             />
-            <span className="text-[0.7rem] font-semibold uppercase text-faint">{STRETCH_DAYS[day]}</span>
+            <span className="text-[0.7rem] font-semibold uppercase text-faint">{say(STRETCH_DAYS[day])}</span>
           </div>
         ))}
       </div>
       <p className="mt-3 text-[0.92rem]">
         <b className="text-[1.15rem] tabular">{UAH(total * rate)}</b>{' '}
-        <span className="text-muted">· {total} {pluralWord('ru', 'hours', total)} · {UAH(rate)}/ч</span>
+        <span className="text-muted">
+          · {total} {word(total, 'hours')} · {UAH(rate)}
+          {say('/h')}
+        </span>
       </p>
-      <p className="field-hint mt-auto pt-1">В приложении так же тянутся фактические часы смены.</p>
+      <p className="field-hint mt-auto pt-1">{say('In the app the actual hours of a shift stretch the same way.')}</p>
     </div>
   );
 }

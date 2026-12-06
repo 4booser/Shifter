@@ -459,7 +459,19 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
         <h3 className="field-label">{t('Shifts')}</h3>
 
         {shifts.length === 0 ? (
-          <p className="field-hint">{t('None. Pick a shift on the left, then click this day.')}</p>
+          <p className="field-hint">
+            {!templates.some((item) => !item.archived) ? (
+              t('None yet. First set up a shift.')
+            ) : (
+              // Below lg the shift list stands under this panel rather than
+              // beside it. Both are drawn and CSS picks, so the right one is
+              // there from the first paint.
+              <>
+                <span className="hidden lg:inline">{t('None. Pick a shift on the left, then click this day.')}</span>
+                <span className="lg:hidden">{t('None. Pick a shift in the «Shifts» block below, then tap this day.')}</span>
+              </>
+            )}
+          </p>
         ) : (
           <ul className="flex flex-col gap-1.5">
             {shifts.map((entry) => {
@@ -1242,7 +1254,10 @@ function ActualClockRow({
 
 /** The week this day sits in, day by day. */
 function DayWeek({ dayKey }: { dayKey: string }) {
-  const { t, num } = useI18n();
+  const { t, num, lang } = useI18n();
+  // The reader's own short names: the English letters stood in every
+  // language, and a single letter cannot tell «вт» from «ср» anyway.
+  const weekday = useMemo(() => new Intl.DateTimeFormat(lang, { weekday: 'short' }), [lang]);
   const { format } = useMoney();
   const allDays = useCalendar((state) => state.days);
   const allEvents = useCalendar((state) => state.events);
@@ -1300,7 +1315,7 @@ function DayWeek({ dayKey }: { dayKey: string }) {
                 onClick={() => calendarActions.select(entry.key)}
               >
                 <span className={`w-7 flex-none text-[0.72rem] ${here ? '' : 'text-faint'}`}>
-                  {WEEK_LETTERS[(fromKey(entry.key).getDay() + 6) % 7]}
+                  {weekday.format(fromKey(entry.key))}
                 </span>
                 <span className={`min-w-0 flex-1 truncate ${empty ? 'text-faint' : ''}`}>
                   {entry.names.length > 0
@@ -1346,9 +1361,6 @@ function DayWeek({ dayKey }: { dayKey: string }) {
     </section>
   );
 }
-
-/** Single letters: the column is narrow and the day is obvious from position. */
-const WEEK_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /** Monday-first, the shape the rest of the calendar speaks. */
 const weekdayOf = (key: string): number => (fromKey(key).getDay() + 6) % 7;

@@ -16,6 +16,9 @@ public sealed class BriefService
     /// <summary>How a brief the outside model worded is marked, as against "local".</summary>
     public const string ModelSource = "model";
 
+    /// <summary>How many days back a written brief is kept.</summary>
+    public const int BriefRetentionDays = 7;
+
     private readonly ShifterDbContext _db;
     private readonly IDayHandler _days;
     private readonly GeminiBriefClient _model;
@@ -92,15 +95,34 @@ public sealed class BriefService
                 .ExecuteDeleteAsync(ct);
         }
 
-        // A day keeps one brief whatever its language, so the model's words
-        // kept in the other one would win the insert below and be shown in
-        // place of ours. Without the consent they go first.
+        // A day keeps one brief whatever its language: the table allows one
+        // row per person per day. The brief kept in the other language makes
+        // way for this one. Left standing, it won the insert below and was
+        // handed back in its own language, on every request in this one,
+        // each a fresh call to the model whose words were then thrown away.
+        // Switching back costs one more writing, which is what a language
+        // switch is worth; a day asked for in one language is written once.
+        await _db.DailyBriefs
+            .Where(brief => brief.UserId == userId && brief.Date == today && brief.Language != language)
+            .ExecuteDeleteAsync(ct);
+
+        // Without the consent the model's words go too, in whatever language
+        // they are: a race could otherwise put them in front of this reader.
         if (!consented)
         {
             await _db.DailyBriefs
                 .Where(brief => brief.UserId == userId && brief.Date == today && brief.Source == ModelSource)
                 .ExecuteDeleteAsync(ct);
         }
+
+        // A brief is about one day and is read on that day and the next.
+        // Kept, it only grows the table, so a person's old ones go whenever
+        // a new one is written: the table holds about a week per person.
+        var expired = today.AddDays(-BriefRetentionDays);
+
+        await _db.DailyBriefs
+            .Where(brief => brief.UserId == userId && brief.Date < expired)
+            .ExecuteDeleteAsync(ct);
 
         var written = consented ? await _model.WriteAsync(userId, facts, ct, language) : null;
 
@@ -137,11 +159,17 @@ public sealed class BriefService
 
             var winner = await _db.DailyBriefs
                 .AsNoTracking()
-                .FirstAsync(row => row.UserId == userId && row.Date == today, ct);
+                .FirstOrDefaultAsync(row => row.UserId == userId && row.Date == today, ct);
 
-            // Unless the winner is the model's and the consent has just been
-            // taken back: then ours is shown, and not kept.
-            return consented || winner.Source != ModelSource ? winner : brief;
+            // Unless the winner is in the other language — the phone and the
+            // page asked at the same moment in different ones — or it is the
+            // model's and the consent has just been taken back: then ours is
+            // shown, and not kept.
+            return winner is not null
+                && winner.Language == language
+                && (consented || winner.Source != ModelSource)
+                ? winner
+                : brief;
         }
 
         return brief;

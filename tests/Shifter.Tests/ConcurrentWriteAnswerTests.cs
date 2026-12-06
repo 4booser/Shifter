@@ -89,6 +89,31 @@ public class ConcurrentWriteAnswerTests
     }
 
     [Fact]
+    public async Task A_failure_of_the_server_s_own_carries_a_code_the_client_can_say_in_its_language()
+    {
+        // The message is English and stays so for the log; the reader gets
+        // the code, which the dictionary turns into their language.
+        var (status, body, _) = await AnswerAsync(new InvalidOperationException("Something nobody expected."));
+
+        Assert.Equal(StatusCodes.Status500InternalServerError, status);
+        Assert.Equal(GlobalExceptionMiddleware.ServerError, body.GetProperty("code").GetString());
+        Assert.Equal("Internal server error.", body.GetProperty("message").GetString());
+        // Absent rather than null: every other refusal reads as it did.
+        Assert.False(body.TryGetProperty("count", out _));
+    }
+
+    [Fact]
+    public async Task A_refusal_about_a_number_sends_the_number_beside_its_code()
+    {
+        var (status, body, _) = await AnswerAsync(new Shifter.Application.Common.Exceptions.ConflictException(
+            "3 shifts still use this place.", "location.in_use", 3));
+
+        Assert.Equal(StatusCodes.Status409Conflict, status);
+        Assert.Equal("location.in_use", body.GetProperty("code").GetString());
+        Assert.Equal(3, body.GetProperty("count").GetInt32());
+    }
+
+    [Fact]
     public async Task A_key_a_bulk_write_met_answers_409_as_well()
     {
         // A bulk update or delete is not wrapped in a save's exception.

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +16,9 @@ public class GlobalExceptionMiddleware
 
     /// <summary>What the person is told when two writes met, in the words both clients translate.</summary>
     public const string ConcurrentMessage = "Something else changed this at the same moment. Reload and try again.";
+
+    /// <summary>The code for a failure of the server's own, which the message only says in English.</summary>
+    public const string ServerError = "server.error";
 
     private readonly RequestDelegate _next;
     private readonly ILogger<GlobalExceptionMiddleware> _logger;
@@ -112,7 +116,9 @@ public class GlobalExceptionMiddleware
 
         // The code is what lets a client answer in its own language; the
         // message stays as the fallback and the log's truth.
-        string? code = concurrent ? Concurrent : exception switch
+        string? code = concurrent ? Concurrent
+            : statusCode == StatusCodes.Status500InternalServerError ? ServerError
+            : exception switch
         {
             UnauthorizedException coded => coded.Code,
             ValidationException coded => coded.Code,
@@ -123,17 +129,16 @@ public class GlobalExceptionMiddleware
             _ => null,
         };
 
-        var response = new
-        {
-            status = statusCode,
-            error = GetErrorTitle(statusCode),
+        var response = new Answer(
+            statusCode,
+            GetErrorTitle(statusCode),
             code,
+            concurrent ? null : (exception as ConflictException)?.Count,
             // Neither the constraint nor the table: the database's own words
             // say more about the schema than about what happened.
-            message = statusCode == StatusCodes.Status500InternalServerError
+            statusCode == StatusCodes.Status500InternalServerError
                 ? "Internal server error."
-                : concurrent ? ConcurrentMessage : exception.Message
-        };
+                : concurrent ? ConcurrentMessage : exception.Message);
 
         context.Response.ContentType = "application/json";
         context.Response.StatusCode = statusCode;
@@ -146,6 +151,18 @@ public class GlobalExceptionMiddleware
 
         await context.Response.WriteAsync(json);
     }
+
+    /// <summary>
+    /// The body of every refusal. The count — the number a coded refusal is
+    /// about, for the client to decline — is left out where there is none,
+    /// so every other refusal reads exactly as it did before it existed.
+    /// </summary>
+    private sealed record Answer(
+        int status,
+        string error,
+        string? code,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? count,
+        string message);
 
     private static string GetErrorTitle(int statusCode)
     {

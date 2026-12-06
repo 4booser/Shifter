@@ -51,12 +51,21 @@ public sealed class AssistantService
     }
 
     public async Task<AssistantMessage> AskAsync(
-        int userId, string question, DateOnly from, DateOnly to, DateOnly today, CancellationToken ct, MoneyStyle? style = null)
+        int userId,
+        string question,
+        DateOnly from,
+        DateOnly to,
+        DateOnly today,
+        CancellationToken ct,
+        MoneyStyle? style = null,
+        string? lang = null)
     {
         var trimmed = (question ?? "").Trim();
 
-        if (trimmed.Length == 0) throw new ValidationException("Спросите что-нибудь.");
-        if (trimmed.Length > QuestionMax) throw new ValidationException("Вопрос слишком длинный.");
+        var say = Say.In(lang);
+
+        if (trimmed.Length == 0) throw new ValidationException(say.Of("Спросите что-нибудь.", "Запитайте що-небудь."));
+        if (trimmed.Length > QuestionMax) throw new ValidationException(say.Of("Вопрос слишком длинный.", "Запитання задовге."));
 
         _db.AssistantMessages.Add(new AssistantMessage
         {
@@ -68,14 +77,14 @@ public sealed class AssistantService
         // The question can name its own period; the client's range is only
         // what to fall back on when it does not.
         var (asked, until) = AssistantPeriod.Of(trimmed, today, from, to);
-        var facts = await FactsAsync(userId, asked, until, ct, today);
-        var local = AssistantWriter.Answer(trimmed, facts, style);
+        var facts = await FactsAsync(userId, asked, until, ct, today, lang);
+        var local = AssistantWriter.Answer(trimmed, facts, style, lang);
 
         // The question and the period's money go to the outside model only for
         // an account that asked for its wording; otherwise the answer is the
         // one counted and worded here, and nothing leaves.
         var dressed = await OutsideConsent.ModelWordingAsync(_db, userId, ct)
-            ? Checked(await _model.AnswerAsync(userId, trimmed, facts, ct), facts, local)
+            ? Checked(await _model.AnswerAsync(userId, trimmed, facts, ct, lang), facts, local)
             : null;
 
         var answer = new AssistantMessage
@@ -100,22 +109,23 @@ public sealed class AssistantService
 
     /// <summary>The written-out period: our figures, and prose around them.</summary>
     public async Task<AssistantReportDto> ReportAsync(
-        int userId, DateOnly from, DateOnly to, CancellationToken ct, MoneyStyle? style = null)
+        int userId, DateOnly from, DateOnly to, CancellationToken ct, MoneyStyle? style = null, string? lang = null)
     {
-        style ??= MoneyStyle.Default;
+        style ??= MoneyStyle.Default.In(lang);
 
         if (to < from) (from, to) = (to, from);
 
         if (to.DayNumber - from.DayNumber > 400)
-            throw new ValidationException("Больше года за раз мы не разбираем.");
+            throw new ValidationException(Say.In(lang).Of(
+                "Больше года за раз мы не разбираем.", "Більше року за раз ми не розбираємо."));
 
-        var facts = await FactsAsync(userId, from, to, ct);
-        var (summary, paragraphs) = AssistantWriter.Report(facts, style);
+        var facts = await FactsAsync(userId, from, to, ct, lang: lang);
+        var (summary, paragraphs) = AssistantWriter.Report(facts, style, lang);
 
         // Under the same consent as an answer: without it the period is
         // written out here.
         var dressed = await OutsideConsent.ModelWordingAsync(_db, userId, ct)
-            ? Checked(await _model.ReportAsync(userId, facts, ct), facts, summary, string.Join("\n", paragraphs))
+            ? Checked(await _model.ReportAsync(userId, facts, ct, lang), facts, summary, string.Join("\n", paragraphs))
             : null;
 
         var prose = dressed is null
@@ -128,7 +138,7 @@ public sealed class AssistantService
             $"{to:yyyy-MM-dd}",
             summary,
             prose,
-            Stats(facts, AssistantWriter.PurseOf(facts, style)),
+            Stats(facts, AssistantWriter.PurseOf(facts, style), Say.In(lang)),
             dressed is null ? "local" : "model");
     }
 
@@ -158,22 +168,22 @@ public sealed class AssistantService
     }
 
     /// <summary>The tiles over the report. A period paid in two currencies has no one sum to put on a tile, so it keeps the counts.</summary>
-    private static AssistantStatDto[] Stats(AssistantFacts facts, Purse? purse)
+    private static AssistantStatDto[] Stats(AssistantFacts facts, Purse? purse, Say say)
     {
         var stats = new List<AssistantStatDto>();
 
-        if (purse is not null) stats.Add(new AssistantStatDto("Заработано", purse.Of(facts.Earned), null));
+        if (purse is not null) stats.Add(new AssistantStatDto(say.Of("Заработано", "Зароблено"), purse.Of(facts.Earned), null));
 
-        stats.Add(new AssistantStatDto("Смен", AssistantWriter.Count(facts.Shifts), null));
-        stats.Add(new AssistantStatDto("Часов", AssistantWriter.Count(facts.Hours), null));
+        stats.Add(new AssistantStatDto(say.Of("Смен", "Змін"), AssistantWriter.Count(facts.Shifts), null));
+        stats.Add(new AssistantStatDto(say.Of("Часов", "Годин"), AssistantWriter.Count(facts.Hours), null));
 
         if (purse is null) return stats.ToArray();
 
-        stats.Add(new AssistantStatDto("В час", purse.Of(facts.PerHour), null));
+        stats.Add(new AssistantStatDto(say.Of("В час", "За годину"), purse.Of(facts.PerHour), null));
 
-        if (facts.TipsEarned > 0) stats.Add(new AssistantStatDto("Чаевые", purse.Of(facts.TipsEarned), null));
-        if (facts.RevenueEarned > 0) stats.Add(new AssistantStatDto("Процент", purse.Of(facts.RevenueEarned), null));
-        if (facts.Tax > 0) stats.Add(new AssistantStatDto("На руки", purse.Of(facts.Net), null));
+        if (facts.TipsEarned > 0) stats.Add(new AssistantStatDto(say.Of("Чаевые", "Чайові"), purse.Of(facts.TipsEarned), null));
+        if (facts.RevenueEarned > 0) stats.Add(new AssistantStatDto(say.Of("Процент", "Відсоток"), purse.Of(facts.RevenueEarned), null));
+        if (facts.Tax > 0) stats.Add(new AssistantStatDto(say.Of("На руки", "На руки"), purse.Of(facts.Net), null));
 
         return stats.ToArray();
     }
@@ -224,8 +234,9 @@ public sealed class AssistantService
     }
 
     private async Task<AssistantFacts> FactsAsync(
-        int userId, DateOnly from, DateOnly to, CancellationToken ct, DateOnly? today = null)
+        int userId, DateOnly from, DateOnly to, CancellationToken ct, DateOnly? today = null, string? lang = null)
     {
+        var say = Say.In(lang);
         var range = await _days.ListAsync(userId, from, to, ct);
 
         // The same span again, immediately before: "more than last time" is
@@ -267,7 +278,7 @@ public sealed class AssistantService
         return new AssistantFacts(
             $"{from:yyyy-MM-dd}",
             $"{to:yyyy-MM-dd}",
-            Name(from, to, today),
+            Name(from, to, say, today),
             range.total_earned,
             range.planned_earned,
             range.net_earned,
@@ -291,17 +302,17 @@ public sealed class AssistantService
             range.night_hours,
             best?.earned ?? 0m,
             best is null ? null : $"{best.date:yyyy-MM-dd}",
-            byWeekday is null ? null : Weekday(byWeekday.Key),
-            tipDays is null ? null : Weekday(tipDays.Key),
+            byWeekday is null ? null : Weekday(byWeekday.Key, say),
+            tipDays is null ? null : Weekday(tipDays.Key, say),
             tipDays?.Average ?? 0m,
             (decimal)longest,
             range.days.Count(day => day.shifts.Length == 0),
             range.by_location
                 // Shifts with no place land in a synthetic bucket the totals
-                // name in English; the assistant writes Russian prose and
-                // must not read "No location" out loud.
+                // name in English; the assistant writes prose and must not
+                // read "No location" out loud.
                 .Select(place => new AssistantPlace(
-                    place.location_id == 0 ? PlaceAliases.NoPlace : place.name,
+                    place.location_id == 0 ? say.Of(PlaceAliases.NoPlace, PlaceAliases.NoPlaceUk) : place.name,
                     place.hours,
                     place.earned,
                     // An empty code means the place pays in whatever the app
@@ -316,8 +327,8 @@ public sealed class AssistantService
             due?.amounts);
     }
 
-    /// <summary>What to call this span in a sentence.</summary>
-    private static string Name(DateOnly from, DateOnly to, DateOnly? today = null)
+    /// <summary>What to call this span in a sentence, after «за».</summary>
+    private static string Name(DateOnly from, DateOnly to, Say say, DateOnly? today = null)
     {
         var days = to.DayNumber - from.DayNumber + 1;
 
@@ -325,52 +336,50 @@ public sealed class AssistantService
         // the two nearest days is not a date at all.
         if (days == 1 && today is DateOnly now)
         {
-            if (from == now) return "сегодняшний день";
-            if (from == now.AddDays(-1)) return "вчерашний день";
+            if (from == now) return say.Of("сегодняшний день", "сьогоднішній день");
+            if (from == now.AddDays(-1)) return say.Of("вчерашний день", "вчорашній день");
 
-            return Said(from);
+            return AssistantWriter.Said(from, say);
         }
 
         if (from.Day == 1 && to == new DateOnly(from.Year, from.Month, DateTime.DaysInMonth(from.Year, from.Month)))
-            return $"{Month(from.Month)} {from.Year}";
+            return $"{Month(from.Month, say)} {from.Year}";
 
         if (from.Month == 1 && from.Day == 1 && to.Month == 12 && to.Day == 31 && from.Year == to.Year)
-            return $"{from.Year} год";
+            return say.Of($"{from.Year} год", $"{from.Year} рік");
 
-        if (days == 7) return "неделю";
-        if (days == 1) return Said(from);
+        if (days == 7) return say.Of("неделю", "тиждень");
+        if (days == 1) return AssistantWriter.Said(from, say);
 
-        return $"{days} дн. с {from:dd.MM} по {to:dd.MM}";
+        return say.Of($"{days} дн. с {from:dd.MM} по {to:dd.MM}", $"{days} дн. з {from:dd.MM} по {to:dd.MM}");
     }
 
-    /// <summary>"26 августа" — a day as people say it.</summary>
-    private static string Said(DateOnly date)
+    private static string Month(int month, Say say)
     {
-        string[] months =
+        string[] ru =
         [
-            "января", "февраля", "марта", "апреля", "мая", "июня",
-            "июля", "августа", "сентября", "октября", "ноября", "декабря",
+            "январь", "февраль", "март", "апрель", "май", "июнь",
+            "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь",
+        ];
+        string[] uk =
+        [
+            "січень", "лютий", "березень", "квітень", "травень", "червень",
+            "липень", "серпень", "вересень", "жовтень", "листопад", "грудень",
         ];
 
-        return $"{date.Day} {months[date.Month - 1]}";
+        return (say.IsUk ? uk : ru)[month - 1];
     }
 
-    private static string Month(int month) => month switch
+    /// <summary>A weekday as it follows «в» / «у»: «в среду», «у середу».</summary>
+    private static string Weekday(DayOfWeek day, Say say) => day switch
     {
-        1 => "январь", 2 => "февраль", 3 => "март", 4 => "апрель",
-        5 => "май", 6 => "июнь", 7 => "июль", 8 => "август",
-        9 => "сентябрь", 10 => "октябрь", 11 => "ноябрь", _ => "декабрь",
-    };
-
-    private static string Weekday(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => "понедельник",
-        DayOfWeek.Tuesday => "вторник",
-        DayOfWeek.Wednesday => "среду",
-        DayOfWeek.Thursday => "четверг",
-        DayOfWeek.Friday => "пятницу",
-        DayOfWeek.Saturday => "субботу",
-        _ => "воскресенье",
+        DayOfWeek.Monday => say.Of("понедельник", "понеділок"),
+        DayOfWeek.Tuesday => say.Of("вторник", "вівторок"),
+        DayOfWeek.Wednesday => say.Of("среду", "середу"),
+        DayOfWeek.Thursday => say.Of("четверг", "четвер"),
+        DayOfWeek.Friday => say.Of("пятницу", "п'ятницю"),
+        DayOfWeek.Saturday => say.Of("субботу", "суботу"),
+        _ => say.Of("воскресенье", "неділю"),
     };
 }
 

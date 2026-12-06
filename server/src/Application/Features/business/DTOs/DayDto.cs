@@ -213,6 +213,8 @@ public record DaySaveDto(
     decimal? tips_cash,
     /// <summary>The fine: DayDto.fine, never DayDto.deductions.</summary>
     decimal? deductions,
+    // Compat (README, «Версия приложения и ветки совместимости»): absent can stop meaning unsaid once ClientPolicy MinSupported
+    // on both phones is a build that sends deduction_reason.
     /// <summary>Absent means unsaid, which is what an older client sends.</summary>
     string? deduction_reason,
     string? note,
@@ -227,6 +229,8 @@ public record DaySaveDto(
 public record DayShiftSaveDto(
     int shift_id,
     bool worked,
+    // Compat (README, «Версия приложения и ветки совместимости»): the default can go once ClientPolicy MinSupported on both phones
+    // is a build that sends needs_cover.
     /// <summary>Asking the team to take this one. Defaulted so older clients keep working.</summary>
     bool needs_cover = false,
     /// <summary>"HH:mm". Either may come alone: a planned shift keeps it as sent, a worked one takes the other edge from the plan.</summary>

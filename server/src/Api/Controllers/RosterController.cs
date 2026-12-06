@@ -37,6 +37,8 @@ public class RosterController : ControllerBase
         return NoContent();
     }
 
+    // Compat (README, «Версия приложения и ветки совместимости»): the default without bare=1 goes once ClientPolicy
+    // MinSupported on both phones is a build that sends bare=1, as every build since the store release does.
     /// <summary>Days with no set time only with bare=1: a build from before them reads a null time and falls over.</summary>
     [HttpGet("{id:int}/month/{month}")]
     public async Task<ActionResult<RosterMonthDto>> Month(

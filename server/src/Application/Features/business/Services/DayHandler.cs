@@ -355,6 +355,8 @@ public partial class DayHandler : IDayHandler
             Colour = NormaliseColour(request.colour)
         };
 
+        // Compat (README, «Версия приложения и ветки совместимости»): a save with no version can be refused once ClientPolicy
+        // MinSupported on both phones is a build that echoes the version.
         // Two devices, one day: whoever saves over a version they never saw
         // gets stopped, not merged. The day is always sent whole, so a stale
         // echo means the whole other edit would be buried. Old clients send

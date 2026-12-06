@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -20,6 +20,7 @@ import { Loading, Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { dayLabel, pad, todayKey } from '@/lib/calendar';
+import { inviteCode } from '@/lib/invite-link';
 import { answerable } from '@/lib/swaps';
 import { hoursOn, plural, rateLine, ShiftTemplate } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -192,6 +193,7 @@ export default function ScheduleScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+  const [invited, setInvited] = useState<string | null>(null);
   const [accepting, setAccepting] = useState<Assignment | null>(null);
   const [requests, setRequests] = useState<JoinRequest[]>([]);
   const [waiting, setWaiting] = useState<Waiting[]>([]);
@@ -214,6 +216,21 @@ export default function ScheduleScreen() {
     // nobody waiting rather than something to complain about.
     setWaiting(await api<Waiting[]>('/shifter/v1/teams/waiting').catch(() => []));
   }, []);
+
+  // An invite link opened in the app lands here with its code: the door to
+  // the team opens with the code already in it, and the address forgets it,
+  // so coming back to the tab does not open it again.
+  const { join: linked } = useLocalSearchParams<{ join?: string }>();
+
+  useEffect(() => {
+    const code = inviteCode(linked);
+
+    if (code === null) return;
+
+    setInvited(code);
+    setJoining(true);
+    router.setParams({ join: undefined });
+  }, [linked, router]);
 
   // Focus, not mount: the team screen opens over this one, and coming back
   // from leaving, deleting or renaming a team must not keep the old one.
@@ -714,10 +731,16 @@ export default function ScheduleScreen() {
 
       <JoinModal
         open={joining}
+        code={invited}
         palette={palette}
-        onClose={() => setJoining(false)}
+        onClose={() => {
+          setJoining(false);
+          // A link's code is for that one door: typed by hand next time.
+          setInvited(null);
+        }}
         onJoined={async (team) => {
           setJoining(false);
+          setInvited(null);
 
           // Asked, not in: the team opens once somebody lets them in, and
           // until then it is a request they are waiting on.
@@ -971,11 +994,14 @@ function TemplateModal({
 
 function JoinModal({
   open,
+  code: linked,
   palette,
   onClose,
   onJoined,
 }: {
   open: boolean;
+  /** The code an invite link brought, put in the field for the person to confirm. */
+  code: string | null;
   palette: Palette;
   onClose: () => void;
   onJoined: (team: Team) => void;
@@ -984,6 +1010,13 @@ function JoinModal({
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open && linked !== null) {
+      setCode(linked);
+      setFailed(null);
+    }
+  }, [open, linked]);
 
   const join = async () => {
     setBusy(true);

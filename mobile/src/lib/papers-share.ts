@@ -1,7 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 
-import { API_BASE, getSession } from '@/lib/api';
+import { ADDRESS_FAULT, API_BASE, clientHeaders, getSession } from '@/lib/api';
 import { t, useLang } from '@/lib/i18n';
 import { accountantCsvPath, incomePdfPath, PaperRange } from '@/lib/papers-path';
 
@@ -15,6 +15,8 @@ async function pull(path: string, name: string, mime: string, uti: string, title
   Promise<'shared' | 'unavailable' | 'failed'> {
   if (!(await isAvailableAsync())) return 'unavailable';
 
+  if (ADDRESS_FAULT !== null) return 'failed';
+
   const token = getSession()?.access_token ?? '';
   // A whole year of papers takes a while on a weak network, but not for ever:
   // the phone's own fetch would otherwise wait on a dead connection.
@@ -24,7 +26,7 @@ async function pull(path: string, name: string, mime: string, uti: string, title
 
   try {
     const response = await fetch(`${API_BASE}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, ...clientHeaders() },
       signal: controller.signal,
     });
 

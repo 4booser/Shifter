@@ -77,7 +77,14 @@ try
     // permanently, in cleartext, to anybody who can read `docker logs` or
     // whatever ships them onward. A roster's slug is the same kind of key, to
     // the names and hours of people who never signed up for anything.
+    //
+    // Each line also says which build of the app asked, from the header the
+    // phone sends, or «none»: whether a build an old branch is kept for is
+    // still out there is read from here, not guessed from the shape of a body.
     app.UseSerilogRequestLogging(options =>
+    {
+        options.MessageTemplate =
+            "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms from {Client}";
         options.GetMessageTemplateProperties = (context, path, elapsed, status) =>
         [
             new Serilog.Events.LogEventProperty("RequestMethod",
@@ -88,7 +95,11 @@ try
                 new Serilog.Events.ScalarValue(status)),
             new Serilog.Events.LogEventProperty("Elapsed",
                 new Serilog.Events.ScalarValue(elapsed)),
-        ]);
+            new Serilog.Events.LogEventProperty("Client",
+                new Serilog.Events.ScalarValue(Shifter.Application.Features.Clients.ClientVersion.Tag(
+                    context.Request.Headers[Shifter.Application.Features.Clients.ClientVersion.Header]))),
+        ];
+    });
 
     app.UseMiddleware<GlobalExceptionMiddleware>();
     app.UseMiddleware<Shifter.Api.Middlewares.QueryCountMiddleware>();

@@ -16,6 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api, API_BASE } from '@/lib/api';
+import { APP_BUILD, APP_VERSION } from '@/lib/build-info';
+import { useUpdateGate } from '@/lib/update-gate';
 import { Consents, consents } from '@/lib/consents';
 import { lockKind, LockKind, lockNameBy, lockStore, unlock } from '@/lib/lock';
 import { askBeforeLeaving } from '@/lib/leaving';
@@ -43,6 +45,7 @@ export default function SettingsScreen() {
   const styles = makeStyles(palette);
   const insets = useSafeAreaInsets();
   const signOut = useSession((state) => state.signOut);
+  const update = useUpdateGate();
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [locked, setLocked] = useState(false);
@@ -314,7 +317,18 @@ export default function SettingsScreen() {
         <Text style={styles.signOutText}>{t('Выйти')}</Text>
       </Press>
 
-      <Text style={styles.build}>{API_BASE}</Text>
+      {update.verdict === 'available' && update.storeUrl !== null && (
+        <Press style={styles.linkRow} onPress={() => update.storeUrl !== null && void Linking.openURL(update.storeUrl)}>
+          <Ionicons name="arrow-up-circle-outline" size={20} color={palette.accent} />
+          <Text style={styles.linkText}>
+            {`${t('Вышла новая версия')}${update.latest !== null ? ` ${update.latest}` : ''} — ${t('обновить')}`}
+          </Text>
+          <Ionicons name="open-outline" size={16} color={palette.textSecondary} />
+        </Press>
+      )}
+
+      {/* The version first: it is what anybody reporting a fault is asked for. */}
+      <Text style={styles.build}>{`${t('Версия')} ${APP_VERSION} (${APP_BUILD}) · ${API_BASE}`}</Text>
     </ScrollView>
   );
 }

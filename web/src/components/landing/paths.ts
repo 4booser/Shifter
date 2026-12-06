@@ -26,8 +26,15 @@ export function landingScript(lang: LandingLang): string {
         `if(l==='uk'){location.replace('${LANDING_PATHS.uk}');return}`
       : '';
 
+  // The server hands this same file to addresses it does not know, and the
+  // offline worker to pages it has not kept; there it is not the landing,
+  // and sending somebody on from there would take them away from where
+  // they were going.
+  const own = LANDING_PATHS[lang];
+
   return (
-    `(function(){document.documentElement.lang='${lang}';` +
+    `(function(){if((location.pathname.replace(/\\/$/,'')||'/')!=='${own}')return;` +
+    `document.documentElement.lang='${lang}';` +
     `try{if(localStorage.getItem('shifter.session')){location.replace('/dashboard');return}${choose}}catch(e){}})()`
   );
 }

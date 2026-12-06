@@ -73,7 +73,7 @@ test.describe('in Ukrainian', () => {
     await expect(page.locator('main, body').first()).toContainText('Офіціант');
     await expect(page.locator('body')).not.toContainText('Официант');
     await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'uk_UA');
-    await expect(page.locator('link[rel="alternate"][hreflang="ru"]')).toHaveAttribute('href', /shifter\.ink\/?$/);
+    await expect(page.locator('link[rel="alternate"][hreflang="ru"]')).toHaveAttribute('href', 'https://www.shifter.ink');
   });
 
   test('«Почати безкоштовно» leads to sign-up, which then speaks Ukrainian', async ({ page }) => {

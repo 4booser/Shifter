@@ -178,7 +178,7 @@ const UK: LandingWords = {
   'Wed': 'ср',
   'Thu': 'чт',
   'Sun': 'нд',
-  'A week you stretch': 'Тиждень, який тягнуть',
+  'A week you stretch': 'Тиждень, який можна потягнути',
   'Pull a bar up or down — the hours and the money follow your hand.': 'Потягніть стовпчик угору чи вниз — години й гроші йдуть за рукою.',
   'In the app the actual hours of a shift stretch the same way.': 'У застосунку так само тягнуться фактичні години зміни.',
   '«Bank» tab · demo': 'Вкладка «Банк» · демо',

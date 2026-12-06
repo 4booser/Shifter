@@ -28,7 +28,7 @@ export function landingMetadata(lang: LandingLang): Metadata {
   const other: LandingLang = lang === 'ru' ? 'uk' : 'ru';
 
   return {
-    metadataBase: new URL('https://shifter.ink'),
+    metadataBase: new URL('https://www.shifter.ink'),
     title: said.title,
     description: said.description,
     alternates: { canonical: path, languages: { ru: '/', uk: '/uk', 'x-default': '/' } },

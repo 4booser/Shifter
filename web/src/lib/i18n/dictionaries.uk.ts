@@ -3167,7 +3167,7 @@ const UK: Dictionary = {
   'This login is taken. Choose another, or sign in.': 'Цей логін уже зайнятий. Оберіть інший або увійдіть.',
   '{shifts} still use this place.': 'Місце ще вказане в шаблонах змін: {shifts}.',
   'Shifts still use this place.': 'Місце ще вказане в шаблонах змін.',
-  'Delete it anyway to remove it from them, or archive it to keep the history.': 'Видаліть його все одно, і воно зникне з цих змін, або відправте в архів, щоб зберегти історію.',
+  'Delete it anyway to remove it from them, or archive it to keep the history.': 'Все одно видаліть його, і воно зникне з цих змін, або відправте в архів, щоб зберегти історію.',
   'None yet. First set up a shift.': 'Порожньо. Спершу заведіть зміну.',
   'None. Pick a shift in the «Shifts» block below, then tap this day.': 'Порожньо. Оберіть зміну в блоці «Зміни» нижче й торкніться цього дня.',
   'How much did I earn this month?': 'Скільки я заробив цього місяця?',

@@ -61,13 +61,15 @@ public static class AssistantWriter
                   + Places(facts, style, say)
                   + say.Of(
                       " Пересчёт в одну валюту — на странице статистики, там же виден курс.",
-                      " Перерахунок в одну валюту — на сторінці статистики, там же видно курс.");
+                      " Перерахунок у одну валюту — на сторінці статистики, там же видно курс.");
 
         // One currency, and every sum below is written in it: złoty with
         // their own code, not a hryvnia mark.
         string Money(decimal value) => purse.Of(value);
 
-        bool AboutTips() => Asks("чаев", "чай", "типс") || asked.Says("tip", "tips");
+        // «чай» is matched whole: as a stem it sits inside «зазвичай», «звичайно»
+        // and «случайно», and a question about a usual shift got the tips.
+        bool AboutTips() => Asks("чаев", "чайов", "типс") || asked.Says("чай", "чаї", "tip", "tips");
 
         // First, because "в какой день лучше чай" contains both "лучш" and
         // "чай" and would otherwise be answered with the best day's takings.
@@ -135,7 +137,7 @@ public static class AssistantWriter
             return facts.DaysToPayday is not int wait
                 ? say.Of(
                     "Сверка выплат молчит: либо всё уже выплачено, либо у мест не задан день зарплаты.",
-                    "Звірка виплат мовчить: або все вже виплачено, або в місць не задано день зарплати.")
+                    "Звірка виплат мовчить: або все вже виплачено, або для місць не задано день зарплати.")
                 : wait == 0
                     ? say.Of("Деньги должны прийти сегодня", "Гроші мають прийти сьогодні")
                       + (Owed(facts) ? $" — {purse.Sums(facts.PaydayAmounts!)}" : "") + "."
@@ -329,7 +331,7 @@ public static class AssistantWriter
 
         paragraphs.Add(say.Of(
             "Пересчёт в одну валюту — на странице статистики, там же виден курс.",
-            "Перерахунок в одну валюту — на сторінці статистики, там же видно курс."));
+            "Перерахунок у одну валюту — на сторінці статистики, там же видно курс."));
 
         return (summary, paragraphs.ToArray());
     }

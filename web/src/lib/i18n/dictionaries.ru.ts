@@ -3186,7 +3186,7 @@ const RU: Dictionary = {
   'This login is taken. Choose another, or sign in.': 'Этот логин уже занят. Выберите другой или войдите.',
   '{shifts} still use this place.': 'Место ещё указано в шаблонах смен: {shifts}.',
   'Shifts still use this place.': 'Место ещё указано в шаблонах смен.',
-  'Delete it anyway to remove it from them, or archive it to keep the history.': 'Удалите его всё равно, и оно исчезнет из этих смен, или отправьте в архив, чтобы сохранить историю.',
+  'Delete it anyway to remove it from them, or archive it to keep the history.': 'Всё равно удалите его, и оно исчезнет из этих смен, или отправьте в архив, чтобы сохранить историю.',
   'None yet. First set up a shift.': 'Пусто. Сначала заведите смену.',
   'None. Pick a shift in the «Shifts» block below, then tap this day.': 'Пусто. Выберите смену в блоке «Смены» ниже и коснитесь этого дня.',
   'How much did I earn this month?': 'Сколько я заработал в этом месяце?',

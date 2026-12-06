@@ -143,6 +143,19 @@ public class AssistantLanguageTests
             AssistantWriter.Answer(english, facts, MoneyStyle.Default));
     }
 
+    [Theory]
+    [InlineData("Скільки я зазвичай заробляю?", "uk")]
+    [InlineData("Сколько я случайно заработал?", "ru")]
+    public void A_word_with_tea_inside_is_not_a_question_about_tips(string question, string lang)
+    {
+        // «чай» read as a stem sits inside «зазвичай» and «случайно».
+        var style = lang == "uk" ? Uk : MoneyStyle.Default;
+        var asked = AssistantWriter.Answer(question, Facts(), style, lang);
+        var general = AssistantWriter.Answer(lang == "uk" ? "Скільки я заробив?" : "Сколько я заработал?", Facts(), style, lang);
+
+        Assert.Equal(general, asked);
+    }
+
     [Fact]
     public void Russian_stays_russian()
     {

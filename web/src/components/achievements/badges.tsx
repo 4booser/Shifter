@@ -14,37 +14,44 @@ import { useI18n } from '@/lib/i18n';
 import { useMoney } from '@/lib/settings/money';
 import { pushToast } from '@/lib/toast';
 import { ALL_TIME } from '@/lib/store/calendar';
+import { badgeCheckBegun, badgeCheckDue, badgesChecked, knownBadgeStats } from '@/lib/calendar/badge-check';
+import { sessionAccount } from '@/lib/api/http';
 
-/** One all-time sweep per session is plenty; badges move slowly. */
-let checkedThisSession = false;
-let cachedStats: AchievementStats | null = null;
+/** Whether a check is already waiting on its timer or on the network in this tab. */
+let checking = false;
 
 /** The latest translator, so a timer set early still speaks the right language. */
 let latestTranslate: (key: string) => string = (key) => key;
 
-async function allTimeStats(): Promise<AchievementStats> {
-  if (cachedStats !== null) return cachedStats;
-
+/** Every day there is, worked into the badges' figures, and noted as the latest check. `current` is false where a day was written while the read was out. */
+async function allTimeStats(): Promise<{ stats: AchievementStats; current: boolean }> {
+  const account = sessionAccount();
+  const began = badgeCheckBegun();
   const response = await calendarApi.days(ALL_TIME.from, ALL_TIME.to);
+  const stats = achievementStats(response.days);
 
-  cachedStats = achievementStats(response.days);
-
-  return cachedStats;
+  return { stats, current: badgesChecked(account, stats, Date.now(), began) };
 }
 
-/** The quiet background check: any badge earned since the last visit gets a toast and confetti, from whichever… */
+/** The quiet background check: any badge earned since the last one gets a toast and confetti, from whichever page the person is on. At most once a day, and again after a day is saved. */
 export function useUnlockCheck(translate: (key: string) => string): void {
   latestTranslate = translate;
 
   // Module-level scheduling, deliberately without a cleanup: the shell remounts on every route change, and a…
+  // Asked on every mount, which is every page: a day saved on the last one
+  // makes the check due again, and the next page is where it shows.
   useEffect(() => {
-    if (checkedThisSession) return;
+    if (checking || !badgeCheckDue(sessionAccount())) return;
 
-    checkedThisSession = true;
+    checking = true;
 
     setTimeout(() => {
       void allTimeStats()
-        .then((stats) => {
+        .then(({ stats, current }) => {
+          // Figures from before a save would claim the badges without the
+          // one it earned; the next page checks again and celebrates it.
+          if (!current) return;
+
           const fresh = claimNewUnlocks(stats);
 
           fresh.forEach((def, index) => {
@@ -59,10 +66,11 @@ export function useUnlockCheck(translate: (key: string) => string): void {
             }, index * 900);
           });
         })
-        .catch(() => {
-          // Next visit tries again; a missed celebration keeps.
-          checkedThisSession = false;
-          cachedStats = null;
+        // Not noted as checked, so the next page tries again; a missed
+        // celebration keeps.
+        .catch(() => undefined)
+        .finally(() => {
+          checking = false;
         });
     }, 2500);
   }, []);
@@ -74,8 +82,16 @@ export function BadgeWall() {
   const { format } = useMoney();
   const [stats, setStats] = useState<AchievementStats | null>(null);
 
+  // The wall is the one place that shows the figures themselves, so it reads
+  // them unless this tab has just done so and nothing was saved since.
   useEffect(() => {
-    void allTimeStats().then(setStats).catch(() => undefined);
+    const held = knownBadgeStats();
+
+    if (held !== null) setStats(held);
+    else
+      void allTimeStats()
+        .then(({ stats: read }) => setStats(read))
+        .catch(() => undefined);
   }, []);
 
   if (stats === null) return null;

@@ -369,15 +369,16 @@ describe('a request refused by a limit', () => {
   it('says to wait a moment where the wait is a short one or was not named', async () => {
     const { api } = await load();
 
+    // A write, which is never tried again, so the refusal reaches the reader at once.
     refused({ 'Retry-After': '10' });
 
-    await expect(api('/shifter/v1/days')).rejects.toMatchObject({
+    await expect(api('/shifter/v1/goals', { body: {} })).rejects.toMatchObject({
       message: 'Слишком много запросов. Подождите немного и попробуйте снова.',
     });
 
     refused();
 
-    await expect(api('/shifter/v1/days')).rejects.toMatchObject({
+    await expect(api('/shifter/v1/goals', { body: {} })).rejects.toMatchObject({
       message: 'Слишком много запросов. Подождите немного и попробуйте снова.',
     });
   });

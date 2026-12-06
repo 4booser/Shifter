@@ -65,8 +65,6 @@ public partial class DayHandler : IDayHandler
         if (from > to)
             throw new ValidationException("Range start must not be after its end.");
 
-        Day[] days = await _shifterQuery.GetDaysInRangeAsync(userId, from, to, ct);
-
         // Two reckonings need to see outside the range they report on.
         //
         // Overtime is a weekly threshold and the calendar is read a month at a
@@ -78,6 +76,11 @@ public partial class DayHandler : IDayHandler
         // Nothing is counted from these days directly; they are context.
         Day[] around = await _shifterQuery.GetDaysInRangeAsync(
             userId, from.AddDays(-35), to.AddDays(35), ct);
+
+        // The range itself is inside that context, so it is taken from there
+        // rather than read a second time: for "all time" a second read was the
+        // whole history again, days, shifts, places and sales.
+        Day[] days = around.Where(day => day.Date >= from && day.Date <= to).ToArray();
 
         Payout[] payouts = await _shifterQuery.GetPayoutsAsync(userId, from, to, ct);
         Event[] events = await _shifterQuery.GetEventsInRangeAsync(userId, from, to, ct);

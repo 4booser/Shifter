@@ -33,11 +33,19 @@ import {
 /** Relative paths: proxied to the API in dev, same origin in prod. */
 const API = '/shifter/v1';
 
+/**
+ * How long the catalogues are taken as read. They change only when this
+ * person changes them, and every write forgets them, so a minute costs
+ * nothing in correctness and saves the four reads every page made again as
+ * it opened.
+ */
+export const CATALOGUE_KEEP_MS = 60_000;
+
 export const calendarApi = {
   // The service worker answers from its cache offline, and that copy can
   // predate week_hours.
   shifts: () =>
-    api<ShiftTemplate[]>(`${API}/shifts?archived=true`).then((templates) =>
+    api<ShiftTemplate[]>(`${API}/shifts?archived=true`, { keep: CATALOGUE_KEEP_MS }).then((templates) =>
       templates.map((template) => ({ ...template, week_hours: template.week_hours ?? [] })),
     ),
   createShift: (request: ShiftCreate) => api<ShiftTemplate>(`${API}/shifts`, { body: request }),
@@ -46,7 +54,7 @@ export const calendarApi = {
   archiveShift: (id: number, archived: boolean) =>
     api<ShiftTemplate>(`${API}/shifts/${id}/archived?value=${archived}`, { method: 'POST' }),
 
-  sales: () => api<SalesPosition[]>(`${API}/sales?archived=true`),
+  sales: () => api<SalesPosition[]>(`${API}/sales?archived=true`, { keep: CATALOGUE_KEEP_MS }),
   createSales: (request: SalesCreate) => api<SalesPosition>(`${API}/sales`, { body: request }),
   updateSales: (id: number, request: SalesCreate) =>
     api<SalesPosition>(`${API}/sales/${id}`, { method: 'PUT', body: request }),
@@ -54,10 +62,14 @@ export const calendarApi = {
     api<SalesPosition>(`${API}/sales/${id}/archived?value=${archived}`, { method: 'POST' }),
   deleteSales: (id: number) => api<void>(`${API}/sales/${id}`, { method: 'DELETE' }),
 
-  days: (from: string, to: string, { base, fresh }: { base?: string; fresh?: boolean } = {}) =>
+  days: (
+    from: string,
+    to: string,
+    { base, fresh, signal }: { base?: string; fresh?: boolean; signal?: AbortSignal } = {},
+  ) =>
     api<DaysResponse>(
       `${API}/days?from=${from}&to=${to}${base !== undefined && base !== '' ? `&base=${base}` : ''}`,
-      { fresh },
+      { fresh, signal },
     ),
   saveDay: (date: string, request: DaySave) =>
     api<CalendarDayData>(`${API}/days/${date}`, { method: 'PUT', body: request }),
@@ -67,11 +79,11 @@ export const calendarApi = {
   bulk: (dates: string[], shiftId: number, mode: 'add' | 'remove') =>
     api<(CalendarDayData & { changed?: boolean })[]>(`${API}/days/bulk`, { body: { dates, shift_id: shiftId, mode } }),
 
-  goals: () => api<Goal[]>(`${API}/goals`),
+  goals: () => api<Goal[]>(`${API}/goals`, { keep: CATALOGUE_KEEP_MS }),
   saveGoal: (request: GoalSave) => api<Goal>(`${API}/goals`, { method: 'PUT', body: request }),
   deleteGoal: (id: number) => api<void>(`${API}/goals/${id}`, { method: 'DELETE' }),
 
-  locations: () => api<WorkLocation[]>(`${API}/locations?archived=true`),
+  locations: () => api<WorkLocation[]>(`${API}/locations?archived=true`, { keep: CATALOGUE_KEEP_MS }),
   createLocation: (request: WorkLocationCreate) =>
     api<WorkLocation>(`${API}/locations`, { body: request }),
   updateLocation: (id: number, request: WorkLocationCreate) =>
@@ -146,7 +158,7 @@ export const calendarApi = {
 
   /** The palette for everything on the calendar that is not a shift. */
   eventTemplates: (archived = false) =>
-    api<EventTemplate[]>(`${API}/event-templates?archived=${archived}`),
+    api<EventTemplate[]>(`${API}/event-templates?archived=${archived}`, { keep: CATALOGUE_KEEP_MS }),
   createEventTemplate: (request: EventTemplateSave) =>
     api<EventTemplate>(`${API}/event-templates`, { body: request }),
   updateEventTemplate: (id: number, request: EventTemplateSave) =>

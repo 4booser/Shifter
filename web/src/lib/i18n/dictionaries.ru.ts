@@ -3181,6 +3181,17 @@ const RU: Dictionary = {
   'Service': 'Служебное',
   Filters: 'Фильтры',
   'Open the day': 'Открыть день',
+  // Loading and failing: what a page says instead of zeros it has not read.
+  'Could not load your data. Your records are safe.': 'Не удалось загрузить данные. Записи на месте.',
+  'The server did not answer properly. Your records are safe; try again in a minute.':
+    'Сервер ответил с ошибкой. Записи на месте — попробуйте через минуту.',
+  'No connection to the server. Check the internet and try again.':
+    'Нет связи с сервером. Проверьте интернет и попробуйте снова.',
+  'Some months could not be loaded. Open the page again to fill them in.':
+    'Часть месяцев не загрузилась. Откройте страницу ещё раз, чтобы дополнить.',
+  'Not loaded': 'Не загрузилось',
+  'This page could not be shown.': 'Эту страницу не удалось показать.',
+  'The error has been reported. Your records are safe.': 'Об ошибке уже сообщено. Записи на месте.',
 };
 
 export default RU;

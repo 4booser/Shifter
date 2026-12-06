@@ -58,6 +58,14 @@ export type PaintScope = 'day' | 'week' | 'month';
 
 export type DayStatus = 'saving' | 'queued' | 'failed';
 
+/**
+ * Where a load stands. Until it is `ready` nothing on the page may read an
+ * empty list as "this person has none": an account with years in it looks
+ * exactly like a new one while its lists are on the way, or when they could
+ * not be read at all.
+ */
+export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
+
 /** What a shift carries on a day beyond being there: whether it was worked, the clock, the takings, the covers, the section. */
 type ShiftRecord = DaySave['shifts'][number];
 
@@ -135,7 +143,15 @@ interface CalendarState {
   days: ReadonlyMap<string, CalendarDayData>;
   events: CalendarEvent[];
   eventTemplates: EventTemplate[];
+  /** Whether the four lists above have been read. Once ready it stays so: a later read that fails leaves the lists as they were. */
+  cataloguesStatus: LoadStatus;
+  /** Whether `summary` is the period's: not until its read has answered, and not after a read of a period failed. */
+  summaryStatus: LoadStatus;
+  /** Why the lists or the period could not be read, for the card that offers to try again. */
+  loadError: string | null;
   summary: DaysResponse;
+  /** The dates `summary` was read for. The period and month on screen change before their read answers, and a figure taken from `summary` meanwhile would be the last period's. */
+  summaryFor: { from: string; to: string } | null;
   previousSummary: DaysResponse;
   /** What the arrows beside the totals are set against: the whole previous period, or the same stretch of it while this one runs. */
   previousBaseline: Baseline;
@@ -190,7 +206,11 @@ export const useCalendar = create<CalendarState>(() => ({
   days: new Map(),
   events: [],
   eventTemplates: [],
+  cataloguesStatus: 'idle',
+  summaryStatus: 'idle',
+  loadError: null,
   summary: EMPTY_SUMMARY,
+  summaryFor: null,
   previousSummary: EMPTY_SUMMARY,
   previousBaseline: baselineOf(EMPTY_SUMMARY),
   summaryPeriod: 'month',
@@ -257,21 +277,66 @@ export function summaryRange(): { from: string; to: string } {
 
 // ==== Loads ====
 
-export async function loadCatalogues(): Promise<void> {
-  try {
-    const [templates, positions, locations, eventTemplates] = await Promise.all([
-      calendarApi.shifts(),
-      calendarApi.sales(),
-      calendarApi.locations(),
-      // Forgivingly: the newest of the four, and the sidebar must not go
-      // blank because one palette failed to load.
-      calendarApi.eventTemplates().catch(() => []),
-    ]);
+/** The read of the lists on its way, which every caller that arrives meanwhile shares. */
+let cataloguesInFlight: Promise<void> | null = null;
 
-    set({ templates, positions, locations, eventTemplates });
-  } catch (error) {
-    set({ error: apiErrorMessage(error) });
-  }
+/** Counts reads of the lists, so one overtaken by a newer read cannot land on top of it. */
+let cataloguesRun = 0;
+
+/**
+ * Reads the shift templates, the sales positions, the places and the event
+ * palette. The frame and the page both ask on start; they share one read.
+ * `force` is for a caller that has just changed one of the lists: a read that
+ * left before the change would hand it the lists without it.
+ */
+export function loadCatalogues({ force = false }: { force?: boolean } = {}): Promise<void> {
+  if (cataloguesInFlight !== null && !force) return cataloguesInFlight;
+
+  const run = ++cataloguesRun;
+
+  if (get().cataloguesStatus !== 'ready') set({ cataloguesStatus: 'loading' });
+
+  const read = (async () => {
+    try {
+      const [templates, positions, locations, eventTemplates] = await Promise.all([
+        calendarApi.shifts(),
+        calendarApi.sales(),
+        calendarApi.locations(),
+        // Forgivingly: the newest of the four, and the sidebar must not go
+        // blank because one palette failed to load.
+        calendarApi.eventTemplates().catch(() => []),
+      ]);
+
+      if (run !== cataloguesRun) return;
+
+      // In the same breath as the lists, so nothing ever sees "ready" with
+      // the lists still empty.
+      set((state) => ({
+        templates,
+        positions,
+        locations,
+        eventTemplates,
+        cataloguesStatus: 'ready',
+        loadError: state.summaryStatus === 'error' ? state.loadError : null,
+      }));
+    } catch (error) {
+      if (run !== cataloguesRun) return;
+
+      const message = apiErrorMessage(error);
+
+      // Lists read once stay on screen; only a page that never had them
+      // says it could not load.
+      set((state) =>
+        state.cataloguesStatus === 'ready' ? { error: message } : { cataloguesStatus: 'error', loadError: message },
+      );
+    } finally {
+      if (run === cataloguesRun) cataloguesInFlight = null;
+    }
+  })();
+
+  cataloguesInFlight = read;
+
+  return read;
 }
 
 export async function loadGrid(): Promise<void> {
@@ -321,12 +386,16 @@ function clockKeys(): [string, string] {
   return [shiftDays(today, -1), today];
 }
 
+/** Whether the clock's days have been read once in this tab: after that, a day that appears is news too. */
+let clockDaysRead = false;
+
 /** Reads the clock's two days into the store, on any page and in any month. False where the server could not be asked. */
 export async function loadClockDays(): Promise<boolean> {
   const [from, to] = clockKeys();
 
   try {
     const [{ days }, queued] = await Promise.all([calendarApi.days(from, to, { fresh: true }), offlineQueue.all()]);
+    let changed = false;
     let moved = false;
 
     set((state) => {
@@ -342,11 +411,19 @@ export async function loadClockDays(): Promise<boolean> {
         if (JSON.stringify(day) === JSON.stringify(held)) continue;
 
         next.set(day.date, day);
-        moved = true;
+        changed = true;
+
+        // The first read on a page is not news for the totals: the store was
+        // empty, and a page that shows no totals would read three of them for
+        // nothing. After it, a day that moved is, and so is one that appeared,
+        // logged on another device while this tab was away.
+        if (held !== undefined || clockDaysRead) moved = true;
       }
 
-      return moved ? { days: next } : state;
+      return changed ? { days: next } : state;
     });
+
+    clockDaysRead = true;
 
     if (moved) void loadSummary();
 
@@ -381,19 +458,17 @@ function takeIn(read: CalendarDayData): void {
   });
 }
 
+/** Counts reads of the totals, so a period switched while one is out cannot be overwritten by it. */
+let summaryRun = 0;
+
 export async function loadSummary(): Promise<void> {
   // Taken together, before anything is awaited: a period switched while this
   // read is out must not pair the new period's rule with the old dates.
   const period = get().summaryPeriod;
   const { from, to } = summaryRange();
+  const run = ++summaryRun;
 
-  try {
-    const summary = await calendarApi.days(from, to);
-
-    set({ summary });
-  } catch (error) {
-    set({ error: apiErrorMessage(error) });
-  }
+  if (get().summaryStatus !== 'ready') set({ summaryStatus: 'loading' });
 
   // The period before, so every figure on screen can say which way it moved:
   // the calendar month before a month, the week before a week. Read whole,
@@ -402,27 +477,53 @@ export async function loadSummary(): Promise<void> {
   // range of its own so its total holds the share of a weekly or monthly
   // wage that this period's total holds. A failure here only costs the arrows;
   // the stretch failing alone leaves last month whole for the forecast.
+  //
+  // All four at once: nothing in one waits on another, and one after another
+  // they kept the strip empty for four round trips.
   const before = previousWindow(period, from, to);
   const upTo = comparableUpTo(period, { from, to }, before, todayKey());
-  const [previous, stretch] = await Promise.allSettled([
+  const [main, previous, stretch, payouts] = await Promise.allSettled([
+    calendarApi.days(from, to),
     calendarApi.days(before.from, before.to),
     upTo === null || upTo >= before.to ? Promise.resolve(null) : calendarApi.days(before.from, upTo),
+    calendarApi.payouts(from, to),
   ]);
+
+  // A newer read is out, for another period or after a save: this one's
+  // figures are already old.
+  if (run !== summaryRun) return;
+
   const whole = previous.status === 'fulfilled' ? previous.value : EMPTY_SUMMARY;
   const fair = stretch.status === 'fulfilled' ? (stretch.value ?? whole) : EMPTY_SUMMARY;
 
-  set({ previousSummary: whole, previousBaseline: baselineOf(fair) });
-
-  try {
-    set({ payouts: await calendarApi.payouts(from, to) });
-  } catch (error) {
-    set({ error: apiErrorMessage(error) });
-  }
+  set((state) => ({
+    ...(main.status === 'fulfilled'
+      ? {
+          summary: main.value,
+          summaryFor: { from, to },
+          summaryStatus: 'ready' as const,
+          loadError: state.cataloguesStatus === 'error' ? state.loadError : null,
+        }
+      : // Not the last period's figures under this period's name, and not
+        // zeros that read as a month with nothing in it: the page says it
+        // could not read them.
+        { summaryStatus: 'error' as const, loadError: apiErrorMessage(main.reason) }),
+    previousSummary: whole,
+    previousBaseline: baselineOf(fair),
+    ...(payouts.status === 'fulfilled' ? { payouts: payouts.value } : { error: apiErrorMessage(payouts.reason) }),
+  }));
 }
 
 export function reload(): void {
   void loadGrid();
   void loadSummary();
+}
+
+/** What the "try again" on a page that could not load does: everything it reads, read afresh. */
+export function retryLoads(): void {
+  set({ error: null });
+  void loadCatalogues({ force: true });
+  reload();
 }
 
 // ==== Navigation ====

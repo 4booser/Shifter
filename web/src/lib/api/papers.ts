@@ -17,13 +17,23 @@ export interface Chapter {
   currency: string;
 }
 
+/**
+ * The language a paper is printed in. The papers exist in Russian and
+ * Ukrainian only; an English interface still hands over a Ukrainian paper,
+ * because the bank clerk or accountant it is for reads Ukrainian, not the UI.
+ * The code is the server's own «uk» — it took «ua» for a Russian paper once.
+ */
+export type PaperLang = 'ru' | 'uk';
+
+export const paperLang = (lang: string): PaperLang => (lang === 'ru' ? 'ru' : 'uk');
+
 export const papersApi = {
   /** The income statement as a PDF — honesty line first, figures after. */
-  incomePdf: (from: string, to: string, lang: 'ru' | 'ua') =>
+  incomePdf: (from: string, to: string, lang: PaperLang) =>
     apiBlob(`/shifter/v1/papers/income.pdf?from=${from}&to=${to}&lang=${lang}`),
 
   /** The deliberately boring CSV an accountant actually wants. */
-  accountantCsv: (from: string, to: string, lang: 'ru' | 'ua') =>
+  accountantCsv: (from: string, to: string, lang: PaperLang) =>
     apiBlob(`/shifter/v1/papers/accountant.csv?from=${from}&to=${to}&lang=${lang}`),
 
   chronicle: () => api<Chapter[]>('/shifter/v1/papers/chronicle'),

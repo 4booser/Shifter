@@ -83,7 +83,7 @@ const UK: LandingWords = {
   'Gigs as a calendar': 'Підробітки календарем',
   'Every day shows how many shifts are looking for people and how much they pay together.': 'Кожен день показує, скільки змін шукають людей і скільки платять разом.',
   'iOS and Android': 'iOS і Android',
-  'The app is already in development — full parity with the web': 'Застосунок уже в розробці — повний паритет із вебом',
+  'The app is already in development — your shifts, money and team, in Russian and Ukrainian': 'Застосунок уже в розробці — ваші зміни, гроші й команда, російською та українською',
   'Home screen widgets, a live shift on the lock screen, autostart on a schedule, dictating takings by voice and Face ID sign-in.': 'Віджети на домашній екран, жива зміна на локскріні, автозапуск за розкладом, диктування виторгу голосом і вхід через Face ID.',
   'Shifter on an iPhone': 'Shifter на iPhone',
   'What is new': 'Що нового',

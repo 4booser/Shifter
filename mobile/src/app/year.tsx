@@ -15,9 +15,9 @@ import { MonthBars } from '@/components/charts';
 import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api } from '@/lib/api';
-import { currentMonth, monthBounds } from '@/lib/calendar';
+import { currentMonth, monthBounds, monthShort } from '@/lib/calendar';
 import { DaysResponse, money, plural } from '@/lib/types';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 
 /** Hours are the honest measure of a year in hospitality: money moves with the city and the season, hours are… */
 const TIERS: { hours: number; name: string; emoji: string }[] = [
@@ -29,10 +29,16 @@ const TIERS: { hours: number; name: string; emoji: string }[] = [
   { hours: 0, name: t('Только начали'), emoji: '🌱' },
 ];
 
-const MONTHS_SHORT = [
-  'Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн',
-  'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек',
-];
+/*
+ * A column's month, from the calendar's own table. A table of its own here
+ * once shared «Май» with the full month name, and May's column read
+ * «Травень» between «Кві» and «Чер».
+ */
+const columnMonth = (month: number) => {
+  const short = monthShort(month);
+
+  return short[0].toUpperCase() + short.slice(1);
+};
 
 const WEEKDAYS = [t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')];
 
@@ -127,12 +133,12 @@ export default function YearScreen() {
           const data = await api<DaysResponse>(`/shifter/v1/days?from=${range.from}&to=${range.to}`);
 
           rows.push({
-            label: t(MONTHS_SHORT[month - 1]),
+            label: columnMonth(month),
             value: data.total_earned,
             current: year === today.year && month === today.month,
           });
         } catch {
-          rows.push({ label: t(MONTHS_SHORT[month - 1]), value: 0, current: false });
+          rows.push({ label: columnMonth(month), value: 0, current: false });
         }
       }
 
@@ -206,17 +212,18 @@ export default function YearScreen() {
     >
       <View style={styles.head}>
         <Text style={styles.title}>{t('Твой год')}</Text>
-        <Press hitSlop={12} onPress={() => router.back()}>
+        <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
           <Ionicons name="close" size={26} color={palette.textSecondary} />
         </Press>
       </View>
 
       <View style={styles.yearNav}>
-        <Press style={styles.navButton} onPress={() => setYear((value) => value - 1)}>
+        <Press accessibilityLabel={t('Предыдущий год')} style={styles.navButton} onPress={() => setYear((value) => value - 1)}>
           <Ionicons name="chevron-back" size={18} color={palette.text} />
         </Press>
         <Text style={styles.yearLabel}>{year}</Text>
         <Press
+          accessibilityLabel={t('Следующий год')}
           style={[styles.navButton, year >= currentMonth().year && { opacity: 0.35 }]}
           disabled={year >= currentMonth().year}
           onPress={() => setYear((value) => value + 1)}
@@ -229,7 +236,9 @@ export default function YearScreen() {
       {error !== null && <Text style={styles.error}>{error}</Text>}
 
       {!loading && summary !== null && summary.days_worked === 0 && (
-        <Text style={styles.lead}>За {year} год отмеченных смен нет — отсюда и рассказывать нечего.</Text>
+        <Text style={styles.lead}>
+          {tf('За {year} год отмеченных смен нет — отсюда и рассказывать нечего.', { year })}
+        </Text>
       )}
 
       {!loading && summary !== null && summary.days_worked > 0 && facts !== null && (
@@ -238,7 +247,8 @@ export default function YearScreen() {
             <Text style={styles.tierEmoji}>{tier.emoji}</Text>
             <Text style={styles.tierName}>{tier.name}</Text>
             <Text style={styles.tierMeta}>
-              {plural(facts.shifts, t('смена'), t('смены'), t('смен'))} · {Math.round(summary.hours)} ч · {money(summary.total_earned)}
+              {plural(facts.shifts, t('смена'), t('смены'), t('смен'))} · {Math.round(summary.hours)} {t('ч')} ·{' '}
+              {money(summary.total_earned)}
             </Text>
           </View>
 
@@ -299,15 +309,16 @@ export default function YearScreen() {
               </Fact>
             )}
             <Fact palette={palette} emoji="🌙" title={t("Ночей")}>
-              {facts.shifts > 0 ? Math.round((facts.nights / facts.shifts) * 100) : 0}% смен начинались
-              после 20:00
+              {tf('{share}% смен начинались после 20:00', {
+                share: facts.shifts > 0 ? Math.round((facts.nights / facts.shifts) * 100) : 0,
+              })}
             </Fact>
             <Fact palette={palette} emoji="🛌" title={t("Отдых")}>
-              {plural(facts.daysOff, t('день'), t('дня'), t('дней'))} без смены
+              {plural(facts.daysOff, t('день'), t('дня'), t('дней'))} {t('без смены')}
             </Fact>
             {summary.tips_earned > 0 && (
               <Fact palette={palette} emoji="🪙" title={t("Чаевые")}>
-                {money(summary.tips_earned)} за год
+                {money(summary.tips_earned)} {t('за год')}
               </Fact>
             )}
             {/* The line worth having is the date itself: almost nobody can name

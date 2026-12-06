@@ -40,7 +40,7 @@ import {
 } from '@/lib/calendar';
 import { earnedBefore as earnedAtRatesNow } from '@/lib/earned-before';
 import { DaysResponse, money, moneyIn, plural } from '@/lib/types';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 import { buzz } from '@/lib/haptics';
 
 /** Money and hours at one place, and what the journey does to them. */
@@ -254,6 +254,7 @@ export default function StatsScreen() {
       <View style={styles.toolbar}>
         {(['month', 'year'] as Span[]).map((value) => (
           <Press
+            selected={span === value}
             key={value}
             style={[styles.segment, span === value && styles.segmentOn]}
             onPress={() => {
@@ -267,13 +268,21 @@ export default function StatsScreen() {
           </Press>
         ))}
         <View style={styles.spacer} />
-        <Press style={styles.navButton} onPress={() => step(-1)}>
+        <Press
+          style={styles.navButton}
+          onPress={() => step(-1)}
+          accessibilityLabel={span === 'month' ? t('Предыдущий месяц') : t('Предыдущий год')}
+        >
           <Text style={styles.navText}>‹</Text>
         </Press>
         <Text style={styles.period}>
           {span === 'month' ? monthLabel(month) : `${month.year}`}
         </Text>
-        <Press style={styles.navButton} onPress={() => step(1)}>
+        <Press
+          style={styles.navButton}
+          onPress={() => step(1)}
+          accessibilityLabel={span === 'month' ? t('Следующий месяц') : t('Следующий год')}
+        >
           <Text style={styles.navText}>›</Text>
         </Press>
       </View>
@@ -395,7 +404,7 @@ export default function StatsScreen() {
                   </Text>
                   <Text style={styles.placeMeta}>
                     {plural(place.days_worked, t('смена'), t('смены'), t('смен'))} ·{' '}
-                    {Math.round(place.hours)} ч
+                    {Math.round(place.hours)} {t('ч')}
                     {place.commute !== null &&
                       ` · +${Math.round(place.commute.travel_hours)} ${t('ч в пути')}`}
                   </Text>
@@ -408,7 +417,9 @@ export default function StatsScreen() {
                     <Text style={styles.placeHourUnit}>{t('/час')}</Text>
                   </Text>
                   {place.commute !== null && (
-                    <Text style={styles.placeWas}>без дороги {rate(place, place.per_hour)}</Text>
+                    <Text style={styles.placeWas}>
+                      {tf('без дороги {rate}', { rate: rate(place, place.per_hour) })}
+                    </Text>
                   )}
                 </View>
               </View>
@@ -451,8 +462,9 @@ export default function StatsScreen() {
 
           {summary.conversion.unconverted.length > 0 && (
             <Text style={styles.convertMissing}>
-              Курса нет для {summary.conversion.unconverted.join(', ')} — эти деньги не в сумме
-              выше.
+              {tf('Курса нет для {codes} — эти деньги не в сумме выше.', {
+                codes: summary.conversion.unconverted.join(', '),
+              })}
             </Text>
           )}
         </View>
@@ -484,6 +496,15 @@ export default function StatsScreen() {
       <Press style={styles.reportDoor} onPress={() => router.push('/report')}>
         <Ionicons name="reader-outline" size={18} color={palette.accent} />
         <Text style={styles.reportDoorText}>{t('Отчёт за месяц — день за днём')}</Text>
+        <Ionicons name="chevron-forward" size={16} color={palette.textSecondary} />
+      </Press>
+
+      {/* The year's story lives on its own screen, and this is its door: the
+          web keeps it in the main navigation, the phone keeps it with the
+          other looks back at the numbers. */}
+      <Press style={styles.reportDoor} onPress={() => router.push('/year')}>
+        <Ionicons name="trophy-outline" size={18} color={palette.accent} />
+        <Text style={styles.reportDoorText}>{t('Твой год — итоги, рекорды, лучшие дни')}</Text>
         <Ionicons name="chevron-forward" size={16} color={palette.textSecondary} />
       </Press>
 

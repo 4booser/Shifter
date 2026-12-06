@@ -99,6 +99,7 @@ export function BankLedger({
         ] as const
       ).map(([value, label]) => (
         <Press
+          selected={only === value}
           key={value}
           style={[styles.filter, only === value && styles.filterOn]}
           onPress={() => setOnly(value)}

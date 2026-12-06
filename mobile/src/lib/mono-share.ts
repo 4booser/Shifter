@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 
+import { t } from '@/lib/i18n';
 import { statementFileName } from '@/lib/mono-export';
 
 /** Handing the file over. */
@@ -21,7 +22,7 @@ export async function shareStatement(
   await shareAsync(file.uri, {
     mimeType: 'text/csv',
     UTI: 'public.comma-separated-values-text',
-    dialogTitle: 'Выписка',
+    dialogTitle: t('Выписка'),
   });
 
   return 'shared';

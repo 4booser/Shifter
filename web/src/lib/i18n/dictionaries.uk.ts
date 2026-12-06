@@ -182,7 +182,7 @@ const UK: Dictionary = {
   'Your avatar can be woven from your own last four weeks — Account → Your face here.': 'Аватар можна виткати з ваших власних чотирьох тижнів — Акаунт → «Ваше обличчя тут».',
   'Everything you ever entered exports as ZIP in one click — it is your data.': 'Усе, що ви колись внесли, вивантажується в ZIP одним кліком — це ваші дані.',
   'Themes, language, corner rounding and text size are in Settings: the sliders button by the calendar, or ⌘K → «Settings».': 'Теми, мова, заокруглення кутів і розмір тексту — у «Налаштуваннях»: кнопка з повзунками біля календаря або ⌘K → «Налаштування».',
-  'The iOS and Android app is in the works — full parity with the web.': 'Застосунок для iOS та Android у роботі — повний паритет з вебом.',
+  'The iOS and Android app is in the works — the same shifts and money, in Russian and Ukrainian.': 'Застосунок для iOS та Android у роботі — ті самі зміни й гроші, російською та українською.',
   'Add different currencies up in': 'Складати різні валюти в',
   'Do not': 'Не складати',
   'Only matters if you work somewhere paid in another currency. Converted at the National Bank’s rate, which is shown beside the figure.': 'Потрібно, лише якщо десь платять в іншій валюті. Перерахунок за курсом НБУ — він показаний поруч із сумою.',

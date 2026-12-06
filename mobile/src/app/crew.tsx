@@ -16,7 +16,7 @@ import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { dayLabel, todayKey } from '@/lib/calendar';
 import { money, plural } from '@/lib/types';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 
 /** The two things a shift needs from the shift before it: what the room took, and what went wrong. */
 interface PoolShare {
@@ -162,10 +162,10 @@ export default function CrewScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.head}>
-        <Press onPress={() => router.back()} hitSlop={12}>
+        <Press accessibilityLabel={t('Закрыть')} onPress={() => router.back()} hitSlop={12}>
           <Ionicons name="chevron-down" size={22} color={palette.textSecondary} />
         </Press>
-        <Text style={styles.title}>Смена · {dayLabel(date)}</Text>
+        <Text style={styles.title}>{t('Смена')} · {dayLabel(date)}</Text>
       </View>
 
       {loading ? (
@@ -194,7 +194,7 @@ export default function CrewScreen() {
             </View>
 
             {pool !== null && pool.entered_by !== null && (
-              <Text style={styles.cardHint}>Посчитал {pool.entered_by}</Text>
+              <Text style={styles.cardHint}>{tf('Посчитал {name}', { name: pool.entered_by })}</Text>
             )}
 
             {(pool?.shares ?? []).map((share) => (
@@ -215,8 +215,9 @@ export default function CrewScreen() {
                 disappears into the arithmetic is not fine. */}
             {pool !== null && pool.unallocated !== 0 && (
               <Text style={styles.cardHint}>
-                Не роздано {money(pool.unallocated)} — либо доля заведения, либо у кого-то не
-                проставлен процент.
+                {tf('Не роздано {sum} — либо доля заведения, либо у кого-то не проставлен процент.', {
+                  sum: money(pool.unallocated),
+                })}
               </Text>
             )}
           </View>
@@ -250,12 +251,14 @@ export default function CrewScreen() {
 
             <View style={styles.kindRow}>
               <Press
+                selected={adding === 'stop'}
                 style={[styles.chip, adding === 'stop' && styles.chipOn]}
                 onPress={() => setAdding(adding === 'stop' ? null : 'stop')}
               >
                 <Text style={[styles.chipText, adding === 'stop' && styles.chipTextOn]}>{t('Закончилось')}</Text>
               </Press>
               <Press
+                selected={adding === 'broken'}
                 style={[styles.chip, adding === 'broken' && styles.chipOn]}
                 onPress={() => setAdding(adding === 'broken' ? null : 'broken')}
               >
@@ -299,7 +302,7 @@ export default function CrewScreen() {
                   <Text style={styles.stopMeta}>
                     {item.days > 0 ? plural(item.days, t('день'), t('дня'), t('дней')) : t('сегодня')}
                   </Text>
-                  <Press onPress={() => void clear(item.id)} hitSlop={10}>
+                  <Press accessibilityLabel={t('Решено')} onPress={() => void clear(item.id)} hitSlop={10}>
                     <Ionicons name="checkmark" size={18} color={palette.good} />
                   </Press>
                 </View>

@@ -16,12 +16,11 @@ import {
 } from '@/lib/spend-viz';
 import { t } from '@/lib/i18n';
 import { money } from '@/lib/types';
-import { todayKey } from '@/lib/calendar';
+import { monthShort, todayKey } from '@/lib/calendar';
 
 /* The web's chart shelf, in the pocket. */
 
-const monthName = (key: string) =>
-  new Date(`${key}-15T12:00:00`).toLocaleDateString('ru', { month: 'short' });
+const monthName = (key: string) => monthShort(Number(key.slice(5, 7)));
 
 /** ==== In against out, month by month — tap a month for its figures ==== */
 /** Thousands said short, for a label the width of half a column. */
@@ -53,6 +52,7 @@ export function MonthlyFlowsChart({
       <View style={styles.columnsRow}>
         {shown.map((row, index) => (
           <Press
+            selected={picked === index}
             key={row.month}
             style={[styles.columnCell, picked === index && styles.columnCellOn]}
             onPress={() => setPicked(picked === index ? null : index)}
@@ -135,6 +135,7 @@ export function CategoryMonthsChart({
 
           return (
             <Press
+              selected={picked === index}
               key={row.month}
               style={[styles.columnCell, picked === index && styles.columnCellOn]}
               onPress={() => setPicked(picked === index ? null : index)}

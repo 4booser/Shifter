@@ -203,7 +203,7 @@ export default function CostsScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.head}>
-        <Press onPress={() => router.back()} hitSlop={12}>
+        <Press accessibilityLabel={t('Закрыть')} onPress={() => router.back()} hitSlop={12}>
           <Ionicons name="chevron-down" size={22} color={palette.textSecondary} />
         </Press>
         <Text style={styles.title}>{t('Что стоит работа')}</Text>
@@ -250,6 +250,7 @@ export default function CostsScreen() {
             <View style={styles.chipRow}>
               {EXPENSE_KINDS.map((option) => (
                 <Press
+                  selected={kind === option.value}
                   key={option.value}
                   style={[styles.chip, kind === option.value && styles.chipOn]}
                   onPress={() => setKind(option.value)}
@@ -278,7 +279,7 @@ export default function CostsScreen() {
                 value={note}
                 onChangeText={setNote}
               />
-              <Press style={styles.primary} onPress={() => void addExpense()}>
+              <Press style={styles.primary} onPress={() => void addExpense()} accessibilityLabel={t('Добавить расход')}>
                 <Text style={styles.primaryText}>+</Text>
               </Press>
             </View>
@@ -298,7 +299,7 @@ export default function CostsScreen() {
                       {row.note ?? ''}
                     </Text>
                     <Text style={styles.itemAmount}>{money(row.amount)}</Text>
-                    <Press onPress={() => void removeExpense(row.id)} hitSlop={10}>
+                    <Press accessibilityLabel={t('Удалить')} onPress={() => void removeExpense(row.id)} hitSlop={10}>
                       <Ionicons name="close" size={16} color={palette.textSecondary} />
                     </Press>
                   </View>
@@ -322,6 +323,7 @@ export default function CostsScreen() {
                 <View style={styles.chipRow}>
                   {DOCUMENT_KINDS.map((option) => (
                     <Press
+                      selected={docKind === option.value}
                       key={option.value}
                       style={[styles.chip, docKind === option.value && styles.chipOn]}
                       onPress={() => {
@@ -353,7 +355,7 @@ export default function CostsScreen() {
                     value={docUntil}
                     onChangeText={setDocUntil}
                   />
-                  <Press style={styles.primary} onPress={() => void addDocument()}>
+                  <Press style={styles.primary} onPress={() => void addDocument()} accessibilityLabel={t('Добавить документ')}>
                     <Text style={styles.primaryText}>+</Text>
                   </Press>
                 </View>

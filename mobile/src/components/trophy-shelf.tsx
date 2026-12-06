@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Palette } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { shortDate } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { money } from '@/lib/types';
 
@@ -37,8 +38,7 @@ export function TrophyShelf({ palette }: { palette: Palette }) {
 
   if (shelf === null || shelf.cheers.length === 0) return null;
 
-  const said = (key: string) =>
-    new Date(`${key}T12:00:00`).toLocaleDateString('ru', { day: 'numeric', month: 'short' });
+  const said = shortDate;
 
   return (
     <View style={styles.card}>

@@ -601,6 +601,7 @@ function CrewDays({
                 {person.name}
               </Text>
               <Press
+                selected={open === person.id}
                 style={[styles.chipSmall, open === person.id && styles.chipOn]}
                 onPress={() => setOpen((was) => (was === person.id ? null : person.id))}
               >
@@ -617,6 +618,7 @@ function CrewDays({
 
                   return (
                     <Press
+                      selected={on}
                       key={position?.id ?? 'none'}
                       style={[styles.chipSmall, on && styles.chipOn]}
                       onPress={() => change(person, { position_id: position?.id ?? null })}

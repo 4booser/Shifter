@@ -76,7 +76,7 @@ export default function PlacesScreen() {
     >
       <View style={styles.headerRow}>
         <Text style={styles.title}>{t('Места работы')}</Text>
-        <Press hitSlop={10} onPress={() => router.back()}>
+        <Press accessibilityLabel={t('Закрыть')} hitSlop={10} onPress={() => router.back()}>
           <Ionicons name="close" size={24} color={palette.textSecondary} />
         </Press>
       </View>
@@ -223,7 +223,7 @@ function PlaceForm({
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}>
         <View style={styles.headerRow}>
           <Text style={styles.title}>{form.id === 0 ? t('Новое место') : form.name || t('Место')}</Text>
-          <Press hitSlop={10} onPress={onCancel}>
+          <Press accessibilityLabel={t('Закрыть')} hitSlop={10} onPress={onCancel}>
             <Ionicons name="close" size={24} color={palette.textSecondary} />
           </Press>
         </View>
@@ -254,6 +254,7 @@ function PlaceForm({
         <View style={styles.swatches}>
           {COLOURS.map((colour) => (
             <Press
+              selected={form.colour.toUpperCase() === colour} accessibilityLabel={`${t('Цвет')} ${colour}`}
               key={colour}
               haptic={false}
               style={[
@@ -274,6 +275,7 @@ function PlaceForm({
         <View style={styles.chips}>
           {PAY_PERIODS.map((entry) => (
             <Press
+              selected={form.pay_period === entry.value}
               key={entry.value}
               style={[styles.chip, form.pay_period === entry.value && styles.chipOn]}
               onPress={() => set('pay_period', entry.value as PayPeriod)}

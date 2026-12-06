@@ -246,7 +246,7 @@ export default function BoardScreen() {
       >
         <View style={styles.head}>
           <Text style={styles.title}>{t('Доска')}</Text>
-          <Press hitSlop={12} onPress={() => router.back()}>
+          <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
             <Ionicons name="close" size={26} color={palette.textSecondary} />
           </Press>
         </View>
@@ -255,6 +255,7 @@ export default function BoardScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.teamRow}>
             {teams.map((team) => (
               <Press
+                selected={team.id === teamId}
                 key={team.id}
                 style={[styles.chip, team.id === teamId && styles.chipOn]}
                 onPress={() => setTeamId(team.id)}
@@ -266,13 +267,13 @@ export default function BoardScreen() {
         )}
 
         <View style={styles.weekNav}>
-          <Press style={styles.navButton} onPress={() => shift(-1)}>
+          <Press accessibilityLabel={t('Предыдущая неделя')} style={styles.navButton} onPress={() => shift(-1)}>
             <Ionicons name="chevron-back" size={18} color={palette.text} />
           </Press>
           <Text style={styles.weekLabel}>
             {days[0].slice(8)}.{days[0].slice(5, 7)} — {days[6].slice(8)}.{days[6].slice(5, 7)}
           </Text>
-          <Press style={styles.navButton} onPress={() => shift(1)}>
+          <Press accessibilityLabel={t('Следующая неделя')} style={styles.navButton} onPress={() => shift(1)}>
             <Ionicons name="chevron-forward" size={18} color={palette.text} />
           </Press>
         </View>
@@ -512,6 +513,7 @@ function FillSheet({
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.teamRow}>
           {days.map((day) => (
             <Press
+              selected={day === date}
               key={day}
               style={[styles.chip, day === date && styles.chipOn]}
               onPress={() => setDate(day)}
@@ -548,6 +550,7 @@ function FillSheet({
         <View style={styles.roleRow}>
           {ROLES.map((item) => (
             <Press
+              selected={role === item.value}
               key={item.value}
               style={[styles.chip, role === item.value && styles.chipOn]}
               onPress={() => setRole(role === item.value ? '' : item.value)}
@@ -719,6 +722,7 @@ function CellEditor({
         <View style={styles.roleRow}>
           {ROLES.map((item) => (
             <Press
+              selected={role === item.value}
               key={item.value}
               style={[styles.chip, role === item.value && styles.chipOn]}
               onPress={() => setRole(role === item.value ? '' : item.value)}

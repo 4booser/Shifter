@@ -51,7 +51,12 @@ export const monthLabel = ({ year, month }: YearMonth): string => {
   return `${t(MONTHS[month - 1])} ${year}`;
 };
 
-/** Month names by hand rather than through Intl. */
+/**
+ * Month names by hand rather than through Intl. Every date the app shows is
+ * built from these tables and t(), never from toLocaleDateString: the phone's
+ * Intl would answer in whatever locale it was handed, and a hard-coded one is
+ * how Ukrainian screens ended up with Russian dates.
+ */
 const MONTHS = [
   'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
   'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
@@ -63,6 +68,39 @@ const MONTHS_SHORT = [
 ];
 
 const WEEKDAYS_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+
+/** The month a date falls in, as it reads after a number: «3 декабря». */
+const MONTHS_OF = [
+  'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+];
+
+/** A month on its own, short, for an axis or a heading: «май», not «мая». */
+const MONTHS_NAMED_SHORT = [
+  'янв', 'фев', 'мар', 'апр', 'май', 'июн',
+  'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
+];
+
+const WEEKDAY_NAMES = [
+  'воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота',
+];
+
+/** A month, 1-based, short and on its own: "дек". */
+export const monthShort = (month: number): string => t(MONTHS_NAMED_SHORT[month - 1]);
+
+/** A day key with the month written out: "3 декабря". */
+export const longDate = (key: string): string => {
+  const [, month, day] = key.split('-');
+
+  return `${Number(day)} ${t(MONTHS_OF[Number(month) - 1])}`;
+};
+
+/** A day key the way a page heading says it: "Понедельник, 3 декабря". */
+export const fullDayTitle = (key: string): string => {
+  const weekday = t(WEEKDAY_NAMES[new Date(`${key}T00:00:00`).getDay()]);
+
+  return `${weekday[0].toUpperCase()}${weekday.slice(1)}, ${longDate(key)}`;
+};
 
 /** A day key as people say it out loud: "28 авг". */
 export const shortDate = (key: string): string => {

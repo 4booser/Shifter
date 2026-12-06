@@ -72,7 +72,7 @@ function StoryFace({ facts, showMoney, palette }: { facts: WeekFacts; showMoney:
                 },
               ]}
             />
-            <Text style={face.barLabel}>{DAY_NAMES[index]}</Text>
+            <Text style={face.barLabel}>{t(DAY_NAMES[index])}</Text>
           </View>
         ))}
       </View>

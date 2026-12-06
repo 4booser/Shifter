@@ -211,6 +211,7 @@ export default function RosterScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rosterRow}>
             {rosters.map((row) => (
               <Press
+                selected={row.id === rosterId}
                 key={row.id}
                 style={[styles.chip, row.id === rosterId && styles.chipOn]}
                 onPress={() => setRosterId(row.id)}

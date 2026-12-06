@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { create } from 'zustand';
 
 import { clockOf } from '@/lib/calendar';
+import { t, tf } from '@/lib/i18n';
 import { clockWindow, closesItself, shiftWindow, ShiftWindow } from '@/lib/shift-window';
 import { DayShiftEntry, ShiftTemplate } from '@/lib/types';
 
@@ -170,8 +171,8 @@ const armAlarm = (shift: LiveShift) => {
   quietly(
     Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Смена всё ещё идёт',
-        body: `План кончился в ${shift.plannedEnd.slice(0, 5)} — закрыть по плану?`,
+        title: t('Смена всё ещё идёт'),
+        body: tf('План кончился в {end} — закрыть по плану?', { end: shift.plannedEnd.slice(0, 5) }),
         data: { url: '/live' },
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },

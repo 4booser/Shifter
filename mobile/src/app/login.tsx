@@ -16,6 +16,7 @@ import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/store/session';
+import { demoRefusal } from '@/lib/demo';
 import { t } from '@/lib/i18n';
 import { PASSWORD_HINT } from '@/lib/password-words';
 import { signUpNames } from '@/lib/signup-names';
@@ -97,6 +98,7 @@ export default function LoginScreen() {
   const completeTwoFactor = useSession((state) => state.completeTwoFactor);
   const register = useSession((state) => state.register);
   const googleSignIn = useSession((state) => state.googleSignIn);
+  const openDemo = useSession((state) => state.demo);
 
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [login, setLogin] = useState('');
@@ -183,6 +185,20 @@ export default function LoginScreen() {
       }
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : t('Сеть молчит. Сервер доступен?'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /* Looking costs nothing: no login, no password, an account swept a day later. */
+  const showExample = async () => {
+    setBusy(true);
+    setError(null);
+
+    try {
+      await openDemo();
+    } catch (caught) {
+      setError(demoRefusal(caught));
     } finally {
       setBusy(false);
     }
@@ -388,6 +404,16 @@ export default function LoginScreen() {
               onCredential={withGoogle}
               onError={setError}
             />
+          )}
+
+          {mode === 'in' && (
+            <Press
+              style={[styles.quietButton, busy && styles.buttonOff]}
+              disabled={busy}
+              onPress={() => void showExample()}
+            >
+              <Text style={styles.quietButtonText}>{t('Посмотреть на примере')}</Text>
+            </Press>
           )}
 
           <Press onPress={() => setMode(mode === 'in' ? 'up' : 'in')}>

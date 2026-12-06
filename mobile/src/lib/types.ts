@@ -467,9 +467,11 @@ export const moneyShort = (value: number): string => {
 
   const thousands = rounded / 1000;
 
+  // «к» reads as thousands in both languages; it goes through the dictionary
+  // all the same, so a third language would find it there.
   return Math.abs(thousands) < 10
-    ? `${tenth(thousands)}\u043a`
-    : `${Math.round(thousands)}\u043a`;
+    ? `${tenth(thousands)}${t('к')}`
+    : `${Math.round(thousands)}${t('к')}`;
 };
 
 /** A '#RRGGBB' with an alpha on it. */

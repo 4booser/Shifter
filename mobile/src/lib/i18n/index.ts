@@ -61,6 +61,18 @@ export const t = (phrase: string): string =>
   current === 'ru' ? phrase : (UK[phrase] ?? phrase);
 
 /**
+ * A phrase with figures inside it: «Сервер не принял {n} …».
+ *
+ * Gluing a sentence out of t() pieces and numbers fixes the Russian word
+ * order into every language; a whole phrase with named holes lets the
+ * translation put the figure where its own grammar wants it.
+ */
+export const tf = (phrase: string, values: Record<string, string | number>): string =>
+  t(phrase).replace(/\{(\w+)\}/g, (hole: string, name: string) =>
+    name in values ? `${values[name]}` : hole,
+  );
+
+/**
  * Plural forms, which Russian and Ukrainian share: one, few, many. The words
  * themselves come from the caller already translated.
  */

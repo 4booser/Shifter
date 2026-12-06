@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { api, getSession, onAuthLost, Session, sessionStore, setSession } from '@/lib/api';
 import { AUTH_PATHS } from '@/lib/auth-session';
+import { DEMO_PATH } from '@/lib/demo';
 import { adoptPhone, forgetPerson } from '@/lib/forget-person';
 import { phoneToken } from '@/lib/notifications';
 import { rosterSavers } from '@/lib/roster-api';
@@ -24,6 +25,8 @@ interface SessionState {
   register: (login: string, password: string, firstName: string, lastName: string | null) => Promise<void>;
   /** A Google id_token in, a session out — the same envelope password login answers with. */
   googleSignIn: (credential: string) => Promise<void>;
+  /** An example account, opened without a login: the same envelope, from the demo door. */
+  demo: () => Promise<void>;
   /**
    * Ends the session on the server and forgets the person on this phone.
    * `gone`: the account itself was just removed, and there is no session left
@@ -99,6 +102,14 @@ export const useSession = create<SessionState>((set) => ({
   googleSignIn: async (credential) => {
     // Like the web: Google vouches for the person, so no second factor stands in the way here.
     const response = await api<Session>(AUTH_PATHS.google, { body: { credential } });
+
+    void setSession(response);
+    await adoptPhone(response.access_token);
+    set({ session: response });
+  },
+
+  demo: async () => {
+    const response = await api<Session>(DEMO_PATH, { method: 'POST' });
 
     void setSession(response);
     await adoptPhone(response.access_token);

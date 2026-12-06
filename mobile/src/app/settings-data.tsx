@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarFeedCard } from '@/components/calendar-feed';
 import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
-import { t, useLang } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
 import { paperRanges, shareAccountantCsv, shareIncomePdf, shareTakeout, PaperRange } from '@/lib/papers-share';
 
 /** «За какой период?» — the four stretches people are actually asked for. */
@@ -36,7 +36,6 @@ export default function SettingsDataScreen() {
   const router = useRouter();
   const scheme = useColorScheme();
   const palette = Colors[scheme === 'dark' ? 'dark' : 'light'];
-  const lang = useLang((state) => state.lang);
   const styles = makeStyles(palette);
   const insets = useSafeAreaInsets();
 
@@ -47,7 +46,7 @@ export default function SettingsDataScreen() {
     >
       <View style={styles.head}>
         <Text style={styles.title}>{t('Календарь и бумаги')}</Text>
-        <Press hitSlop={12} onPress={() => router.back()}>
+        <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
           <Ionicons name="close" size={26} color={palette.textSecondary} />
         </Press>
       </View>
@@ -68,7 +67,7 @@ export default function SettingsDataScreen() {
       <Press
         style={styles.linkRow}
         onPress={() => {
-          askPeriod((range) => void shareIncomePdf(lang === 'uk' ? 'ua' : 'ru', range));
+          askPeriod((range) => void shareIncomePdf(range));
         }}
       >
         <Ionicons name="reader-outline" size={20} color={palette.textSecondary} />

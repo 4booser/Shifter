@@ -22,7 +22,7 @@ import { addMonths, currentMonth, monthBounds, shortDate, todayKey } from '@/lib
 import { MonoStatementItem, wageCandidates } from '@/lib/mono';
 import { money } from '@/lib/types';
 import { useMono } from '@/store/mono';
-import { plural, t } from '@/lib/i18n';
+import { plural, t, tf } from '@/lib/i18n';
 
 type Status = 'open' | 'due' | 'overdue' | 'partial' | 'paid' | 'short' | 'over';
 
@@ -485,7 +485,7 @@ function PeriodCard({
         }
       >
         <Text style={styles.cardPeriod}>
-          {shortDate(row.period_from)} — {shortDate(row.period_to)} · {Math.round(row.hours)} ч
+          {shortDate(row.period_from)} — {shortDate(row.period_to)} · {Math.round(row.hours)} {t('ч')}
         </Text>
         <Text style={styles.checkLink}>{t('по строкам →')}</Text>
       </Press>
@@ -494,7 +494,7 @@ function PeriodCard({
         <Press style={styles.bankLine} onPress={onBank}>
           <Ionicons name="card-outline" size={15} color={palette.good} />
           <Text style={styles.bankText} numberOfLines={1}>
-            Банк видит {money(bank.total)} · {shortDate(bank.when)}
+            {tf('Банк видит {sum}', { sum: money(bank.total) })} · {shortDate(bank.when)}
           </Text>
           <Ionicons name="chevron-forward" size={14} color={palette.good} />
         </Press>
@@ -519,6 +519,7 @@ function PeriodCard({
         </Press>
         {onSettle !== undefined && (
           <Press
+            accessibilityLabel={t('Ещё')}
             hitSlop={8}
             style={styles.moreButton}
             onPress={() =>
@@ -676,6 +677,7 @@ function PayoutModal({
         <View style={styles.kindRow}>
           {KINDS.map((option) => (
             <Press
+              selected={kind === option.value}
               key={option.value}
               style={[styles.kindChip, kind === option.value && styles.kindChipOn]}
               onPress={() => setKind(option.value)}

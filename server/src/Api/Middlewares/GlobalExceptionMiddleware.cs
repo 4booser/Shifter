@@ -16,6 +16,9 @@ public class GlobalExceptionMiddleware
     /// <summary>What the person is told when two writes met, in the words both clients translate.</summary>
     public const string ConcurrentMessage = "Something else changed this at the same moment. Reload and try again.";
 
+    /// <summary>The code for a failure of the server's own, which the message only says in English.</summary>
+    public const string ServerError = "server.error";
+
     private readonly RequestDelegate _next;
     private readonly ILogger<GlobalExceptionMiddleware> _logger;
 
@@ -112,7 +115,9 @@ public class GlobalExceptionMiddleware
 
         // The code is what lets a client answer in its own language; the
         // message stays as the fallback and the log's truth.
-        string? code = concurrent ? Concurrent : exception switch
+        string? code = concurrent ? Concurrent
+            : statusCode == StatusCodes.Status500InternalServerError ? ServerError
+            : exception switch
         {
             UnauthorizedException coded => coded.Code,
             ValidationException coded => coded.Code,
@@ -128,6 +133,9 @@ public class GlobalExceptionMiddleware
             status = statusCode,
             error = GetErrorTitle(statusCode),
             code,
+            // The number a coded refusal is about, for the client to decline;
+            // null where there is none, like the code.
+            count = concurrent ? null : (exception as ConflictException)?.Count,
             // Neither the constraint nor the table: the database's own words
             // say more about the schema than about what happened.
             message = statusCode == StatusCodes.Status500InternalServerError

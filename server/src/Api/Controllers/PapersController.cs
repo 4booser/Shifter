@@ -59,7 +59,7 @@ public class PapersController : ControllerBase
         CancellationToken ct)
     {
         var pdf = await _papers.IncomeStatementAsync(
-            UserId(), from, to, lang == "uk" ? "uk" : "ru", ct);
+            UserId(), from, to, Shifter.Application.Common.Text.Say.Known(lang), ct);
 
         return File(pdf, "application/pdf", $"shifter-income-{from:yyyy-MM}-{to:yyyy-MM}.pdf");
     }
@@ -72,7 +72,7 @@ public class PapersController : ControllerBase
         CancellationToken ct)
     {
         var csv = await _papers.AccountantCsvAsync(
-            UserId(), from, to, lang == "uk" ? "uk" : "ru", ct);
+            UserId(), from, to, Shifter.Application.Common.Text.Say.Known(lang), ct);
 
         return File(
             System.Text.Encoding.UTF8.GetBytes(csv),

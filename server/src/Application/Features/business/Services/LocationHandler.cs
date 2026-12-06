@@ -111,7 +111,9 @@ public partial class LocationHandler : ILocationHandler
         {
             throw new ConflictException(
                 $"{shifts} shifts still use this place. Delete it anyway to "
-                + "remove it from them, or archive it to keep the history.");
+                + "remove it from them, or archive it to keep the history.",
+                "location.in_use",
+                shifts);
         }
 
         if (shifts > 0) await _shifterCommand.DetachShiftsFromLocationAsync(id, ct);

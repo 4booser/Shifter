@@ -12,6 +12,9 @@ namespace Shifter.Application.Features.Auth.Services;
 
 public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
 {
+    /// <summary>The code a taken login is refused with, for the client to say in its own language under the field.</summary>
+    public const string LoginTaken = "auth.login_taken";
+
     private readonly IAuthTokenIssuer _issuer;
     private readonly IUserCommand _userCommand;
     private readonly IUserQuery _userQuery;
@@ -67,7 +70,7 @@ public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
         };
         
         if (await _userQuery.GetByLoginAsync(user.Login, ct) != null)
-            throw new ConflictException("User with this login already exists.");
+            throw new ConflictException("User with this login already exists.", LoginTaken);
         
         // An invite link only ever adds a link between two accounts; an
         // unknown or self-referring code is dropped rather than refused,
@@ -97,7 +100,7 @@ public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
                 ConstraintName: "IX_Users_Login",
             })
         {
-            throw new ConflictException("User with this login already exists.");
+            throw new ConflictException("User with this login already exists.", LoginTaken);
         }
         
         _logger.LogInformation("User {UserId} registered with login {Login}.", user.Id, user.Login);

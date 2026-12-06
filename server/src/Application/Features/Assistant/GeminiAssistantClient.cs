@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using Shifter.Application.Common.Text;
 using Shifter.Application.Features.Brief;
 
 namespace Shifter.Application.Features.Assistant;
@@ -18,9 +19,12 @@ public sealed class GeminiAssistantClient
     /// the model word for word; the places in the facts go under stand-ins,
     /// and come back under their own names.
     /// </summary>
-    public async Task<string?> AnswerAsync(int userId, string question, AssistantFacts facts, CancellationToken ct)
+    public async Task<string?> AnswerAsync(
+        int userId, string question, AssistantFacts facts, CancellationToken ct, string? lang = null)
     {
         if (!Enabled) return null;
+
+        var say = Say.In(lang);
 
         var aliases = PlaceAliases.For(facts);
         var told = aliases.Hide(facts);
@@ -33,7 +37,7 @@ public sealed class GeminiAssistantClient
             — НЕ считай ничего сам и не выводи новых чисел. Разрешено называть только те
               суммы, часы и проценты, которые есть в фактах.
             — Если в фактах нет ответа, так и скажи и предложи, что отметить в приложении.
-            — По-русски, на «вы», 2–4 коротких предложения, без восклицаний и без пафоса.
+            — {say.Of("По-русски", "Українською")}, на «вы», 2–4 коротких предложения, без восклицаний и без пафоса.
             — Никаких советов про инвестиции, налоговое планирование или смену работы.
             {PlaceRule}
 
@@ -43,14 +47,16 @@ public sealed class GeminiAssistantClient
             ВОПРОС: {question}
 
             Для ориентира — вот как на этот вопрос отвечает наш собственный счётчик,
-            его цифры верны: {AssistantWriter.Answer(question, told)}
+            его цифры верны: {AssistantWriter.Answer(question, told, lang: lang)}
             """, 900, new GeminiCall("an assistant answer", 0.6, AnswerTokens, TimeSpan.FromSeconds(25)), userId, ct));
     }
 
     /// <summary>The report's prose, or null to fall back.</summary>
-    public async Task<string?> ReportAsync(int userId, AssistantFacts facts, CancellationToken ct)
+    public async Task<string?> ReportAsync(int userId, AssistantFacts facts, CancellationToken ct, string? lang = null)
     {
         if (!Enabled) return null;
+
+        var say = Say.In(lang);
 
         var aliases = PlaceAliases.For(facts);
         var told = aliases.Hide(facts);
@@ -62,7 +68,7 @@ public sealed class GeminiAssistantClient
             Правила, без исключений:
             — НЕ считай ничего сам. Только те числа, что есть в фактах.
             — 3–5 абзацев по 1–2 предложения, разделённых пустой строкой.
-            — По-русски, на «вы», спокойно и по делу, без восклицаний.
+            — {say.Of("По-русски", "Українською")}, на «вы», спокойно и по делу, без восклицаний.
             — Последний абзац — одно практическое наблюдение о том, что стоит отметить
               или на что посмотреть в приложении.
             {PlaceRule}
@@ -71,7 +77,7 @@ public sealed class GeminiAssistantClient
             {Facts(told)}
 
             Для ориентира — наш собственный разбор тех же фактов, его цифры верны:
-            {string.Join("\n\n", AssistantWriter.Report(told).Paragraphs)}
+            {string.Join("\n\n", AssistantWriter.Report(told, lang: lang).Paragraphs)}
             """, 2_000, new GeminiCall("a period report", 0.6, ReportTokens, TimeSpan.FromSeconds(25)), userId, ct));
     }
 

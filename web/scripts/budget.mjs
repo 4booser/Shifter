@@ -3,78 +3,135 @@
  *
  * Every exported page lists the scripts it loads; this sums their raw bytes
  * and fails the build when a page grows past its allowance. The numbers are
- * deliberately snug — about 15% over today's heaviest — so a stray library
- * import shows up as a red build instead of as a slower phone.
+ * deliberately snug — about 15% over each page's weight when they were last
+ * set — so a stray library import shows up as a red build instead of as a
+ * slower phone.
+ *
+ * What is counted is what a current browser fetches before the page is drawn:
+ *
+ * - the page's own scripts, without the one marked noModule. That is the
+ *   polyfill for browsers too old for modules, a hundred-odd kilobytes no
+ *   browser the app supports downloads; counting it made every page look
+ *   110 kB heavier than it is.
+ * - the dictionary. The app draws nothing in Russian or Ukrainian until its
+ *   dictionary is in, and it is fetched by the page's code rather than named
+ *   in its HTML, so it has a line of its own below. The pages that need it
+ *   show their weight with it beside their own.
+ *
+ * Not counted: the chunks Next fetches ahead for the pages a link points to.
+ * They are not in a page's HTML and arrive after it is drawn.
+ *
+ * Raw bytes decide, because they are what the phone parses; the gzip column
+ * beside them is what crosses the network.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'out');
 
-// Bytes of JavaScript each page may load: today's weight plus 15%. There is
-// no default on purpose — a new page fails until somebody grants it a line
-// here, which is the moment its weight becomes a decision.
+// Bytes of JavaScript each page may load: its weight plus 15% when the lines
+// were last set. There is no default on purpose — a new page fails until
+// somebody grants it a line here, which is the moment its weight becomes a
+// decision.
 const BUDGETS = {
-  '404': 677_888,
-  '_not-found': 677_888,
-  'account': 1_096_704,
-  'assistant': 1_063_936,
-  'bank': 1_325_056,
-  'compare': 1_074_176,
-  'contract': 1_057_792,
-  'cv': 1_060_864,
-  'dashboard': 1_511_424,
-  'gigs': 1_114_112,
-  'index': 1_035_264,
-  'join': 957_440,
-  'login': 980_992,
-  'payouts': 1_130_496,
-  'payslip': 1_059_840,
-  'register': 980_992,
-  'report': 1_114_112,
-  'reset': 966_656,
-  'roadmap': 702_464,
-  // Positions, opening hours and working days: the settings dialog loads on
-  // demand, but the person form's working days and own hours, the fill menu
-  // and the shared roster rules ride with the page (+40 kB). The money and
-  // shift-window rules the server and the phone are checked against, from
-  // shared/, ride with it too (+2 kB). The tab bar's «More» sheet and the
-  // header's «More» menu ride with every page's shell, and this page had the
-  // least room for them (+2 kB).
-  // Fields with their own error words and a custom accent that lightens
-  // itself on a dark ground ride with every page too (+4 kB, the two
-  // batches together came to a little over 2 kB more than either alone).
-  // The error boundaries every page rides with (app/error.tsx and
-  // app/global-error.tsx are loaded beside each page), the read layer that
-  // shares and keeps reads, and the load states of the frame (+10 kB).
-  'roster': 884_736,
-  'schedule': 1_147_904,
-  'stats': 1_181_696,
-  'status': 968_704,
-  'team': 1_063_936,
+  '404': 565_248,
+  '_not-found': 565_248,
+  'account': 844_800,
+  'assistant': 808_960,
+  'bank': 1_002_496,
+  'compare': 817_152,
+  'contract': 801_792,
+  'cv': 808_960,
+  'dashboard': 1_202_176,
+  'gigs': 863_232,
+  'index': 656_384,
+  'join': 576_512,
+  'login': 683_008,
+  'payouts': 888_832,
+  'payslip': 802_816,
+  'register': 681_984,
+  'report': 851_968,
+  'reset': 587_776,
+  'roadmap': 589_824,
+  // The tightest line: it carried a little over 15% less room than the rest
+  // even before, and when the lines were set again it kept what it had. The
+  // frame the private pages show before the session is checked, and the box
+  // that holds the page the build drew, ride with every page (+1 kB).
+  'roster': 773_120,
+  'schedule': 889_856,
+  'stats': 925_696,
+  'status': 593_920,
+  'team': 813_056,
   // The landing in Ukrainian: the same page as 'index' with the other
   // language's words, which arrive in the HTML rather than in a script.
-  'uk': 1_035_264,
-  'webhooks': 1_073_152,
-  'whats-new': 1_057_792,
-  'wrapped': 1_103_872,
+  'uk': 656_384,
+  'webhooks': 815_104,
+  'whats-new': 802_816,
+  'wrapped': 870_400,
 };
+
+// The heavier of the Russian and Ukrainian dictionaries, which grow with
+// every feature: its weight plus 15%.
+const DICTIONARY_BUDGET = 274_432;
+
+// The landings carry their own words and never load the app's dictionary.
+const LANDINGS = new Set(['index', 'uk']);
 
 const failures = [];
 const rows = [];
+
+const kb = (bytes) => Math.round(bytes / 1024);
+
+/** A file of the export: its raw size and its size gzipped. */
+const weigh = (source) => {
+  const bytes = readFileSync(path.join(OUT, source));
+
+  return { raw: bytes.length, gzip: gzipSync(bytes).length };
+};
+
+/* The dictionaries: the head script's addresses for them, written into every page by scripts/first-paint.mjs. */
+const sample = readFileSync(path.join(OUT, 'login.html'), 'utf8');
+const dictionaries = ['ru', 'uk'].map((lang) => {
+  const source = sample.match(new RegExp(`<meta name="shifter-dictionary-${lang}" content="([^"]+)"`))?.[1];
+
+  if (source === undefined) {
+    console.error(`No ${lang} dictionary named in login.html: did scripts/first-paint.mjs run after the build?`);
+    process.exit(1);
+  }
+
+  return { lang, ...weigh(`/_next/${source}`) };
+});
+const dictionary = dictionaries.reduce((heavier, each) => (each.raw > heavier.raw ? each : heavier));
+
+if (dictionary.raw > DICTIONARY_BUDGET) {
+  failures.push(`dictionary (${dictionary.lang}): ${kb(dictionary.raw)} kB > ${kb(DICTIONARY_BUDGET)} kB`);
+}
 
 for (const file of readdirSync(OUT)) {
   if (!file.endsWith('.html')) continue;
 
   const name = file.replace(/\.html$/, '');
   const html = readFileSync(path.join(OUT, file), 'utf8');
-  const sources = [...new Set([...html.matchAll(/src="(\/_next\/[^"]+\.js)"/g)].map((m) => m[1]))];
+  const sources = new Set();
 
-  let total = 0;
+  for (const [, attributes] of html.matchAll(/<script\b([^>]*)>/g)) {
+    const source = attributes.match(/\bsrc="(\/_next\/[^"]+\.js)"/)?.[1];
+
+    if (source === undefined || /\bnomodule\b/i.test(attributes)) continue;
+
+    sources.add(source);
+  }
+
+  let raw = 0;
+  let gzip = 0;
 
   for (const source of sources) {
-    total += statSync(path.join(OUT, source)).size;
+    const weight = weigh(source);
+
+    raw += weight.raw;
+    gzip += weight.gzip;
   }
 
   const budget = BUDGETS[name];
@@ -84,14 +141,29 @@ for (const file of readdirSync(OUT)) {
     continue;
   }
 
-  rows.push({ page: name, kb: Math.round(total / 1024), budget: Math.round(budget / 1024) });
+  const withWords = LANDINGS.has(name) ? null : raw + dictionary.raw;
 
-  if (total > budget) failures.push(`${name}: ${Math.round(total / 1024)} kB > ${Math.round(budget / 1024)} kB`);
+  rows.push({ page: name, raw, gzip, budget, withWords });
+
+  if (raw > budget) failures.push(`${name}: ${kb(raw)} kB > ${kb(budget)} kB`);
 }
 
-rows.sort((a, b) => b.kb - a.kb);
+rows.sort((a, b) => b.raw - a.raw);
+
+console.log('  raw / budget     gzip   with dictionary');
+
 for (const row of rows.slice(0, 8)) {
-  console.log(`${String(row.kb).padStart(5)} kB / ${row.budget} kB  ${row.page}`);
+  const words = row.withWords === null ? '' : `${String(kb(row.withWords)).padStart(5)} kB`;
+
+  console.log(
+    `${String(kb(row.raw)).padStart(5)} / ${String(kb(row.budget)).padStart(4)} kB  ${String(kb(row.gzip)).padStart(4)} kB  ${words}  ${row.page}`,
+  );
+}
+
+for (const each of dictionaries) {
+  console.log(
+    `${String(kb(each.raw)).padStart(5)} / ${String(kb(DICTIONARY_BUDGET)).padStart(4)} kB  ${String(kb(each.gzip)).padStart(4)} kB            dictionary (${each.lang})`,
+  );
 }
 
 if (failures.length > 0) {
@@ -99,4 +171,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`\nAll ${rows.length} pages within budget.`);
+console.log(`\nAll ${rows.length} pages and the dictionaries within budget.`);

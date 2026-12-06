@@ -12,7 +12,8 @@ import Foundation
 /// renders 42 300 with a space and 1 840 without — which is precisely the
 /// four-figure range a day's work lands in.
 ///
-/// Run by scripts/check.sh wherever a Swift compiler exists.
+/// Run by scripts/check.sh wherever a Swift compiler exists, and in CI by
+/// .github/workflows/widget.yml on every pull request that touches mobile/.
 ///
 /// It lives outside targets/ on purpose: the config plugin links every file in
 /// the target directory into the extension, and a second file called main.swift
@@ -119,6 +120,64 @@ func checkDecoder(_ failures: inout Int) {
     }
 }
 
+/// The snapshots tests/widget-agreement.spec.ts holds the app's own
+/// buildSnapshot to, decoded here as the widget decodes what the app wrote.
+/// The fixtures above are this file's own idea of the shape; these are the
+/// app's, so a change on the TypeScript side reaches the decoder.
+func checkWritten(_ failures: inout Int) {
+    let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("snapshots")
+    let decoder = JSONDecoder()
+
+    decoder.dateDecodingStrategy = .iso8601
+
+    func read(_ name: String) -> Snapshot? {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent("\(name).json")) else {
+            print("FAIL written: snapshots/\(name).json could not be read")
+            failures += 1
+
+            return nil
+        }
+
+        do {
+            return try decoder.decode(Snapshot.self, from: data)
+        } catch {
+            print("FAIL written: snapshots/\(name).json did not decode: \(error)")
+            failures += 1
+
+            return nil
+        }
+    }
+
+    if let shown = read("shown") {
+        expect(shown.today.shift ?? "—", "Вечер", "shown today.shift", &failures)
+        expect(spellMoney(shown.today.earned ?? 0, shown.currency), "₴1 840", "shown today.earned", &failures)
+        expect(spellMoney(shown.month.earned ?? 0, shown.currency), "₴42 300", "shown month.earned", &failures)
+        expect(spellMoney(shown.money?.balance ?? 0, shown.currency), "₴8 420", "shown money.balance", &failures)
+        expect(String(shown.money?.untilPayday ?? -1), "6", "shown money.untilPayday", &failures)
+    }
+
+    if let hidden = read("hidden") {
+        if hidden.today.earned != nil || hidden.month.earned != nil || hidden.month.goal != nil
+            || hidden.money?.balance != nil || hidden.money?.perDay != nil {
+            print("FAIL written: the hidden snapshot carried a figure")
+            failures += 1
+        }
+
+        expect(String(hidden.month.days), "17", "hidden month.days", &failures)
+    }
+
+    if let dayOff = read("day-off") {
+        expect(dayOff.today.next?.name ?? "—", "Утро", "day off next.name", &failures)
+        expect(spellWhen(dayOff.today.next?.inDays ?? -1), "послезавтра", "day off next.inDays", &failures)
+        expect(spellMoney(1840, dayOff.currency), "zł1 840", "day off currency", &failures)
+
+        if dayOff.money != nil {
+            print("FAIL written: no bank, yet a money card")
+            failures += 1
+        }
+    }
+}
+
 func checkStaleness(_ failures: inout Int) {
     let decoder = JSONDecoder()
 
@@ -200,6 +259,7 @@ checkWhen(&failures)
 checkShiftWord(&failures)
 checkDayWord(&failures)
 checkDecoder(&failures)
+checkWritten(&failures)
 checkStaleness(&failures)
 
 print(failures == 0 ? "widget: all clear" : "widget: \(failures) failed")

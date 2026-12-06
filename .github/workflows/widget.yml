@@ -1,0 +1,53 @@
+name: Widget
+
+# The iOS widget reads a snapshot the app writes in TypeScript
+# (mobile/src/lib/widget*.ts) and spells money its own way in Swift, and
+# mobile/tools/widget-check holds both sides to the same examples. That check
+# needs a Swift compiler, so it only ever ran in scripts/check.sh on a Mac:
+# a pull request that changed the snapshot on one side went through CI green
+# and broke the widget on the next phone build.
+#
+# The check decodes the snapshots tests/widget-agreement.spec.ts holds the
+# app's buildSnapshot to, so a change to the snapshot on either side fails one
+# of the two.
+#
+# A macOS runner rather than a swift container on Linux: the widget's decoder
+# is Apple's JSONDecoder and ISO 8601 parsing, and Linux has a separate
+# open-source Foundation with its own implementation of both. A check run on
+# a different Foundation from the one the widget runs on proves less.
+#
+# Only for changes under mobile/, where both sides live, and the file itself.
+# A workflow of its own because a path filter applies to a whole workflow; the
+# deploy does not call it, since the widget is not part of what it ships.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/widget.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: widget-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: The widget agrees with the app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The same commands as the widget step of scripts/check.sh. The check
+      # exits non-zero and names every case that disagrees.
+      - name: Decoder and money formatter
+        working-directory: mobile
+        run: |
+          swiftc -O -o "$RUNNER_TEMP/shifter-widget-check" \
+            targets/widget/Snapshot.swift tools/widget-check/main.swift
+          "$RUNNER_TEMP/shifter-widget-check"

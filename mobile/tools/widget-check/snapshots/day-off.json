@@ -1,0 +1,15 @@
+{
+  "at": "2026-08-29T19:30:00.000Z",
+  "hidden": false,
+  "currency": "zł",
+  "today": {
+    "shift": null,
+    "start": null,
+    "end": null,
+    "worked": false,
+    "earned": null,
+    "next": { "inDays": 2, "name": "Утро", "start": "08:00" }
+  },
+  "month": { "label": "август", "earned": 0, "goal": null, "days": 0 },
+  "money": null
+}

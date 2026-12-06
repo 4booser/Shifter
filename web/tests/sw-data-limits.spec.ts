@@ -84,16 +84,24 @@ describe('the copy of the answers the API gave', () => {
 
     for (let index = 0; index < 405; index += 1) await sw.read(`/shifter/v1/days?page=${index}`);
 
-    // Read again, it is new again.
-    await sw.read('/shifter/v1/days?page=3');
+    // The five oldest went.
+    expect(sw.kept()).toHaveLength(400);
+    expect(sw.kept()).not.toContain('/shifter/v1/days?page=4');
+    expect(sw.kept()).toContain('/shifter/v1/days?page=5');
+
+    // Read again, page 10 is new again; six more readings let go of the six
+    // oldest after it, page 11 among them, and not of page 10.
+    await sw.read('/shifter/v1/days?page=10');
+
+    for (let index = 405; index < 411; index += 1) await sw.read(`/shifter/v1/days?page=${index}`);
 
     const kept = sw.kept();
 
     expect(kept).toHaveLength(400);
-    expect(kept).not.toContain('/shifter/v1/days?page=0');
-    expect(kept).not.toContain('/shifter/v1/days?page=5');
-    expect(kept).toContain('/shifter/v1/days?page=3');
-    expect(kept).toContain('/shifter/v1/days?page=404');
+    expect(kept).not.toContain('/shifter/v1/days?page=9');
+    expect(kept).not.toContain('/shifter/v1/days?page=11');
+    expect(kept).toContain('/shifter/v1/days?page=10');
+    expect(kept).toContain('/shifter/v1/days?page=410');
   });
 
   it('answers offline with a copy from this month, and not with one older than that', async () => {

@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { api, getSession, onAuthLost, Session, sessionStore, setSession } from '@/lib/api';
 import { AUTH_PATHS } from '@/lib/auth-session';
 import { adoptPhone, forgetPerson } from '@/lib/forget-person';
-import { deviceToken } from '@/lib/notifications';
+import { phoneToken } from '@/lib/notifications';
 import { rosterSavers } from '@/lib/roster-api';
 import { useOutbox } from '@/store/outbox';
 
@@ -113,7 +113,7 @@ export const useSession = create<SessionState>((set) => ({
       // refresh token ends the session, and the phone's push token, named with
       // it, stops this account's reminders reaching a phone it has left.
       await api(AUTH_PATHS.logout, {
-        body: { refresh_token: session.refresh_token, device_token: deviceToken() },
+        body: { refresh_token: session.refresh_token, device_token: await phoneToken() },
         wait: SIGN_OUT_WAIT_MS,
       }).catch(() => undefined);
     }

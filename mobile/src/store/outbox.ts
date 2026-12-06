@@ -128,7 +128,13 @@ const send = async (entry: Pending): Promise<SendResult> => {
 
     return 'sent';
   } catch (caught) {
-    const stale = (caught as { status?: number } | null)?.status === 409 && entry.base != null;
+    const status = (caught as { status?: number } | null)?.status;
+
+    // Gone is what a removal asked for. Most often the first try did land and
+    // its answer was lost on the way back, which a time limit makes likelier.
+    if (status === 404 && entry.method === 'DELETE') return 'sent';
+
+    const stale = status === 409 && entry.base != null;
 
     return stale ? replay(entry) : failureOf(caught);
   }
@@ -171,6 +177,10 @@ export const useOutbox = create<OutboxState>((set, get) => ({
   },
 
   hold: async (entries) => {
+    // The disk holds other accounts' edits too, and writing the queue back
+    // before it was read would put them out.
+    if (!hydrated) await get().hydrate();
+
     const slots = new Set(entries.map((entry) => entry.slot));
     const next = [
       ...get().pending.filter((entry) => entry.slot === undefined || !slots.has(entry.slot)),
@@ -234,6 +244,8 @@ export const useOutbox = create<OutboxState>((set, get) => ({
   },
 
   noteRefused: async (entry) => {
+    if (!hydrated) await get().hydrate();
+
     const down = [
       ...get().turnedDown,
       ...stamp([{ ...entry, owner: account() ?? lastAccount ?? undefined }]),
@@ -282,6 +294,10 @@ export const useOutbox = create<OutboxState>((set, get) => ({
   },
 
   forget: async () => {
+    // A phone signed out of before its queue was ever opened still has the
+    // other accounts' edits on the disk, kept for their owners.
+    if (!hydrated) await get().hydrate();
+
     epoch += 1;
     set({ pending: [], turnedDown: [], refused: 0 });
     await keepRefused([]);

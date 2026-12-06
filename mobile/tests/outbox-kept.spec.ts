@@ -61,6 +61,9 @@ beforeEach(() => {
       return new Response(JSON.stringify({ id: server.events.get(name) }), { status: 200 });
     }
 
+    // Whatever is removed is already gone, as after a first try whose answer was lost.
+    if (init?.method === 'DELETE') return new Response(JSON.stringify({ message: 'Not found.' }), { status: 404 });
+
     const date = url.slice(-10);
 
     if (server.refuses.has(date)) {
@@ -150,6 +153,20 @@ describe('a write the server turned down for good', () => {
     await outbox.getState().noteRefused(day('2026-11-23'));
 
     expect((await phone()).getState().turnedDown.map((entry) => entry.days)).toEqual([['2026-11-23']]);
+  });
+});
+
+describe('a removal held for the network', () => {
+  it('that finds the thing already gone, has done what it was for', async () => {
+    const outbox = await phone();
+
+    await outbox.getState().hold([
+      { method: 'DELETE', path: '/shifter/v1/events/5', body: null, days: ['2026-11-24'], label: 'Стоматолог' },
+    ]);
+
+    expect(await outbox.getState().flush()).toBe(1);
+    expect(outbox.getState().pending).toEqual([]);
+    expect(outbox.getState().refused).toBe(0);
   });
 });
 

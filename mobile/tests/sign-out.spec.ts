@@ -17,6 +17,7 @@ const PHONE = 'ExponentPushToken[phone]';
 /** AsyncStorage and the keychain, as one place a test can look into. */
 const disk = vi.hoisted(() => new Map<string, string>());
 const steps = vi.hoisted(() => [] as string[]);
+const alerts = vi.hoisted(() => [] as { title: string; buttons: { text: string; onPress?: () => void }[] }[]);
 
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
@@ -34,8 +35,14 @@ vi.mock('expo-secure-store', () => ({
   deleteItemAsync: async (key: string) => void disk.delete(key),
 }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { extra: {} } } }));
-vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
-vi.mock('@/lib/notifications', () => ({ deviceToken: () => PHONE }));
+vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
+  Alert: {
+    alert: (title: string, _message: string, buttons: { text: string; onPress?: () => void }[]) =>
+      void alerts.push({ title, buttons }),
+  },
+}));
+vi.mock('@/lib/notifications', () => ({ phoneToken: async () => PHONE }));
 vi.mock('@/lib/wage-watch', () => ({
   watchForWage: vi.fn(async (on: boolean) => void steps.push(`wage-watch ${on ? 'on' : 'off'}`)),
 }));
@@ -65,7 +72,7 @@ const server = {
 const held = (date: string, owner: string) => ({
   id: `${owner}-${date}`,
   at: 1,
-  method: 'PUT',
+  method: 'PUT' as const,
   path: `/shifter/v1/days/${date}`,
   body: { tips: 100, version: 1 },
   days: [date],
@@ -88,6 +95,7 @@ beforeEach(() => {
   vi.resetModules();
   disk.clear();
   steps.length = 0;
+  alerts.length = 0;
   server.calls = [];
   server.next = A;
   server.down = false;
@@ -142,8 +150,8 @@ beforeEach(() => {
   });
 });
 
-/** The phone with A signed in, as after a cold start. */
-async function phone() {
+/** The phone with A signed in, as after a cold start; `opened`: whether a screen has read the queue yet. */
+async function phone({ opened = true } = {}) {
   disk.set('shifter.session', JSON.stringify(A));
 
   const api = await import('@/lib/api');
@@ -154,7 +162,7 @@ async function phone() {
   const { useMono } = await import('@/store/mono');
 
   await useSession.getState().hydrate();
-  await useOutbox.getState().hydrate();
+  if (opened) await useOutbox.getState().hydrate();
   await useLive.getState().hydrate();
   await useAutoStart.getState().hydrate();
 
@@ -220,6 +228,14 @@ describe('signing out', () => {
     expect(server.calls.filter((call) => call.url.includes('/shifter/v1/days/'))).toEqual([]);
   });
 
+  it('before any screen read the queue, takes only this account’s edits off the disk', async () => {
+    const { useSession } = await phone({ opened: false });
+
+    await useSession.getState().signOut();
+
+    expect(left().queue).toEqual(['7']);
+  });
+
   it('without a session to end, as after the account was removed, still forgets the person', async () => {
     const { useSession } = await phone();
 
@@ -227,6 +243,56 @@ describe('signing out', () => {
 
     expect(server.calls.some((call) => call.url.endsWith(AUTH_PATHS.logout))).toBe(false);
     expect(left()).toEqual({ bank: [], live: false, autostart: false, draft: false, queue: ['7'] });
+  });
+});
+
+describe('the question before signing out', () => {
+  it('counts the edits the server turned down, which signing out would take off the phone too', async () => {
+    const { useOutbox, useSession } = await phone({ opened: false });
+    const { askBeforeLeaving } = await import('@/lib/leaving');
+
+    disk.set('shifter.outbox', JSON.stringify([held('2026-11-21', '7')]));
+    disk.set('shifter.outbox.refused', JSON.stringify([held('2026-11-20', '1')]));
+
+    const leave = vi.fn(() => useSession.getState().signOut());
+
+    await askBeforeLeaving(leave);
+
+    expect(leave).not.toHaveBeenCalled();
+    expect(alerts).toHaveLength(1);
+    expect(useOutbox.getState().turnedDown).toHaveLength(1);
+  });
+
+  it('sends them again when asked to send first, and asks again while the server still turns them down', async () => {
+    const { useOutbox, useSession } = await phone();
+    const { askBeforeLeaving } = await import('@/lib/leaving');
+
+    // Nothing waiting but one day the server turned down earlier.
+    await useOutbox.getState().forget();
+    await useOutbox.getState().noteRefused(held('2026-11-20', '1'));
+
+    const leave = vi.fn(() => useSession.getState().signOut());
+
+    await askBeforeLeaving(leave);
+    alerts[0].buttons.find((button) => button.text === 'Отправить и выйти')?.onPress?.();
+
+    // The server takes the day this time: nothing is left, and the person goes.
+    await vi.waitFor(() => expect(leave).toHaveBeenCalled());
+    expect(server.calls.filter((call) => call.url.endsWith('/shifter/v1/days/2026-11-20'))).toHaveLength(1);
+  });
+
+  it('leaves at once when nothing is waiting', async () => {
+    const { useOutbox, useSession } = await phone();
+    const { askBeforeLeaving } = await import('@/lib/leaving');
+
+    await useOutbox.getState().forget();
+
+    const leave = vi.fn(() => useSession.getState().signOut());
+
+    await askBeforeLeaving(leave);
+
+    expect(leave).toHaveBeenCalled();
+    expect(alerts).toEqual([]);
   });
 });
 
@@ -262,7 +328,10 @@ describe('a session the server ended', () => {
     server.refused.add(A.access_token);
     await tools.api('/shifter/v1/shifts').catch(() => undefined);
     // The bank goes at once, in the background.
-    await vi.waitFor(() => expect(left().bank).toEqual([]));
+    await vi.waitFor(() => {
+      expect(left().bank).toEqual([]);
+      expect(steps).toContain('wage-watch off');
+    });
 
     return tools;
   }

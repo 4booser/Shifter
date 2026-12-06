@@ -35,6 +35,9 @@ const quietly = async (work: Promise<unknown>): Promise<void> => {
  * a phone nobody is signed in to, nor its watch on their wage.
  */
 async function forgetMoney(): Promise<void> {
+  // A demo left running would keep the next person's own bank from loading.
+  if (useMono.getState().demo) useMono.getState().leaveDemo();
+
   await quietly(useMono.getState().disconnect());
   await watchForWage(false);
   forgetWidget();

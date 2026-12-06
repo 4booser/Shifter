@@ -15,10 +15,15 @@ export type SignOutScope = 'here' | 'everywhere';
 
 const useQuestion = create<{ asking: SignOutScope | null }>(() => ({ asking: null }));
 
-/** Signs out and loads the sign-in page afresh, so nothing of the person is left in memory. */
-async function leave(scope: SignOutScope): Promise<void> {
-  if (scope === 'everywhere') await authApi.logoutEverywhere();
-  else await authApi.logout();
+/**
+ * Signs out and loads the sign-in page afresh, so nothing of the person is
+ * left in memory. `letGo` takes what the person chose to leave behind, once
+ * the server has let them go: a sign-out everywhere that could not reach it
+ * leaves them signed in, and their days with them.
+ */
+async function leave(scope: SignOutScope, letGo?: () => Promise<void>): Promise<void> {
+  if (scope === 'everywhere') await authApi.logoutEverywhere(letGo);
+  else await authApi.logout(letGo);
 
   location.assign('/login');
 }
@@ -76,11 +81,11 @@ export function SignOutQuestion() {
 
           return;
         }
-      } else {
-        await offlineQueue.forget();
-      }
 
-      await leave(asking);
+        await leave(asking);
+      } else {
+        await leave(asking, () => offlineQueue.forget());
+      }
     } catch (caught) {
       setError(apiErrorMessage(caught));
       setBusy(false);

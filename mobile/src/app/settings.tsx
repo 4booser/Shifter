@@ -307,7 +307,7 @@ export default function SettingsScreen() {
         <Ionicons name="open-outline" size={16} color={palette.textSecondary} />
       </Press>
 
-      <Press style={styles.signOut} onPress={() => askBeforeLeaving(() => signOut())}>
+      <Press style={styles.signOut} onPress={() => void askBeforeLeaving(() => signOut())}>
         <Ionicons name="log-out-outline" size={18} color={palette.danger} />
         <Text style={styles.signOutText}>{t('Выйти')}</Text>
       </Press>

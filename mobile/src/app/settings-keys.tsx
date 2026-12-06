@@ -191,7 +191,7 @@ export default function SettingsKeysScreen() {
                   {
                     text: t('Выйти везде'),
                     style: 'destructive',
-                    onPress: () => askBeforeLeaving(leaveEverywhere),
+                    onPress: () => void askBeforeLeaving(leaveEverywhere),
                   },
                 ]);
               }}

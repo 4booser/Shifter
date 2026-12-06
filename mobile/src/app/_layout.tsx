@@ -10,7 +10,7 @@ import { LockGate } from '@/components/lock-gate';
 import { StopScreen } from '@/components/stop-screen';
 import { ADDRESS_FAULT } from '@/lib/api';
 import { takeInvite } from '@/lib/invite-link';
-import { registerForPush, wireNotificationTaps } from '@/lib/notifications';
+import { followLanguage, registerForPush, wireNotificationTaps } from '@/lib/notifications';
 import { useUpdateGate, watchForUpdates } from '@/lib/update-gate';
 // Imported for its side effect: the task has to be defined at module load,
 // before the system ever calls it, and it is defined nowhere else.
@@ -79,12 +79,16 @@ export default function RootLayout() {
     void registerForPush(useLang.getState().lang);
 
     const stopTaps = wireNotificationTaps();
+    // A language chosen in settings reaches the pushes at once; this layout
+    // is not mounted again for it, so the call above would not run.
+    const stopLanguage = followLanguage();
     // The lock screen follows the store for the app's whole life, so the four
     // places a shift changes never have to remember to say so.
     const stopShift = watchLiveShift();
 
     return () => {
       stopTaps?.();
+      stopLanguage();
       stopShift();
     };
   }, [session]);

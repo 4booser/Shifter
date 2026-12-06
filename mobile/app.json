@@ -10,6 +10,10 @@
     "icon": "./assets/images/icon.png",
     "scheme": "shifter",
     "userInterfaceStyle": "automatic",
+    "locales": {
+      "ru": "./languages/ru.json",
+      "uk": "./languages/uk.json"
+    },
     "ios": {
       "bundleIdentifier": "ink.shifter.app",
       "supportsTablet": false,
@@ -21,7 +25,8 @@
       "infoPlist": {
         "NSSupportsLiveActivities": true,
         "NSSpeechRecognitionUsageDescription": "Shifter слушает, чтобы записать смену голосом. На большинстве телефонов распознавание идёт прямо на устройстве; где так нельзя — речь уходит в Apple, как и при диктовке с клавиатуры.",
-        "NSMicrophoneUsageDescription": "Shifter включает микрофон только пока вы держите кнопку записи."
+        "NSMicrophoneUsageDescription": "Shifter включает микрофон только пока вы держите кнопку записи.",
+        "CFBundleAllowMixedLocalizations": true
       },
       "appleTeamId": "47J8FSUUL3",
       "associatedDomains": [

@@ -8,7 +8,7 @@ import { api, ApiError, NoAnswer } from './api';
 import { pushProjectId } from './build-info';
 import { todayKey } from './calendar';
 import { reportProblem } from './diagnostics';
-import { t } from './i18n';
+import { t, useLang } from './i18n';
 import { installSecret } from './install-secret';
 import { writeStartedShift } from './live-finish';
 import { notificationRoute } from './notification-route';
@@ -205,7 +205,41 @@ export async function registerForPush(language: string): Promise<string | null> 
 
   settle({ kind: 'registered', token });
 
+  // The language was read when registering began; one chosen while the
+  // request was on its way would otherwise wait for the next cold start.
+  if (useLang.getState().lang !== language) sendLanguage(useLang.getState().lang);
+
   return token;
+}
+
+/**
+ * Keeps the server's idea of this phone's language in step with the app's.
+ *
+ * The server words every push in the language the phone registered with, and
+ * registering happens once per sign-in and cold start. Without this, a person
+ * who switched to Ukrainian kept getting Russian pushes until the app was
+ * next started from scratch. Only the token and the language go: the row is
+ * this account's own, and everything else on it stays as it is.
+ */
+export function followLanguage(): () => void {
+  return useLang.subscribe((state, before) => {
+    if (state.lang !== before.lang) sendLanguage(state.lang);
+  });
+}
+
+/**
+ * Only for a phone the server already holds: before the registration has gone
+ * through, a row made from these two fields would be missing everything else,
+ * and a registration still on its way sends the language itself once it lands.
+ */
+function sendLanguage(language: string): void {
+  const push = usePush.getState().push;
+
+  if (push.kind !== 'registered') return;
+
+  void api('/shifter/v1/push/device', { method: 'POST', body: { token: push.token, language } }).catch(() => {
+    // Offline or refused: the next registration sends the language anyway.
+  });
 }
 
 /** The buttons a notification carries. */

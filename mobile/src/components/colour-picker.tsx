@@ -39,6 +39,7 @@ export function ColourPicker({
           <View style={styles.row}>
             {saved.map((colour) => (
               <Press
+                selected={value?.toUpperCase() === colour} accessibilityLabel={`${t('Цвет')} ${colour}`}
                 key={colour}
                 style={[
                   styles.swatch,
@@ -68,6 +69,7 @@ export function ColourPicker({
       <View style={styles.row}>
         {MARK_COLOURS.map((colour) => (
           <Press
+            selected={value?.toUpperCase() === colour} accessibilityLabel={`${t('Цвет')} ${colour}`}
             key={colour}
             style={[
               styles.swatch,
@@ -91,6 +93,7 @@ export function ColourPicker({
 
         {saveable && value !== null && !kept && (
           <Press
+            accessibilityLabel={t('Сохранить цвет')}
             style={[styles.swatch, styles.saveSwatch]}
             onPress={() => {
               buzz.won();

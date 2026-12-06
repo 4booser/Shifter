@@ -73,7 +73,7 @@ import { closesItself, placedWorked, thrownAway, toldNo } from '@/lib/shift-wind
 import { writeFinishedShift, writeStartedShift } from '@/lib/live-finish';
 import { heldDays, madeOnce, Pending, sendInOrder } from '@/lib/outbox';
 import { useOutbox } from '@/store/outbox';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 import { buzz } from '@/lib/haptics';
 import { tenth } from '../../lib/format';
 
@@ -874,13 +874,13 @@ export default function CalendarScreen() {
             </Press>
           )}
 
-          <Press onPress={() => router.push('/search')} hitSlop={8}>
+          <Press accessibilityLabel={t('Поиск')} onPress={() => router.push('/search')} hitSlop={8}>
             <Ionicons name="search" size={21} color={palette.textSecondary} />
           </Press>
-          <Press onPress={() => router.push('/import')} hitSlop={8}>
+          <Press accessibilityLabel={t('Снять график')} onPress={() => router.push('/import')} hitSlop={8}>
             <Ionicons name="camera-outline" size={22} color={palette.textSecondary} />
           </Press>
-          <Press onPress={() => router.push('/settings')} hitSlop={8}>
+          <Press accessibilityLabel={t('Настройки')} onPress={() => router.push('/settings')} hitSlop={8}>
             <Ionicons name="settings-outline" size={21} color={palette.textSecondary} />
           </Press>
         </View>
@@ -929,7 +929,8 @@ export default function CalendarScreen() {
           >
             <Ionicons name="cloud-offline-outline" size={17} color={palette.textSecondary} />
             <Text style={styles.heldText}>
-              {waiting.size} {dayWord(waiting.size)} {waiting.size === 1 ? t('ждёт') : t('ждут')} отправки
+              {waiting.size} {dayWord(waiting.size)}{' '}
+              {waiting.size === 1 ? t('ждёт отправки') : t('ждут отправки')}
             </Text>
             <Text style={styles.heldAction}>{t('Отправить')}</Text>
           </Press>
@@ -1107,7 +1108,10 @@ export default function CalendarScreen() {
             <Text style={styles.liveText}>
               {forgotten(live, Date.now())
                 ? `${t('Смена всё ещё идёт')} — ${t('план кончился в')} ${live.plannedEnd.slice(0, 5)}`
-                : `Смена идёт: ${live.symbol ?? '🕐'} ${live.name} с ${new Date(live.startedAt).toTimeString().slice(0, 5)}${
+                : `${tf('Смена идёт: {name} с {start}', {
+                    name: `${live.symbol ?? '🕐'} ${live.name}`,
+                    start: clockOf(new Date(live.startedAt)),
+                  })}${
                     planEndsClock(live)
                       ? ` · ${t('закроется в')} ${clockOf(liveWindow(live).closes)}`
                       : ''
@@ -1141,7 +1145,7 @@ export default function CalendarScreen() {
           >
             <Ionicons name="play" size={16} color="#fff" />
             <Text style={styles.startText}>
-              Начать смену · {startable.symbol ?? ''} {startable.name}
+              {t('Начать смену')} · {startable.symbol ?? ''} {startable.name}
             </Text>
           </Press>
         )}
@@ -1181,7 +1185,7 @@ export default function CalendarScreen() {
         <Floating palette={palette} style={[styles.bar, { bottom: insets.bottom + 14 }]}>
           <Ionicons name="checkmark-circle" size={22} color={palette.good} />
           <Text style={styles.barName} numberOfLines={1}>{undo.label}</Text>
-          <Press style={styles.barGhost} onPress={() => setUndo(null)} hitSlop={6}>
+          <Press accessibilityLabel={t('Скрыть')} style={styles.barGhost} onPress={() => setUndo(null)} hitSlop={6}>
             <Ionicons name="close" size={18} color={palette.textSecondary} />
           </Press>
           <Press
@@ -1221,7 +1225,7 @@ export default function CalendarScreen() {
             </Text>
           </View>
 
-          <Press style={styles.barGhost} onPress={clearPaint} hitSlop={6}>
+          <Press accessibilityLabel={t('Отменить кисть')} style={styles.barGhost} onPress={clearPaint} hitSlop={6}>
             <Ionicons name="close" size={18} color={palette.textSecondary} />
           </Press>
 

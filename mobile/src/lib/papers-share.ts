@@ -2,6 +2,10 @@ import { File, Paths } from 'expo-file-system';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 
 import { API_BASE, getSession } from '@/lib/api';
+import { t, useLang } from '@/lib/i18n';
+import { accountantCsvPath, incomePdfPath, PaperRange } from '@/lib/papers-path';
+
+export type { PaperRange } from '@/lib/papers-path';
 
 /** How long a file of papers may take to arrive. */
 const PAPERS_WAIT_MS = 120_000;
@@ -43,11 +47,6 @@ async function pull(path: string, name: string, mime: string, uti: string, title
   return 'shared';
 }
 
-export interface PaperRange {
-  from: string;
-  to: string;
-}
-
 /** The stretches people are actually asked for. */
 export function paperRanges(): { label: string; range: PaperRange }[] {
   const today = new Date();
@@ -73,23 +72,29 @@ export function paperRanges(): { label: string; range: PaperRange }[] {
   ];
 }
 
-export function shareIncomePdf(lang: 'ru' | 'ua', range: PaperRange) {
+/*
+ * Both papers come in the language the app is in at the moment of asking,
+ * read here rather than passed in: a caller that had to remember it is how
+ * the statement from the report screen came out Russian whatever was chosen.
+ */
+
+export function shareIncomePdf(range: PaperRange) {
   return pull(
-    `/shifter/v1/papers/income.pdf?from=${range.from}&to=${range.to}&lang=${lang}`,
+    incomePdfPath(useLang.getState().lang, range),
     `income-${range.from}-${range.to}.pdf`,
     'application/pdf',
     'com.adobe.pdf',
-    'Справка о доходе',
+    t('Справка о доходе'),
   );
 }
 
 export function shareAccountantCsv(range: PaperRange) {
   return pull(
-    `/shifter/v1/papers/accountant.csv?from=${range.from}&to=${range.to}`,
+    accountantCsvPath(useLang.getState().lang, range),
     `income-${range.from}-${range.to}.csv`,
     'text/csv',
     'public.comma-separated-values-text',
-    'CSV бухгалтеру',
+    t('CSV бухгалтеру'),
   );
 }
 
@@ -99,6 +104,6 @@ export function shareTakeout() {
     `shifter-export-${new Date().toISOString().slice(0, 10)}.zip`,
     'application/zip',
     'public.zip-archive',
-    'Весь аккаунт',
+    t('Весь аккаунт'),
   );
 }

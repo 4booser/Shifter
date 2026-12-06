@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { UK } from '@/lib/i18n/uk';
@@ -33,19 +34,112 @@ const sources = (): string[] => {
   return found;
 };
 
-/** Phrases handed to t() as a literal — the ones that certainly need an entry. */
+/**
+ * Phrases handed to t() as a literal — the ones that certainly need an entry —
+ * and to tf(), whose phrase comes first and its figures after a comma.
+ */
 const asked = (): Set<string> => {
   const found = new Set<string>();
-  const call = /\bt\(\s*'((?:[^'\\]|\\.)*)'\s*\)|\bt\(\s*"((?:[^"\\]|\\.)*)"\s*\)/g;
+  const call =
+    /\bt\(\s*'((?:[^'\\]|\\.)*)'\s*\)|\bt\(\s*"((?:[^"\\]|\\.)*)"\s*\)|\btf\(\s*'((?:[^'\\]|\\.)*)'\s*,/g;
 
   for (const path of sources()) {
     if (path.endsWith(join('lib', 'i18n', 'uk.ts'))) continue;
 
     for (const match of readFileSync(path, 'utf8').matchAll(call)) {
-      const raw = match[1] ?? match[2];
+      const raw = match[1] ?? match[2] ?? match[3];
 
       found.add(raw.replace(/\\'/g, "'").replace(/\\\\/g, '\\'));
     }
+  }
+
+  return found;
+};
+
+const CYRILLIC = /[а-яА-ЯёЁіІїЇєЄґҐ]/;
+
+/** Whether a node sits inside a call to the translator. */
+const translated = (node: ts.Node): boolean => {
+  for (let up = node.parent; up !== undefined; up = up.parent) {
+    if (ts.isCallExpression(up) && ts.isIdentifier(up.expression) && ['t', 'tf'].includes(up.expression.text)) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
+/**
+ * Whether a string literal ends up on screen as it is: a JSX child or prop,
+ * possibly behind a condition or a fallback. A literal anywhere else may be a
+ * key a label table hands to t() later, which this cannot follow.
+ */
+const shownAsIs = (node: ts.Node): boolean => {
+  let child = node;
+  let up = node.parent;
+
+  while (
+    up !== undefined &&
+    (ts.isParenthesizedExpression(up) ||
+      (ts.isConditionalExpression(up) && up.condition !== child) ||
+      (ts.isBinaryExpression(up) &&
+        [
+          ts.SyntaxKind.QuestionQuestionToken,
+          ts.SyntaxKind.BarBarToken,
+          ts.SyntaxKind.AmpersandAmpersandToken,
+        ].includes(up.operatorToken.kind)))
+  ) {
+    child = up;
+    up = up.parent;
+  }
+
+  return up !== undefined && (ts.isJsxAttribute(up) || ts.isJsxExpression(up));
+};
+
+/**
+ * Russian that reaches the screen without passing the dictionary: text written
+ * straight into JSX, a template string with words in its fixed parts, a
+ * literal handed to a prop. None of it is visible to the checks on t() above,
+ * which is how a Ukrainian screen used to keep forty Russian phrases.
+ */
+const untranslated = (): string[] => {
+  const found: string[] = [];
+
+  for (const path of sources()) {
+    if (path.endsWith(join('lib', 'i18n', 'uk.ts')) || !path.includes(`${join('mobile', 'src')}`)) continue;
+
+    const text = readFileSync(path, 'utf8');
+    const file = ts.createSourceFile(
+      path,
+      text,
+      ts.ScriptTarget.Latest,
+      true,
+      path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+    const where = (node: ts.Node, said: string) =>
+      `${path.slice(path.indexOf(join('mobile', 'src')))}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${said.trim().replace(/\s+/g, ' ').slice(0, 60)}`;
+
+    const visit = (node: ts.Node) => {
+      if (ts.isJsxText(node) && CYRILLIC.test(node.text)) found.push(where(node, node.text));
+
+      const fixed = ts.isTemplateExpression(node)
+        ? [node.head.text, ...node.templateSpans.map((span) => span.literal.text)]
+        : ts.isNoSubstitutionTemplateLiteral(node)
+          ? [node.text]
+          : [];
+
+      if (fixed.some((part) => CYRILLIC.test(part)) && !translated(node)) {
+        found.push(where(node, node.getText()));
+      }
+
+      if (ts.isStringLiteral(node) && CYRILLIC.test(node.text) && shownAsIs(node)) {
+        found.push(where(node, node.text));
+      }
+
+      ts.forEachChild(node, visit);
+    };
+
+    visit(file);
   }
 
   return found;
@@ -99,6 +193,20 @@ describe('the Ukrainian dictionary', () => {
     expect(stale.sort()).toEqual([]);
   });
 
+  it('is the only way Russian reaches the screen', () => {
+    expect(untranslated()).toEqual([]);
+  });
+
+  it('writes no date through a hard-coded locale', () => {
+    // Dates come from the tables in lib/calendar.ts through t(); Intl handed
+    // 'ru' printed Russian months on a Ukrainian screen.
+    const pinned = sources()
+      .filter((path) => path.includes(join('mobile', 'src')))
+      .filter((path) => /toLocale\w*String\(\s*['"]/.test(readFileSync(path, 'utf8')));
+
+    expect(pinned).toEqual([]);
+  });
+
   it('never answers with the Russian it was given', () => {
     // A key whose translation is the key is a phrase somebody skipped. Words
     // that are genuinely the same in both languages are listed here on
@@ -126,8 +234,11 @@ describe('the Ukrainian dictionary', () => {
       '/день', '/місяць', '/тиждень', 'Ввести код', 'Ночей', 'без ставки', 'фриланс',
       'Тип', 'весь день', 'Кому', 'За', 'дорога', 'форма', 'Ок', 'Гостей', 'на', 'Записано',
       'Люди', 'Команда', 'менеджер',
+      'замок', 'код', 'план {sum}', 'без дороги {rate}',
       // Abbreviations and endings that carry no word to translate.
       'го', 'дн.', 'с', 'с.', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'Банки',
+      // Thousands, «1,2к», read the same way in both.
+      'к',
     ]);
 
     const untranslated = Object.entries(UK)

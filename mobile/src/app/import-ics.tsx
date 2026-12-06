@@ -157,7 +157,7 @@ export default function ImportIcsScreen() {
     >
       <View style={styles.headerRow}>
         <Text style={styles.title}>{t('Импорт из календаря')}</Text>
-        <Press onPress={() => router.back()} hitSlop={10}>
+        <Press accessibilityLabel={t('Закрыть')} onPress={() => router.back()} hitSlop={10}>
           <Ionicons name="close" size={24} color={palette.textSecondary} />
         </Press>
       </View>
@@ -226,6 +226,7 @@ export default function ImportIcsScreen() {
             <View style={styles.fates}>
               {templates.map((template) => (
                 <Press
+                  selected={fate.kind === 'shift' && fate.templateId === template.id}
                   key={template.id}
                   style={[
                     styles.fate,
@@ -244,6 +245,7 @@ export default function ImportIcsScreen() {
                 </Press>
               ))}
               <Press
+                selected={fate.kind === 'event'}
                 style={[styles.fate, fate.kind === 'event' && styles.fateOn]}
                 onPress={() => setFates({ ...fates, [summary]: { kind: 'event' } })}
               >
@@ -252,6 +254,7 @@ export default function ImportIcsScreen() {
                 </Text>
               </Press>
               <Press
+                selected={fate.kind === 'skip'}
                 style={[styles.fate, fate.kind === 'skip' && styles.fateOn]}
                 onPress={() => setFates({ ...fates, [summary]: { kind: 'skip' } })}
               >

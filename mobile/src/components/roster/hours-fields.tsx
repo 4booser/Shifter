@@ -49,6 +49,7 @@ export function WeekRowsEditor({
 
               return (
                 <Press
+                  checked={on}
                   key={day}
                   style={[styles.weekDay, on && styles.weekDayOn]}
                   haptic={false}

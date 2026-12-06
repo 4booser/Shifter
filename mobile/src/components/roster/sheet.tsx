@@ -159,6 +159,7 @@ export function Segments<T extends string>({
     <View style={styles.segmentRow}>
       {options.map((option) => (
         <Press
+          selected={option.value === value}
           key={option.value}
           style={[styles.segment, option.value === value && styles.segmentOn]}
           haptic={false}

@@ -154,7 +154,7 @@ export default function TeamScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.head}>
-        <Press onPress={() => router.back()} hitSlop={12}>
+        <Press accessibilityLabel={t('Закрыть')} onPress={() => router.back()} hitSlop={12}>
           <Ionicons name="chevron-down" size={22} color={palette.textSecondary} />
         </Press>
         <Text style={styles.title} numberOfLines={1}>
@@ -324,6 +324,7 @@ export default function TeamScreen() {
               </Text>
               <View style={styles.chips}>
                 <Press
+                  selected={bound === null}
                   style={[styles.chip, bound === null && styles.chipOn]}
                   disabled={busy}
                   onPress={() =>
@@ -334,6 +335,7 @@ export default function TeamScreen() {
                 </Press>
                 {placeChoices(places, bound).map((place) => (
                   <Press
+                    selected={bound === place.id}
                     key={place.id}
                     style={[styles.chip, bound === place.id && styles.chipOn]}
                     disabled={busy}

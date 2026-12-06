@@ -52,6 +52,7 @@ export function MonthJump({
 
         <View style={styles.yearRow}>
           <Press
+            accessibilityLabel={t('Предыдущий год')}
             style={styles.arrow}
             hitSlop={8}
             disabled={!within({ year: at.year - 1, month: 12 })}
@@ -67,6 +68,7 @@ export function MonthJump({
           <Text style={styles.year}>{at.year}</Text>
 
           <Press
+            accessibilityLabel={t('Следующий год')}
             style={styles.arrow}
             hitSlop={8}
             disabled={!within({ year: at.year + 1, month: 1 })}

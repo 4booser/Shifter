@@ -58,7 +58,7 @@ export default function ContractScreen() {
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 10 }]}>
         <View style={styles.head}>
           <Text style={styles.title}>{t('Вопросы к договору')}</Text>
-          <Press hitSlop={12} onPress={() => router.back()}>
+          <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
             <Ionicons name="close" size={24} color={palette.textSecondary} />
           </Press>
         </View>

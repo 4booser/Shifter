@@ -73,7 +73,7 @@ export default function PayslipScreen() {
     >
       <View style={styles.head}>
         <Text style={styles.title}>{t('Проверка расчётки')}</Text>
-        <Press hitSlop={12} onPress={() => router.back()}>
+        <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
           <Ionicons name="close" size={24} color={palette.textSecondary} />
         </Press>
       </View>

@@ -425,7 +425,7 @@ const RU: Dictionary = {
   'Your avatar can be woven from your own last four weeks — Account → Your face here.': 'Аватар можно соткать из ваших последних четырёх недель: Аккаунт → Ваше лицо.',
   'Everything you ever entered exports as ZIP in one click — it is your data.': 'Всё введённое выгружается ZIP-ом в один клик — это ваши данные.',
   'Themes, language, corner rounding and text size are in Settings: the sliders button by the calendar, or ⌘K → «Settings».': 'Темы, язык, скругление и размер текста — в «Настройках»: кнопка с ползунками у календаря или ⌘K → «Настройки».',
-  'The iOS and Android app is in the works — full parity with the web.': 'Приложение для iOS и Android уже в разработке — полный паритет с вебом.',
+  'The iOS and Android app is in the works — the same shifts and money, in Russian and Ukrainian.': 'Приложение для iOS и Android уже в разработке — те же смены и деньги, на русском и украинском.',
   'just now': 'только что',
   'ago': 'назад',
   'Freelance': 'Фриланс',

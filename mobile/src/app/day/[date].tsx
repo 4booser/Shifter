@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Appear, Press, Roll } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
-import { clockOf, dayLabel } from '@/lib/calendar';
+import { clockOf, dayLabel, fullDayTitle } from '@/lib/calendar';
 import {
   adoptAnswer,
   adoptBoxes,
@@ -51,7 +51,7 @@ import {
   templateHoursOn,
   tint,
 } from '@/lib/types';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 import { dayAmountProblem, takingsProblem } from '@/lib/money-limits';
 import { buzz } from '@/lib/haptics';
 import { useAutoStart } from '@/store/autostart';
@@ -135,7 +135,7 @@ export default function DayScreen() {
     const sayDay = (row: { shifts: unknown[]; tips: number | null; note: string | null } | undefined) =>
       row === undefined
         ? t('пустой день')
-        : `${row.shifts.length} см. · чай ${row.tips ?? '—'}${row.note ? ` · «${row.note}»` : ''}`;
+        : `${tf('{shifts} см. · чай {tips}', { shifts: row.shifts.length, tips: row.tips ?? '—' })}${row.note ? ` · «${row.note}»` : ''}`;
 
     Alert.alert(
       t('День изменён на другом устройстве'),
@@ -245,15 +245,7 @@ export default function DayScreen() {
   }, [date, fillBoxes]);
 
   const styles = makeStyles(palette);
-  const title = useMemo(() => {
-    const raw = new Date(`${date}T00:00:00`).toLocaleDateString('ru', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-    });
-
-    return raw[0].toUpperCase() + raw.slice(1);
-  }, [date]);
+  const title = useMemo(() => fullDayTitle(date), [date]);
 
   const onDay = new Set((day?.shifts ?? []).map((entry) => entry.shift_id));
 
@@ -513,6 +505,7 @@ export default function DayScreen() {
         <View style={styles.headerRow}>
           <Text style={styles.title}>{title}</Text>
           <Press
+            accessibilityLabel={t('Закрыть')}
             onPress={() => {
               // Started here rather than on unmount, so it is in before the
               // calendar underneath reads the day back.
@@ -592,6 +585,7 @@ export default function DayScreen() {
 
                 return (
                   <Press
+                    checked={onDay.has(template.id)}
                     key={template.id}
                     style={[styles.template, onDay.has(template.id) && styles.templateOn]}
                     onPress={() => toggleTemplate(template)}
@@ -674,6 +668,7 @@ export default function DayScreen() {
 
                     {!entry.worked && (
                       <Press
+                        checked={entry.needs_cover}
                         style={[styles.cover, entry.needs_cover && styles.coverOn]}
                         onPress={() => setCover(entry.shift_id, !entry.needs_cover)}
                       >
@@ -694,6 +689,7 @@ export default function DayScreen() {
                         <View style={styles.zones}>
                           {ZONES.map((zone) => (
                             <Press
+                              selected={entry.zone === zone.value}
                               key={zone.value}
                               style={[styles.zone, entry.zone === zone.value && styles.zoneOn]}
                               onPress={() => setZone(entry.shift_id, zone.value)}
@@ -715,7 +711,7 @@ export default function DayScreen() {
                     {entry.revenue_percent !== null && (
                       <>
                         <Text style={styles.fieldLabel}>
-                          Выручка за смену · {entry.revenue_percent}%
+                          {t('Выручка за смену')} · {entry.revenue_percent}%
                         </Text>
                         <TextInput
                           style={styles.input}
@@ -792,7 +788,7 @@ export default function DayScreen() {
                 />
                 {pooled !== null && (
                   <Text style={styles.hintText}>
-                    Ваша доля · {pooled}% = {money(((Number(tipPool) || 0) * pooled) / 100)}
+                    {t('Ваша доля')} · {pooled}% = {money(((Number(tipPool) || 0) * pooled) / 100)}
                   </Text>
                 )}
               </View>
@@ -819,6 +815,7 @@ export default function DayScreen() {
               <View style={styles.reasonRow}>
                 {DEDUCTION_REASONS.map((option) => (
                   <Press
+                    selected={deductionReason === option.value}
                     key={option.value}
                     style={[
                       styles.reasonChip,
@@ -856,6 +853,7 @@ export default function DayScreen() {
                         </Text>
                       </View>
                       <Press
+                        accessibilityLabel={t('Меньше')}
                         hitSlop={6}
                         style={styles.saleStep}
                         onPress={() =>
@@ -874,6 +872,7 @@ export default function DayScreen() {
                       </Press>
                       <Text style={styles.saleCount}>{quantities[position.id] ?? 0}</Text>
                       <Press
+                        accessibilityLabel={t('Больше')}
                         hitSlop={6}
                         style={styles.saleStep}
                         onPress={() =>

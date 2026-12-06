@@ -243,7 +243,7 @@ export default function CreateGigScreen() {
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}>
         <View style={styles.head}>
           <Text style={styles.title}>{editId !== null ? t('Изменить объявление') : t('Новое объявление')}</Text>
-          <Press hitSlop={12} onPress={() => router.back()}>
+          <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
             <Ionicons name="close" size={26} color={palette.textSecondary} />
           </Press>
         </View>
@@ -254,7 +254,7 @@ export default function CreateGigScreen() {
         <Text style={styles.label}>{t('Кого ищете')}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
           {Object.entries(TRADES).map(([id, trade]) => (
-            <Press key={id} style={[styles.chip, draft.category === id && styles.chipOn]} onPress={() => put({ category: id })}>
+            <Press selected={draft.category === id} key={id} style={[styles.chip, draft.category === id && styles.chipOn]} onPress={() => put({ category: id })}>
               <Text style={[styles.chipText, draft.category === id && styles.chipTextOn]}>
                 {trade.emoji} {trade.label}
               </Text>
@@ -291,7 +291,7 @@ export default function CreateGigScreen() {
             <Text style={styles.label}>{t('Период')}</Text>
             <View style={styles.pairTight}>
               {(['hour', 'shift', 'month'] as const).map((period) => (
-                <Press key={period} style={[styles.chip, draft.payPeriod === period && styles.chipOn]} onPress={() => put({ payPeriod: period })}>
+                <Press selected={draft.payPeriod === period} key={period} style={[styles.chip, draft.payPeriod === period && styles.chipOn]} onPress={() => put({ payPeriod: period })}>
                   <Text style={[styles.chipText, draft.payPeriod === period && styles.chipTextOn]}>
                     {period === 'hour' ? t('час') : period === 'shift' ? t('смена') : t('месяц')}
                   </Text>
@@ -304,7 +304,7 @@ export default function CreateGigScreen() {
         <View style={styles.pair}>
           <View style={styles.grow}>
             <Text style={styles.label}>{t('Город')}</Text>
-            <TextInput style={styles.input} value={draft.city} onChangeText={(city) => put({ city })} placeholder="Київ" placeholderTextColor={palette.textSecondary} />
+            <TextInput style={styles.input} value={draft.city} onChangeText={(city) => put({ city })} placeholder={t('Киев')} placeholderTextColor={palette.textSecondary} />
           </View>
           <View style={styles.grow}>
             <Text style={styles.label}>{t('Мест')}</Text>
@@ -328,12 +328,12 @@ export default function CreateGigScreen() {
         <Text style={styles.rowHint}>{t('Минимум три: людям важно видеть, куда они идут.')}</Text>
         <View style={styles.photoRow}>
           {draft.photos.map((photo, index) => (
-            <Press key={index} onPress={() => put({ photos: draft.photos.filter((_, at) => at !== index) })}>
+            <Press accessibilityLabel={t('Убрать фото')} key={index} onPress={() => put({ photos: draft.photos.filter((_, at) => at !== index) })}>
               <Image source={{ uri: photo }} style={styles.photo} />
             </Press>
           ))}
           {draft.photos.length < 6 && (
-            <Press style={styles.photoAdd} disabled={shrinking} onPress={() => void pickPhotos()}>
+            <Press accessibilityLabel={t('Добавить фото')} style={styles.photoAdd} disabled={shrinking} onPress={() => void pickPhotos()}>
               {shrinking ? (
                 <ActivityIndicator color={palette.accent} />
               ) : (

@@ -13,7 +13,7 @@ import {
   spendingByDayKind,
 } from '@/lib/mono-work';
 import { CalendarDayData, money } from '@/lib/types';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 import { tenth } from '../lib/format';
 
 /** The matcher's own kinds, in the words somebody would use. */
@@ -113,7 +113,10 @@ export function BankAnalysis({
 
       {lasted !== null && paidOn !== null && (
         <Text style={styles.note}>
-          С {shortDate(paidOn)} до дня, когда на счету осталось меньше {money(floor)}.
+          {tf('С {from} до дня, когда на счету осталось меньше {floor}.', {
+            from: shortDate(paidOn),
+            floor: money(floor),
+          })}
         </Text>
       )}
 

@@ -23,7 +23,7 @@ import { api, ApiError } from '@/lib/api';
 import { addMonths, currentMonth, dayLabel, monthBounds, todayKey } from '@/lib/calendar';
 import { DaysResponse, ShiftTemplate, toSavePayload } from '@/lib/types';
 import { Gig, payLine, photosOf, postedAgo, templateFromGig, tradeOf } from '@/lib/gigs';
-import { plural, t } from '@/lib/i18n';
+import { plural, t, tf } from '@/lib/i18n';
 import { buzz } from '@/lib/haptics';
 import { tenth } from '../../lib/format';
 
@@ -120,7 +120,7 @@ export default function GigsScreen() {
       >
         <View style={styles.titleRow}>
           <Text style={styles.title}>{t('Биржа')}</Text>
-          <Press hitSlop={10} onPress={() => router.push('/my-listings')}>
+          <Press accessibilityLabel={t('Мои объявления')} hitSlop={10} onPress={() => router.push('/my-listings')}>
             <Ionicons name="briefcase-outline" size={22} color={palette.textSecondary} />
           </Press>
         </View>
@@ -130,6 +130,7 @@ export default function GigsScreen() {
         <View style={styles.tabs}>
           {(Object.keys(TAB_LABEL) as Tab[]).map((value) => (
             <Press
+              selected={tab === value}
               key={value}
               style={[styles.tab, tab === value && styles.tabOn]}
               onPress={() => setTab(value)}
@@ -148,6 +149,7 @@ export default function GigsScreen() {
             contentContainerStyle={styles.trades}
           >
             <Press
+              selected={trade === null}
               style={[styles.trade, trade === null && styles.tradeOn]}
               onPress={() => {
                 buzz.choose();
@@ -161,6 +163,7 @@ export default function GigsScreen() {
 
             {trades.map((one) => (
               <Press
+                selected={trade === one.id}
                 key={one.id}
                 style={[styles.trade, trade === one.id && styles.tradeOn]}
                 onPress={() => {
@@ -290,7 +293,7 @@ function GigCard({
               {gig.employer_count} {plural(gig.employer_count, t('отзыв'), t('отзыва'), t('отзывов'))}
             </Text>
           )}
-          {gig.responses > 0 && <Text style={styles.cardAge}>откликов: {gig.responses}</Text>}
+          {gig.responses > 0 && <Text style={styles.cardAge}>{tf('откликов: {n}', { n: gig.responses })}</Text>}
         </View>
       </View>
     </Press>
@@ -445,7 +448,7 @@ function GigSheet({
       <ScrollView style={styles.screen} contentContainerStyle={styles.sheetContent}>
         <View style={styles.head}>
           <Text style={styles.sheetTitle}>{gig.title}</Text>
-          <Press hitSlop={12} onPress={onClose}>
+          <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={onClose}>
             <Ionicons name="close" size={26} color={palette.textSecondary} />
           </Press>
         </View>
@@ -455,7 +458,7 @@ function GigSheet({
             <Image source={{ uri: photos[photo] }} style={styles.sheetPhoto} />
             {photos.length > 1 && (
               <Text style={styles.photoCount}>
-                {photo + 1} / {photos.length} · тапните, чтобы листать
+                {photo + 1} / {photos.length} · {t('тапните, чтобы листать')}
               </Text>
             )}
           </Press>
@@ -476,7 +479,7 @@ function GigSheet({
           {trade.label}
           {gig.slots > 1 ? ` · ${t('мест')}: ${gig.slots}` : ''}
         </Text>
-        <Text style={styles.sheetPosted}>Опубликовано {postedAgo(gig.created_at)}</Text>
+        <Text style={styles.sheetPosted}>{tf('Опубликовано {when}', { when: postedAgo(gig.created_at) })}</Text>
 
         {gig.details !== null && gig.details !== '' && (
           <Text style={styles.sheetDetails}>{gig.details}</Text>
@@ -558,6 +561,7 @@ function GigSheet({
           <>
             <View style={styles.answers}>
               <Press
+                selected={!quiet}
                 style={[styles.answer, !quiet && styles.answerOn]}
                 onPress={() => setQuiet(false)}
               >
@@ -566,6 +570,7 @@ function GigSheet({
                 </Text>
               </Press>
               <Press
+                selected={quiet}
                 style={[styles.answer, quiet && styles.answerOn]}
                 onPress={() => setQuiet(true)}
               >

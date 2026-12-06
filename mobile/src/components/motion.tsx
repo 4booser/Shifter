@@ -5,6 +5,7 @@ import { cssInterop } from 'nativewind';
 import { eyeShut } from '@/lib/eye';
 import { spaced } from '@/lib/format';
 import { buzz } from '@/lib/haptics';
+import { PressAnnounce, pressA11y } from '@/lib/press-a11y';
 import Animated, {
   FadeInDown,
   withRepeat,
@@ -20,7 +21,11 @@ import Animated, {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const AnimatedInput = Animated.createAnimatedComponent(TextInput);
 
-/** A control that gives way under a thumb and springs back. */
+/**
+ * A control that gives way under a thumb and springs back. It says what it is
+ * — a button by default — and, given `selected` or `checked`, whether it is
+ * the one picked; `disabled` is announced by Pressable itself.
+ */
 export function Press({
   children,
   style,
@@ -31,8 +36,12 @@ export function Press({
   haptic = true,
   scale = 0.965,
   hitSlop,
+  role,
+  selected,
+  checked,
   accessibilityLabel,
-}: {
+  accessibilityHint,
+}: PressAnnounce & {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   /** NativeWind's door: mapped onto `style` via cssInterop below. */
@@ -43,7 +52,6 @@ export function Press({
   haptic?: boolean;
   scale?: number;
   hitSlop?: number;
-  accessibilityLabel?: string;
 }) {
   const down = useSharedValue(0);
   const shape = useAnimatedStyle(() => ({
@@ -56,7 +64,7 @@ export function Press({
       style={[style, shape]}
       disabled={disabled}
       hitSlop={hitSlop}
-      accessibilityLabel={accessibilityLabel}
+      {...pressA11y({ role, selected, checked, accessibilityLabel, accessibilityHint })}
       onPressIn={() => {
         down.value = withTiming(1, { duration: 80 });
         if (haptic) buzz.choose();

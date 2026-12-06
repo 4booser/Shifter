@@ -88,7 +88,7 @@ const RU: LandingWords = {
   'Gigs as a calendar': 'Подработки календарём',
   'Every day shows how many shifts are looking for people and how much they pay together.': 'Каждый день показывает, сколько смен ищут людей и сколько платят вместе.',
   'iOS and Android': 'iOS и Android',
-  'The app is already in development — full parity with the web': 'Приложение уже в разработке — полный паритет с вебом',
+  'The app is already in development — your shifts, money and team, in Russian and Ukrainian': 'Приложение уже в разработке — ваши смены, деньги и команда, на русском и украинском',
   'Home screen widgets, a live shift on the lock screen, autostart on a schedule, dictating takings by voice and Face ID sign-in.': 'Виджеты на домашний экран, живая смена на локскрине, автозапуск по расписанию, диктовка выручки голосом и вход по Face ID.',
   'Shifter on an iPhone': 'Shifter на iPhone',
   'What is new': 'Что нового',

@@ -56,8 +56,10 @@ export function TabBar({
           <Pressable
             key={route.key}
             style={styles.tab}
-            accessibilityRole="button"
-            accessibilityState={active ? { selected: true } : {}}
+            // aria-selected rather than accessibilityState: the native side
+            // reads either, the web build only this one.
+            role="tab"
+            aria-selected={active}
             accessibilityLabel={label}
             onPress={() => {
               const event = navigation.emit({

@@ -452,6 +452,22 @@ public class BusinessController : ControllerBase
         // client does not want a conversion, which is the common case.
         => Ok(await _dayHandler.ListAsync(CurrentUserId(), from, to, ct, @base));
 
+    /// <summary>Each month of the range with the totals the calendar shows for it, and the days in brief: one read where
+    /// statistics used to make one a month.</summary>
+    [HttpGet]
+    [Route("days/monthly")]
+    public async Task<ActionResult<MonthlyDto>> GetMonthly(
+        [FromQuery] DateOnly from,
+        [FromQuery] DateOnly to,
+        CancellationToken ct)
+        => Ok(await _dayHandler.MonthlyAsync(CurrentUserId(), from, to, ct));
+
+    /// <summary>The figures the badges are measured against, counted over all of time.</summary>
+    [HttpGet]
+    [Route("badges")]
+    public async Task<ActionResult<BadgeFiguresDto>> GetBadges(CancellationToken ct)
+        => Ok(await _dayHandler.BadgesAsync(CurrentUserId(), ct));
+
     /// <summary>Applies one template across many dates at once, for dragging over the calendar and for generating a rota.</summary>
     [HttpPost]
     [Route("days/bulk")]

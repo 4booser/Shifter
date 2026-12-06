@@ -173,7 +173,9 @@ public static class Earnings
     }
 
     /// <summary>Each day's part of the overtime and the period wages, from the same lines the places add up.</summary>
-    private static Dictionary<DateOnly, DayParts> PartsByDay(
+    /// <param name="days">The days of the range.</param>
+    /// <param name="around">The days around it, wide enough for every week and month the range touches.</param>
+    public static Dictionary<DateOnly, DayParts> PartsByDay(
         Day[] days, Day[] around, Dictionary<int, Location> locations, DateOnly from, DateOnly to, DateOnly today)
     {
         var overtime = OvertimeRule.ByDay(around, locations, from, to);
@@ -185,6 +187,30 @@ public static class Earnings
             .ToDictionary(
                 group => group.Key,
                 group => new DayParts(group.Sum(part => part.Overtime), group.Sum(part => part.Salary)));
+    }
+
+    /// <summary>Each month of the range exactly as the calendar shows it asked for that month alone.</summary>
+    /// <remarks>Overtime is a weekly threshold and a salary is shared over its whole month, so a month is not a slice of
+    /// one long range: each is reckoned on its own, with the same days around it the calendar reads for it, by
+    /// <see cref="For"/> itself. Nothing arrived is set against the months, so their Paid and Difference are nought.
+    /// </remarks>
+    /// <param name="around">The days of the range and 35 either side of it, as the calendar reads them.</param>
+    public static IEnumerable<(DateOnly From, DateOnly To, RangeEarnings Earned)> MonthByMonth(
+        Day[] around, Dictionary<int, Location> locations, DateOnly from, DateOnly to, DateOnly today)
+    {
+        for (DateOnly first = new(from.Year, from.Month, 1); first <= to; first = first.AddMonths(1))
+        {
+            DateOnly start = first < from ? from : first;
+            DateOnly last = first.AddMonths(1).AddDays(-1);
+            DateOnly end = last > to ? to : last;
+
+            Day[] context = around
+                .Where(day => day.Date >= start.AddDays(-35) && day.Date <= end.AddDays(35))
+                .ToArray();
+            Day[] month = context.Where(day => day.Date >= start && day.Date <= end).ToArray();
+
+            yield return (start, end, For(month, context, locations, [], start, end, today));
+        }
     }
 
     /// <summary>What the range came to, a month and a currency at a time: each month exactly as the calendar shows that

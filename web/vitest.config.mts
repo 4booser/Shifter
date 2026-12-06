@@ -34,6 +34,7 @@ export default defineConfig({
       { find: /^@\/lib\/money\/money$/, replacement: shared('money', 'money') },
       { find: /^@\/lib\/goals\/goal-target$/, replacement: shared('goals', 'goal-target') },
       { find: /^@\/lib\/time\/shift-window$/, replacement: shared('time', 'shift-window') },
+      { find: /^@\/lib\/api\/schema$/, replacement: shared('api', 'schema') },
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
     ],
   },

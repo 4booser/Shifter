@@ -32,11 +32,16 @@ export default defineConfig({
       { find: /^@\/lib\/money$/, replacement: shared('money', 'money') },
       { find: /^@\/lib\/goal-target$/, replacement: shared('goals', 'goal-target') },
       { find: /^@\/lib\/shift-window-rule$/, replacement: shared('time', 'shift-window') },
+      { find: /^@\/lib\/api-schema$/, replacement: shared('api', 'schema') },
       // The language is read out of the keychain at module load; in node that
       // would pull React Native's Flow source into a parser that cannot read it.
       {
         find: 'expo-secure-store',
         replacement: path.resolve(import.meta.dirname, 'tests/stubs/secure-store.ts'),
+      },
+      {
+        find: 'expo-crypto',
+        replacement: path.resolve(import.meta.dirname, 'tests/stubs/crypto.ts'),
       },
       {
         find: 'expo-notifications',

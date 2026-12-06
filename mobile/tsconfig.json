@@ -51,6 +51,9 @@
       "@/lib/shift-window-rule": [
         "../shared/time/shift-window"
       ],
+      "@/lib/api-schema": [
+        "../shared/api/schema"
+      ],
       "@/*": [
         "./src/*"
       ],

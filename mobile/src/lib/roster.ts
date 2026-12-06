@@ -1,3 +1,4 @@
+import type * as Wire from '@/lib/api-schema';
 import {
   byPosition,
   defaultHours,
@@ -35,101 +36,64 @@ import { toWeekHours, toWeekRows, WeekRow, weekRowsProblem } from './week-rows';
 export type PositionHoursMode = 'none' | 'own' | 'venue';
 export type PersonHoursMode = 'inherit' | 'own';
 
-/** Mirrors the wire's hours. Times are set only in own mode. */
-export interface RosterHours<Mode extends string = string> {
+/*
+ * The shapes below are the server's, generated into shared/api/schema.ts.
+ * What is written here is only what the phone knows better than the wire
+ * does: which words a mode or a kind can be, and that a list the server
+ * always fills is never null.
+ */
+
+/** RosterHoursDto. Times are set only in own mode. */
+export interface RosterHours<Mode extends string = string> extends Omit<Wire.RosterHoursDto, 'mode' | 'week_hours'> {
   mode: Mode;
-  start_time: string | null;
-  end_time: string | null;
   /** Weekdays that run other hours than the usual pair. */
   week_hours: WeekHours[];
 }
 
-/** A person's usual days: none, some weekdays, or a rhythm of days on and off. */
-export interface RosterPattern {
+/** A person's usual days: none, some weekdays, or a rhythm of days on and off from a first working day, both ways. */
+export interface RosterPattern extends Omit<Wire.RosterPatternDto, 'kind' | 'weekdays'> {
   kind: 'none' | 'weekdays' | 'cycle';
   weekdays: number[];
-  on: number | null;
-  off: number | null;
-  /** yyyy-MM-dd, a first working day of the rhythm; it runs both ways from there. */
-  from: string | null;
 }
 
 /** A job on the roster, Бармен or Кальянщик, and where its hours come from. */
-export interface RosterPosition {
-  id: number;
-  name: string;
+export interface RosterPosition extends Omit<Wire.RosterPositionDto, 'hours'> {
   hours: RosterHours<PositionHoursMode>;
 }
 
 export type RosterPositionSave = Omit<RosterPosition, 'id'>;
 
-export interface RosterPerson {
-  id: number;
-  name: string;
-  position_id: number | null;
-  /** The position's name, as the server last said it. */
-  position: string | null;
-  colour: string;
+/** Its position is the position's name, as the server last said it. */
+export interface RosterPerson extends Omit<Wire.RosterPersonDto, 'hours' | 'pattern'> {
   hours: RosterHours<PersonHoursMode>;
   pattern: RosterPattern;
 }
 
-export interface Roster {
-  id: number;
-  title: string;
-  /** Null while the link is off. */
-  share_slug: string | null;
-  /** Open weekdays only; empty is "not set". */
+/** A share_slug of null means the link is off; venue_hours holds open weekdays only, and empty is "not set". */
+export interface Roster extends Omit<Wire.RosterDto, 'venue_hours' | 'positions' | 'people'> {
   venue_hours: WeekHours[];
   positions: RosterPosition[];
   people: RosterPerson[];
 }
 
 /** Null hours are a day with no set time. */
-export interface RosterShift {
-  person_id: number;
-  date: string;
-  start_time: string | null;
-  end_time: string | null;
-}
+export type RosterShift = Wire.RosterShiftDto;
 
-export interface RosterMonth {
-  id: number;
-  title: string;
-  share_slug: string | null;
-  /** "2026-11". */
-  month: string;
-  venue_hours: WeekHours[];
-  positions: RosterPosition[];
-  people: RosterPerson[];
-  shifts: RosterShift[];
-}
+/** The month is "2026-11". */
+export interface RosterMonth extends Roster, Pick<Wire.RosterMonthDto, 'month' | 'shifts'> {}
 
 /** What decides everybody's default time, which a roster and a month both carry. */
 export type RosterSheet = Pick<Roster, 'venue_hours' | 'positions' | 'people'>;
 
-export interface RosterRepeated {
-  added: number;
-  kept: number;
-}
+export type RosterRepeated = Wire.RosterRepeatedDto;
 
-export interface RosterFilled {
-  added: number;
-  kept: number;
-  skipped: number;
-  /** yyyy-MM-dd: today in the current month, the 1st in a later one. */
-  from: string;
-}
+/** From is today in the current month, the 1st in a later one. */
+export type RosterFilled = Wire.RosterFilledDto;
 
-export interface RosterCleared {
-  cleared: number;
-  from: string;
-}
+export type RosterCleared = Wire.RosterClearedDto;
 
 /** How many shifts a save moved from the old default time to the new one. */
-export interface Restamped {
-  restamped: number;
-}
+export type Restamped = Wire.RosterRestampedDto;
 
 /** A cell's hours. Both null is a day with no set time. */
 export interface HourPair {

@@ -1,4 +1,6 @@
-/** Mirrors the contracts in src/Application/Features/business/DTOs. */
+/** Mirrors the contracts in src/Application/Features/business/DTOs. The ones moved over so far are built on the generated shared/api/schema.ts. */
+
+import type * as Wire from '@/lib/api/schema';
 
 export type SalaryPeriod = 'hour' | 'day' | 'week' | 'month';
 
@@ -46,13 +48,8 @@ export interface ShiftTemplate {
   auto_clock: boolean;
 }
 
-/** One weekday's own hours on a template. ISO: Monday is 1, Sunday is 7. */
-export interface WeekHours {
-  weekday: number;
-  /** "HH:mm". */
-  start_time: string;
-  end_time: string;
-}
+/** One weekday's own hours on a template, "HH:mm". ISO: Monday is 1, Sunday is 7. */
+export type WeekHours = Wire.WeekHoursDto;
 
 export interface ShiftCreate {
   name: string;
@@ -85,57 +82,20 @@ export const PAY_PERIODS: { value: PayPeriodKind; label: string }[] = [
   { value: 'weekly', label: 'Weekly' },
 ];
 
-export interface WorkLocation {
-  id: number;
-  name: string;
-  address: string | null;
-  colour: string;
+/**
+ * A place of work: the server's LocationDto (shared/api/schema.ts), with the
+ * periods narrowed to the words this app knows. Two fields stay optional
+ * because a page cached before the server had them still reads them: absent
+ * premiums_stack counted the old way (the holiday rate replaces the night
+ * rate), absent city is unsaid.
+ */
+export interface WorkLocation
+  extends Omit<Wire.LocationDto, 'pay_period' | 'sales_pay_period' | 'premiums_stack' | 'city'> {
   pay_period: PayPeriodKind;
-  pay_day: number;
-  pay_anchor: string;
-  current_period_from: string;
-  current_period_to: string;
-  overtime_weekly_hours: number;
-  overtime_multiplier: number;
-  /** 1 means the place pays no night premium at all. */
-  night_multiplier: number;
-  night_from: string;
-  night_to: string;
-  public_holiday_multiplier: number;
-  /** '' means no holiday calendar, so no holiday premium. */
-  holiday_country: string;
-  /** True: a night hour on a public holiday earns both premiums. False: the
-   * holiday rate replaces the night rate there, the rule a place made before
-   * the choice existed keeps until its owner switches. Absent from an older
-   * server, which counted the old way. */
-  premiums_stack?: boolean;
-  tip_out_of_tips_percent: number;
-  tip_out_of_sales_percent: number;
-  meal_deduction: number;
-  /** Withheld at source, as a percent. */
-  tax_percent: number;
-  tax_tips: boolean;
-  /** Accrued for later, never part of what was earned now. */
-  holiday_percent: number;
-  /** Empty means "whatever the app is set to". */
-  currency: string;
-  archived: boolean;
   /** Empty where the sales commission arrives with everything else. */
   sales_pay_period: PayPeriodKind | '';
-  sales_pay_day: number;
-  sales_pay_anchor: string;
-  latitude: number | null;
-  longitude: number | null;
-  /** Hours after which an unpaid break applies itself. 0 is off. */
-  auto_break_after_hours: number;
-  auto_break_minutes: number;
-  /** The hourly rate this person will not go under here. 0 is off. */
-  minimum_hourly: number;
-  /** The journey here, one way, in minutes. Zero means nobody has said. */
-  commute_minutes: number;
-  /** What one trip costs, one way. */
-  commute_cost: number;
-  /** The city, as its owner names it. Empty/absent means unsaid. */
+  /** True: a night hour on a public holiday earns both premiums. */
+  premiums_stack?: boolean;
   city?: string;
 }
 
@@ -382,87 +342,26 @@ export interface CalendarDayData {
 }
 
 /** The range response: days plus the totals worked out for them. */
-/** One rate, and the day the bank actually published it. */
-export interface RateUsed {
-  code: string;
-  /** The national bank's published rate — what every figure above is built on. */
-  rate: string;
-  on: string;
-  /** What a commercial bank will actually buy this currency for. */
-  market: string | null;
-  market_on: string | null;
-}
+/** One rate, and the day the bank actually published it: rate is the national bank's, which every figure is built on; market is what a commercial bank will actually buy the currency for. */
+export type RateUsed = Wire.RateUsedDto;
 
-export interface ConvertedPlace {
-  location_id: number;
-  name: string;
-  currency: string;
-  earned: number;
-  /** Null where this currency had no rate; its money is not in the totals. */
-  converted: number | null;
-}
+/** A place's money in the base currency; converted is null where its currency had no rate, and its money is not in the totals. */
+export type ConvertedPlace = Wire.ConvertedPlaceDto;
 
-export interface Conversion {
-  base_currency: string;
-  total_earned: number;
-  net_earned: number;
-  by_location: ConvertedPlace[];
-  rates: RateUsed[];
-  /** Currencies the bank had no rate for, named rather than counted as one-to-one. */
-  unconverted: string[];
-  /** What actually arrived, converted at the rate of the day each payment landed rather than at today's. */
-  paid: number | null;
-}
+/** The range restated in one currency. Unconverted names the currencies the bank had no rate for; paid is what arrived, at the rate of the day each payment landed. */
+export type Conversion = Wire.ConversionDto;
 
-/** One month exactly as `/days` answers for it, under the same names. */
-export interface MonthTotals {
-  /** 'YYYY-MM'. */
-  month: string;
-  /** The first day counted: the first of the month, or where the run begins. */
-  from: string;
-  /** The last day counted. */
-  to: string;
-  hours: number;
-  planned_hours: number;
-  shifts_earned: number;
-  sales_earned: number;
-  tips_earned: number;
-  period_earned: number;
-  overtime_earned: number;
-  premium_earned: number;
-  total_earned: number;
-  planned_earned: number;
-  days_worked: number;
-}
+/** One month exactly as `/days` answers for it, under the same names: 'YYYY-MM', from the first day counted to the last. */
+export type MonthTotals = Wire.MonthTotalDto;
 
 /** A day's money and nothing else, as the days of `/days` over the same run carry it. */
-export interface DayEarned {
-  date: string;
-  earned: number;
-  overtime: number;
-  salary: number;
-}
+export type DayEarned = Wire.DayEarnedDto;
 
 /** A run of months with each month's totals, and its days in brief: what statistics draws its year from. */
-export interface MonthlyResponse {
-  months: MonthTotals[];
-  days: DayEarned[];
-}
+export type MonthlyResponse = Wire.MonthlyDto;
 
 /** The figures the badges are measured against, as the server counts them over all of time. */
-export interface BadgeFigures {
-  shifts: number;
-  earned: number;
-  tips: number;
-  sales_units: number;
-  longest_streak: number;
-  longest_day: number;
-  heaviest_month: number;
-  night_shifts: number;
-  early_shifts: number;
-  weekdays_covered: number;
-  fullest_week: number;
-}
+export type BadgeFigures = Wire.BadgeFiguresDto;
 
 export interface DaysResponse {
   days: CalendarDayData[];

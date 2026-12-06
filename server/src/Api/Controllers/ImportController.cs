@@ -11,6 +11,9 @@ using Shifter.Infrastructure.Persistence.DbContexts;
 namespace Shifter.Api.Controllers;
 
 /// <summary>The rota photographed on the wall becomes rows on the calendar.</summary>
+// The uploads carry no [FromForm]: a file is bound from the form whatever it
+// says, and Swashbuckle refuses to describe an IFormFile that says so, which
+// took the whole OpenAPI document down with it.
 [Authorize]
 [Route("shifter/v1/import")]
 public class ImportController : ControllerBase
@@ -44,7 +47,7 @@ public class ImportController : ControllerBase
     [RequestSizeLimit(CsvMaxBytes + 1024)]
     /// <param name="mapping">The columns a person pointed at, as the import takes them, so the preview reads by those.</param>
     public async Task<ActionResult> CsvPreview(
-        [FromForm] IFormFile file,
+        IFormFile file,
         [FromForm] int? date,
         [FromForm] string? mapping,
         [FromForm] string? order,
@@ -93,7 +96,7 @@ public class ImportController : ControllerBase
     [HttpPost("csv")]
     [RequestSizeLimit(CsvMaxBytes + 1024)]
     public async Task<ActionResult> CsvApply(
-        [FromForm] IFormFile file,
+        IFormFile file,
         [FromForm] string mapping,
         [FromForm] string? start,
         [FromForm] string? order,
@@ -148,7 +151,7 @@ public class ImportController : ControllerBase
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
     [RequestSizeLimit(MaxBytes + 1024)]
     public async Task<ActionResult> Receipt(
-        [FromForm] IFormFile photo, [FromQuery] DateOnly? today, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
+        IFormFile photo, [FromQuery] DateOnly? today, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
     {
         if (!_service.Enabled) return NotFound();
 
@@ -203,7 +206,7 @@ public class ImportController : ControllerBase
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
     [RequestSizeLimit(MaxBytes + 1024)]
     public async Task<ActionResult> Schedule(
-        [FromForm] IFormFile photo,
+        IFormFile photo,
         [FromForm] string employee,
         [FromForm] int year,
         [FromForm] int month,

@@ -41,6 +41,16 @@ try
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(options =>
     {
+        // The document is what the clients' types are generated from
+        // (shared/api/schema.ts), so a string the server always writes must
+        // not come out as one that may be null.
+        options.SupportNonNullableReferenceTypes();
+
+        // And a nested record that may be null must say so: a bare $ref
+        // cannot carry «nullable» in OpenAPI 3.0, so such a property is
+        // written as allOf of the one reference, which can.
+        options.UseAllOfToExtendReferenceSchemas();
+
         // Lets Swagger UI send the bearer token via its "Authorize" button.
         options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
         {

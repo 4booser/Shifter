@@ -1,3 +1,4 @@
+import type * as Wire from '@/lib/api-schema';
 import { accountOf, AUTH_PATHS } from '@/lib/auth-session';
 import { t } from '@/lib/i18n';
 import { PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/password-words';
@@ -7,11 +8,8 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
-/** Mirrors the web client's AuthResponse. */
-export interface Session {
-  access_token: string;
-  refresh_token: string;
-}
+/** The part of the server's AuthResponseDto the phone keeps. */
+export type Session = Pick<Wire.AuthResponseDto, 'access_token' | 'refresh_token'>;
 
 const KEY = 'shifter.session';
 

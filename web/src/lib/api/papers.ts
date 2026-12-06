@@ -36,9 +36,6 @@ export const papersApi = {
   accountantCsv: (from: string, to: string, lang: PaperLang) =>
     apiBlob(`/shifter/v1/papers/accountant.csv?from=${from}&to=${to}&lang=${lang}`),
 
-  /** Everything the account holds, as a zip that opens without this app. */
-  takeout: () => apiBlob('/shifter/v1/papers/takeout.zip'),
-
   chronicle: () => api<Chapter[]>('/shifter/v1/papers/chronicle'),
 
   note: (locationId: number, note: string | null) =>

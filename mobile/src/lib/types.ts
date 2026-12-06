@@ -264,6 +264,8 @@ export interface EventSave {
   kind: EventKind;
   cost?: number;
   template_id?: number | null;
+  /** The name this phone gave the event before sending it: sent twice, it is made once. */
+  client_id?: string;
 }
 
 /** What the pencil offers under "события". */

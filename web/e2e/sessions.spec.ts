@@ -200,13 +200,19 @@ test('signing out leaves nothing of the person for the next one', async ({ brows
       const cached: string[] = [];
 
       for (const name of await caches.keys()) {
-        for (const request of await (await caches.open(name)).keys()) cached.push(new URL(request.url).pathname);
+        for (const request of await (await caches.open(name)).keys()) cached.push(new URL(request.url).pathname + new URL(request.url).search);
       }
 
       return cached.filter((path) => path.startsWith('/shifter/v1/'));
     });
 
   await expect.poll(async () => (await cachedApi()).length).toBeGreaterThan(0);
+
+  // Their statistics too, whose year of days the offline copy would otherwise give the next person there.
+  const beforeStats = (await cachedApi()).length;
+
+  await page.goto('/stats');
+  await expect.poll(async () => (await cachedApi()).length).toBeGreaterThan(beforeStats);
 
   await page.evaluate(() => {
     localStorage.setItem('shifter.mono.token', 'their-personal-token');
@@ -235,6 +241,11 @@ test('signing out leaves nothing of the person for the next one', async ({ brows
   await pause(1_500);
 
   await expect(page.locator(`[data-day="${today}"]`).getByText('Bar')).toHaveCount(0);
+
+  // Nor are the statistics theirs.
+  await page.goto('/stats').catch(() => undefined);
+  await pause(1_500);
+  await expect(page.getByText('Bar', { exact: true })).toHaveCount(0);
 
   // And the bank asks them to connect their own.
   expect(await page.evaluate(() => localStorage.getItem('shifter.mono.token'))).toBeNull();
@@ -285,17 +296,14 @@ test.describe('a day saved offline by one account', () => {
       await note.fill('written in the cellar');
       await note.blur();
 
-      // Held, and the person is asked before signing out with it.
       await expect(page.getByTitle('days waiting to sync')).toBeVisible();
-      await signOutFromMenu(page);
-      await expect(page.getByRole('dialog')).toContainText('They stay on this device');
-      await page.getByRole('button', { name: 'Sign out anyway' }).click();
-      await expect(page).toHaveURL(/\/login/);
 
-      await context.setOffline(false);
-
-      // The next person.
+      // The session ends without its owner signing out, and somebody else
+      // signs in on the same browser: the day stays, as its owner's. The
+      // session changes before the network is back, so the owner's own tab
+      // has no moment to send it under the owner.
       await page.evaluate((stored) => localStorage.setItem('shifter.session', JSON.stringify(stored)), second.session);
+      await context.setOffline(false);
       await page.goto('/dashboard');
       await onDashboard(page);
       await pause(2_000);
@@ -309,8 +317,6 @@ test.describe('a day saved offline by one account', () => {
       expect(theirDay.days[0]?.note ?? null).toBe(theirs ? 'their own note' : null);
 
       // Its owner comes back, and it goes.
-      await signOutFromMenu(page);
-      await expect(page).toHaveURL(/\/login/);
       await page.evaluate((stored) => localStorage.setItem('shifter.session', JSON.stringify(stored)), first.session);
       await page.goto('/dashboard');
       await onDashboard(page);
@@ -329,6 +335,51 @@ test.describe('a day saved offline by one account', () => {
       await context.close();
     });
   }
+});
+
+test('signing out with a day still waiting asks, and without it takes the day off the browser', async ({ browser }) => {
+  const user = await registerUser();
+  const today = todayKey();
+  const context = await freshContext(browser);
+  const page = await context.newPage();
+
+  await plant(page, user.session);
+  await page.goto('/dashboard');
+  await onDashboard(page);
+  await page.locator(`[data-day="${today}"]`).click();
+  await context.setOffline(true);
+
+  const note = page.getByRole('textbox', { name: 'Note' });
+
+  await note.fill('written in the cellar');
+  await note.blur();
+  await expect(page.getByTitle('days waiting to sync')).toBeVisible();
+
+  await signOutFromMenu(page);
+  await expect(page.getByRole('dialog')).toContainText('Signing out without them removes them from this device');
+
+  // Nothing can go without a network: the question stays, and so does the person.
+  await page.getByRole('button', { name: 'Send and sign out' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Not all of them went');
+  await expect(page).toHaveURL(/\/dashboard/);
+
+  await page.getByRole('button', { name: 'Sign out without them' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await context.setOffline(false);
+
+  // Back again: nothing waits, and nothing of it reached the server.
+  await page.evaluate((stored) => localStorage.setItem('shifter.session', JSON.stringify(stored)), user.session);
+  await page.goto('/dashboard');
+  await onDashboard(page);
+  await pause(2_000);
+
+  await expect(page.getByTitle('days waiting to sync')).toHaveCount(0);
+
+  const days = (await apiGet(user.token, `/days?from=${today}&to=${today}`)) as { days: { note: string | null }[] };
+
+  expect(days.days[0]?.note ?? null).toBeNull();
+
+  await context.close();
 });
 
 test('a day the build before kept offline goes out once the new one loads', async ({ browser }) => {

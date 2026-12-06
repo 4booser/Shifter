@@ -3,19 +3,35 @@ import { isAvailableAsync, shareAsync } from 'expo-sharing';
 
 import { API_BASE, getSession } from '@/lib/api';
 
+/** How long a file of papers may take to arrive. */
+const PAPERS_WAIT_MS = 120_000;
+
 /** The papers, handed over as files. */
 async function pull(path: string, name: string, mime: string, uti: string, title: string):
   Promise<'shared' | 'unavailable' | 'failed'> {
   if (!(await isAvailableAsync())) return 'unavailable';
 
   const token = getSession()?.access_token ?? '';
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  // A whole year of papers takes a while on a weak network, but not for ever:
+  // the phone's own fetch would otherwise wait on a dead connection.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PAPERS_WAIT_MS);
+  let bytes: Uint8Array;
 
-  if (!response.ok) return 'failed';
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
 
-  const bytes = new Uint8Array(await response.arrayBuffer());
+    if (!response.ok) return 'failed';
+
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } catch {
+    return 'failed';
+  } finally {
+    clearTimeout(timer);
+  }
 
   const file = new File(Paths.cache, name);
 

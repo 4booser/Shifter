@@ -539,6 +539,9 @@ namespace Shifter.Migrations.ShifterDb
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<Guid?>("ClientId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Colour")
                         .IsRequired()
                         .HasColumnType("text");
@@ -586,6 +589,10 @@ namespace Shifter.Migrations.ShifterDb
                     b.HasKey("Id");
 
                     b.HasIndex("TemplateId");
+
+                    b.HasIndex("UserId", "ClientId")
+                        .IsUnique()
+                        .HasFilter("\"ClientId\" IS NOT NULL");
 
                     b.HasIndex("UserId", "StartDate", "EndDate");
 

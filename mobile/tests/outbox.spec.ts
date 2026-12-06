@@ -98,6 +98,12 @@ describe('what a failed attempt means', () => {
 
   it('gives up on what the server said no to', () => {
     expect(failureOf({ status: 400 })).toBe('refused');
+    // Not the owner's to write, nothing there to write to, a value that will
+    // never pass: asked again, the answer is the same, and a write held for it
+    // would stand at the head of the queue for ever.
+    expect(failureOf({ status: 403 })).toBe('refused');
+    expect(failureOf({ status: 404 })).toBe('refused');
+    expect(failureOf({ status: 422 })).toBe('refused');
   });
 
   it('keeps what found the session over, for its owner to send once signed in again', () => {

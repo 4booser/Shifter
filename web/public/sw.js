@@ -43,6 +43,47 @@ const DATA = `shifter-data-${STAMP}`;
  */
 const SHELL_PATHS = ['/dashboard', '/login', '/schedule', '/gigs', '/payouts', '/stats', '/bank', '/report'];
 
+/*
+ * The copy of the API's answers is a copy of somebody's records, so it is
+ * kept small and short-lived: the newest answers only, and none older than a
+ * month is given out offline as if it were the record. Signing out empties it
+ * altogether (see lib/auth/device.ts).
+ */
+const DATA_LIMIT = 400;
+const DATA_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** When an answer was put away, written onto the copy itself. */
+const KEPT_AT = 'x-shifter-kept-at';
+
+/** Puts an answer away, then lets the oldest go past the limit. The cache lists its entries in the order they were last put. */
+async function keepData(request, response) {
+  try {
+    const cache = await caches.open(DATA);
+    const headers = new Headers(response.headers);
+
+    headers.set(KEPT_AT, String(Date.now()));
+    await cache.put(
+      request,
+      new Response(await response.blob(), { status: response.status, statusText: response.statusText, headers }),
+    );
+
+    const keys = await cache.keys();
+
+    if (keys.length > DATA_LIMIT) {
+      await Promise.all(keys.slice(0, keys.length - DATA_LIMIT).map((key) => cache.delete(key)));
+    }
+  } catch {
+    // A copy not kept is a page that waits for the network, nothing worse.
+  }
+}
+
+/** A kept answer still young enough to stand in for the server. One without a date was not kept by this worker. */
+const fresh = (cached) => {
+  const at = Number(cached.headers.get(KEPT_AT));
+
+  return Number.isFinite(at) && at > 0 && Date.now() - at <= DATA_AGE_MS;
+};
+
 /** The calendar, which every page the shell never met falls back to. Opening it shows the app's own offline state. */
 const FALLBACK = '/dashboard';
 
@@ -161,9 +202,8 @@ self.addEventListener('fetch', (event) => {
         const response = await fetch(request);
 
         if (response.ok) {
-          const cache = await caches.open(isApi ? DATA : SHELL);
-
-          void cache.put(request, response.clone());
+          if (isApi) void keepData(request, response.clone());
+          else void (await caches.open(SHELL)).put(request, response.clone());
         }
 
         return response;
@@ -173,7 +213,7 @@ self.addEventListener('fetch', (event) => {
         // /dashboard. A read of the API is not, so its query still counts.
         const cached = await caches.match(request, { ignoreVary: true, ignoreSearch: isPage });
 
-        if (cached) return cached;
+        if (cached && (isPage || fresh(cached))) return cached;
 
         if (!isPage) throw new Error('offline and uncached');
 

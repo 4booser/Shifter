@@ -1,4 +1,8 @@
 import { t } from '@/lib/i18n';
+
+/** Where a listing being written waits between visits to the form. It is the person's, and goes when they sign out. */
+export const GIG_DRAFT_KEY = 'shifter.gig-draft';
+
 /** The trade, named the way people in it speak. */
 export const TRADES: Record<string, { emoji: string; label: string }> = {
   managing: { emoji: '🎩', label: 'управляющий' },

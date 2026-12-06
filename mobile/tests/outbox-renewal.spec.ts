@@ -8,13 +8,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * account that made it, never under the next one.
  */
 
-const disk = vi.hoisted(() => ({ raw: null as string | null }));
+/** The queue under its own key, everything else the store keeps under the rest. */
+const disk = vi.hoisted(() => ({ raw: null as string | null, other: new Map<string, string>() }));
 
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
-    getItem: async () => disk.raw,
-    setItem: async (_key: string, value: string) => {
-      disk.raw = value;
+    getItem: async (key: string) => (key === 'shifter.outbox' ? disk.raw : (disk.other.get(key) ?? null)),
+    setItem: async (key: string, value: string) => {
+      if (key === 'shifter.outbox') disk.raw = value;
+      else disk.other.set(key, value);
     },
     removeItem: async () => undefined,
   },
@@ -57,6 +59,7 @@ beforeEach(() => {
   server.calls = [];
   server.renewal = () => ({ status: 200, body: RENEWED });
   disk.raw = JSON.stringify([held('2026-11-20', '1'), held('2026-11-21', '1'), held('2026-11-22', '1')]);
+  disk.other.clear();
 
   vi.stubGlobal('fetch', async (input: unknown, init?: { method?: string; headers?: Record<string, string> }) => {
     const url = String(input);

@@ -118,3 +118,34 @@ describe.each([
     expect(steps.slice(0, 2)).toEqual(['push', path]);
   });
 });
+
+describe('signing out without the days still waiting', () => {
+  it('takes them while the session still says whose they are', async () => {
+    const api = await auth();
+    let signedIn: boolean | null = null;
+
+    await api.logout(async () => {
+      signedIn = localStorage.getItem('shifter.session') !== null;
+    });
+
+    expect(signedIn).toBe(true);
+    expect(localStorage.getItem('shifter.session')).toBeNull();
+  });
+
+  it('everywhere, with no server to tell, takes nothing and stays signed in', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch');
+      }),
+    );
+
+    const api = await auth();
+    const letGo = vi.fn(async () => undefined);
+
+    await expect(api.logoutEverywhere(letGo)).rejects.toBeDefined();
+    expect(letGo).not.toHaveBeenCalled();
+    expect(localStorage.getItem('shifter.session')).not.toBeNull();
+    expect(localStorage.getItem('shifter.mono.token')).toBe('token');
+  });
+});

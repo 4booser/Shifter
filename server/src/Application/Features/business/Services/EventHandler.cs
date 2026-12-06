@@ -63,9 +63,10 @@ public partial class EventHandler : IEventHandler
 
         Apply(request, item);
 
-        await _shifterCommand.AddEventAsync(item, ct);
+        item.ClientId = request.client_id;
 
-        return ToDto(item);
+        // Sent again under the same name, it is the event made the first time.
+        return ToDto(await _shifterCommand.AddEventAsync(item, ct));
     }
 
     public async Task<EventDto> UpdateAsync(

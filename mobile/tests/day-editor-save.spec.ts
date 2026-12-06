@@ -132,6 +132,12 @@ describe('a draft a save could not deliver', () => {
     expect(afterFailure({ status: 503 }, false)).toBe('hold');
   });
 
+  it('is held when nobody is and the session ran out, the server asked for a pause or the wait ran out', () => {
+    expect(afterFailure({ status: 401 }, false)).toBe('hold');
+    expect(afterFailure({ status: 429 }, false)).toBe('hold');
+    expect(afterFailure({ status: 408 }, false)).toBe('hold');
+  });
+
   it('is not held when the server said no, which it would say again', () => {
     expect(afterFailure({ status: 400 }, false)).toBe('refused');
   });

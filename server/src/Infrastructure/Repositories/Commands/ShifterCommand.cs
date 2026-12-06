@@ -89,10 +89,39 @@ public class ShifterCommand : IShifterCommand
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task<bool> AddEventAsync(Event item, CancellationToken ct)
+    public async Task<Event> AddEventAsync(Event item, CancellationToken ct)
     {
-        await _db.Events.AddAsync(item, ct);
-        return await _db.SaveChangesAsync(ct) > 0;
+        if (item.ClientId is not Guid key)
+        {
+            await _db.Events.AddAsync(item, ct);
+            await _db.SaveChangesAsync(ct);
+
+            return item;
+        }
+
+        Event? made = await _db.Events
+            .FirstOrDefaultAsync(row => row.UserId == item.UserId && row.ClientId == key, ct);
+
+        if (made is not null) return made;
+
+        try
+        {
+            await _db.Events.AddAsync(item, ct);
+            await _db.SaveChangesAsync(ct);
+
+            return item;
+        }
+        catch (DbUpdateException error)
+            when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // The same write, sent twice at once, and the other copy landed
+            // first: that one is the answer to both.
+            _db.Entry(item).State = EntityState.Detached;
+
+            return await _db.Events
+                .AsNoTracking()
+                .FirstAsync(row => row.UserId == item.UserId && row.ClientId == key, ct);
+        }
     }
 
     public async Task DeleteEventAsync(Event item, CancellationToken ct)

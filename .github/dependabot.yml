@@ -13,6 +13,31 @@ updates:
       minor-and-patch:
         update-types: ["minor", "patch"]
 
+  # The phone follows the Expo SDK, which pins the rest of its stack to exact
+  # versions: react, react-native, reanimated, worklets, skia. A newer one of
+  # those, even a patch, is a mismatch the app finds at start-up, so they move
+  # only with an SDK upgrade, made by hand with `npx expo install expo@<sdk>
+  # --fix`. What is left to bump is Expo's own packages within the SDK, where
+  # it ships its fixes; they come as one pull request, since they only make
+  # sense together. The mobile job checks that the lock file still holds one
+  # copy of each native module, which a bump of a single package can break.
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    allow:
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      expo-sdk:
+        patterns: ["*"]
+
   - package-ecosystem: nuget
     directory: /server
     schedule:

@@ -9,27 +9,18 @@ namespace Shifter.Infrastructure.Repositories.Queries;
 public class ShifterQuery : IShifterQuery
 {
     private readonly ShifterDbContext _db;
-    private readonly AppClock _clock;
+    private readonly UserToday _today;
 
-    /// <summary>Each person's zone, read once per request however many ranges it reads.</summary>
-    private readonly Dictionary<int, TimeZoneInfo> _zones = [];
-
-    public ShifterQuery(ShifterDbContext db, AppClock clock)
+    public ShifterQuery(ShifterDbContext db, UserToday today)
     {
         _db = db;
-        _clock = clock;
+        _today = today;
     }
 
-    public async Task<TimeZoneInfo> GetZoneAsync(int userId, CancellationToken ct)
-    {
-        if (_zones.TryGetValue(userId, out TimeZoneInfo? known)) return known;
-
-        TimeZoneInfo zone = await UserZones.OfAsync(_db, _clock, userId, ct);
-
-        _zones[userId] = zone;
-
-        return zone;
-    }
+    // Where a person is is one question a request, whoever asks it: the hours
+    // of the shifts are measured in the same zone the person's "today" is
+    // read in, and asked twice, the same answer cost two reads.
+    public Task<TimeZoneInfo> GetZoneAsync(int userId, CancellationToken ct) => _today.ZoneAsync(userId, ct);
 
     /// <summary>One round trip for a whole set of ids, scoped to the owner and to live templates.</summary>
     public async Task<Shift[]> GetShiftsByIdsAsync(int userId, int[] ids, CancellationToken ct)

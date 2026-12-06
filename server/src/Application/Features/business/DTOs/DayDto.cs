@@ -273,3 +273,16 @@ public record BulkShiftDto(
     /// <summary>"add" or "remove".</summary>
     string mode
     );
+
+/// <summary>What the day page under the calendar reads about the month a day is in.</summary>
+/// <param name="Month">The month, as the calendar shows it.</param>
+/// <param name="SameStretch">Last month from its 1st to the same date: only what it earned is counted, nothing paid, held or spent in it.</param>
+/// <param name="Previous">Last month's days, each as the calendar shows it but without its share of overtime and wages.</param>
+/// <param name="Ahead">The sixty days after the day, the same way.</param>
+/// <param name="Places">Every place, archived ones included.</param>
+public record BriefDaysDto(
+    DaysDto Month,
+    DaysDto SameStretch,
+    DayDto[] Previous,
+    DayDto[] Ahead,
+    Shifter.Domain.Entities.Location[] Places);

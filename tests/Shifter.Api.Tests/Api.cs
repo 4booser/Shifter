@@ -178,6 +178,21 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
         }
     }
 
+    /// <summary>Waits out the briefs the model was asked to word: it words them behind the answer now, so a test reading its words has to let it finish.</summary>
+    public async Task BriefWordingsAsync(IServiceProvider? services = null)
+    {
+        var queue = (services ?? Services).GetRequiredService<Shifter.Application.Features.Brief.BriefWordingQueue>();
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+
+        while (queue.Unfinished > 0)
+        {
+            if (DateTime.UtcNow > deadline)
+                throw new TimeoutException($"{queue.Unfinished} brief wordings never finished.");
+
+            await Task.Delay(10);
+        }
+    }
+
     /// <summary>Moves an account's start back by this many days, for what the board only gives an account that has been around: a public page for its listings.</summary>
     public async Task AgeAsync(string login, int days)
     {

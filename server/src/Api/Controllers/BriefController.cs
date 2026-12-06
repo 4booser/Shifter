@@ -42,9 +42,9 @@ public class BriefController : ControllerBase
         // some other day, and it is answered in our own words: the paragraph
         // a model writes is kept per day, and a day nobody is living in is
         // not one to pay for.
-        var brief = Math.Abs(today.DayNumber - ours.DayNumber) <= 1
+        var (brief, wording) = Math.Abs(today.DayNumber - ours.DayNumber) <= 1
             ? await _briefs.ForTodayAsync(UserId(), today, ct, lang, money.ToStyle(lang))
-            : await _briefs.InOurWordsAsync(UserId(), today, ct, lang, money.ToStyle(lang));
+            : new TodaysBrief(await _briefs.InOurWordsAsync(UserId(), today, ct, lang, money.ToStyle(lang)), false);
 
         return Ok(new
         {
@@ -54,19 +54,36 @@ public class BriefController : ControllerBase
             tip = brief.Tip,
             mood = brief.Mood,
             source = brief.Source,
+            // Whether this account's figures go to the outside model to be
+            // worded. Words of our own beside it are ours only until the
+            // model's are in, and saying "nothing was sent" under them would
+            // not be true.
+            model_wording = wording,
         });
     }
 
     /// <summary>The day page under the calendar: today, the month, what the figures noticed, and what is coming.</summary>
+    /// <remarks>
+    /// With <c>with=facts</c> the answer is <c>{ blocks, facts }</c>: the chart beside the blocks draws the facts,
+    /// and asking for them apart read the whole month a second time. Without it, the blocks alone as they always
+    /// were, for the builds that ask for the facts on their own.
+    /// </remarks>
     [HttpGet("blocks")]
     public async Task<IActionResult> Blocks(
         [FromQuery] DateOnly? date,
         [FromQuery] string? lang,
         [FromQuery] MoneyQuery money,
+        [FromQuery] string? with,
         [FromServices] Shifter.Application.Common.Time.UserToday userToday,
         CancellationToken ct)
-        => Ok(await _briefs.BlocksAsync(
-            UserId(), date ?? await userToday.OfAsync(UserId(), ct), ct, lang, money.ToStyle(lang)));
+    {
+        var page = await _briefs.PageAsync(
+            UserId(), date ?? await userToday.OfAsync(UserId(), ct), ct, lang, money.ToStyle(lang));
+
+        return string.Equals(with, "facts", StringComparison.OrdinalIgnoreCase)
+            ? Ok(new { blocks = page.Blocks, facts = page.Facts })
+            : Ok(page.Blocks);
+    }
 
     /// <summary>The facts the brief was written from — the "show your work" button.</summary>
     [HttpGet("facts")]

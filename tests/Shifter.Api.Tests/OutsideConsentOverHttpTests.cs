@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -85,6 +86,9 @@ public sealed class OutsideConsentOverHttpTests(Api api)
         Assert.Equal("local", answer.GetProperty("source").GetString());
         Assert.Equal("local", report.GetProperty("source").GetString());
 
+        // And nothing goes later either, which the page says under the words.
+        Assert.False(brief.GetProperty("model_wording").GetBoolean());
+
         // Written all the same: the words are this application's own.
         Assert.NotEqual("", brief.GetProperty("body").GetString());
         Assert.NotEqual("", answer.GetProperty("text").GetString());
@@ -110,8 +114,16 @@ public sealed class OutsideConsentOverHttpTests(Api api)
         Assert.True(consents.GetProperty("model_wording").GetBoolean());
         Assert.True(consents.GetProperty("model_available").GetBoolean());
 
-        // The brief: the model's paragraph under this application's headline.
+        // The brief: the model's paragraph under this application's headline,
+        // from the next visit on. The first is answered in our own words while
+        // the model words it.
         outside.Wording = """{"body":"Месяц идёт ровно.","tip":"Берегите силы к вечеру.","mood":"🙂"}""";
+
+        var first = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
+
+        Assert.Equal("local", first.GetProperty("source").GetString());
+
+        await api.BriefWordingsAsync(host.Services);
 
         var brief = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
 
@@ -249,6 +261,9 @@ public sealed class OutsideConsentOverHttpTests(Api api)
 
         outside.Wording = """{"body":"Слова модели.","tip":"","mood":"🙂"}""";
 
+        await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
+        await api.BriefWordingsAsync(host.Services);
+
         var worded = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
 
         Assert.Equal("model", worded.GetProperty("source").GetString());
@@ -267,10 +282,123 @@ public sealed class OutsideConsentOverHttpTests(Api api)
         // total to move before the model is asked.
         await Read(await client.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }));
 
+        await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
+        await api.BriefWordingsAsync(host.Services);
+
         var again = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru"));
 
         Assert.Equal("model", again.GetProperty("source").GetString());
         Assert.Equal(2, outside.ToTheModel.Length);
+    }
+
+    [Fact]
+    public async Task A_model_that_hangs_holds_up_nothing_and_its_words_are_there_on_the_next_visit()
+    {
+        var (host, outside) = Keyed();
+
+        await using var served = host;
+
+        var ct = TestContext.Current.CancellationToken;
+
+        // The same road once on another account first, the model answering,
+        // so what is timed below is the brief and not the first request this
+        // host ever served down it.
+        var (warm, _) = await api.SignInAsync("hungwarm", host);
+
+        await WorkedDayAsync(warm);
+        await Read(await warm.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }, ct));
+
+        outside.Wording = """{"body":"Слова модели.","tip":"Берегите силы.","mood":"🙂"}""";
+
+        await Read(await warm.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru", ct));
+        await api.BriefWordingsAsync(host.Services);
+        await Read(await warm.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru", ct));
+
+        var (client, login) = await api.SignInAsync("hung", host);
+
+        await WorkedDayAsync(client);
+        await Read(await client.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }, ct));
+
+        outside.Hang();
+
+        var watch = Stopwatch.StartNew();
+        var brief = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru", ct));
+
+        watch.Stop();
+
+        // Our own words, at once, while the model has not answered, and said
+        // to be ours only until the model's are in.
+        Assert.Equal("local", brief.GetProperty("source").GetString());
+        Assert.True(brief.GetProperty("model_wording").GetBoolean());
+        Assert.StartsWith("В этом месяце", brief.GetProperty("body").GetString());
+        Assert.InRange(watch.ElapsedMilliseconds, 0, 299);
+
+        outside.Release();
+        await api.BriefWordingsAsync(host.Services);
+
+        var after = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru", ct));
+
+        Assert.Equal("model", after.GetProperty("source").GetString());
+        Assert.Equal("Слова модели.", after.GetProperty("body").GetString());
+
+        // The headline stays ours, and the model was asked once for each.
+        Assert.Equal(brief.GetProperty("headline").GetString(), after.GetProperty("headline").GetString());
+        Assert.Equal(2, outside.ToTheModel.Length);
+
+        // Kept against the same month's money our own words were written for.
+        using var scope = host.Services.CreateScope();
+
+        var kept = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().DailyBriefs
+            .Where(row => row.User!.Login == login)
+            .SingleAsync(ct);
+
+        Assert.Equal("model", kept.Source);
+        Assert.Equal(1600m, kept.EarnedAtWriting);
+    }
+
+    [Fact]
+    public async Task Words_the_model_finishes_after_the_consent_is_taken_back_are_not_kept()
+    {
+        var (host, outside) = Keyed();
+
+        await using var served = host;
+
+        var ct = TestContext.Current.CancellationToken;
+        var (client, login) = await api.SignInAsync("hungtakenback", host);
+
+        await WorkedDayAsync(client);
+        await Read(await client.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }, ct));
+
+        outside.Wording = """{"body":"Слова модели.","tip":"","mood":"🙂"}""";
+        outside.Hang();
+
+        await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru", ct));
+
+        // The model has the month and is thinking when the owner says no.
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+
+        while (outside.ToTheModel.Length == 0 && DateTime.UtcNow < deadline) await Task.Delay(10, ct);
+
+        Assert.Single(outside.ToTheModel);
+
+        await Read(await client.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = false }, ct));
+
+        outside.Release();
+        await api.BriefWordingsAsync(host.Services);
+
+        using var scope = host.Services.CreateScope();
+
+        var sources = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().DailyBriefs
+            .Where(row => row.User!.Login == login)
+            .Select(row => row.Source)
+            .ToArrayAsync(ct);
+
+        Assert.DoesNotContain("model", sources);
+
+        var brief = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang=ru", ct));
+
+        Assert.Equal("local", brief.GetProperty("source").GetString());
+        Assert.NotEqual("Слова модели.", brief.GetProperty("body").GetString());
     }
 
     [Theory]
@@ -509,6 +637,23 @@ public sealed class OutsideConsentOverHttpTests(Api api)
         /// <summary>The text the photo reader answers with.</summary>
         public string Reading { get; set; } = "{}";
 
+        private TaskCompletionSource _released = Released();
+
+        private static TaskCompletionSource Released()
+        {
+            var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            released.SetResult();
+
+            return released;
+        }
+
+        /// <summary>From now on the model hangs: it answers ten seconds late, or when <see cref="Release"/> is called.</summary>
+        public void Hang() => _released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>The model answers what it was hanging on.</summary>
+        public void Release() => _released.TrySetResult();
+
         public string[] ToTheModel => Sent(model: true);
 
         public string[] ToTheReader => Sent(model: false);
@@ -535,6 +680,8 @@ public sealed class OutsideConsentOverHttpTests(Api api)
                 var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
 
                 lock (outside._seen) outside._seen.Add((model, body));
+
+                if (model) await Task.WhenAny(outside._released.Task, Task.Delay(TimeSpan.FromSeconds(10), ct));
 
                 object reply = model
                     ? new { candidates = new[] { new { content = new { parts = new[] { new { text = outside.Wording } } } } } }

@@ -78,18 +78,12 @@ public partial class DayHandler : IDayHandler
         Day[] around = await _shifterQuery.GetDaysInRangeAsync(
             userId, from.AddDays(-35), to.AddDays(35), ct);
 
-        // The range itself is inside that context, so it is taken from there
-        // rather than read a second time: for "all time" a second read was the
-        // whole history again, days, shifts, places and sales.
-        Day[] days = around.Where(day => day.Date >= from && day.Date <= to).ToArray();
-
         Payout[] payouts = await _shifterQuery.GetPayoutsAsync(userId, from, to, ct);
         Event[] events = await _shifterQuery.GetEventsInRangeAsync(userId, from, to, ct);
 
         // Locations first: the day view needs them for tip-out and meals, and
         // every total below is derived from the days once they are built.
         Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
-        Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
 
         // One today for every share in the answer, so the parts and the
         // places agree on what a running month is divided between. The
@@ -101,6 +95,83 @@ public partial class DayHandler : IDayHandler
         // taxi home is money that left after the wage arrived, and subtracting
         // it would stop the app agreeing with anybody's payslip.
         WorkExpense[] expenses = await _shifterQuery.GetExpensesAsync(userId, from, to, ct);
+
+        return await BuildAsync(from, to, around, places, payouts, events, expenses, today, baseCurrency, ct);
+    }
+
+    public async Task<BriefDaysDto> BriefDaysAsync(int userId, DateOnly day, CancellationToken ct)
+    {
+        DateOnly monthFrom = new(day.Year, day.Month, 1);
+        DateOnly monthTo = monthFrom.AddMonths(1).AddDays(-1);
+        DateOnly previousFrom = monthFrom.AddMonths(-1);
+        DateOnly previousTo = monthFrom.AddDays(-1);
+
+        // The 1st to this date of last month: past the end of a shorter month
+        // it is all of that month.
+        DateOnly stretchTo = previousFrom.AddDays(Math.Min(day.Day, previousTo.Day) - 1);
+
+        // Sixty days ahead: far enough to find the next shift on a quiet
+        // rota, near enough that "next" still means something.
+        DateOnly aheadTo = day.AddDays(60);
+
+        // One read for all of it, wide enough for each range's own weeks and
+        // salary month either side: last month's from five weeks before it,
+        // to five weeks past this one or the sixty days ahead, whichever is
+        // further. Each range below is given exactly the context ListAsync
+        // would have read for it, so its figures are the ones the calendar
+        // shows for it.
+        DateOnly monthReach = monthTo.AddDays(35);
+        Day[] read = await _shifterQuery.GetDaysInRangeAsync(
+            userId, previousFrom.AddDays(-35), aheadTo > monthReach ? aheadTo : monthReach, ct);
+
+        Day[] Within(DateOnly from, DateOnly to) => read.Where(entry => entry.Date >= from && entry.Date <= to).ToArray();
+
+        Payout[] payouts = await _shifterQuery.GetPayoutsAsync(userId, monthFrom, monthTo, ct);
+        Event[] events = await _shifterQuery.GetEventsInRangeAsync(userId, monthFrom, monthTo, ct);
+        Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
+        DateOnly today = await TodayAsync(userId, ct);
+        WorkExpense[] expenses = await _shifterQuery.GetExpensesAsync(userId, monthFrom, monthTo, ct);
+
+        DaysDto month = await BuildAsync(
+            monthFrom, monthTo, Within(monthFrom.AddDays(-35), monthTo.AddDays(35)),
+            places, payouts, events, expenses, today, null, ct);
+
+        // Only what last month's stretch earned is set beside this month, so
+        // nothing that arrived, happened or was spent in it is read.
+        DaysDto stretch = await BuildAsync(
+            previousFrom, stretchTo, Within(previousFrom.AddDays(-35), stretchTo.AddDays(35)),
+            places, [], [], [], today, null, ct);
+
+        Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
+
+        return new BriefDaysDto(
+            month,
+            stretch,
+            Within(previousFrom, previousTo).Select(entry => ToDto(entry, byId)).ToArray(),
+            Within(day.AddDays(1), aheadTo).Select(entry => ToDto(entry, byId)).ToArray(),
+            places);
+    }
+
+    /// <summary>A range and its totals, from what has already been read for it.</summary>
+    /// <param name="around">The days of the range and the five weeks either side of it.</param>
+    private async Task<DaysDto> BuildAsync(
+        DateOnly from,
+        DateOnly to,
+        Day[] around,
+        Location[] places,
+        Payout[] payouts,
+        Event[] events,
+        WorkExpense[] expenses,
+        DateOnly today,
+        string? baseCurrency,
+        CancellationToken ct)
+    {
+        // The range itself is inside that context, so it is taken from there
+        // rather than read a second time: for "all time" a second read was the
+        // whole history again, days, shifts, places and sales.
+        Day[] days = around.Where(day => day.Date >= from && day.Date <= to).ToArray();
+
+        Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
 
         RangeEarnings earned = Earnings.For(days, around, byId, payouts, from, to, today);
 

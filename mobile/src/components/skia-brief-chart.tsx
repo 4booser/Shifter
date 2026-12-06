@@ -6,21 +6,11 @@ import type { SharedValue } from 'react-native-reanimated';
 import { runOnJS, useAnimatedReaction } from 'react-native-reanimated';
 
 import { Palette } from '@/constants/theme';
-import { api } from '@/lib/api';
+import { BriefFacts, assistant } from '@/lib/assistant';
 import { todayKey } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { CalendarDayData, money } from '@/lib/types';
 import { earnedInRange } from '@/lib/earned';
-
-/** The brief's month, redrawn on the GPU: Victory Native XL over Skia, 60fps pan instead of a tap-only answer. */
-interface BriefFacts {
-  monthEarned: number;
-  projectedMonth: number | null;
-  bestDayAmount: number | null;
-  bestDayDate: string | null;
-  daysToPayday: number | null;
-  goal: number | null;
-}
 
 type Row = {
   day: number;
@@ -32,13 +22,16 @@ function Cursor({ x, y, colour }: { x: SharedValue<number>; y: SharedValue<numbe
   return <Circle cx={x} cy={y} r={5} color={colour} />;
 }
 
+/** The brief's month, redrawn on the GPU: Victory Native XL over Skia, 60fps pan instead of a tap-only answer. */
 export function SkiaBriefChart({ palette, days }: { palette: Palette; days: CalendarDayData[] }) {
   const styles = makeStyles(palette);
   const [facts, setFacts] = useState<BriefFacts | null>(null);
 
   useEffect(() => {
-    void api<BriefFacts>(`/shifter/v1/brief/facts?date=${todayKey()}`)
-      .then(setFacts)
+    // The same request the card above asks, so the two share one answer.
+    void assistant
+      .page(todayKey())
+      .then((page) => setFacts(page.facts))
       .catch(() => setFacts(null));
   }, []);
 

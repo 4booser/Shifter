@@ -28,32 +28,37 @@ export function DailyBrief({ palette, onOpen }: { palette: Palette; onOpen: () =
     // The blocks are ours in full; the paragraph above them may be the
     // model's. They load apart so one being slow never hides the other.
     void assistant
-      .blocks(todayKey())
-      .then(setBlocks)
+      .page(todayKey())
+      .then((page) => setBlocks(page.blocks))
       .catch(() => undefined);
   }, []);
 
   // A brief is a nicety: a server without it should show nothing rather than
-  // an apology for something the reader never asked for.
-  if (failed || brief === null) return null;
+  // an apology for something the reader never asked for. The blocks are our
+  // own figures, and do not wait for the paragraph.
+  if (brief === null && (failed || blocks.length === 0)) return null;
 
   return (
     <Pressable style={styles.card} onPress={onOpen}>
-      <View style={styles.head}>
-        <Text style={styles.mood}>{brief.mood ?? '💡'}</Text>
-        <Text style={styles.headline} numberOfLines={2}>
-          {brief.headline}
-        </Text>
-      </View>
-
-      {briefWordsShown(shut, brief.source) ? (
+      {brief !== null && (
         <>
-          <Text style={styles.body}>{maskIf(shut, brief.body)}</Text>
+          <View style={styles.head}>
+            <Text style={styles.mood}>{brief.mood ?? '💡'}</Text>
+            <Text style={styles.headline} numberOfLines={2}>
+              {brief.headline}
+            </Text>
+          </View>
 
-          {brief.tip !== null && brief.tip !== '' && <Text style={styles.tip}>{maskIf(shut, brief.tip)}</Text>}
+          {briefWordsShown(shut, brief.source) ? (
+            <>
+              <Text style={styles.body}>{maskIf(shut, brief.body)}</Text>
+
+              {brief.tip !== null && brief.tip !== '' && <Text style={styles.tip}>{maskIf(shut, brief.tip)}</Text>}
+            </>
+          ) : (
+            <Text style={styles.body}>{t('Текст сводки скрыт вместе с суммами: модель может написать сумму в любом виде.')}</Text>
+          )}
         </>
-      ) : (
-        <Text style={styles.body}>{t('Текст сводки скрыт вместе с суммами: модель может написать сумму в любом виде.')}</Text>
       )}
 
       {blocks.map((block) => (
@@ -88,15 +93,19 @@ export function DailyBrief({ palette, onOpen }: { palette: Palette; onOpen: () =
       ))}
 
       {/* Who wrote the words and what they were written from, under them every time. */}
-      <Text style={styles.stamp}>
-        {brief.source === 'model'
-          ? t('Сформулировано внешней моделью Google Gemini. Ей отправлены цифры месяца: заработок, смены и часы, цель и прогресс к ней, прогноз, лучший день, доля чаевых, ближайшая выплата и время сегодняшней смены. Без названия смены и без того, кто вы. Выключается в настройках.')
-          : t('Посчитано и написано самим Shifter. Ничего из этой сводки внешним сервисам не отправлялось.')}
-      </Text>
+      {brief !== null && (
+        <Text style={styles.stamp}>
+          {brief.source === 'model'
+            ? t('Сформулировано внешней моделью Google Gemini. Ей отправлены цифры месяца: заработок, смены и часы, цель и прогресс к ней, прогноз, лучший день, доля чаевых, ближайшая выплата и время сегодняшней смены. Без названия смены и без того, кто вы. Выключается в настройках.')
+            : brief.model_wording === true
+              ? t('Пока написано самим Shifter. С включённой внешней моделью цифры месяца могут уйти Google Gemini, чтобы она сформулировала сводку, и тогда её слова встанут на место этих. Выключается в настройках.')
+              : t('Посчитано и написано самим Shifter. Ничего из этой сводки внешним сервисам не отправлялось.')}
+        </Text>
+      )}
 
       <View style={styles.foot}>
         <Text style={styles.stamp}>
-          {brief.source === 'model' ? t('слова — от нейросети') : t('посчитал и написал сам Shifter')}
+          {brief === null ? '' : brief.source === 'model' ? t('слова — от нейросети') : t('посчитал и написал сам Shifter')}
         </Text>
         <View style={styles.ask}>
           <Text style={styles.askText}>{t('Спросить')}</Text>

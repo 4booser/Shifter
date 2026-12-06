@@ -3,29 +3,23 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { earnedInRange } from '@/lib/calendar/earned';
-import { api } from '@/lib/api/http';
+import { BriefFacts, briefApi } from '@/lib/api/brief';
 import { todayKey } from '@/lib/calendar/calendar-date';
 import { useCalendar } from '@/lib/store/calendar';
 import { useMoney } from '@/lib/settings/money';
+import { moneyQuery } from '@/lib/settings/money-params';
+import { useSettings } from '@/lib/settings/store';
 import { useI18n } from '@/lib/i18n';
 import { ChartCard } from '@/components/charts/chart-card';
 import { ChartTip, CrossHair, useChartHover } from '@/components/charts/hover';
 import { niceCeiling, niceFloor, smoothPath } from '@/lib/charts/math';
 import { Money } from '@/components/ui/bits';
 
-/** The brief's numbers, drawn: the month as a climbing line. */
-interface BriefFacts {
-  monthEarned: number;
-  projectedMonth: number | null;
-  bestDayAmount: number | null;
-  bestDayDate: string | null;
-  daysToPayday: number | null;
-  goal: number | null;
-}
-
 export function BriefChart() {
   const { t, lang } = useI18n();
   const { format } = useMoney();
+  // The same address the card beside it asks, so the two share one answer.
+  const money = useSettings((state) => moneyQuery(state.settings));
 
   const days = useCalendar((state) => state.days);
   const month = useCalendar((state) => state.month);
@@ -33,10 +27,11 @@ export function BriefChart() {
   const [facts, setFacts] = useState<BriefFacts | null>(null);
 
   useEffect(() => {
-    void api<BriefFacts>(`/shifter/v1/brief/facts?date=${todayKey()}`)
-      .then(setFacts)
+    void briefApi
+      .page(lang, money)
+      .then((page) => setFacts(page.facts))
       .catch(() => setFacts(null));
-  }, []);
+  }, [lang, money]);
 
   const { ref, hover, onMove, onLeave } = useChartHover<{
     day: string;

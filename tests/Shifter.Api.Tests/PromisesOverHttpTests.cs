@@ -245,7 +245,7 @@ public sealed class PromisesOverHttpTests(Api api)
             var brief = await scope.ServiceProvider.GetRequiredService<BriefService>()
                 .ForTodayAsync(userId, DateOnly.Parse(Day(10)), TestContext.Current.CancellationToken, "ru");
 
-            return brief.Body;
+            return brief.Brief.Body;
         }
 
         var before = await Body();

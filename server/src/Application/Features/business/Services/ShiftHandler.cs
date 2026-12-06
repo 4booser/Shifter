@@ -197,6 +197,8 @@ public partial class ShiftHandler : IShiftHandler
         shift.StartTime = start;
         shift.EndTime = end;
 
+        // Compat (README, «Версия приложения и ветки совместимости»): goes once ClientPolicy MinSupported on both phones is a
+        // build that sends week_hours and auto_clock with every save.
         // Null is an older client, which knows nothing of either field and
         // must not wipe them by saving the fields it does know.
         if (week is not null) shift.WeekHours = week;

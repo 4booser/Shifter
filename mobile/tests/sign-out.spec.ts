@@ -114,7 +114,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (input: unknown, init?: { method?: string; body?: string; headers?: Record<string, string> }) => {
     const url = String(input);
 
-    steps.push(url.replace('http://localhost:5208', ''));
+    steps.push(url.replace(/^https?:\/\/[^/]+/, ''));
     server.calls.push({
       url,
       method: init?.method,

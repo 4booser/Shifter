@@ -171,6 +171,7 @@ public sealed class RosterService
             return await _db.SaveChangesAsync(ct);
         }, ct);
 
+    // Compat (README, «Версия приложения и ветки совместимости»): the bare flag goes with the one in RosterController.
     /// <summary>A month as the owner's screens read it. A day with no set time goes out only to a caller that asks for bare days: a build from before them reads a null time and falls over.</summary>
     public async Task<RosterMonthDto> MonthAsync(int rosterId, int userId, string? month, bool bare, CancellationToken ct)
     {
@@ -415,6 +416,7 @@ public sealed class RosterService
         int rosterId, int userId, RosterPersonSaveDto? request, CancellationToken ct)
         => WithinLimitAsync(RostersPeople, rosterId, async () =>
         {
+            // Compat (README, «Версия приложения и ветки совместимости»): goes with the position by name in RosterPersonSaveDto.
             // People then defaults: an older client typing a new word makes a
             // position, and has to count positions the way POST positions does.
             await _db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({RostersDefaults}, {rosterId})", ct);
@@ -444,6 +446,7 @@ public sealed class RosterService
             return RosterRules.PersonDto(person, position is null ? [] : [position]);
         }, ct);
 
+    // Compat (README, «Версия приложения и ветки совместимости»): hours and pattern left out go with the body without them in RosterPersonSaveDto.
     /// <summary>Saves a person. Hours and usual days left out are an older client's and stay as they are; when their position or own hours change, their shifts to come at the old usual time move to the new one.</summary>
     public Task<RosterPersonSavedDto> UpdatePersonAsync(
         int rosterId, int userId, int personId, RosterPersonSaveDto? request, CancellationToken ct)
@@ -472,6 +475,7 @@ public sealed class RosterService
 
             await _db.SaveChangesAsync(ct);
 
+            // Compat (README, «Версия приложения и ветки совместимости»): goes with the position by name in RosterPersonSaveDto.
             // A position an older client's word just made has no set time, and
             // has to be there for the rule to say so.
             var after = new RosterDefaults(

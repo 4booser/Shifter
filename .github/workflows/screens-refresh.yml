@@ -130,13 +130,11 @@ jobs:
           environment: Development
 
       - name: Shoot the screens afresh
+        # In the same image the screens job shoots in (scripts/screens.sh), so
+        # the baselines are drawn with the fonts they are compared against.
         env:
-          SCREENS: '1'
           MODE: ${{ inputs.mode }}
-        run: |
-          ../scripts/install-browser.sh --fonts
-          npx playwright test e2e/screens.spec.ts --update-snapshots="$MODE"
-        working-directory: web
+        run: ./scripts/screens.sh --update-snapshots="$MODE"
 
       # Every baseline, changed or not: the push job keeps only the ones git
       # sees a difference in.

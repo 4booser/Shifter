@@ -512,12 +512,12 @@ jobs:
         # font hinting and narrow enough to catch a section that collapsed.
         # When it goes red, look at the diff in the artefact below; if the
         # change is meant, run "Refresh the screens" on the branch.
-        env:
-          SCREENS: '1'
-        run: |
-          ../scripts/install-browser.sh --fonts
-          npx playwright test e2e/screens.spec.ts
-        working-directory: web
+        #
+        # Inside Playwright's own image, whose fonts are part of it, rather
+        # than with fonts installed from Ubuntu's mirrors on every run: the
+        # mirrors once failed for half an hour and took this job down on
+        # every pull request with them. scripts/screens.sh says the rest.
+        run: ./scripts/screens.sh
 
       # The actual, expected and diff images of every shot that failed. The
       # committed baselines are no longer uploaded: they are in the branch, and

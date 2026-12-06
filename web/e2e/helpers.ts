@@ -63,7 +63,8 @@ export async function apiPut(token: string, path: string, body: unknown): Promis
 
   if (!response.ok) throw new Error(`${path} failed: ${response.status} ${await response.text()}`);
 
-  return response.json();
+  // Some writes answer with no content at all: the roster's cells, for one.
+  return response.status === 204 ? null : response.json();
 }
 
 export async function apiGet(token: string, path: string): Promise<unknown> {

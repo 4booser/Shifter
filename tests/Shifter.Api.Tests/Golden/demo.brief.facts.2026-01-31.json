@@ -1,0 +1,34 @@
+{
+  "date": "2026-01-31",
+  "weekday": "Saturday",
+  "shiftName": "Вечер",
+  "shiftFrom": "16:00",
+  "shiftTo": "00:00",
+  "monthEarned": 25058.41,
+  "monthShifts": 15,
+  "monthHours": 115.5,
+  "goal": 32000,
+  "goalProgress": 0.7830753125,
+  "projectedMonth": 26752,
+  "streakDays": 0,
+  "bestDayAmount": 2002.50,
+  "bestDayDate": "02.01",
+  "tipsShare": 0.040,
+  "daysToPayday": 10,
+  "paydayAmounts": [
+    {
+      "currency": "UAH",
+      "amount": 8012.27
+    }
+  ],
+  "highlights": [],
+  "monthByCurrency": [
+    {
+      "currency": "UAH",
+      "amount": 25058.41
+    }
+  ],
+  "plannedCurrencies": [
+    "UAH"
+  ]
+}

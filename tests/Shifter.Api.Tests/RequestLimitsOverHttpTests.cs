@@ -566,9 +566,12 @@ public sealed class RequestLimitsOverHttpTests(Api api)
 
         // Today and tomorrow: two briefs nobody has written yet. (Tomorrow
         // rather than yesterday, so that midnight passing in the middle of
-        // this moves neither out of reach.)
-        Assert.Equal("model", await BriefAsync(today, "ru"));
-        Assert.Equal("model", await BriefAsync(today.AddDays(1), "uk"));
+        // this moves neither out of reach.) Answered in our own words, and
+        // worded by the model behind the answer.
+        Assert.Equal("local", await BriefAsync(today, "ru"));
+        Assert.Equal("local", await BriefAsync(today.AddDays(1), "uk"));
+
+        await api.BriefWordingsAsync(host.Services);
 
         Assert.Equal(2, model.Asked.Count);
 
@@ -637,6 +640,10 @@ public sealed class RequestLimitsOverHttpTests(Api api)
         })).EnsureSuccessStatusCode();
 
         Assert.Equal("local", await BriefAsync(today, "ru"));
+
+        await api.BriefWordingsAsync(host.Services);
+
+        Assert.Equal("local", await BriefAsync(today, "ru"));
         Assert.Equal(40, model.Asked.Count);
 
         // Somebody else's hour is whole.
@@ -645,9 +652,15 @@ public sealed class RequestLimitsOverHttpTests(Api api)
         // The model is asked only for an account that agreed to it.
         await AgreeAsync(other);
 
-        var theirs = await other.GetAsync($"/shifter/v1/brief/today?date={today:yyyy-MM-dd}&lang=ru");
+        async Task<string?> TheirsAsync() =>
+            (await (await other.GetAsync($"/shifter/v1/brief/today?date={today:yyyy-MM-dd}&lang=ru"))
+                .Content.ReadFromJsonAsync<JsonElement>()).GetProperty("source").GetString();
 
-        Assert.Equal("model", (await theirs.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("source").GetString());
+        Assert.Equal("local", await TheirsAsync());
+
+        await api.BriefWordingsAsync(host.Services);
+
+        Assert.Equal("model", await TheirsAsync());
         Assert.Equal(41, model.Asked.Count);
     }
 
@@ -666,6 +679,11 @@ public sealed class RequestLimitsOverHttpTests(Api api)
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         (await client.GetAsync($"/shifter/v1/brief/today?date={today:yyyy-MM-dd}&lang=ru")).EnsureSuccessStatusCode();
+
+        // The brief is worded behind its answer: let it be, so the calls are
+        // counted in the order they were asked for.
+        await api.BriefWordingsAsync(host.Services);
+
         (await client.PostAsJsonAsync("/shifter/v1/assistant/ask", new { text = "Сколько я заработал?" }))
             .EnsureSuccessStatusCode();
         (await client.GetAsync(
@@ -728,6 +746,12 @@ public sealed class RequestLimitsOverHttpTests(Api api)
         // that midnight passing in the middle of this moves neither out of
         // reach.)
         Assert.Equal("model", await SourceAsync(await AskAsync()));
+        Assert.Equal("local", await SourceAsync(await BriefAsync(today)));
+        Assert.Equal("local", await SourceAsync(await BriefAsync(today.AddDays(1))));
+
+        // The briefs are worded behind the answers, and read on the next visit.
+        await api.BriefWordingsAsync(host.Services);
+
         Assert.Equal("model", await SourceAsync(await BriefAsync(today)));
         Assert.Equal("model", await SourceAsync(await BriefAsync(today.AddDays(1))));
 

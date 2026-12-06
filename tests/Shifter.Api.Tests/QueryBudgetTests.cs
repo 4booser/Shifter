@@ -124,9 +124,9 @@ public sealed class QueryBudgetTests(Api api)
 
         // Exact, so a read that comes back is seen: the days with the weeks
         // around them, read once; where their owner is, for the hours of the
-        // shifts on them; payouts, events, places, the person's today and
-        // what the work cost. «Всё время» is the same shape as a month.
-        Assert.Equal(7, month);
+        // shifts on them and for their today, asked once between the two;
+        // payouts, events, places and what the work cost. «Всё время» is the same shape as a month.
+        Assert.Equal(6, month);
         Assert.Equal(month, everything);
 
         // Statistics: a run of months, and the badges over all of time. The
@@ -135,9 +135,49 @@ public sealed class QueryBudgetTests(Api api)
         var fourYears = await CountAsync(client, "/shifter/v1/days/monthly?from=2023-01-01&to=2026-12-31");
         var badges = await CountAsync(client, "/shifter/v1/badges");
 
-        Assert.Equal(4, quarter);
+        Assert.Equal(3, quarter);
         Assert.Equal(quarter, fourYears);
         Assert.Equal(quarter, badges);
+    }
+
+    [Fact]
+    public async Task The_day_page_under_the_calendar_stays_inside_its_budget()
+    {
+        // The example account: a busy month, last month behind it, a plan and
+        // payouts ahead, a goal. What the calendar opens on, nearly always.
+        var client = api.CreateClient();
+
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", Api.SomeAddress());
+
+        var started = System.Text.Json.JsonDocument.Parse(
+            await (await client.PostAsync("/shifter/v1/demo", null)).Content.ReadAsStringAsync()).RootElement;
+
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer", started.GetProperty("access_token").GetString());
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+
+        // The first request of a session also proves the session is alive,
+        // which every page pays once and none of these owes.
+        (await client.GetAsync("/shifter/v1/account")).EnsureSuccessStatusCode();
+
+        var page = await CountAsync(client, $"/shifter/v1/brief/blocks?date={today}&lang=ru&with=facts");
+        var blocks = await CountAsync(client, $"/shifter/v1/brief/blocks?date={today}&lang=ru");
+        var facts = await CountAsync(client, $"/shifter/v1/brief/facts?date={today}");
+
+        // The blocks and the facts the chart draws, in one request: the month
+        // is read once, with last month and the days ahead in the same read of
+        // the days, and the reconciliation once. It was 35, and 13 more for the
+        // facts, when each part read its own month. A ceiling rather than an exact count, because what
+        // the example holds moves with the real date: a month with nothing
+        // left to plan, or nothing due, skips a read.
+        Assert.InRange(page, 1, 14);
+
+        // The facts ride along for nothing.
+        Assert.Equal(page, blocks);
+
+        // The facts alone, for the builds that still ask for them apart.
+        Assert.InRange(facts, 1, 12);
     }
 
     [Fact]

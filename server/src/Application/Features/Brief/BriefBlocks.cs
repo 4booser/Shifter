@@ -70,7 +70,8 @@ public static class BriefBlocks
 
     public static BriefBlockDto[] Build(
         DaysDto month,
-        DaysDto previous,
+        /// <summary>Last month's days: only which of them were worked is read.</summary>
+        DayDto[] previous,
         /// <summary>Last month from its 1st to today's date, as a range: what this month so far is set against.</summary>
         DaysDto sameStretch,
         DateOnly today,
@@ -230,7 +231,7 @@ public static class BriefBlocks
     // ==== What the data noticed ====
 
     private static BriefBlockDto Observations(
-        DaysDto month, DaysDto previous, DateOnly today, Say say, double restHours, int weeklyGoalStreak, Purse? purse)
+        DaysDto month, DayDto[] previous, DateOnly today, Say say, double restHours, int weeklyGoalStreak, Purse? purse)
     {
         List<BriefLineDto> lines = [];
 
@@ -298,7 +299,7 @@ public static class BriefBlocks
         // on the tenth; the app can see it on the third, and its whole job
         // here is to say it out loud. Both months' days feed the count, so
         // a streak straddling the 1st is not cut in half by the calendar.
-        var streakDays = month.days.Concat(previous.days)
+        var streakDays = month.days.Concat(previous)
             .Where(day => day.shifts.Any(shift => shift.worked))
             .Select(day => day.date)
             .ToArray();

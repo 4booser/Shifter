@@ -8,6 +8,9 @@ public interface IDayHandler
     Task<DaysDto> ListAsync(
         int userId, DateOnly from, DateOnly to, CancellationToken ct, string? baseCurrency = null);
 
+    /// <summary>The month a day is in, as <see cref="ListAsync"/> gives it, and what the day page sets beside it, from one read of the days.</summary>
+    Task<BriefDaysDto> BriefDaysAsync(int userId, DateOnly day, CancellationToken ct);
+
     /// <summary>Each month of the range with the totals <see cref="ListAsync"/> gives that month, and the days in brief.</summary>
     Task<MonthlyDto> MonthlyAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct);
 

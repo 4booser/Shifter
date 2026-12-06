@@ -10,6 +10,12 @@ using Shifter.Application.Common.Text;
 
 namespace Shifter.Application.Features.Brief;
 
+/// <summary>Today's brief, and whether the outside model words this account's briefs: then our own words stand only until its words are in.</summary>
+public sealed record TodaysBrief(DailyBrief Brief, bool ModelWording);
+
+/// <summary>The day page's blocks and the facts under them.</summary>
+public sealed record BriefPage(BriefBlockDto[] Blocks, BriefFacts Facts);
+
 /// <summary>The daily brief: our numbers, said in words.</summary>
 public sealed class BriefService
 {
@@ -23,20 +29,23 @@ public sealed class BriefService
     private readonly IDayHandler _days;
     private readonly GeminiBriefClient _model;
     private readonly IReconciliationHandler _reconciliation;
+    private readonly BriefWordingQueue _wordings;
 
     public BriefService(
         ShifterDbContext db,
         IDayHandler days,
         GeminiBriefClient model,
-        IReconciliationHandler reconciliation)
+        IReconciliationHandler reconciliation,
+        BriefWordingQueue wordings)
     {
         _db = db;
         _days = days;
         _model = model;
         _reconciliation = reconciliation;
+        _wordings = wordings;
     }
 
-    public async Task<DailyBrief> ForTodayAsync(
+    public async Task<TodaysBrief> ForTodayAsync(
         int userId,
         DateOnly today,
         CancellationToken ct,
@@ -60,6 +69,7 @@ public sealed class BriefService
         // application writes itself, and nothing leaves.
         var consented = await OutsideConsent.ModelWordingAsync(_db, userId, ct);
         var local = BriefWriter.Compose(facts, language, style);
+        var wording = consented && _model.Enabled;
 
         // Same day, same money: the words still describe the situation, so
         // they stand. Once the month has moved they do not, and a paragraph
@@ -85,7 +95,7 @@ public sealed class BriefService
                 existing.Tip = NoTip(local.Tip);
             }
 
-            return existing;
+            return new TodaysBrief(existing, wording);
         }
 
         if (existing is not null)
@@ -124,23 +134,20 @@ public sealed class BriefService
             .Where(brief => brief.UserId == userId && brief.Date < expired)
             .ExecuteDeleteAsync(ct);
 
-        var written = consented ? await _model.WriteAsync(userId, facts, ct, language) : null;
-
-        // The headline is ours either way: it names today's shift, and the
-        // model is never told what a shift is called.
-        var (headline, body, tip, mood) = written is { } worded
-            ? (local.Headline, worded.Body, worded.Tip, worded.Mood)
-            : local;
-
+        // Our own words go out now and are kept, whoever may word them later.
+        // The model is not waited for: it answers in a second or two on a good
+        // day and in twenty on a bad one, and the calendar under this brief
+        // used to wait with it. It words the brief behind the answer, and the
+        // next visit reads its words from the table.
         var brief = new DailyBrief
         {
             UserId = userId,
             Date = today,
-            Headline = headline,
-            Body = body,
-            Tip = NoTip(tip),
-            Mood = mood,
-            Source = written is null ? "local" : ModelSource,
+            Headline = local.Headline,
+            Body = local.Body,
+            Tip = NoTip(local.Tip),
+            Mood = local.Mood,
+            Source = "local",
             Language = language,
             EarnedAtWriting = facts.MonthEarned,
             ProjectedAtWriting = facts.ProjectedMonth,
@@ -165,14 +172,56 @@ public sealed class BriefService
             // page asked at the same moment in different ones — or it is the
             // model's and the consent has just been taken back: then ours is
             // shown, and not kept.
-            return winner is not null
+            return new TodaysBrief(
+                winner is not null
                 && winner.Language == language
                 && (consented || winner.Source != ModelSource)
-                ? winner
-                : brief;
+                    ? winner
+                    : brief,
+                wording);
         }
 
-        return brief;
+        if (wording) _wordings.Enqueue(new BriefWording(userId, today, language, facts));
+
+        return new TodaysBrief(brief, wording);
+    }
+
+    /// <summary>
+    /// Has the model word a brief already written in our own words, and puts its words in their place. Nothing is
+    /// asked, and nothing written, unless the brief kept for that day is still ours, in that language and about the
+    /// same money, and its owner still agrees: a month that moved, a language switched or a consent taken back while
+    /// the brief waited has made the question a different one.
+    /// </summary>
+    public async Task WordAsync(BriefWording wording, CancellationToken ct)
+    {
+        var (userId, day, language, facts) = wording;
+
+        IQueryable<DailyBrief> Standing() => _db.DailyBriefs.Where(brief =>
+            brief.UserId == userId
+            && brief.Date == day
+            && brief.Language == language
+            && brief.Source != ModelSource
+            && brief.EarnedAtWriting == facts.MonthEarned
+            && brief.ProjectedAtWriting == facts.ProjectedMonth
+            && _db.Users.Any(user => user.Id == userId && user.ModelWording));
+
+        // Asked first so a call that is paid for is not made for words that
+        // could not be kept.
+        if (!await Standing().AnyAsync(ct)) return;
+
+        var written = await _model.WriteAsync(userId, facts, ct, language);
+
+        if (written is not { } worded) return;
+
+        // The headline stays ours: it names today's shift, and the model is
+        // never told what a shift is called. Written under the same
+        // conditions it was asked under, in one statement, so whatever
+        // changed while the model was thinking keeps its own brief.
+        await Standing().ExecuteUpdateAsync(set => set
+            .SetProperty(brief => brief.Body, worded.Body)
+            .SetProperty(brief => brief.Tip, NoTip(worded.Tip))
+            .SetProperty(brief => brief.Mood, worded.Mood)
+            .SetProperty(brief => brief.Source, ModelSource), ct);
     }
 
     private static string? NoTip(string? tip) => string.IsNullOrWhiteSpace(tip) ? null : tip;
@@ -211,31 +260,26 @@ public sealed class BriefService
         CancellationToken ct,
         string? lang = null,
         MoneyStyle? style = null)
+        => (await PageAsync(userId, today, ct, lang, style)).Blocks;
+
+    /// <summary>The blocks and the facts they were built from, which the chart beside them draws: one reading of the month for both.</summary>
+    public async Task<BriefPage> PageAsync(
+        int userId,
+        DateOnly today,
+        CancellationToken ct,
+        string? lang = null,
+        MoneyStyle? style = null)
     {
-        var monthFrom = new DateOnly(today.Year, today.Month, 1);
-        var monthTo = monthFrom.AddMonths(1).AddDays(-1);
+        // The month, last month's days and its same stretch, and the days
+        // ahead, from one read of the days rather than a calendar's worth of
+        // reads for each: the blocks need the next shift's name and last
+        // month's worked dates, not their totals.
+        var around = await _days.BriefDaysAsync(userId, today, ct);
+        var month = around.Month;
 
-        var month = await _days.ListAsync(userId, monthFrom, monthTo, ct);
-        var previousFrom = monthFrom.AddMonths(-1);
-        var previousTo = monthFrom.AddDays(-1);
-        var previous = await _days.ListAsync(userId, previousFrom, previousTo, ct);
+        var facts = await GatherAsync(userId, today, month, around.Places, ct);
 
-        // The 1st to this date of last month, asked for as a range of its own
-        // so its total holds the share of a weekly or monthly wage that this
-        // month's total holds. Its days alone hold none of it, and a month on
-        // a salary read as many times last month's. Past the end of a shorter
-        // month it is all of that month.
-        var stretchTo = previousFrom.AddDays(Math.Min(today.Day, previousTo.Day) - 1);
-        var sameStretch = stretchTo >= previousTo
-            ? previous
-            : await _days.ListAsync(userId, previousFrom, stretchTo, ct);
-
-        var facts = await GatherAsync(userId, today, ct);
-
-        // Sixty days ahead: far enough to find the next shift on a quiet
-        // rota, near enough that "next" still means something.
-        var soon = await _days.ListAsync(userId, today.AddDays(1), today.AddDays(60), ct);
-        var next = soon.days
+        var next = around.Ahead
             .Where(day => day.shifts.Length > 0)
             .OrderBy(day => day.date)
             .FirstOrDefault();
@@ -268,8 +312,19 @@ public sealed class BriefService
 
         var goalStreak = GoalStreaks.Weekly(weekCheers, today);
 
-        return BriefBlocks.Build(
-            month, previous, sameStretch, today, facts, ahead, lang, restHours, goalStreak, style ?? MoneyStyle.Default.In(lang));
+        var blocks = BriefBlocks.Build(
+            month,
+            around.Previous,
+            around.SameStretch,
+            today,
+            facts,
+            ahead,
+            lang,
+            restHours,
+            goalStreak,
+            style ?? MoneyStyle.Default.In(lang));
+
+        return new BriefPage(blocks, facts);
     }
 
     /// <summary>Only finished numbers, straight from the handlers the screens read.</summary>
@@ -278,7 +333,17 @@ public sealed class BriefService
         var monthFrom = new DateOnly(today.Year, today.Month, 1);
         var monthTo = monthFrom.AddMonths(1).AddDays(-1);
 
-        var month = await _days.ListAsync(userId, monthFrom, monthTo, ct);
+        return await GatherAsync(userId, today, await _days.ListAsync(userId, monthFrom, monthTo, ct), null, ct);
+    }
+
+    /// <summary>The facts, from the month already read.</summary>
+    /// <param name="places">Every place, archived ones included, where they have been read already.</param>
+    private async Task<BriefFacts> GatherAsync(
+        int userId, DateOnly today, DaysDto month, Location[]? places, CancellationToken ct)
+    {
+        var monthFrom = new DateOnly(today.Year, today.Month, 1);
+        var monthTo = monthFrom.AddMonths(1).AddDays(-1);
+
         var todayDay = month.days.FirstOrDefault(day => day.date == today);
         var shift = todayDay?.shifts.FirstOrDefault();
 
@@ -319,12 +384,14 @@ public sealed class BriefService
 
         if (payday is null)
         {
-            var places = await _db.Locations
-                .AsNoTracking()
-                .Where(place => place.UserId == userId && !place.Archived)
-                .ToArrayAsync(ct);
+            var open = places is null
+                ? await _db.Locations
+                    .AsNoTracking()
+                    .Where(place => place.UserId == userId && !place.Archived)
+                    .ToArrayAsync(ct)
+                : places.Where(place => !place.Archived).ToArray();
 
-            payday = places
+            payday = open
                 .Select(place => PayPeriodCalculator.PeriodFor(place, today).To)
                 .Where(date => date >= today)
                 .OrderBy(date => date)

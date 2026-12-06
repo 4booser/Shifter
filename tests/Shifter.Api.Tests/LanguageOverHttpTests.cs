@@ -50,14 +50,27 @@ public sealed class LanguageOverHttpTests(Api api)
         await WorkedDayAsync(client);
         await Read(await client.PutAsJsonAsync("/shifter/v1/account/consents", new { model_wording = true }, ct));
 
-        var before = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang={first}", ct));
+        // Each language is answered in our own words first, and the model's
+        // follow on the next visit.
+        async Task<JsonElement> WordedAsync(string lang)
+        {
+            var ours = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang={lang}", ct));
+
+            Assert.Equal("local", ours.GetProperty("source").GetString());
+
+            await api.BriefWordingsAsync(host.Services);
+
+            return await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang={lang}", ct));
+        }
+
+        var before = await WordedAsync(first);
 
         Assert.Equal(Words[first], before.GetProperty("body").GetString());
         Assert.Equal(1, model.Calls);
 
         // The other language the same day: written in it, not handed back in
         // the first one.
-        var after = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang={second}", ct));
+        var after = await WordedAsync(second);
 
         Assert.Equal(Words[second], after.GetProperty("body").GetString());
         Assert.Equal("model", after.GetProperty("source").GetString());

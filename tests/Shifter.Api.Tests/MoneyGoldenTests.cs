@@ -715,4 +715,46 @@ public sealed class MoneyGoldenTests(Api api)
         var csv = await Text(await client.GetAsync("/shifter/v1/papers/accountant.csv?from=2025-07-01&to=2026-01-31"));
         Golden("demo.accountant.csv", Csv(csv));
     }
+
+    /// <summary>
+    /// The day page under the calendar on the example account: the blocks and
+    /// the facts they and the chart are drawn from, word for word. How they are
+    /// read can change; what they say must not, unless a file here changes too.
+    /// </summary>
+    [Fact]
+    public async Task The_example_account_s_day_page_reads_as_written_down()
+    {
+        using var host = Host();
+
+        var client = host.CreateClient();
+
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", "10.31.9.2");
+
+        var started = await Read(await client.PostAsync("/shifter/v1/demo", null));
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", started.GetProperty("access_token").GetString());
+
+        string Written(JsonElement element) => JsonNode.Parse(element.GetRawText())!.ToJsonString(MoneyGoldenTests.Pretty);
+
+        // The stopped today, and the month's last day, where last month's
+        // same stretch is the whole of last month.
+        foreach (var date in new[] { "2026-01-20", "2026-01-31" })
+        {
+            // The phone asks with no money settings, the page with its own.
+            foreach (var (lang, money) in new[] { ("ru", ""), ("uk", "&mark=zł&before=false&decimals=2&group=true&base=UAH") })
+            {
+                var blocks = await Read(await client.GetAsync($"/shifter/v1/brief/blocks?date={date}&lang={lang}{money}"));
+                var both = await Read(await client.GetAsync($"/shifter/v1/brief/blocks?date={date}&lang={lang}{money}&with=facts"));
+
+                Golden($"demo.brief.blocks.{date}.{lang}.json", Written(blocks));
+                Assert.Equal(Written(blocks), Written(both.GetProperty("blocks")));
+
+                var facts = await Read(await client.GetAsync($"/shifter/v1/brief/facts?date={date}"));
+
+                Golden($"demo.brief.facts.{date}.json", Written(facts));
+                Assert.Equal(Written(facts), Written(both.GetProperty("facts")));
+            }
+        }
+    }
 }

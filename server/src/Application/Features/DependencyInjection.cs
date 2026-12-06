@@ -113,6 +113,9 @@ public static class DependencyInjection
         services.AddScoped<Shifter.Application.Features.Brief.GeminiClient>();
         services.AddScoped<Shifter.Application.Features.Brief.GeminiBriefClient>();
         services.AddScoped<Shifter.Application.Features.Brief.BriefService>();
+        // The model words a brief behind the answer that already holds ours.
+        services.AddSingleton<Shifter.Application.Features.Brief.BriefWordingQueue>();
+        services.AddHostedService<Shifter.Application.Features.Brief.BriefWordingWorker>();
         services.AddScoped<Shifter.Application.Features.Assistant.GeminiAssistantClient>();
         services.AddScoped<Shifter.Application.Features.Assistant.AssistantService>();
         // One for the whole application: it remembers that the bank is not

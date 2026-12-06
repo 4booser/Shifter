@@ -285,3 +285,50 @@ test.describe('the days kept while offline', () => {
     expect(await day()).toEqual(saved);
   });
 });
+
+test.describe('the brush without a network', () => {
+  /** What the server has on a date, by template id. */
+  async function onServer(token: string, date: string): Promise<number[]> {
+    const read = (await apiGet(token, `/days?from=${date}&to=${date}`)) as { days: { date: string; shifts: { shift_id: number }[] }[] };
+
+    return read.days.find((day) => day.date === date)?.shifts.map((shift) => shift.shift_id) ?? [];
+  }
+
+  test('puts the day in the queue, keeps the calendar on screen, and sends it once the network is back', async ({ context }) => {
+    const owner = await registerUser();
+    const template = await createShiftTemplate(owner.token, { autoClock: false });
+    const page = await context.newPage();
+    const today = page.locator(`[data-day="${todayKey()}"]`);
+    const waiting = page.getByTitle('days waiting to sync');
+
+    await signIn(page, owner);
+    await page.goto('/dashboard');
+    await expect(page.locator('[data-day]').first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('summary-earned')).toHaveText(/^\D*0\D*$/, { timeout: 15_000 });
+    await page.waitForLoadState('networkidle');
+
+    // The brush armed while the network is still there, then the network goes.
+    await page.getByRole('button', { name: /Bar/ }).first().click();
+    await expect(page.getByText('Placing', { exact: false })).toBeVisible();
+    await context.setOffline(true);
+
+    await today.click();
+
+    // On the page and in the queue, and the calendar still the calendar: the
+    // reads after the stroke could not be made, and nothing says the data is gone.
+    await expect(today.getByText('Bar')).toBeVisible({ timeout: 10_000 });
+    await expect(waiting).toHaveText('1', { timeout: 10_000 });
+    await expect(page.getByText('offline', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/Could not load your data/)).toHaveCount(0);
+    await expect(page.getByText(BROKEN)).toHaveCount(0);
+    await expect(page.locator('[data-day]').first()).toBeVisible();
+    expect(await onServer(owner.token, todayKey())).toEqual([]);
+
+    await context.setOffline(false);
+
+    await expect.poll(() => onServer(owner.token, todayKey()), { timeout: 15_000 }).toEqual([template]);
+    await expect(waiting).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByTestId('summary-earned')).toHaveText(/^\D*800\D*$/, { timeout: 10_000 });
+    await expect(today.getByText('Bar')).toBeVisible();
+  });
+});

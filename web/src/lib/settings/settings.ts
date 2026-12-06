@@ -29,6 +29,16 @@ export const THEME_PRESETS: { value: ThemeMode; label: string; dark: boolean }[]
 export type Density = 'comfortable' | 'compact';
 export type CalendarView = 'week' | 'month' | 'year';
 export type Language = 'en' | 'ru' | 'uk';
+
+/**
+ * The language the build draws every page in.
+ *
+ * The export is static, so each page's HTML is written once, before anybody's
+ * settings are known. It is written in the language most of the people who
+ * open it read, and a reader of another language does not see it: the script
+ * in the document's head covers it until the app is drawn in theirs.
+ */
+export const PRERENDER_LANGUAGE: Language = 'ru';
 export type CellTimes = 'none' | 'start' | 'range';
 /** How loud a hand-picked day colour is drawn. Ordered quietest to loudest. */
 export type DayFill = 'outline' | 'corner' | 'underline' | 'edge' | 'wash' | 'full';

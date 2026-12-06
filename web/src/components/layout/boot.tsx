@@ -9,7 +9,10 @@ import { bindSettingsToDocument, useSettings } from '@/lib/settings/store';
 
 /** Client-side start-up: binds the settings store to the document (theme, accent, radius, motion) and retires… */
 export function Boot({ children }: { children: React.ReactNode }) {
-  // The exported HTML is a shell: everything on screen depends on stored settings — language, theme, session …
+  // Everything the app draws depends on what only the browser knows — the
+  // reader's language, their settings, their session — so it is drawn once
+  // their dictionary is in. Until then the page shows what the build drew
+  // (Prepaint, below), untouched.
   const [mounted, setMounted] = useState(false);
 
   // The landings are the exception. They carry their own words, in the
@@ -103,7 +106,36 @@ export function Boot({ children }: { children: React.ReactNode }) {
     return () => navigator.serviceWorker.removeEventListener('controllerchange', onSwap);
   }, []);
 
-  if (!mounted && !landing) return null;
+  if (!mounted && !landing) return <Prepaint>{children}</Prepaint>;
 
   return <>{children}</>;
+}
+
+/**
+ * The page as the build drew it, shown until the app is ready to draw it.
+ *
+ * Everything the app draws depends on what only the browser knows — the
+ * reader's language, their settings, their session — so it is drawn once
+ * the dictionary is in, and never hydrated over the build's guess. The HTML
+ * the build wrote is not thrown away for that wait: on the build machine
+ * the page is drawn into this box, and in the browser the box claims to hold
+ * raw HTML, which hydration leaves exactly as it found it. React never reads
+ * the words inside, so a reader whose language or settings differ from the
+ * build's causes no mismatch; when the app is ready the box is replaced
+ * whole. Inert, because nothing in it is wired up: a field typed into here
+ * would lose its letters at the swap.
+ *
+ * On a later visit to another page within the app the box is simply empty,
+ * as the wait was before.
+ */
+function Prepaint({ children }: { children: React.ReactNode }) {
+  if (typeof window === 'undefined') {
+    return (
+      <div id="prepaint" inert>
+        {children}
+      </div>
+    );
+  }
+
+  return <div id="prepaint" inert suppressHydrationWarning dangerouslySetInnerHTML={{ __html: '' }} />;
 }

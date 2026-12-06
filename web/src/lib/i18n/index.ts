@@ -23,6 +23,19 @@ export const LANGS: { value: Language; label: string }[] = [
  */
 const loaded: Partial<Record<Language, Dictionary>> = {};
 
+/*
+ * The build draws every page into its HTML in Russian (PRERENDER_LANGUAGE),
+ * so there the Russian words are at hand from the start. The branch exists
+ * only inside Next on the build machine: the browser's bundle is compiled
+ * with `window` defined, the branch is dropped, and the dictionary stays in
+ * its own chunk. A test run in Node is neither, and loads words as the
+ * browser does.
+ */
+if (typeof window === 'undefined' && process.env.NEXT_RUNTIME !== undefined) {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  loaded.ru = (require('./dictionaries.ru') as { default: Dictionary }).default;
+}
+
 /**
  * Fetch a language's dictionary. Called once by the boot gate before the app
  * renders, so `translate` below is never asked a question it cannot answer:

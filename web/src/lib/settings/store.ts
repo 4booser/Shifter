@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 
-import { DEFAULT_SETTINGS, Settings, ColourScheme } from './settings';
+import { DEFAULT_SETTINGS, PRERENDER_LANGUAGE, Settings, ColourScheme } from './settings';
 import { remember } from '@/lib/api/http';
 import { ACCENT_TOKENS, DEFAULT_ACCENT, accentTokens, fitAccent, isHex } from './accent';
 
@@ -19,7 +19,9 @@ interface SettingsState {
 }
 
 function read(): Settings {
-  if (typeof localStorage === 'undefined') return { ...DEFAULT_SETTINGS };
+  // The build machine, drawing the static HTML: no visitor, so the pages are
+  // written in the language the export is drawn in.
+  if (typeof localStorage === 'undefined') return { ...DEFAULT_SETTINGS, language: PRERENDER_LANGUAGE };
 
   // A fresh browser speaks the visitor's language, not the scaffolding's.
   const spoken = (navigator.languages ?? [navigator.language ?? ''])

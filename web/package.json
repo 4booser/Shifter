@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --port 4200",
-    "build": "next build && node scripts/sync-wwwroot.mjs",
+    "build": "next build && node scripts/first-paint.mjs && node scripts/sync-wwwroot.mjs",
     "test": "vitest run",
     "lint": "tsc --noEmit",
     "e2e": "playwright test",

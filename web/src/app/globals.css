@@ -734,6 +734,21 @@ dialog.modal[open] {
   animation-delay: calc(var(--i, 0) * 45ms * var(--motion));
 }
 
+/*
+ * The page as the build drew it (Boot's Prepaint) is never hydrated, so
+ * nothing there is ever revealed: it is shown as it stands. It is drawn in
+ * Russian, and the head script covers it for a reader of another language
+ * until the app draws the page in theirs — unless it holds no words at all,
+ * like the private pages' empty frame.
+ */
+#prepaint .reveal {
+  opacity: 1;
+}
+
+html[data-prepaint='covered'] #prepaint:not(:has([data-wordless])) {
+  visibility: hidden;
+}
+
 @keyframes reveal-in {
   from {
     opacity: 0;

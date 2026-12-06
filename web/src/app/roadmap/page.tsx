@@ -58,10 +58,13 @@ export default function RoadmapPage() {
     <div ref={revealHost} className="min-h-dvh bg-(--bg) text-ink">
       <header className="app-chrome sticky top-0 z-40 border-b border-border bg-(--bg)/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3">
-          <Link href="/" className="flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
+          {/* Plain links home, here and in the footer: a whole page load, so
+              the landing's own script sends a reader on to their language or
+              to their calendar, which a step within the app would skip. */}
+          <a href="/" className="flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
             <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
             Shifter
-          </Link>
+          </a>
           <nav className="ml-auto flex items-center gap-2">
             <Link href="/login" className="btn btn-primary btn-sm">
               Открыть приложение
@@ -156,7 +159,7 @@ export default function RoadmapPage() {
       </main>
 
       <footer className="border-t border-border py-6 text-center text-[0.8rem] text-muted">
-        <Link href="/" className="font-semibold text-(--accent-read)">← на главную</Link>
+        <a href="/" className="font-semibold text-(--accent-read)">← на главную</a>
         {BUILT_ON !== null && <> · обновлено {BUILT_ON}</>}
       </footer>
     </div>

@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { FormEvent, Suspense, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { FormEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { authApi } from '@/lib/api/auth';
@@ -17,7 +17,6 @@ import { Field, focusFirstInvalid } from '@/components/ui/field';
 
 function LoginForm() {
   const router = useRouter();
-  const params = useSearchParams();
   const { t } = useI18n();
   useTitle('Sign in');
 
@@ -34,7 +33,8 @@ function LoginForm() {
   const passwordError = attempted && password === '' ? t('Enter your password.') : null;
 
   /** The page the person came to sign in from, when it is one of this site's own. Read when it is followed: the origin is the browser's to say, and there is no browser while the page is built. */
-  const landing = () => safeReturnUrl(params.get('returnUrl'), window.location.origin);
+  const landing = () =>
+    safeReturnUrl(new URLSearchParams(window.location.search).get('returnUrl'), window.location.origin);
 
   const [ticket, setTicket] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -234,10 +234,9 @@ function LoginForm() {
   );
 }
 
+// The address is read when the form is sent, not while it is drawn: a form
+// that asked for it while drawing would be left out of the page's HTML, and
+// the build has no address to give it anyway.
 export default function LoginPage() {
-  return (
-    <Suspense>
-      <LoginForm />
-    </Suspense>
-  );
+  return <LoginForm />;
 }

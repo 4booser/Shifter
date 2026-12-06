@@ -32,6 +32,7 @@ import { Appear, Press } from '@/components/motion';
 import { Brush, brushColour, brushName, brushSymbol, PaintPicker } from '@/components/paint-picker';
 import { Colors, Palette } from '@/constants/theme';
 import { todayIn, useWidget } from '@/lib/use-widget';
+import { DemoStrip } from '@/components/demo-strip';
 import { api } from '@/lib/api';
 import {
   addMonths,
@@ -852,6 +853,8 @@ export default function CalendarScreen() {
           />
         }
       >
+        <DemoStrip palette={palette} />
+
         <View style={styles.headerRow}>
           <Press
             style={styles.headerText}

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 // Through expo-router rather than from @react-navigation directly: the router re-exports the navigator it…
 import type { BottomTabBarProps } from 'expo-router/build/react-navigation/bottom-tabs';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -40,8 +40,16 @@ export function TabBar({
     transform: [{ translateX: at.value * slot + (slot - pillWidth) / 2 }],
   }));
 
+  // iOS has a trait for a tab bar and none for a tab: its buttons inside a
+  // «tabbar» are read as «tab, 2 of 6», and «selected» from the state. A
+  // browser wants the ARIA pair instead, a tablist holding tabs.
+  const web = Platform.OS === 'web';
+
   return (
-    <View style={[styles.bar, { paddingBottom: insets.bottom || 8 }]}>
+    <View
+      style={[styles.bar, { paddingBottom: insets.bottom || 8 }]}
+      {...(web ? { role: 'tablist' as const } : { accessibilityRole: 'tabbar' as const })}
+    >
       <Animated.View
         style={[styles.pill, { width: pillWidth, height: PILL_HEIGHT }, pill]}
         pointerEvents="none"
@@ -58,7 +66,7 @@ export function TabBar({
             style={styles.tab}
             // aria-selected rather than accessibilityState: the native side
             // reads either, the web build only this one.
-            role="tab"
+            role={web ? 'tab' : 'button'}
             aria-selected={active}
             accessibilityLabel={label}
             onPress={() => {

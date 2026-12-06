@@ -23,8 +23,8 @@ const AnimatedInput = Animated.createAnimatedComponent(TextInput);
 
 /**
  * A control that gives way under a thumb and springs back. It says what it is
- * — a button by default — and, given `selected` or `checked`, whether it is
- * the one picked; `disabled` is announced by Pressable itself.
+ * — a button by default — and, given `selected` (one of several, a radio)
+ * or `checked` (on or off by itself, a checkbox), whether it is on; `disabled` is announced by Pressable itself.
  */
 export function Press({
   children,

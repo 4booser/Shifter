@@ -24,9 +24,11 @@ describe('a pressable control', () => {
     expect(pressA11y({ role: 'link' }).role).toBe('link');
   });
 
-  it('carrying a choice, is a tab that says whether it is the one picked', () => {
-    expect(pressA11y({ selected: true })).toEqual({ role: 'tab', 'aria-selected': true });
-    expect(pressA11y({ selected: false })).toEqual({ role: 'tab', 'aria-selected': false });
+  it('carrying a choice, is a radio button that says whether it is the one picked', () => {
+    // Not a tab: iOS has no trait for one, and a «tab» there is read with no
+    // «button» after it; for a radio React Native adds «radio button, checked».
+    expect(pressA11y({ selected: true })).toEqual({ role: 'radio', 'aria-checked': true });
+    expect(pressA11y({ selected: false })).toEqual({ role: 'radio', 'aria-checked': false });
   });
 
   it('switched on or off by itself, is a checkbox', () => {
@@ -51,8 +53,8 @@ describe('a pressable control', () => {
 
     const picked = drawn(pressA11y({ selected: true }));
 
-    expect(picked).toContain('role="tab"');
-    expect(picked).toContain('aria-selected="true"');
+    expect(picked).toContain('role="radio"');
+    expect(picked).toContain('aria-checked="true"');
     expect(drawn(pressA11y({ checked: false }))).toContain('aria-checked="false"');
     expect(drawn(pressA11y({ accessibilityLabel: 'Закрыть' }))).toContain('aria-label="Закрыть"');
   });
@@ -127,7 +129,7 @@ const presses = () => {
         );
         const lit =
           style !== undefined &&
-          /(&&|\?)\s*styles\.\w+(On|Active|Picked|Selected|Chosen|Current)\b/.test(style.getText());
+          /(&&|\?)\s*styles\.\w+(On|Active|Picked|Selected|Chosen|Current|Here|Now|Today)\b/.test(style.getText());
 
         found.push({
           where: `${path.slice(SRC.length + 1)}:${file.getLineAndCharacterOfPosition(open.getStart()).line + 1}`,

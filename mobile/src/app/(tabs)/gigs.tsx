@@ -276,7 +276,7 @@ function GigCard({
               ? gig.schedule
               : t('постоянное место')}
           {' · '}
-          {trade.label}
+          {t(trade.label)}
         </Text>
 
         <View style={styles.cardFoot}>
@@ -476,7 +476,7 @@ function GigSheet({
               ? gig.schedule
               : t('постоянное место')}
           {' · '}
-          {trade.label}
+          {t(trade.label)}
           {gig.slots > 1 ? ` · ${t('мест')}: ${gig.slots}` : ''}
         </Text>
         <Text style={styles.sheetPosted}>{tf('Опубликовано {when}', { when: postedAgo(gig.created_at) })}</Text>

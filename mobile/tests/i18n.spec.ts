@@ -145,6 +145,62 @@ const untranslated = (): string[] => {
   return found;
 };
 
+/*
+ * Russian that is not a phrase to translate, and why. Everything else in the
+ * app that is written in Cyrillic is something it may show.
+ */
+const NOT_PHRASES: { file: string; why: string }[] = [
+  // Bank statement rows of the example account, written in Ukrainian on purpose:
+  // that is what a Ukrainian bank prints.
+  { file: join('lib', 'mono-demo.ts'), why: 'example statement data' },
+  // Word stems the dictation parser matches, in both languages at once.
+  { file: join('lib', 'phrase.ts'), why: 'parser stems' },
+  // The bank export's columns, the same file the web writes; left to its own task.
+  { file: join('lib', 'mono-export.ts'), why: 'export columns shared with the web' },
+];
+
+/** Each language is named in itself on the language switch. */
+const ENDONYMS = new Set(['Русский', 'Українська']);
+
+/**
+ * Russian literals with no Ukrainian entry, wherever they are written.
+ *
+ * A label table read later as t(TABLE[key]) is invisible to the checks on
+ * t() above, and a table value nobody translated fell back to Russian on a
+ * Ukrainian screen: the trades on the gigs board, the zones in the day editor,
+ * the periods offered for the income statement.
+ */
+const withoutEntry = (): string[] => {
+  const found: string[] = [];
+
+  for (const path of sources()) {
+    if (!path.includes(join('mobile', 'src')) || path.endsWith(join('lib', 'i18n', 'uk.ts'))) continue;
+    if (NOT_PHRASES.some(({ file }) => path.endsWith(file))) continue;
+
+    const file = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true,
+      path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+
+    const visit = (node: ts.Node) => {
+      if (
+        (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+        CYRILLIC.test(node.text) &&
+        UK[node.text] === undefined &&
+        !ENDONYMS.has(node.text) &&
+        // A key of an object is a name in code, not something shown.
+        !(ts.isPropertyAssignment(node.parent) && node.parent.name === node)
+      ) {
+        found.push(`${path.slice(path.indexOf(join('mobile', 'src')))}: ${node.text}`);
+      }
+
+      ts.forEachChild(node, visit);
+    };
+
+    visit(file);
+  }
+
+  return found;
+};
+
 /**
  * Every Russian string anywhere in the source.
  *
@@ -193,6 +249,20 @@ describe('the Ukrainian dictionary', () => {
     expect(stale.sort()).toEqual([]);
   });
 
+  it('has an entry for every Russian phrase the app holds, in a table or not', () => {
+    expect(withoutEntry()).toEqual([]);
+  });
+
+  it('keeps the holes of a phrase with figures in it', () => {
+    // A translation that renamed {sum} would show the raw braces.
+    const holes = (phrase: string) => [...phrase.matchAll(/\{(\w+)\}/g)].map((hole) => hole[1]).sort();
+    const moved = Object.entries(UK)
+      .filter(([key, value]) => holes(key).join() !== holes(value).join())
+      .map(([key]) => key);
+
+    expect(moved).toEqual([]);
+  });
+
   it('is the only way Russian reaches the screen', () => {
     expect(untranslated()).toEqual([]);
   });
@@ -202,7 +272,11 @@ describe('the Ukrainian dictionary', () => {
     // 'ru' printed Russian months on a Ukrainian screen.
     const pinned = sources()
       .filter((path) => path.includes(join('mobile', 'src')))
-      .filter((path) => /toLocale\w*String\(\s*['"]/.test(readFileSync(path, 'utf8')));
+      .filter((path) =>
+        /toLocale\w*String\(\s*(['"]|undefined)|Intl\.(DateTimeFormat|NumberFormat)\(\s*['"]/.test(
+          readFileSync(path, 'utf8'),
+        ),
+      );
 
     expect(pinned).toEqual([]);
   });
@@ -239,6 +313,9 @@ describe('the Ukrainian dictionary', () => {
       'го', 'дн.', 'с', 'с.', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'Банки',
       // Thousands, «1,2к», read the same way in both.
       'к',
+      // Trades and a hall's corners that are the same word in Ukrainian.
+      'Банкет', 'су-шеф', 'бармен', 'барбек', 'бариста', 'раннер', 'хостес', 'гриль',
+      'сушист', 'кондитер', 'кейтеринг', 'промоутер',
     ]);
 
     const untranslated = Object.entries(UK)

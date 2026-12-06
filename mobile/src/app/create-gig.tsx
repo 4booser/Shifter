@@ -256,7 +256,7 @@ export default function CreateGigScreen() {
           {Object.entries(TRADES).map(([id, trade]) => (
             <Press selected={draft.category === id} key={id} style={[styles.chip, draft.category === id && styles.chipOn]} onPress={() => put({ category: id })}>
               <Text style={[styles.chipText, draft.category === id && styles.chipTextOn]}>
-                {trade.emoji} {trade.label}
+                {trade.emoji} {t(trade.label)}
               </Text>
             </Press>
           ))}

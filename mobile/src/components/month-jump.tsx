@@ -92,6 +92,7 @@ export function MonthJump({
             return (
               <Press
                 key={t(name)}
+                selected={here}
                 style={[styles.month, here && styles.monthHere, now && !here && styles.monthNow]}
                 disabled={!reachable}
                 onPress={() => onPick(month)}

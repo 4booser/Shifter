@@ -23,3 +23,12 @@ public sealed class PushUnsubscribeDto
 {
     [JsonPropertyName("endpoint")] public required string Endpoint { get; set; }
 }
+
+/// <summary>A browser asking whether the server still sends to it.</summary>
+public sealed class PushCheckDto
+{
+    [JsonPropertyName("endpoint")] public required string Endpoint { get; set; }
+}
+
+/// <summary>Whether the server still has this browser's subscription under the account asking.</summary>
+public sealed record PushCheckAnswer([property: JsonPropertyName("kept")] bool Kept);

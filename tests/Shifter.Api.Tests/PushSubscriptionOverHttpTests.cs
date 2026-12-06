@@ -238,4 +238,201 @@ public sealed class PushSubscriptionOverHttpTests(Api api)
             (await SubscribeAsync(neighbour.Client, $"https://fcm.googleapis.com/fcm/send/{neighbour.Login}")).StatusCode);
         Assert.Equal(browsers[2..], await StoredAsync(host, signed.Login));
     }
+
+    private const string Key = "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM";
+    private const string Secret = "tBHItJI5svbpez7KI4CCXg";
+
+    /// <summary>A body as the browser sends it, with one field said otherwise.</summary>
+    private static Dictionary<string, object> BodyWith(string endpoint, string field, object value)
+    {
+        var body = new Dictionary<string, object>
+        {
+            ["endpoint"] = endpoint,
+            ["p256dh"] = Key,
+            ["auth"] = Secret,
+            ["time_zone"] = "Europe/Kyiv",
+            ["language"] = "ru",
+            ["notify_tomorrow"] = false,
+            ["notify_unclosed"] = false,
+            ["notify_payday"] = false,
+            ["notify_digest"] = false,
+            ["notify_overtime"] = false,
+            ["notify_at"] = "19:00",
+        };
+
+        body[field] = value;
+
+        return body;
+    }
+
+    /// <summary>Each field something a browser never sends: far too long, or the right length and the wrong thing.</summary>
+    public static TheoryData<string, string> NotWhatABrowserSends => new()
+    {
+        { "p256dh", Key + new string('A', 100_000) },
+        { "p256dh", Key + "A" },
+        { "p256dh", new string('A', 87) },
+        { "p256dh", Key[..86] + "*" },
+        { "p256dh", "" },
+        { "auth", Secret + new string('A', 100_000) },
+        { "auth", Secret[..21] },
+        { "auth", Secret[..21] + "+" },
+        { "time_zone", new string('x', 100_000) },
+        { "time_zone", "Europe/" + new string('x', 60) },
+        { "time_zone", "Europe/Kyiv; DROP TABLE" },
+        { "time_zone", "<script>" },
+        { "time_zone", "" },
+        { "language", new string('x', 100_000) },
+        { "language", "de" },
+        { "language", "" },
+        { "notify_at", new string('9', 100_000) },
+        { "notify_at", "25:00" },
+        { "notify_at", "evening" },
+    };
+
+    [Theory]
+    [MemberData(nameof(NotWhatABrowserSends))]
+    public async Task A_field_a_browser_would_not_send_is_refused_and_nothing_is_stored(string field, string value)
+    {
+        await using var host = WithPush();
+
+        var signed = await api.SignInAsync("pushfield", host);
+        string endpoint = $"https://fcm.googleapis.com/fcm/send/{signed.Login}";
+
+        var refused = await signed.Client.PutAsJsonAsync(
+            Subscription, BodyWith(endpoint, field, value), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Empty(await StoredAsync(host, signed.Login));
+    }
+
+    [Fact]
+    public async Task What_browsers_do_send_is_kept_and_the_time_as_a_time_of_day()
+    {
+        await using var host = WithPush();
+
+        var signed = await api.SignInAsync("pushfine", host);
+        string endpoint = $"https://fcm.googleapis.com/fcm/send/{signed.Login}";
+
+        // Padded keys, which the encoding allows, and every language there are words in.
+        foreach (var (field, value) in new (string, string)[]
+                 {
+                     ("p256dh", Key + "="), ("auth", Secret + "=="),
+                     ("language", "en"), ("language", "uk"), ("time_zone", "America/New_York"),
+                     ("notify_at", "07:30:00"),
+                 })
+        {
+            var stored = await signed.Client.PutAsJsonAsync(
+                Subscription, BodyWith(endpoint, field, value), TestContext.Current.CancellationToken);
+
+            Assert.True(stored.StatusCode == HttpStatusCode.NoContent, $"{(int)stored.StatusCode} for {field} {value}");
+        }
+
+        string at = await InDatabaseAsync(host, db => db.PushSubscriptions
+            .Where(row => row.Endpoint == endpoint)
+            .Select(row => row.NotifyAt)
+            .SingleAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal("07:30", at);
+    }
+
+    [Theory]
+    // Known here: kept as named.
+    [InlineData("Europe/Kyiv", "Europe/Kyiv")]
+    [InlineData("America/New_York", "America/New_York")]
+    // What Chrome says when it cannot tell, and a name from nowhere: the
+    // fallback, rather than a refusal that leaves the browser without reminders.
+    [InlineData("Etc/Unknown", "Europe/Kyiv")]
+    [InlineData("Mars/Olympus_Mons", "Europe/Kyiv")]
+    public async Task A_zone_is_kept_as_named_where_this_server_knows_it_and_as_the_fallback_where_not(string named, string kept)
+    {
+        await using var host = WithPush();
+
+        var signed = await api.SignInAsync("pushzone", host);
+        string endpoint = $"https://fcm.googleapis.com/fcm/send/{signed.Login}";
+
+        var stored = await signed.Client.PutAsJsonAsync(
+            Subscription, BodyWith(endpoint, "time_zone", named), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, stored.StatusCode);
+
+        string zone = await InDatabaseAsync(host, db => db.PushSubscriptions
+            .Where(row => row.Endpoint == endpoint)
+            .Select(row => row.TimeZone)
+            .SingleAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(kept, zone);
+    }
+
+    [Theory]
+    // The old names Chrome still sends: whatever this server's tz data holds,
+    // they are stored, and stored as a zone it has the clock of.
+    [InlineData("Europe/Kiev")]
+    [InlineData("Asia/Calcutta")]
+    [InlineData("UTC")]
+    public async Task An_old_or_short_zone_name_is_never_refused(string named)
+    {
+        await using var host = WithPush();
+
+        var signed = await api.SignInAsync("pushold", host);
+        string endpoint = $"https://fcm.googleapis.com/fcm/send/{signed.Login}";
+
+        var stored = await signed.Client.PutAsJsonAsync(
+            Subscription, BodyWith(endpoint, "time_zone", named), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, stored.StatusCode);
+
+        string zone = await InDatabaseAsync(host, db => db.PushSubscriptions
+            .Where(row => row.Endpoint == endpoint)
+            .Select(row => row.TimeZone)
+            .SingleAsync(TestContext.Current.CancellationToken));
+
+        Assert.True(TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _), zone);
+    }
+
+    private static async Task<bool> KeptAsync(HttpClient client, string endpoint)
+    {
+        var answer = await client.PostAsJsonAsync(
+            Subscription + "/check", new { endpoint }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+
+        var body = await answer.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(TestContext.Current.CancellationToken);
+
+        return body.GetProperty("kept").GetBoolean();
+    }
+
+    [Fact]
+    public async Task A_browser_can_ask_whether_it_is_still_sent_to()
+    {
+        await using var host = WithPush();
+
+        var signed = await api.SignInAsync("pushkept", host);
+        var neighbour = await api.SignInAsync("pushkeptnext", host);
+        string endpoint = $"https://fcm.googleapis.com/fcm/send/{signed.Login}";
+
+        Assert.False(await KeptAsync(signed.Client, endpoint));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SubscribeAsync(signed.Client, endpoint)).StatusCode);
+
+        Assert.True(await KeptAsync(signed.Client, endpoint));
+
+        // Under another account the same browser is nobody's to know about.
+        Assert.False(await KeptAsync(neighbour.Client, endpoint));
+
+        // Dropped by the server, as a sweep drops an address the push service
+        // no longer knows: the browser still holds it and is told it is gone.
+        await InDatabaseAsync(host, db => db.PushSubscriptions
+            .Where(row => row.Endpoint == endpoint)
+            .ExecuteDeleteAsync(TestContext.Current.CancellationToken));
+
+        Assert.False(await KeptAsync(signed.Client, endpoint));
+
+        // An address longer than any is refused rather than looked up.
+        var tooLong = await signed.Client.PostAsJsonAsync(
+            Subscription + "/check",
+            new { endpoint = endpoint + new string('a', PushEndpointRules.MaxLength) },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+    }
 }

@@ -51,9 +51,25 @@ export function utf8Length(text: string): number {
   return bytes;
 }
 
-/** Names the bound a password breaks, or null when it may be set. */
-export function passwordProblem(password: string): PasswordProblem | null {
-  if (password.length < PASSWORD_MIN_LENGTH) return 'short';
+/**
+ * The form a password is kept in: composed, NFC, as the server keeps it. The
+ * same letter can be typed as one character or as a letter and a mark after
+ * it, and the server makes the two one password before it counts or hashes.
+ * Guarded, so an engine without normalize counts what was typed.
+ */
+export function keptForm(password: string): string {
+  try {
+    return typeof password.normalize === 'function' ? password.normalize('NFC') : password;
+  } catch {
+    return password;
+  }
+}
 
-  return utf8Length(password) > PASSWORD_MAX_BYTES ? 'long' : null;
+/** Names the bound a password breaks, or null when it may be set. Judged in the form it is kept in. */
+export function passwordProblem(password: string): PasswordProblem | null {
+  const kept = keptForm(password);
+
+  if (kept.length < PASSWORD_MIN_LENGTH) return 'short';
+
+  return utf8Length(kept) > PASSWORD_MAX_BYTES ? 'long' : null;
 }

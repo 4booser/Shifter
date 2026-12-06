@@ -14,9 +14,30 @@ public static class PasswordRules
     /// <summary>The longest password sign-in will compare. Far above anything that can be set now, on purpose: a reset and a change once took a password of any length and any alphabet, and the people who set one still sign in with it.</summary>
     public const int MaxSignInLength = 1024;
 
-    /// <summary>Names the bound a password breaks — "short" or "long", the same words the shared cases use — or null when it may be set.</summary>
+    /// <summary>
+    /// The one form a password is kept in: composed, NFC. The same letter can
+    /// arrive as one character or as a letter and a mark after it, depending
+    /// on the keyboard and the system, and the two used to be two different
+    /// passwords. Text with half a surrogate pair in it has no normal form and
+    /// is kept as it came.
+    /// </summary>
+    public static string Normal(string password)
+    {
+        try
+        {
+            return password.Normalize(NormalizationForm.FormC);
+        }
+        catch (ArgumentException)
+        {
+            return password;
+        }
+    }
+
+    /// <summary>Names the bound a password breaks — "short" or "long", the same words the shared cases use — or null when it may be set. Judged in the form it is kept in.</summary>
     public static string? Problem(string? password)
     {
+        if (password is not null) password = Normal(password);
+
         if (password is null || password.Length < MinLength) return "short";
 
         return Encoding.UTF8.GetByteCount(password) > MaxBytes ? "long" : null;

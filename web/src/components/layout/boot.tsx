@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { reportCollectedErrors } from '@/lib/diagnostics/report';
 import { loadDictionary } from '@/lib/i18n';
@@ -26,6 +26,17 @@ export function Boot({ children }: { children: React.ReactNode }) {
 
   useEffect(() => (landing ? undefined : bindSettingsToDocument()), [landing]);
 
+  /* Where the app took over the build's page, if it did; see below. */
+  const drawnAt = useRef<string | null>(null);
+
+  // Before paint, so the next page enters as pages do.
+  useLayoutEffect(() => {
+    if (drawnAt.current === null || drawnAt.current === path) return;
+
+    delete document.documentElement.dataset['drawn'];
+    drawnAt.current = null;
+  }, [path]);
+
   /* The dictionary is fetched before the first word of the app is drawn. */
   useEffect(() => {
     if (landing || mounted) return;
@@ -33,7 +44,19 @@ export function Boot({ children }: { children: React.ReactNode }) {
     let alive = true;
 
     void loadDictionary(useSettings.getState().settings.language).finally(() => {
-      if (alive) setMounted(true);
+      if (!alive) return;
+
+      // The page the build drew was on screen, and the app is about to draw
+      // the same page over it: what is already there must not fade out and
+      // rise in a second time. Lifted at the next step within the app.
+      const root = document.documentElement;
+
+      if (document.getElementById('prepaint')?.hasChildNodes() === true && root.dataset['prepaint'] !== 'covered') {
+        root.dataset['drawn'] = '';
+        drawnAt.current = path;
+      }
+
+      setMounted(true);
     });
 
     return () => {

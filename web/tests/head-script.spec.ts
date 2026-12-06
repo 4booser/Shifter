@@ -85,6 +85,24 @@ describe('the script in the head of every page', () => {
     expect(readFileSync(join(__dirname, '../public/sw.js'), 'utf8')).toContain(String(ASSETS));
   });
 
+  it('lays the page out and moves it the reader’s way before the app does', () => {
+    const set: Record<string, string> = {};
+    const root = { lang: '', dataset: {} as Record<string, string>, style: { setProperty: (name: string, value: string) => (set[name] = value) }, setAttribute: () => undefined };
+
+    new Function('window', 'addEventListener', 'localStorage', 'navigator', 'document', 'location', 'matchMedia', headScript())(
+      {},
+      () => undefined,
+      { getItem: () => JSON.stringify({ density: 'compact', reduceMotion: true, glass: true }) },
+      { languages: ['ru-RU'] },
+      { documentElement: root, querySelector: () => null },
+      { pathname: '/login' },
+      () => ({ matches: false }),
+    );
+
+    expect(root.dataset).toMatchObject({ density: 'compact', motion: 'reduced', glass: 'on' });
+    expect(set['--motion']).toBe('0');
+  });
+
   it('covers the page the build drew for anybody who does not read its language', () => {
     expect(PRERENDER_LANGUAGE).toBe('ru');
     expect(run({ languages: ['ru-RU'] })).toMatchObject({ lang: 'ru', covered: false });
@@ -122,6 +140,9 @@ describe('the language the head script picks', () => {
     { languages: ['en-GB'], stored: JSON.stringify({ language: 'uk' }) },
     { languages: ['uk-UA'], stored: JSON.stringify({ theme: 'dark' }) },
     { languages: ['uk-UA'], stored: 'null' },
+    { languages: ['uk-UA'], stored: JSON.stringify({ language: '' }) },
+    { languages: ['ru-RU'], stored: JSON.stringify({ language: 'de' }) },
+    { languages: ['en-GB'], stored: JSON.stringify({ language: null }) },
     { languages: ['uk-UA'], stored: '{not json' },
   ])('is the one the settings store reads: %o', async (visit) => {
     expect(run(visit).lang).toBe(await storeLanguage(visit));

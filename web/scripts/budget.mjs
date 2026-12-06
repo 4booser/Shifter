@@ -24,7 +24,7 @@
  * Raw bytes decide, because they are what the phone parses; the gzip column
  * beside them is what crosses the network.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -58,8 +58,9 @@ const BUDGETS = {
   // The tightest line: it carried a little over 15% less room than the rest
   // even before, and when the lines were set again it kept what it had. The
   // frame the private pages show before the session is checked, and the box
-  // that holds the page the build drew, ride with every page (+1 kB).
-  'roster': 773_120,
+  // that holds the page the build drew and hands it over without a second
+  // entrance, ride with every page (+2 kB).
+  'roster': 774_144,
   'schedule': 889_856,
   'stats': 925_696,
   'status': 593_920,

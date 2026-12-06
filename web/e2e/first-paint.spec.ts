@@ -160,6 +160,42 @@ test.describe('the first visit', () => {
     });
   }
 
+  test.describe('in Russian, where the build’s page was on screen', () => {
+    test.use({ locale: 'ru-RU', serviceWorkers: 'block' });
+
+    test('the app draws over it without the page entering a second time', async ({ page }) => {
+      await page.goto('/login');
+      await expect(page.locator('#prepaint')).toHaveCount(0);
+
+      // The card had risen into view from the HTML; the app's copy of it stays put.
+      await expect(page.locator('html')).toHaveAttribute('data-drawn', '');
+      expect(await page.locator('.page-enter').evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+      expect(await page.locator('.card.rise').evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+
+      // The next page enters as pages do.
+      await page.getByRole('link', { name: 'Создать' }).click();
+      await page.waitForURL('**/register');
+      await expect(page.locator('html')).not.toHaveAttribute('data-drawn');
+      expect(await page.locator('.page-enter').evaluate((element) => getComputedStyle(element).animationName)).toBe('page-in');
+    });
+  });
+
+  // The server finds a page by its address with a slash after it too; the
+  // router takes the slash off, and the landing stays the landing.
+  test.describe('at the Ukrainian landing with a slash after it', () => {
+    test.use({ locale: 'uk-UA', serviceWorkers: 'block' });
+
+    test('the landing is still the landing', async ({ page }) => {
+      const said = listen(page);
+
+      await page.goto('/uk/');
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('Ви працюєте зміну.');
+      await page.waitForLoadState('networkidle');
+
+      expect(said).toEqual([]);
+    });
+  });
+
   test('somebody signed in who opens the landing is taken to their calendar', async ({ page }) => {
     await signIn(page, await registerUser());
 

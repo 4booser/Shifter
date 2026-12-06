@@ -8,6 +8,8 @@ import { ACCENT_TOKENS, DEFAULT_ACCENT, accentTokens, fitAccent, isHex } from '.
 
 const STORAGE_KEY = 'shifter.settings';
 
+const LANGUAGES: readonly Settings['language'][] = ['en', 'ru', 'uk'];
+
 interface SettingsState {
   settings: Settings;
   update: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
@@ -36,7 +38,13 @@ function read(): Settings {
   try {
     // Spread over the defaults so a settings file written by an older build
     // gains any new keys instead of leaving them undefined.
-    return { ...guessed, ...(JSON.parse(raw) as Partial<Settings>) };
+    const stored = { ...guessed, ...(JSON.parse(raw) as Partial<Settings>) };
+
+    // A language the app does not speak is no choice: the browser's guess
+    // stands, as the head script decides it before the app exists.
+    if (!LANGUAGES.includes(stored.language)) stored.language = guessed.language;
+
+    return stored;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

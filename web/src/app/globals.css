@@ -749,6 +749,17 @@ html[data-prepaint='covered'] #prepaint:not(:has([data-wordless])) {
   visibility: hidden;
 }
 
+/* The app drawing the same page over it (Boot sets data-drawn until the next step within the app): nothing enters twice. */
+html[data-drawn] .page-enter,
+html[data-drawn] .rise,
+html[data-drawn] .reveal.in {
+  animation: none;
+}
+
+html[data-drawn] .reveal {
+  opacity: 1;
+}
+
 @keyframes reveal-in {
   from {
     opacity: 0;

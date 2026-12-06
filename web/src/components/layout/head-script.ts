@@ -31,20 +31,25 @@ const ERRORS =
  * First paint must not flash the wrong palette: the stored settings are
  * applied before React exists. A picked accent waits for the app on a dark
  * ground, where it is lightened before it is shown, and the default is never
- * written: the theme carries its own.
+ * written: the theme carries its own. Density, motion and glass too, as
+ * bindSettingsToDocument writes them: the page the build drew is on screen
+ * before the app, and should already be laid out and moving the reader's way.
  */
 const THEME =
   `try{var s=JSON.parse(localStorage.getItem('shifter.settings')||'{}');var r=document.documentElement;r.dataset.theme=s.theme||'system';` +
   `var d=/^(dark|night|ocean|plum|gradient)$/.test(r.dataset.theme)||(r.dataset.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);` +
   `if(s.accent&&!d&&String(s.accent).toUpperCase()!=='#4F46E5'){r.style.setProperty('--accent',s.accent)}` +
   `if(s.fontScale){r.style.setProperty('--font-size',s.fontScale+'px')}` +
-  `if(s.roundness){r.style.setProperty('--radius',s.roundness+'px');r.style.setProperty('--radius-lg',(s.roundness+4)+'px')}}catch(e){}`;
+  `if(s.roundness){r.style.setProperty('--radius',s.roundness+'px');r.style.setProperty('--radius-lg',(s.roundness+4)+'px')}` +
+  `if(s.density==='compact'||s.density==='comfortable'){r.dataset.density=s.density}` +
+  `if(s.reduceMotion===true){r.dataset.motion='reduced';r.style.setProperty('--motion','0')}else if(typeof s.motionSpeed==='number'){r.style.setProperty('--motion',String(s.motionSpeed))}` +
+  `if(s.glass===true){r.dataset.glass='on'}}catch(e){}`;
 
 /*
  * The reader's language, by the rules the settings store reads it with
- * (lib/settings/store.ts): a stored choice, else the browser's first Russian
- * or Ukrainian, else English; a settings entry that does not parse is
- * English. Three things follow from it before the first frame:
+ * (lib/settings/store.ts): a stored choice of a language the app speaks,
+ * else the browser's first Russian or Ukrainian, else English; a settings
+ * entry that does not parse is English. Three things follow from it before the first frame:
  *
  * - the document says which language it is in;
  * - the page the build drew (in Russian, see PRERENDER_LANGUAGE) is covered
@@ -59,8 +64,7 @@ const LANGUAGE =
   `try{raw=localStorage.getItem('shifter.settings')}catch(e){}` +
   `var n=navigator.languages||[navigator.language||''];` +
   `for(var i=0;i<n.length;i++){var t=String(n[i]).slice(0,2).toLowerCase();if(t==='ru'||t==='uk'){g=t;break}}` +
-  `if(raw){try{var v=JSON.parse(raw);l=v&&v.language||g}catch(e){l='en'}}else{l=g}` +
-  `if(l!=='ru'&&l!=='uk')l='en';` +
+  `if(raw){try{var v=JSON.parse(raw);l=v&&v.language;if(l!=='en'&&l!=='ru'&&l!=='uk')l=g}catch(e){l='en'}}else{l=g}` +
   `r.lang=l;` +
   `if(l!=='ru')r.setAttribute('data-prepaint','covered');` +
   `var p=location.pathname.replace(/\\/$/,'')||'/';if(p==='/'||p==='/uk')return;` +

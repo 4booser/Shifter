@@ -66,9 +66,13 @@ function Gigs() {
   const [reportSlug, setReportSlug] = useState<string | null>(null);
 
   useEffect(() => {
-    const slug = new URLSearchParams(window.location.search).get('report');
+    const query = new URLSearchParams(window.location.search);
+    const slug = query.get('report');
 
     if (slug !== null && /^[a-z0-9]{12}$/.test(slug)) setReportSlug(slug);
+
+    // A reply to one of the person's own listings opens on them.
+    if (query.get('view') === 'mine') setView('mine');
   }, []);
 
   const range = useMemo(() => {

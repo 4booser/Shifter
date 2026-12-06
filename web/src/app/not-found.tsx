@@ -13,13 +13,12 @@ export default function NotFound() {
   return (
     <div className="grid min-h-dvh place-items-center bg-(--bg) px-4 text-ink">
       <main className="w-full max-w-md text-center">
-        <Link
-          href="/"
-          className="mb-8 inline-flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight"
-        >
+        {/* A whole page load: the landing's own script, which sends a reader
+            on to their language or to their calendar, runs only then. */}
+        <a href="/" className="mb-8 inline-flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
           <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
           Shifter
-        </Link>
+        </a>
 
         <p className="text-6xl font-black tabular text-muted-foreground">404</p>
 

@@ -275,9 +275,13 @@ function LandingPage({ lang }: { lang: LandingLang }) {
         style={{ background: NIGHT.bg, color: NIGHT.ink }}
       >
         <NightDust />
+        {/* The first screen rises on its own, in CSS: it is in the HTML from
+            the build, and an entrance that waited for the script (.reveal)
+            would hold the first thing anybody reads until the whole page had
+            loaded, and forever without JavaScript. */}
         <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-16 md:pt-24">
           <p
-            className="reveal mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[0.78rem] font-bold tabular"
+            className="rise mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[0.78rem] font-bold tabular"
             style={{ borderColor: NIGHT.line, color: NIGHT.muted }}
           >
             <span className="h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: NIGHT.good }} />
@@ -286,18 +290,18 @@ function LandingPage({ lang }: { lang: LandingLang }) {
 
           <div className="grid items-center gap-10 md:grid-cols-[1.2fr_1fr]">
             <div>
-              <h1 className="reveal max-w-2xl text-balance text-[clamp(2.4rem,6.5vw,4.3rem)] font-extrabold leading-[1.02] tracking-[-0.02em]">
+              <h1 className="rise max-w-2xl text-balance text-[clamp(2.4rem,6.5vw,4.3rem)] font-extrabold leading-[1.02] tracking-[-0.02em]">
                 {say('You work the shift.')}
                 <br />
                 <span style={{ color: NIGHT.accent }}>{say('It counts the money.')}</span>
               </h1>
-              <p className="reveal mt-5 max-w-xl text-balance text-[1.08rem]" style={{ color: NIGHT.muted }}>
+              <p className="rise mt-5 max-w-xl text-balance text-[1.08rem]" style={{ color: NIGHT.muted }}>
                 {say(
                   'Shifter is a calendar for people who live by shifts: bar, kitchen, floor, delivery. Hours, rates, tips, nights and overtime count themselves while you work. Then it checks that you were paid what you are owed.',
                 )}
               </p>
 
-              <div className="reveal mt-8 flex flex-wrap items-center gap-3">
+              <div className="rise mt-8 flex flex-wrap items-center gap-3">
                 <Link href="/register" className="btn btn-primary !px-6 !py-3 !text-[1rem]">
                   {say('Open in the browser — free')}
                 </Link>
@@ -324,12 +328,12 @@ function LandingPage({ lang }: { lang: LandingLang }) {
                 </p>
               )}
 
-              <p className="reveal mt-6 font-mono text-[0.78rem]" style={{ color: NIGHT.faint }}>
+              <p className="rise mt-6 font-mono text-[0.78rem]" style={{ color: NIGHT.faint }}>
                 {say('free · no card · the web already works · iOS and Android in development')}
               </p>
             </div>
 
-            <div className="reveal">
+            <div className="rise">
               <LiveShiftDemo />
               <p className="mt-2 text-center font-mono text-[0.72rem]" style={{ color: NIGHT.faint }}>
                 {say('this is not a video — the timer is real, press it')}
@@ -521,13 +525,28 @@ function LandingPage({ lang }: { lang: LandingLang }) {
         {/* ==== Screens ==== */}
         <section className="grid gap-4 pb-16 md:grid-cols-2">
           {[
-            { src: '/landing/stats.jpg', title: say('Statistics you want to open'), text: say('Forecast, goal, «what if» and the month at a glance.') },
-            { src: '/landing/gigs.jpg', title: say('Gigs as a calendar'), text: say('Every day shows how many shifts are looking for people and how much they pay together.') },
+            { file: 'stats', title: say('Statistics you want to open'), text: say('Forecast, goal, «what if» and the month at a glance.') },
+            { file: 'gigs', title: say('Gigs as a calendar'), text: say('Every day shows how many shifts are looking for people and how much they pay together.') },
           ].map((shot) => (
-            <figure key={shot.src} className="reveal">
+            <figure key={shot.file} className="reveal">
               <div className="card overflow-hidden !p-1.5">
+                {/* Far below the first screen, so fetched only on the way
+                    there, and no sooner than the fonts and scripts the first
+                    screen waits on. Two widths of WebP (web/e2e/landing-shots
+                    bakes them); the size given up front keeps the page from
+                    jumping when one arrives. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={shot.src} alt={shot.title} className="w-full rounded-[calc(var(--radius)-2px)]" />
+                <img
+                  src={`/landing/${shot.file}-1080.webp`}
+                  srcSet={`/landing/${shot.file}-720.webp 720w, /landing/${shot.file}-1080.webp 1080w`}
+                  sizes="(min-width: 768px) 50vw, 100vw"
+                  width={1080}
+                  height={566}
+                  loading="lazy"
+                  decoding="async"
+                  alt={shot.title}
+                  className="h-auto w-full rounded-[calc(var(--radius)-2px)]"
+                />
               </div>
               <figcaption className="mt-2 px-1">
                 <b className="text-[0.95rem]">{shot.title}</b>
@@ -558,7 +577,17 @@ function LandingPage({ lang }: { lang: LandingLang }) {
             <div className="mx-auto w-[13.5rem] flex-none">
               <div className="rounded-[2.2rem] border-[6px] border-ink/85 bg-ink/85 shadow-(--shadow-lg)">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/landing/mobile.png" alt={say('Shifter on an iPhone')} className="w-full rounded-[1.85rem]" />
+                <img
+                  src="/landing/mobile-648.webp"
+                  srcSet="/landing/mobile-432.webp 432w, /landing/mobile-648.webp 648w"
+                  sizes="13.5rem"
+                  width={648}
+                  height={1409}
+                  loading="lazy"
+                  decoding="async"
+                  alt={say('Shifter on an iPhone')}
+                  className="h-auto w-full rounded-[1.85rem]"
+                />
               </div>
             </div>
           </div>

@@ -121,13 +121,16 @@ try
             && !path.StartsWith("/shifter/", StringComparison.Ordinal)
             && !Path.HasExtension(path))
         {
+            // /dashboard/ is /dashboard: a trailing slash names the same page,
+            // not an address the app has none for.
+            var page = path.TrimEnd('/');
             var candidate = Path.Combine(
                 app.Environment.WebRootPath ?? string.Empty,
-                path.TrimStart('/') + ".html");
+                page.TrimStart('/') + ".html");
 
-            if (File.Exists(candidate))
+            if (page.Length > 0 && File.Exists(candidate))
             {
-                context.Request.Path = path + ".html";
+                context.Request.Path = page + ".html";
 
                 // WebApplication slips UseRouting in ahead of user middleware,
                 // so by the time this runs the SPA fallback has already been
@@ -175,13 +178,16 @@ try
     // It reports only whether each database answers, never why.
     app.MapHealthChecks("/health").AllowAnonymous();
 
-    // SPA fallback: deep links such as /dashboard render the Angular shell so
-    // they survive a refresh. Paths under shifter/ are excluded so that unknown
-    // API routes still return 404 rather than a page of HTML. The public pages
-    // under g/ and r/ are controller routes, which outrank this anyway; they
-    // are excluded so a request those routes refuse is not answered with the
-    // app's shell either.
-    app.MapFallbackToFile("{*path:nonfile:regex(^(?!shifter/|g/|r/).*$)}", "index.html");
+    // An address the app has no page for is answered with its «no such page»,
+    // under a 404 (see ContentPolicy.NotFoundPage). Every page the app has is
+    // a file of the export, found by the rewrite above, so nothing here needs
+    // a shell to boot into. It used to be index.html: the landing, built for
+    // «/» alone, then drawn at an address it was not built for. Paths under
+    // shifter/ are excluded so that unknown API routes still return 404
+    // rather than a page of HTML. The public pages under g/ and r/ are
+    // controller routes, which outrank this anyway; they are excluded so a
+    // request those routes refuse is not answered with the app's page either.
+    app.MapFallbackToFile("{*path:nonfile:regex(^(?!shifter/|g/|r/).*$)}", ContentPolicy.NotFoundPage);
 
     app.Run();
 

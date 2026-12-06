@@ -333,6 +333,13 @@ describe('a notification tapped', () => {
     expect(await worker().click(path)).toBe('/dashboard');
   });
 
+  it('opens the web’s own page for a screen only the phone has', async () => {
+    // Replies to somebody's listing are sent to /my-listings, the phone's
+    // screen; on the web they are a tab of /gigs.
+    expect(await worker().click('/my-listings')).toBe('/gigs?view=mine');
+    expect(exported('/my-listings')).toBe(false);
+  });
+
   it('opens the calendar when it names nothing', async () => {
     expect(await worker().click(undefined)).toBe('/dashboard');
     expect(await worker().click(42)).toBe('/dashboard');

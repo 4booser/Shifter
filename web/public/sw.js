@@ -32,9 +32,9 @@ const DATA = `shifter-data-${STAMP}`;
 /*
  * The pages kept at install, by the addresses the server answers with them.
  *
- * The export writes dashboard.html, and the server rewrites /dashboard to it;
- * /dashboard/ with a slash is no file at all, and what comes back for it is
- * the landing page. Every page here once went into the cache that way, six
+ * The export writes dashboard.html, and the server rewrites /dashboard to it.
+ * An address it had no file for was once answered with the landing page, and
+ * every page here went into the cache by its slashed address that way: six
  * copies of the landing under the app's own addresses, and the app opened
  * offline as the landing, a blank page or an error in English. So: no
  * trailing slash, and no root. These are the first-level tabs, the money pages
@@ -359,12 +359,20 @@ self.addEventListener('push', (event) => {
   );
 });
 
+/**
+ * The server sends one path to every device, and some name a screen of the
+ * phone's app that the web keeps elsewhere. Opened as they are they would be
+ * the web's «no such page».
+ */
+const ON_THE_WEB = { '/my-listings': '/gigs?view=mine' };
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   // Only our server sends these, and it sends only its own paths; this is the
   // guard for the day it sends something else by mistake.
-  const url = ownPath(event.notification.data?.url) ?? '/dashboard';
+  const path = ownPath(event.notification.data?.url) ?? '/dashboard';
+  const url = ON_THE_WEB[path] ?? path;
 
   event.waitUntil(
     (async () => {

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +33,7 @@ public sealed class ContentPolicyOverHttpTests(Api api) : IDisposable
     {
         File.WriteAllText(Path.Combine(_site, "index.html"), "<html><head><script>window.index=1</script></head></html>");
         File.WriteAllText(Path.Combine(_site, "login.html"), "<html><head><script>window.login=1</script></head></html>");
+        File.WriteAllText(Path.Combine(_site, "404.html"), "<html><head><script>window.missing=1</script></head></html>");
 
         return api.WithWebHostBuilder(builder =>
         {
@@ -39,6 +41,10 @@ public sealed class ContentPolicyOverHttpTests(Api api) : IDisposable
             // settled on: a real export beside the server would otherwise win.
             builder.ConfigureTestServices(services => services.Configure<StaticFileOptions>(
                 options => options.FileProvider = new PhysicalFileProvider(_site)));
+
+            // And the rewrite that finds a page's file by its address looks in
+            // the web root, so that is here too.
+            builder.UseWebRoot(_site);
 
             if (enforce is bool on) builder.UseSetting(ContentPolicy.EnforceSetting, on ? "true" : "false");
         });
@@ -72,15 +78,44 @@ public sealed class ContentPolicyOverHttpTests(Api api) : IDisposable
     }
 
     [Fact]
-    public async Task A_deep_link_answered_with_the_shell_carries_the_shells_hashes()
+    public async Task An_address_with_no_page_is_answered_with_the_apps_404_and_its_hashes()
     {
         using var site = Site();
         var client = site.CreateClient();
 
         var deep = await client.GetAsync("/somewhere/nobody/built", TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.OK, deep.StatusCode);
-        Assert.Contains($"'{Hash("window.index=1")}'", Only(deep, ContentPolicy.ReportOnlyHeader));
+        // Not the landing: index.html is built for «/» alone, and drawn at
+        // another address it would be the wrong page under the wrong address.
+        Assert.Equal(HttpStatusCode.NotFound, deep.StatusCode);
+        Assert.Contains("window.missing=1", await deep.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Contains($"'{Hash("window.missing=1")}'", Only(deep, ContentPolicy.ReportOnlyHeader));
+        Assert.DoesNotContain(Hash("window.index=1"), Only(deep, ContentPolicy.ReportOnlyHeader));
+    }
+
+    [Fact]
+    public async Task The_404_page_by_its_own_name_says_404_too()
+    {
+        using var site = Site();
+        var client = site.CreateClient();
+
+        var named = await client.GetAsync("/404.html", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, named.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_page_of_the_app_is_found_with_a_slash_after_its_name()
+    {
+        using var site = Site();
+        var client = site.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+
+        var login = await client.GetAsync("/login/", ct);
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.Contains("window.login=1", await login.Content.ReadAsStringAsync(ct));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/", ct)).StatusCode);
     }
 
     [Fact]

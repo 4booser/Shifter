@@ -27,6 +27,7 @@ import { SignOutQuestion, signOut } from '@/components/layout/sign-out';
 import { MoreList, useMore } from '@/components/layout/more';
 import { PRIMARY, SERVICE, inMore, isHere } from '@/components/layout/nav';
 import { PageBoundary } from '@/components/layout/page-boundary';
+import { SkeletonRows } from '@/components/ui/skeleton';
 
 /** Whether this page load has asked the server about the browser's push subscription. The shell remounts with every page, and once is enough. */
 let pushAsked = false;
@@ -153,7 +154,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  if (!ready) return null;
+  if (!ready) return <ShellSkeleton />;
 
   const logout = () => void signOut('here');
 
@@ -296,6 +297,40 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <RevealObserver />
 
       <TabBar pathname={pathname} />
+    </div>
+  );
+}
+
+/**
+ * The frame before the session is checked: the bars where they will stand and
+ * the page as quiet blocks. It is what the build writes into every private
+ * page's HTML, so the first thing a phone shows is the app's shape rather
+ * than a white screen. No words and no figures: it is shown before anybody's
+ * language or data is known, to every reader alike.
+ */
+function ShellSkeleton() {
+  return (
+    <div className="min-h-dvh" data-wordless="">
+      <header className="app-chrome sticky top-0 z-40 border-b border-border bg-(--surface)/85 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-1 px-3 sm:px-5">
+          <span
+            aria-hidden="true"
+            className="mr-2 grid h-7 w-7 place-items-center rounded-lg text-[0.95rem] font-bold"
+            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
+          >
+            S
+          </span>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1440px] px-3 pb-24 pt-4 sm:px-5 md:pb-8">
+        <SkeletonRows rows={4} height="5.5rem" />
+      </main>
+
+      <div
+        aria-hidden="true"
+        className="fixed inset-x-0 bottom-0 z-40 h-[calc(3.6rem+env(safe-area-inset-bottom))] border-t border-border bg-(--surface)/92 md:hidden"
+      />
     </div>
   );
 }

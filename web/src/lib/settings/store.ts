@@ -2,11 +2,13 @@
 
 import { create } from 'zustand';
 
-import { DEFAULT_SETTINGS, Settings, ColourScheme } from './settings';
+import { DEFAULT_SETTINGS, PRERENDER_LANGUAGE, Settings, ColourScheme } from './settings';
 import { remember } from '@/lib/api/http';
 import { ACCENT_TOKENS, DEFAULT_ACCENT, accentTokens, fitAccent, isHex } from './accent';
 
 const STORAGE_KEY = 'shifter.settings';
+
+const LANGUAGES: readonly Settings['language'][] = ['en', 'ru', 'uk'];
 
 interface SettingsState {
   settings: Settings;
@@ -19,7 +21,9 @@ interface SettingsState {
 }
 
 function read(): Settings {
-  if (typeof localStorage === 'undefined') return { ...DEFAULT_SETTINGS };
+  // The build machine, drawing the static HTML: no visitor, so the pages are
+  // written in the language the export is drawn in.
+  if (typeof localStorage === 'undefined') return { ...DEFAULT_SETTINGS, language: PRERENDER_LANGUAGE };
 
   // A fresh browser speaks the visitor's language, not the scaffolding's.
   const spoken = (navigator.languages ?? [navigator.language ?? ''])
@@ -34,7 +38,13 @@ function read(): Settings {
   try {
     // Spread over the defaults so a settings file written by an older build
     // gains any new keys instead of leaving them undefined.
-    return { ...guessed, ...(JSON.parse(raw) as Partial<Settings>) };
+    const stored = { ...guessed, ...(JSON.parse(raw) as Partial<Settings>) };
+
+    // A language the app does not speak is no choice: the browser's guess
+    // stands, as the head script decides it before the app exists.
+    if (!LANGUAGES.includes(stored.language)) stored.language = guessed.language;
+
+    return stored;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

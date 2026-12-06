@@ -88,21 +88,36 @@ test('bake the landing screenshots', async ({ page }) => {
     localStorage.setItem('shifter.tour.v1', 'seen');
   });
 
+  // sharp comes with Next rather than as a dependency of its own, and only
+  // this run needs it: loaded here, a machine without it still lists the
+  // suite.
+  const { default: sharp } = await import('sharp');
+
   await page.setViewportSize({ width: 1531, height: 803 });
 
   for (const [path, name] of [
-    ['/dashboard', 'calendar.jpg'],
-    ['/stats', 'stats.jpg'],
-    ['/gigs', 'gigs.jpg'],
+    ['/stats', 'stats'],
+    ['/gigs', 'gigs'],
   ] as const) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(1400);
-    await page.screenshot({
-      path: `public/landing/${name}`,
-      type: 'jpeg',
-      quality: 82,
-      animations: 'disabled',
-    });
+
+    const shot = await page.screenshot({ type: 'png', animations: 'disabled' });
+
+    // What the landing loads: WebP at the two widths its srcset offers. The
+    // shot itself is 1531 px of PNG, several times what a 347 px slot on a
+    // phone needs, and it never reaches the page.
+    for (const width of [720, 1080]) {
+      await sharp(shot).resize({ width }).webp({ quality: 78 }).toFile(`public/landing/${name}-${width}.webp`);
+    }
+
+    // And the picture of a shared link, which messengers want as a JPEG.
+    if (name === 'stats') {
+      await sharp(shot).resize({ width: 1200 }).jpeg({ quality: 82, mozjpeg: true }).toFile('public/landing/og.jpg');
+    }
   }
+
+  // The phone picture (mobile-432.webp, mobile-648.webp) is not shot here:
+  // it is a photograph of the app on a phone, laid down by hand.
 });

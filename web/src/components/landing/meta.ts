@@ -40,7 +40,8 @@ export function landingMetadata(lang: LandingLang): Metadata {
       description: said.description,
       locale: said.locale,
       alternateLocale: SAID[other].locale,
-      images: [{ url: '/landing/stats.jpg' }],
+      // A JPEG, not the page's WebP: the link cards of every messenger read it.
+      images: [{ url: '/landing/og.jpg', width: 1200, height: 629 }],
     },
   };
 }

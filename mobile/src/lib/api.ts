@@ -89,6 +89,8 @@ const CODED: Record<string, string> = {
   'currency.format': 'Валюта — это три буквы, например EUR.',
   'currency.unknown': 'Такой валюты нет. Укажите её международный код: UAH, EUR или PLN.',
   'gig.closed': 'Биржа для этого аккаунта закрыта.',
+  'server.error': 'Ошибка на сервере. Попробуйте ещё раз чуть позже.',
+  'auth.login_taken': 'Такой логин уже занят.',
 };
 
 const wordError = (status: number, body: { message?: string; code?: string | null }, retryAfter: number | null): ApiError => {

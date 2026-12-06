@@ -13,6 +13,9 @@ const native = vi.hoisted(() => ({
   /** Null: the system never answers. */
   token: 'ExponentPushToken[system]' as string | null,
   asked: vi.fn(),
+  /** The EAS project the build was made with; null for a build made without one. */
+  projectId: 'project-1' as string | null,
+  tokenAskedWith: [] as unknown[],
 }));
 
 vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
@@ -21,9 +24,13 @@ vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-notifications', () => ({
   getPermissionsAsync: async () => ({ granted: native.granted }),
   requestPermissionsAsync: native.asked,
-  getExpoPushTokenAsync: () =>
-    native.token === null ? new Promise(() => undefined) : Promise.resolve({ data: native.token }),
+  getExpoPushTokenAsync: (options: unknown) => {
+    native.tokenAskedWith.push(options);
+
+    return native.token === null ? new Promise(() => undefined) : Promise.resolve({ data: native.token });
+  },
 }));
+vi.mock('@/lib/build-info', () => ({ APP_VERSION: '1.0.0', APP_BUILD: '1', pushProjectId: () => native.projectId }));
 vi.mock('@/lib/api', () => ({ api: vi.fn(async () => undefined) }));
 vi.mock('@/lib/live-finish', () => ({ writeStartedShift: vi.fn(async () => undefined) }));
 vi.mock('@/store/autostart', () => ({ useAutoStart: { getState: () => ({ markFired: vi.fn() }) } }));
@@ -34,6 +41,8 @@ beforeEach(() => {
   native.granted = true;
   native.token = 'ExponentPushToken[system]';
   native.asked.mockClear();
+  native.projectId = 'project-1';
+  native.tokenAskedWith.length = 0;
 });
 
 afterEach(() => {
@@ -45,6 +54,17 @@ describe('the push token a phone signs out with', () => {
     const { phoneToken } = await import('@/lib/notifications');
 
     expect(await phoneToken()).toBe('ExponentPushToken[system]');
+    // Named, not left to the library to find: it looks where a build may not have put it.
+    expect(native.tokenAskedWith).toEqual([{ projectId: 'project-1' }]);
+  });
+
+  it('is none from a build made without an EAS project, which has no token to ask for', async () => {
+    native.projectId = null;
+
+    const { phoneToken } = await import('@/lib/notifications');
+
+    expect(await phoneToken()).toBeNull();
+    expect(native.tokenAskedWith).toEqual([]);
   });
 
   it('is none where notifications were never allowed, and nobody is asked to allow them', async () => {

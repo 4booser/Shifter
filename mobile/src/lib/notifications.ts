@@ -2,9 +2,12 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
+import { create } from 'zustand';
 
-import { api } from './api';
+import { api, ApiError, NoAnswer } from './api';
+import { pushProjectId } from './build-info';
 import { todayKey } from './calendar';
+import { reportProblem } from './diagnostics';
 import { t } from './i18n';
 import { writeStartedShift } from './live-finish';
 import { notificationRoute } from './notification-route';
@@ -17,6 +20,39 @@ import { liveFrom, useLive } from '../store/live';
 let registered: string | null = null;
 
 export const deviceToken = (): string | null => registered;
+
+/**
+ * Where registering for pushes got to, for the screen that has to say so.
+ *
+ * Every way it can end is one the person can tell apart: a simulator has no
+ * push service at all, a build made without an EAS project cannot ask for a
+ * token, notifications can be turned off for the app, and the system or the
+ * server can say no. Before, all of those read «not registered — the switches
+ * will appear on a real phone», on the real phone, with no way to try again.
+ */
+export type PushState =
+  | { kind: 'idle' }
+  | { kind: 'asking' }
+  | { kind: 'simulator' }
+  | { kind: 'unconfigured' }
+  | { kind: 'denied' }
+  | { kind: 'failed'; reason: string }
+  | { kind: 'registered'; token: string };
+
+export const usePush = create<{ push: PushState }>(() => ({ push: { kind: 'idle' } }));
+
+const settle = (push: PushState): void => usePush.setState({ push });
+
+/** What a failure is called in the report and on the screen: the library's code where it gave one. */
+const reasonOf = (caught: unknown): string => {
+  if (caught instanceof ApiError) return caught.code ?? `HTTP ${caught.status}`;
+
+  const code = (caught as { code?: unknown } | null)?.code;
+
+  if (typeof code === 'string' && code !== '') return code;
+
+  return caught instanceof Error && caught.message !== '' ? caught.message.slice(0, 120) : 'unknown';
+};
 
 /** How long signing out waits to learn the phone's push token. */
 const TOKEN_WAIT_MS = 3_000;
@@ -42,7 +78,11 @@ export async function phoneToken(): Promise<string | null> {
       timer = setTimeout(() => resolve(null), TOKEN_WAIT_MS);
     });
 
-    return await Promise.race([Notifications.getExpoPushTokenAsync().then((token) => token.data), late]);
+    const projectId = pushProjectId();
+
+    if (projectId === null) return null;
+
+    return await Promise.race([Notifications.getExpoPushTokenAsync({ projectId }).then((token) => token.data), late]);
   } catch {
     return null;
   } finally {
@@ -74,29 +114,73 @@ export async function deviceSettings(
   }
 }
 
+/**
+ * Asks for permission, gets the phone's push token and hands it to the
+ * server. Never throws: whatever stops it is kept in usePush for the
+ * notifications screen, and a failure nobody chose is reported to the server
+ * with the build it happened in. Called again by the screen's «try again».
+ */
 export async function registerForPush(language: string): Promise<string | null> {
   // A simulator has no push service to register with; on iOS it cannot even
   // ask, so trying only produces a confusing error in the log.
-  if (!Device.isDevice) return null;
+  if (!Device.isDevice) {
+    settle({ kind: 'simulator' });
 
-  const existing = await Notifications.getPermissionsAsync();
-  const granted =
-    existing.granted || (await Notifications.requestPermissionsAsync()).granted;
-
-  if (!granted) return null;
-
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'Shifter',
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
+    return null;
   }
 
+  // Without the EAS project the push service cannot name this app, and the
+  // library throws on every attempt. That is the build's fault, not the
+  // phone's: said once on the screen, and once to the server.
+  const projectId = pushProjectId();
+
+  if (projectId === null) {
+    if (usePush.getState().push.kind !== 'unconfigured') {
+      reportProblem('Push registration skipped: the build has no EAS project id', '/push');
+    }
+
+    settle({ kind: 'unconfigured' });
+
+    return null;
+  }
+
+  settle({ kind: 'asking' });
+
+  let token: string;
+
   try {
-    const token = (await Notifications.getExpoPushTokenAsync()).data;
+    const existing = await Notifications.getPermissionsAsync();
+    const granted =
+      existing.granted || (await Notifications.requestPermissionsAsync()).granted;
 
-    registered = token;
+    if (!granted) {
+      settle({ kind: 'denied' });
 
+      return null;
+    }
+
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'Shifter',
+        importance: Notifications.AndroidImportance.DEFAULT,
+      });
+    }
+
+    token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  } catch (caught) {
+    // A phone that cannot be registered is not a phone that should crash,
+    // but it is one somebody has to hear about.
+    const reason = reasonOf(caught);
+
+    reportProblem(`Push registration failed: ${reason}`, '/push');
+    settle({ kind: 'failed', reason });
+
+    return null;
+  }
+
+  registered = token;
+
+  try {
     await api('/shifter/v1/push/device', {
       method: 'POST',
       body: {
@@ -107,12 +191,19 @@ export async function registerForPush(language: string): Promise<string | null> 
         time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       },
     });
+  } catch (caught) {
+    // No network is the ordinary reason and is not worth a report; a server
+    // that refused the token is.
+    if (!(caught instanceof NoAnswer)) reportProblem(`Push device refused: ${reasonOf(caught)}`, '/push');
 
-    return token;
-  } catch {
-    // A phone that cannot be registered is not a phone that should crash.
+    settle({ kind: 'failed', reason: caught instanceof NoAnswer ? 'offline' : reasonOf(caught) });
+
     return null;
   }
+
+  settle({ kind: 'registered', token });
+
+  return token;
 }
 
 /** The buttons a notification carries. */
@@ -171,6 +262,9 @@ async function startTodaysShift(): Promise<boolean> {
   }
 }
 
+/** The taps already acted on in this run, by the notification's identifier. */
+const answered = new Set<string>();
+
 /** Wires the three things a notification can do: arrive while the app is open, be tapped from outside it, and… */
 export function wireNotificationTaps(): () => void {
   Notifications.setNotificationHandler({
@@ -197,7 +291,18 @@ export function wireNotificationTaps(): () => void {
 
   void registerActions();
 
-  const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+  const handle = (response: Notifications.NotificationResponse) => {
+    // The same tap can arrive twice: from the listener, and as the last
+    // response read below, when the app was started by it. Once is enough —
+    // twice would start a shift twice.
+    const id = response.notification.request.identifier;
+
+    if (typeof id === 'string' && id !== '') {
+      if (answered.has(id)) return;
+
+      answered.add(id);
+    }
+
     const data = response.notification.request.content.data as { path?: unknown } | null;
 
     if (response.actionIdentifier === 'start') {
@@ -213,7 +318,24 @@ export function wireNotificationTaps(): () => void {
     }
 
     open(data?.path);
-  });
+  };
+
+  const subscription = Notifications.addNotificationResponseReceivedListener(handle);
+
+  // A tap that started the app reached the library before anything here was
+  // listening, and the listener never hears of it: the system hands it over
+  // as the last response instead. Read once, then cleared, so the next start
+  // does not open the same screen again.
+  try {
+    const last = Notifications.getLastNotificationResponse();
+
+    if (last !== null && last !== undefined) {
+      Notifications.clearLastNotificationResponse();
+      handle(last);
+    }
+  } catch {
+    // Nothing to read is the usual case; a library that cannot say is the same.
+  }
 
   return () => subscription.remove();
 }

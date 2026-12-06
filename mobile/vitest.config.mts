@@ -42,6 +42,15 @@ export default defineConfig({
         find: 'expo-notifications',
         replacement: path.resolve(import.meta.dirname, 'tests/stubs/notifications.ts'),
       },
+      // Native modules the build is read from; in node there is no build.
+      {
+        find: /^expo-application$/,
+        replacement: path.resolve(import.meta.dirname, 'tests/stubs/application.ts'),
+      },
+      {
+        find: /^expo-constants$/,
+        replacement: path.resolve(import.meta.dirname, 'tests/stubs/constants.ts'),
+      },
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
     ],
   },

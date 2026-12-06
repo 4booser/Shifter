@@ -3,6 +3,9 @@
     "name": "Shifter",
     "slug": "shifter",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "shifter",
@@ -20,7 +23,22 @@
         "NSSpeechRecognitionUsageDescription": "Shifter слушает, чтобы записать смену голосом. На большинстве телефонов распознавание идёт прямо на устройстве; где так нельзя — речь уходит в Apple, как и при диктовке с клавиатуры.",
         "NSMicrophoneUsageDescription": "Shifter включает микрофон только пока вы держите кнопку записи."
       },
-      "appleTeamId": "47J8FSUUL3"
+      "appleTeamId": "47J8FSUUL3",
+      "associatedDomains": [
+        "applinks:shifter.ink",
+        "applinks:www.shifter.ink"
+      ],
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1",
+              "1C8F.1"
+            ]
+          }
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -28,7 +46,32 @@
         "backgroundColor": "#1E3A5F"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "ink.shifter.app"
+      "package": "ink.shifter.app",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "shifter.ink",
+              "pathPrefix": "/join"
+            },
+            {
+              "scheme": "https",
+              "host": "www.shifter.ink",
+              "pathPrefix": "/join"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "output": "static",
@@ -66,7 +109,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/android-icon-foreground.png",
+          "icon": "./assets/images/notification-icon.png",
           "color": "#4F46E5"
         }
       ],
@@ -79,7 +122,7 @@
       "reactCompiler": true
     },
     "extra": {
-      "apiBase": "http://localhost:5208"
+      "apiBase": "https://shifter.ink"
     }
   }
 }

@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   ScrollView,
   StyleSheet,
   Switch,
@@ -15,8 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api } from '@/lib/api';
-import { t } from '@/lib/i18n';
-import { DeviceSettings, deviceSettings, deviceToken } from '@/lib/notifications';
+import { t, useLang } from '@/lib/i18n';
+import { DeviceSettings, deviceSettings, PushState, registerForPush, usePush } from '@/lib/notifications';
 
 interface Profile {
   email: string | null;
@@ -47,6 +48,41 @@ function NudgeRow(props: {
   );
 }
 
+/** What the screen says in place of the switches, for each way registering can stop short; null when there are switches to show. */
+function pushNotice(push: PushState): { text: string; retry: boolean; settings: boolean } | null {
+  switch (push.kind) {
+    case 'simulator':
+      return {
+        text: t('Пуш-служба на этом устройстве не зарегистрирована — переключатели появятся на настоящем телефоне.'),
+        retry: false,
+        settings: false,
+      };
+    case 'unconfigured':
+      return {
+        text: t('Уведомления в этой версии приложения ещё не настроены. Они заработают после обновления.'),
+        retry: false,
+        settings: false,
+      };
+    case 'denied':
+      return {
+        text: t('Уведомления для Shifter выключены в настройках телефона.'),
+        retry: true,
+        settings: true,
+      };
+    case 'failed':
+      return {
+        text:
+          push.reason === 'offline'
+            ? t('Пуши не подключены: нет связи с сервером.')
+            : `${t('Пуши не подключены.')} ${t('Причина')}: ${push.reason}`,
+        retry: true,
+        settings: false,
+      };
+    default:
+      return null;
+  }
+}
+
 /** Everything that arrives on its own: the three pushes and the month's letter. */
 export default function SettingsAlertsScreen() {
   const router = useRouter();
@@ -55,7 +91,9 @@ export default function SettingsAlertsScreen() {
   const styles = makeStyles(palette);
   const insets = useSafeAreaInsets();
 
-  const token = deviceToken();
+  const push = usePush((state) => state.push);
+  const token = push.kind === 'registered' ? push.token : null;
+  const notice = pushNotice(push);
   const [nudges, setNudges] = useState<DeviceSettings | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [letter, setLetter] = useState(false);
@@ -90,11 +128,23 @@ export default function SettingsAlertsScreen() {
         </Press>
       </View>
 
-      {token === null ? (
-        <Text style={styles.lead}>
-          {t('Пуш-служба на этом устройстве не зарегистрирована — переключатели появятся на настоящем телефоне.')}
-        </Text>
-      ) : nudges === null ? (
+      {notice !== null ? (
+        <View style={styles.card}>
+          <Text style={styles.lead}>{notice.text}</Text>
+          {notice.settings && (
+            <Press style={styles.linkRow} onPress={() => void Linking.openSettings()}>
+              <Ionicons name="settings-outline" size={20} color={palette.textSecondary} />
+              <Text style={styles.linkText}>{t('Открыть настройки телефона')}</Text>
+            </Press>
+          )}
+          {notice.retry && (
+            <Press style={styles.linkRow} onPress={() => void registerForPush(useLang.getState().lang)}>
+              <Ionicons name="refresh" size={20} color={palette.accent} />
+              <Text style={styles.linkText}>{t('Повторить')}</Text>
+            </Press>
+          )}
+        </View>
+      ) : token === null || nudges === null ? (
         <ActivityIndicator color={palette.accent} />
       ) : (
         <View style={styles.card}>

@@ -46,7 +46,7 @@ beforeEach(() => {
     const url = String(input);
     const body = init?.body === undefined ? {} : (JSON.parse(init.body) as { client_id?: string });
 
-    server.writes.push(`${init?.method} ${url.replace('http://localhost:5208', '')}`);
+    server.writes.push(`${init?.method} ${url.replace(/^https?:\/\/[^/]+/, '')}`);
 
     if (url.endsWith('/shifter/v1/events')) {
       const name = body.client_id ?? `nameless-${server.events.size}`;

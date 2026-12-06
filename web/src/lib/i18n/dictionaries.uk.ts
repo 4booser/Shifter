@@ -3177,6 +3177,17 @@ const UK: Dictionary = {
   'How much did tips bring?': 'Скільки принесли чайові?',
   'Where did I earn more?': 'Де я заробив більше?',
   'The assistant answers in Russian or Ukrainian for now.': 'Помічник поки відповідає російською або українською.',
+  // Loading and failing: what a page says instead of zeros it has not read.
+  'Could not load your data. Your records are safe.': 'Не вдалося завантажити дані. Записи на місці.',
+  'The server did not answer properly. Your records are safe; try again in a minute.':
+    'Сервер відповів з помилкою. Записи на місці — спробуйте за хвилину.',
+  'No connection to the server. Check the internet and try again.':
+    'Немає звʼязку із сервером. Перевірте інтернет і спробуйте знову.',
+  'Some months could not be loaded. Open the page again to fill them in.':
+    'Частина місяців не завантажилася. Відкрийте сторінку ще раз, щоб доповнити.',
+  'Not loaded': 'Не завантажилося',
+  'This page could not be shown.': 'Цю сторінку не вдалося показати.',
+  'The error has been reported. Your records are safe.': 'Про помилку вже повідомлено. Записи на місці.',
 };
 
 

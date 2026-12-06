@@ -21,6 +21,27 @@ public class DayHandlerTotalsTests
         => _handler.ListAsync(
             Build.UserId, DateOnly.Parse(from), DateOnly.Parse(to), CancellationToken.None);
 
+    // ==== Reading ====
+
+    [Fact]
+    public async Task TheDaysAreReadOnceAndTheRangeIsTakenFromTheContextAroundIt()
+    {
+        Shift template = Build.Template(1);
+
+        // One inside the month, one in the five weeks before it, one after.
+        foreach (string date in new[] { "2026-02-20", "2026-03-10", "2026-04-02" })
+        {
+            _query.Days.Add(Build.WorkedDay(date, template));
+        }
+
+        DaysDto result = await Range();
+
+        Assert.Equal(1, _query.DayReads);
+        Assert.Equal([DateOnly.Parse("2026-03-10")], result.days.Select(day => day.date));
+        // Eight hours at 100: the days around the month are context, not money.
+        Assert.Equal(800m, result.total_earned);
+    }
+
     // ==== Period wages ====
 
     [Fact]

@@ -26,6 +26,7 @@ import { LiveTitle } from '@/components/layout/live-title';
 import { SignOutQuestion, signOut } from '@/components/layout/sign-out';
 import { MoreList, useMore } from '@/components/layout/more';
 import { PRIMARY, SERVICE, inMore, isHere } from '@/components/layout/nav';
+import { PageBoundary } from '@/components/layout/page-boundary';
 
 /** Whether this page load has asked the server about the browser's push subscription. The shell remounts with every page, and once is enough. */
 let pushAsked = false;
@@ -282,7 +283,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] px-3 pb-24 pt-4 sm:px-5 md:pb-8">{children}</main>
+      <main className="mx-auto max-w-[1440px] px-3 pb-24 pt-4 sm:px-5 md:pb-8">
+        <PageBoundary resetKey={pathname}>{children}</PageBoundary>
+      </main>
 
       <CommandPalette />
       <ShiftDoneOverlay />

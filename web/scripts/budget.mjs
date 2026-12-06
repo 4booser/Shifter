@@ -45,7 +45,10 @@ const BUDGETS = {
   // Fields with their own error words and a custom accent that lightens
   // itself on a dark ground ride with every page too (+4 kB, the two
   // batches together came to a little over 2 kB more than either alone).
-  'roster': 874_496,
+  // The error boundaries every page rides with (app/error.tsx and
+  // app/global-error.tsx are loaded beside each page), the read layer that
+  // shares and keeps reads, and the load states of the frame (+10 kB).
+  'roster': 884_736,
   'schedule': 1_147_904,
   'stats': 1_181_696,
   'status': 968_704,

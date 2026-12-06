@@ -21,12 +21,19 @@ public sealed class FakeShifterQuery : IShifterQuery
     public Task<PeriodSettlement[]> GetSettlementsAsync(int userId, CancellationToken ct)
         => Task.FromResult(Settlements.Where(entry => entry.UserId == userId).ToArray());
 
+    /// <summary>How many times a range of days has been read.</summary>
+    public int DayReads { get; private set; }
+
     public Task<Day[]> GetDaysInRangeAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct)
-        => Task.FromResult(Days
+    {
+        DayReads += 1;
+
+        return Task.FromResult(Days
             .Where(day => day.UserId == userId && day.Date >= from && day.Date <= to)
             .OrderBy(day => day.Date)
             .Select(day => Zone is null ? day : day.InZone(Zone))
             .ToArray());
+    }
 
     /// <summary>The zone every fake person is in; null measures the wall, as before anybody's zone was known.</summary>
     public TimeZoneInfo? Zone { get; set; }

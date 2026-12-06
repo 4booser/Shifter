@@ -192,7 +192,7 @@ export function ForeignImportModal({
       setDone((await send('csv', body)) as { days: number; skipped: number; places: number });
 
       // The import can create places, so the catalogues are reloaded too — a calendar full of days pointing at…
-      await loadCatalogues();
+      await loadCatalogues({ force: true });
       reload();
     } catch (caught) {
       setError(said(caught, 'Could not import the file.'));

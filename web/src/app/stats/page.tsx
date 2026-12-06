@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { earnedInRange } from '@/lib/calendar/earned';
 import { calendarApi } from '@/lib/api/calendar';
-import { apiErrorMessage } from '@/lib/api/http';
+import { apiErrorMessage, isAbort } from '@/lib/api/http';
 import { addMonths, currentMonth, formatPeriod, fromKey, keysBetween, monthBounds, sentenceCase, shiftDays, todayKey } from '@/lib/calendar/calendar-date';
 import { seasonalIndex, yearShape } from '@/lib/calendar/seasonality';
 import { awayDaysOf, forecastOfRange, paceToGoal, projectionSeries } from '@/lib/calendar/forecast';
@@ -46,6 +46,9 @@ import { Alert, CountUp, Delta, Money, Segmented } from '@/components/ui/bits';
 import { FlowMoney } from '@/components/ui/flow';
 import { Icon } from '@/components/ui/icon';
 import { useTitle } from '@/lib/use-title';
+import { useLoad } from '@/lib/use-load';
+import { LoadFailed } from '@/components/ui/load-failed';
+import { Skeleton, SkeletonRows } from '@/components/ui/skeleton';
 import { ConfettiBurst } from '@/components/ui/confetti';
 
 type PresetId = 'month' | 'previous' | '3m' | '6m' | 'year' | 'all' | 'custom';
@@ -143,16 +146,19 @@ function Stats() {
   );
   const [customFrom, setCustomFrom] = useState(monthBounds(todayKey()).from);
   const [customTo, setCustomTo] = useState(monthBounds(todayKey()).to);
-  const [summary, setSummary] = useState<DaysResponse>(EMPTY_SUMMARY);
   /** Three years back, for the shape of the year. Loaded once, read cheaply. */
   const [history, setHistory] = useState<CalendarDayData[]>([]);
-  const [previous, setPrevious] = useState<DaysResponse>(EMPTY_SUMMARY);
-  const [trendRaw, setTrendRaw] = useState<{ label: string; earned: number; planned: number; hours: number }[]>([]);
+  /** A month whose read failed is kept as a row that says so, rather than dropped along with the eleven that came. */
+  const [trendRaw, setTrendRaw] = useState<
+    { label: string; earned: number; planned: number; hours: number; missing: boolean }[]
+  >([]);
   const [trendParts, setTrendParts] = useState<{ label: string; shifts: number; sales: number; tips: number }[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [weekMode, setWeekMode] = useState<WeekMode>('money');
   const [error, setError] = useState<string | null>(null);
+  /** Counted up by "try again", so the page's other reads go again with the period. */
+  const [again, setAgain] = useState(0);
   const [exporting, setExporting] = useState(false);
 
   const range = useMemo(() => {
@@ -184,7 +190,7 @@ function Stats() {
 
   const loadGoals = () => void calendarApi.goals().then(setGoals).catch(() => setGoals([]));
 
-  useEffect(loadGoals, []);
+  useEffect(loadGoals, [again]);
 
   useEffect(() => {
     const from = `${Number(todayKey().slice(0, 4)) - 3}-01-01`;
@@ -193,29 +199,36 @@ function Stats() {
       .days(from, todayKey())
       .then((range) => setHistory(range.days))
       .catch(() => setHistory([]));
-  }, []);
+  }, [again]);
 
-  useEffect(() => {
-    const { from, to } = range;
+  // The period and the window before it, read together and only for the
+  // range on screen now: a slow "all time" still on its way when somebody
+  // picks "this month" is cancelled, not left to land on top of the month.
+  const period = useLoad(
+    async (signal) => {
+      const { from, to } = range;
+      // The window immediately before, same length, so "vs previous" compares like with like whatever the preset.
+      const lived = to > todayKey() ? todayKey() : to;
+      const span = Math.max(1, keysBetween(from, lived).length);
+      const previousTo = shiftDays(from, -1);
 
-    setError(null);
+      const [summary, previous] = await Promise.all([
+        // The base is asked for on this page alone: it is where somebody goes to see a period as one number, and the…
+        calendarApi.days(from, to, { base: settings.baseCurrency, signal }),
+        // Only the arrows depend on it, so a failure costs them and nothing else.
+        calendarApi.days(shiftDays(previousTo, -(span - 1)), previousTo, { signal }).catch((caught: unknown) => {
+          if (isAbort(caught)) throw caught;
 
-    void calendarApi
-      // The base is asked for on this page alone: it is where somebody goes to see a period as one number, and the…
-      .days(from, to, { base: settings.baseCurrency })
-      .then(setSummary)
-      .catch((caught) => setError(apiErrorMessage(caught)));
+          return EMPTY_SUMMARY;
+        }),
+      ]);
 
-    // The window immediately before, same length, so "vs previous" compares like with like whatever the preset.
-    const lived = to > todayKey() ? todayKey() : to;
-    const span = Math.max(1, keysBetween(from, lived).length);
-    const previousTo = shiftDays(from, -1);
-
-    void calendarApi
-      .days(shiftDays(previousTo, -(span - 1)), previousTo)
-      .then(setPrevious)
-      .catch(() => setPrevious(EMPTY_SUMMARY));
-  }, [range]);
+      return { summary, previous };
+    },
+    [range],
+  );
+  const summary = period.data?.summary ?? EMPTY_SUMMARY;
+  const previous = period.data?.previous ?? EMPTY_SUMMARY;
 
   // Twelve months ending with this one, one request per month: overtime and
   // period wages are computed per range and would smear across boundaries.
@@ -225,40 +238,59 @@ function Stats() {
     const monthLabel = (month: { year: number; month: number }) =>
       new Intl.DateTimeFormat(lang, { month: 'short' }).format(new Date(month.year, month.month - 1, 1));
 
-    void Promise.all(
+    // A month can wait out a refusal before it answers, so a load started by
+    // "Try again" may finish before the one it replaced; only the latest lands.
+    let current = true;
+
+    // Each month on its own: one refused by the request limit, or lost to the
+    // network, used to take the eleven that came with it and the whole card,
+    // without a word. Now it is a row that says it could not be read.
+    void Promise.allSettled(
       months.map((month) => {
         const { from, to } = monthBounds(`${month.year}-${`${month.month}`.padStart(2, '0')}-01`);
 
         return calendarApi.days(from, to);
       }),
-    )
-      .then((responses) => {
-        setTrendRaw(
-          responses.map((response, index) => ({
-            label: monthLabel(months[index]),
-            earned: response.total_earned,
-            planned: response.planned_earned,
-            hours: response.hours,
-          })),
-        );
-        setTrendParts(
-          responses.map((response, index) => ({
-            label: monthLabel(months[index]),
-            shifts:
-              response.shifts_earned
-              + response.period_earned
-              + response.overtime_earned
-              + response.premium_earned,
-            sales: response.sales_earned,
-            tips: response.tips_earned,
-          })),
-        );
-      })
-      .catch(() => {
-        setTrendRaw([]);
-        setTrendParts([]);
-      });
-  }, [lang]);
+    ).then((results) => {
+      if (!current) return;
+
+      setTrendRaw(
+        results.map((result, index) =>
+          result.status === 'fulfilled'
+            ? {
+                label: monthLabel(months[index]),
+                earned: result.value.total_earned,
+                planned: result.value.planned_earned,
+                hours: result.value.hours,
+                missing: false,
+              }
+            : { label: monthLabel(months[index]), earned: 0, planned: 0, hours: 0, missing: true },
+        ),
+      );
+      setTrendParts(
+        results.flatMap((result, index) =>
+          result.status === 'fulfilled'
+            ? [
+                {
+                  label: monthLabel(months[index]),
+                  shifts:
+                    result.value.shifts_earned
+                    + result.value.period_earned
+                    + result.value.overtime_earned
+                    + result.value.premium_earned,
+                  sales: result.value.sales_earned,
+                  tips: result.value.tips_earned,
+                },
+              ]
+            : [],
+        ),
+      );
+    });
+
+    return () => {
+      current = false;
+    };
+  }, [lang, again]);
 
   // ==== Derived ====
 
@@ -377,7 +409,7 @@ function Stats() {
                 },
           };
         })
-        .filter((month) => month.earned !== 0),
+        .filter((month) => month.earned !== 0 || month.missing),
     [trendRaw, trendParts],
   );
 
@@ -731,6 +763,25 @@ function Stats() {
       </div>
 
       {error && <Alert onDismiss={() => setError(null)}>{error}</Alert>}
+
+      {/* Until the period is read nothing below may speak: its zeros read as
+          a stretch with nothing earned in it. A switch of period keeps the
+          last figures, dimmed, until the new ones arrive. */}
+      {period.status === 'error' ? (
+        <LoadFailed
+          message={apiErrorMessage(period.error)}
+          onRetry={() => {
+            setAgain((count) => count + 1);
+            period.retry();
+          }}
+        />
+      ) : period.data === null ? (
+        <StatsLoading />
+      ) : (
+      <div
+        className={`flex flex-col gap-4 transition-opacity ${period.status === 'loading' ? 'opacity-60' : ''}`}
+        aria-busy={period.status === 'loading'}
+      >
 
       {/* ==== The band of figures: one filled, five quiet ==== */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -1113,7 +1164,11 @@ function Stats() {
           {months.length > 0 && (
             <Panel
               title={t('Twelve months')}
-              hint={t('Is this month normal?')}
+              hint={
+                months.some((month) => month.missing)
+                  ? t('Some months could not be loaded. Open the page again to fill them in.')
+                  : t('Is this month normal?')
+              }
               flush
               action={
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.72rem] font-semibold text-muted">
@@ -1146,7 +1201,10 @@ function Stats() {
                       >
                         <td className="px-4 py-2 font-semibold capitalize">{month.label}</td>
                         <td className="px-4 py-2">
-                          {/* Во всю ширину колонки: полоса в десять рем внутри колонки в сорок читалась как обрубок. */}
+                          {month.missing ? (
+                            <span className="field-hint" data-testid="month-missing">{t('Not loaded')}</span>
+                          ) : (
+                          /* Во всю ширину колонки: полоса в десять рем внутри колонки в сорок читалась как обрубок. */
                           <span className="block h-2.5 w-full overflow-hidden rounded-full bg-surface-2">
                             <span
                               className="flex h-full overflow-hidden rounded-full"
@@ -1166,9 +1224,10 @@ function Stats() {
                               )}
                             </span>
                           </span>
+                          )}
                         </td>
                         <td className={`px-4 py-2 text-right tabular ${month.current ? 'font-bold' : 'text-muted'}`}>
-                          <Money value={month.earned} />
+                          {month.missing ? '—' : <Money value={month.earned} />}
                         </td>
                       </tr>
                     ))}
@@ -1492,7 +1551,27 @@ function Stats() {
         </Panel>
       )}
 
+      </div>
+      )}
+
       <GoalsModal open={goalsOpen} onClose={() => setGoalsOpen(false)} onSaved={loadGoals} />
+    </div>
+  );
+}
+
+/** The page's shape while the period is on its way: the band of figures and the two cards under it. */
+function StatsLoading() {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-4" data-testid="stats-loading">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {Array.from({ length: 6 }, (_, index) => (
+          <Skeleton key={index} height="6.5rem" />
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Skeleton height="18rem" />
+        <SkeletonRows rows={2} height="8.5rem" />
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-/** Sends the crashes the page collected before React existed. */
+/** Sends the crashes the page collected before React existed, and the ones React caught after. */
 
 const SENT = 'shifter.errs.sent';
 
@@ -21,11 +21,39 @@ export function reportCollectedErrors(): void {
     // Private mode, or storage full. Reporting once too often beats not at all.
   }
 
+  send(errors.join(' ;; '));
+}
+
+/** Where a crash React caught was last reported, so a page that fails the same way on every render reports it once. */
+const CAUGHT = 'shifter.errs.caught';
+
+/**
+ * Reports one error a boundary caught. The collected errors above are sent
+ * once, two seconds after start, and a crash a boundary catches never reaches
+ * the window's error event: without this, the page that broke was the one
+ * nobody heard about.
+ */
+export function reportCaughtError(error: unknown): void {
+  const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  const message = `caught: ${text}`.slice(0, 1000);
+  const signature = `${window.location.pathname}|${message}`;
+
+  try {
+    if (sessionStorage.getItem(CAUGHT) === signature) return;
+    sessionStorage.setItem(CAUGHT, signature);
+  } catch {
+    // As above: once too often beats not at all.
+  }
+
+  send(message);
+}
+
+function send(message: string): void {
   void fetch('/shifter/v1/status/client-error', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      message: errors.join(' ;; '),
+      message,
       path: window.location.pathname,
       build: process.env.NEXT_PUBLIC_BUILD ?? 'dev',
     }),

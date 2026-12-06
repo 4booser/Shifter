@@ -101,6 +101,43 @@ function useNarrow(): boolean {
   return narrow;
 }
 
+/** The grid every strip and its placeholder share, so one gives way to the other without the page moving. */
+const STRIP_GRID =
+  'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:[grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr))]';
+
+/**
+ * The strip's shape while what fills it is on the way: the heading's line and
+ * as many tiles as a strip with work in it shows at this width. The calendar
+ * draws it before it knows whether the account is new, so the grid below sits
+ * where it will stay.
+ */
+export function TileStripSkeleton() {
+  const { t } = useI18n();
+  const tiles = useSettings((state) => state.settings.dashboardTiles);
+  const narrow = useNarrow();
+  const count = Math.max(1, tileOrder(tiles, narrow, true).length);
+
+  return (
+    <section aria-label={t('Overview')} aria-busy="true" data-testid="tiles-loading">
+      <div className="mb-1.5 flex h-8 items-center">
+        <span className="skeleton block h-3 w-24" aria-hidden />
+      </div>
+      <div className={STRIP_GRID} aria-hidden>
+        {Array.from({ length: count }, (_, index) => (
+          // The lines a tile is made of, unseen, so the placeholder is as tall as a
+          // tile with a hint and a comparison under its figure.
+          <div key={index} className="tile skeleton">
+            <span className="tile-label invisible">&nbsp;</span>
+            <span className="tile-value invisible">&nbsp;</span>
+            <span className="field-hint invisible">&nbsp;</span>
+            <span className="field-hint invisible">&nbsp;</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function TileStrip() {
   const { t } = useI18n();
   const tiles = useSettings((state) => state.settings.dashboardTiles);
@@ -108,6 +145,17 @@ export function TileStrip() {
   const storeDays = useCalendar((state) => state.days);
   const templates = useCalendar((state) => state.templates);
   const saving = useCalendar((state) => state.saving);
+  // The calendar already reads this month's totals when it shows this month
+  // by month; the strip takes them from there rather than reading them again.
+  const storeSummary = useCalendar((state) => state.summary);
+  // The dates the totals were read for, not the period on screen: that one
+  // changes before its read answers.
+  const storeHasMonth = useCalendar((state) => {
+    const range = state.summaryStatus === 'ready' ? state.summaryFor : null;
+    const bounds = monthBounds(todayKey());
+
+    return range !== null && range.from === bounds.from && range.to === bounds.to;
+  });
 
   const [windowDays, setWindowDays] = useState<CalendarDayData[]>([]);
   /** Whether the window has been read once. Until it has, nobody knows which tiles are empty, and the default strip waits rather than show twenty and take fourteen back. */
@@ -157,7 +205,7 @@ export function TileStrip() {
   // forecast from the days alone, without the wage, and disagreed with the
   // statistics and the day's summary until something was saved.
   useEffect(() => {
-    if (!paceShown) return;
+    if (!paceShown || storeHasMonth) return;
 
     const handle = setTimeout(() => {
       void calendarApi
@@ -168,7 +216,7 @@ export function TileStrip() {
 
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storeDays, saving, paceShown]);
+  }, [storeDays, saving, paceShown, storeHasMonth]);
 
   useEffect(() => {
     void calendarApi.goals().then(setGoals).catch(() => setGoals([]));
@@ -185,9 +233,10 @@ export function TileStrip() {
   );
 
   const visible = order;
+  const monthTotals = storeHasMonth ? storeSummary : monthRange;
 
   if (visible.length === 0 && !customising) return null;
-  if (tiles == null && !windowRead) return null;
+  if (tiles == null && !windowRead) return <TileStripSkeleton />;
 
   return (
     <section aria-label={t('Overview')} data-tour="tiles">
@@ -208,13 +257,13 @@ export function TileStrip() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:[grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr))]">
+      <div className={STRIP_GRID}>
         {visible.map((id, index) => {
           const body = (
             <Tile
               id={id}
               monthDays={monthDays}
-              monthRange={monthRange}
+              monthRange={monthTotals}
               window={windowDays}
               goals={goals}
               schedule={schedule}

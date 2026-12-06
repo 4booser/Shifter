@@ -279,15 +279,23 @@ async function refresh(used: string | null): Promise<Renewal> {
   return refreshing;
 }
 
-/** The one door to the backend: bearer header, one retry through a refresh. */
+/** A 429 on a read is asked again once, after the wait the server named, but never after a wait longer than this. */
+const LONGEST_RETRY_SECONDS = 10;
+
+/** A refusal that named no wait is asked again after this long. */
+const RETRY_WITHOUT_WAIT_SECONDS = 1;
+
+/** The one door to the backend: bearer header, one retry through a refresh, and one more for a read the limit turned away. */
 export async function api<T>(
   path: string,
   options: { method?: string; body?: unknown } = {},
   retried = false,
+  waited = false,
 ): Promise<T> {
   const used = current?.access_token ?? null;
+  const method = options.method ?? (options.body !== undefined ? 'POST' : 'GET');
   const response = await fetch(`${API_BASE}${path}`, {
-    method: options.method ?? (options.body !== undefined ? 'POST' : 'GET'),
+    method,
     headers: {
       'Content-Type': 'application/json',
       ...(used !== null ? { Authorization: `Bearer ${used}` } : {}),
@@ -298,7 +306,7 @@ export async function api<T>(
   if (response.status === 401 && !retried && current !== null) {
     const renewal = await refresh(used);
 
-    if (renewal.outcome === 'renewed') return api<T>(path, options, true);
+    if (renewal.outcome === 'renewed') return api<T>(path, options, true, waited);
 
     // Thrown as it came, so the wait the server named goes with it and a
     // write that ran into this waits in the queue like any other held one.
@@ -307,6 +315,21 @@ export async function api<T>(
     // The key is dead — a stale simulator session, a revoked device.
     await setSession(null);
     authLost?.();
+  }
+
+  // The limit counts every request an account makes, and a screen that opens
+  // with several reads can meet it while somebody is only moving between tabs.
+  // A read asks again once, after the wait the server named: the bucket
+  // refills every few seconds. A write is never sent twice from here; the
+  // outbox holds a refused one for the wait the error carries.
+  if (response.status === 429 && method === 'GET' && !waited) {
+    const wait = Number(response.headers.get('Retry-After')) || RETRY_WITHOUT_WAIT_SECONDS;
+
+    if (wait <= LONGEST_RETRY_SECONDS) {
+      await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+
+      return api<T>(path, options, retried, true);
+    }
   }
 
   if (!response.ok) {

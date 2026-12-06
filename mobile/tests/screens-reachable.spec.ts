@@ -28,6 +28,8 @@ const screens = (): { route: string; file: string }[] =>
   files(APP)
     .map((file) => ({ file, route: relative(APP, file).replace(/\.tsx?$/, '').replace(/\[[^\]]+\]$/, '') }))
     .filter(({ route }) => !route.startsWith('(tabs)') && !route.endsWith('_layout'))
+    // Expo Router's own files, +native-intent and the like: hooks, not places to go.
+    .filter(({ route }) => !route.split('/').some((part) => part.startsWith('+')))
     // The sign-in screen is where a signed-out phone is put by the guard.
     .filter(({ route }) => route !== 'login');
 

@@ -2401,7 +2401,7 @@ export const catalogueActions = {
     set((state) => ({ positions: state.positions.filter((item) => item.id !== id) }));
   },
 
-  /** `onConflict` fires when templates still use the place — the caller offers detach. */
+  /** `onConflict` fires when the server says templates still use the place (`location.in_use`) — the caller offers detach. */
   async deleteLocation(id: number, detach: boolean, onConflict?: (message: string) => void) {
     try {
       await calendarApi.deleteLocation(id, detach);
@@ -2412,7 +2412,9 @@ export const catalogueActions = {
         reload();
       }
     } catch (error) {
-      if (error instanceof HttpError && error.status === 409 && onConflict) {
+      // Only the refusal that says shifts still use the place asks about
+      // detaching; any other 409, a write that raced this one, is an error.
+      if (error instanceof HttpError && error.code === 'location.in_use' && onConflict) {
         onConflict(error.message);
 
         return;

@@ -2,6 +2,11 @@ import { Page, expect, test } from '@playwright/test';
 
 import { E2eUser, apiGet, apiPost, apiPut, openDashboard, registerUser, signIn, todayKey } from './helpers';
 
+// The site's service worker, once it has taken the page over, sends the page's
+// requests itself, where page.route never sees them; whether it has taken over
+// by the time a request goes is a race. Without it every request is the page's.
+test.use({ serviceWorkers: 'block' });
+
 /*
  * Everything that puts days on the calendar in bulk — a calendar file, a rota
  * generator, a spreadsheet, a photographed rota — against days that are

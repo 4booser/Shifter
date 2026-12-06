@@ -178,4 +178,51 @@ public sealed class UrgentAlertsOverHttpTests(Api api)
         Assert.Equal(3, pushes.To(other));
         Assert.Equal(2, pushes.To(late));
     }
+    /// <summary>A demonstration's listing is on nobody else's board, so nobody else is woken for it.</summary>
+    [Fact]
+    public async Task An_example_needing_somebody_tonight_wakes_nobody()
+    {
+        var (host, _, pushes) = HostAt(Evening);
+        string city = $"Місто{Random.Shared.Next(100_000, 999_999)}";
+        DateOnly tonight = DateOnly.FromDateTime(Evening);
+
+        int seeker = await SeekerAsync(host, city);
+
+        var demo = host.CreateClient();
+
+        demo.DefaultRequestHeaders.Add("X-Forwarded-For", Api.SomeAddress());
+
+        var started = await Read(await demo.PostAsync("/shifter/v1/demo", null, Ct));
+
+        demo.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer", started.GetProperty("access_token").GetString());
+
+        var posted = await Read(await demo.PostAsJsonAsync("/shifter/v1/gigs", new
+        {
+            venue = "Бар «Дым»",
+            category = "bartender",
+            employment = "freelance",
+            photos = new[] { Pixel, Pixel, Pixel },
+            schedule = (string?)null,
+            title = "Бармен на вечір",
+            details = (string?)null,
+            date = tonight.ToString("yyyy-MM-dd"),
+            start = "19:00",
+            end = "23:00",
+            pay_amount = 200m,
+            pay_period = "hour",
+            pay_percent = (decimal?)null,
+            city,
+            slots = 1,
+            urgent = true,
+        }, Ct));
+
+        Assert.True(posted.GetProperty("urgent").GetBoolean());
+        Assert.Equal(0, pushes.To(seeker));
+
+        // The same listing from a real venue does reach them.
+        await PostUrgentAsync(host, city, tonight);
+
+        Assert.Equal(1, pushes.To(seeker));
+    }
 }

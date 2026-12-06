@@ -395,6 +395,19 @@ export default function ScheduleScreen() {
   for (const outing of rota?.gig_outings ?? [])
     gigsByDate.set(outing.date, [...(gigsByDate.get(outing.date) ?? []), outing]);
 
+  const rosterEntry = (
+    <Press style={styles.rosterEntry} onPress={() => router.push('/roster')}>
+      <Ionicons name="calendar-outline" size={20} color={palette.accent} />
+      <View style={styles.grow}>
+        <Text style={styles.rosterEntryTitle}>{t('График по ссылке')}</Text>
+        <Text style={styles.rosterEntryHint}>
+          {t('Вы пишете месяц за всех и кидаете одну ссылку в чат. Аккаунты никому не нужны, в личные календари ничего не попадает.')}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={palette.textSecondary} />
+    </Press>
+  );
+
   return (
     <>
       <ScrollView
@@ -440,18 +453,10 @@ export default function ScheduleScreen() {
           )}
         </View>
 
-        {/* First on the tab, team or no team: writing a month for people who
-            never signed up has nothing to do with whichever team is below. */}
-        <Press style={styles.rosterEntry} onPress={() => router.push('/roster')}>
-          <Ionicons name="calendar-outline" size={20} color={palette.accent} />
-          <View style={styles.grow}>
-            <Text style={styles.rosterEntryTitle}>{t('График для команды')}</Text>
-            <Text style={styles.rosterEntryHint}>
-              {t('Распишите месяц и отправьте ссылку в чат. Регистрироваться никому не надо.')}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={palette.textSecondary} />
-        </Press>
+        {/* The schedule by link, named apart from the team and saying who it
+            is for. First on the tab without a team; under the team's own
+            schedule with one, so it does not read as the way to share it. */}
+        {(teams === null || teams.length === 0) && rosterEntry}
 
         {teams === null && <Loading colour={palette.backgroundElement} rows={2} height={150} />}
 
@@ -472,6 +477,9 @@ export default function ScheduleScreen() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t('Вы пока не в команде')}</Text>
             <Text style={styles.lead}>{t('Попросите у старшего код приглашения — и увидите общий график, свои смены и кто выходит вместе с вами.')}</Text>
+            <Text style={styles.hint}>
+              {t('Команда — для тех, у кого у каждого свой аккаунт Shifter: смены попадают в личный календарь каждого, работают подмены и обмены.')}
+            </Text>
             <Press style={styles.primary} onPress={() => setJoining(true)}>
               <Text style={styles.primaryText}>{t('Ввести код')}</Text>
             </Press>
@@ -700,6 +708,8 @@ export default function ScheduleScreen() {
             )}
           </>
         )}
+
+        {teams !== null && teams.length > 0 && rosterEntry}
       </ScrollView>
 
       <JoinModal

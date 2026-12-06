@@ -164,6 +164,7 @@ describe('the dictionaries', () => {
     'No connection to the server. Check the internet and try again.',
     // The board's refusals to hand over a contact.
     'A demo account cannot open contacts. Sign up to see them.',
+    'A demo account cannot reply to listings. Sign up to reply.',
     'Card does not exist.',
     'Start and end time must differ.',
     'Break must be shorter than the shift.',
@@ -217,7 +218,7 @@ describe('the dictionaries', () => {
     'start_time and end_time come together.',
     'venue_hours is required.',
     'That month is over.',
-    'Schedule for a team',
+    'Schedule by link',
     // The server's answer to a fault of its own, and its refusal of a taken
     // login where a client has not learned the code yet.
     'Internal server error.',

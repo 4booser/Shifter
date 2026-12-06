@@ -363,21 +363,26 @@ function LandingPage({ lang }: { lang: LandingLang }) {
           <Hour time="19:30">{say('While you are in the weeds, it counts')}</Hour>
           <p className="reveal -mt-2 mb-6 max-w-2xl text-muted">
             {say(
-              'A shift is described once — hours, rate, percentage, nights. After that everything is one tap, and the server does the counting: the client has no arithmetic of its own, so the phone, the web and the widget never argue about a figure.',
+              'A shift is described once — hours, rate, percentage, nights. After that everything is one tap, and the server does the counting: the client has no arithmetic of its own, so the phone and the web never argue about a figure.',
             )}
           </p>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-6">
             {[
-              { icon: 'clock', title: say('Live shift'), text: say('Pressed «started» — hours and money tick: on screen, on the lock screen, in the widget. You can set an hour — the shift starts itself.'), span: 'md:col-span-3' },
+              { icon: 'clock', title: say('Live shift'), text: say('Pressed «started» — hours and money tick on screen. You can set an hour — the shift starts and ends itself.'), span: 'md:col-span-3' },
               { icon: 'calendar', title: say('Calendar in one tap'), text: say('Shift templates paint days like a brush. A photo of the rota from the work chat? The import reads the picture and places the shifts itself.'), span: 'md:col-span-3' },
               { icon: 'wallet', title: say('Nights, overtime, holidays'), text: say("A weekly hours threshold, night and holiday multipliers — your venue's rules, counted without a calculator."), span: 'md:col-span-2' },
               { icon: 'chart', title: say('Tips and sales'), text: say('Cash and card apart, a percentage of sales by item, tip-out to the staff — and all of it shows in the statistics.'), span: 'md:col-span-2' },
-              { icon: 'mic', title: say('By voice from a tablet'), text: say('«Thirty-four thousand takings, tips two» — dictation on the phone parses it and files it into the fields.'), span: 'md:col-span-2' },
+              // Only in the iPhone app, which is not in the stores yet: said
+              // as coming, beside the ones the web already does.
+              { icon: 'mic', title: say('By voice'), text: say('«Thirty-four thousand takings, tips two» — dictation in the iPhone app will parse it and file it into the fields.'), span: 'md:col-span-2', soon: true },
             ].map((cell) => (
               <article key={cell.title} className={`card lift reveal p-4 ${cell.span}`}>
-                <span className="mb-2 grid h-9 w-9 place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent-read)">
-                  <Icon name={cell.icon} size={18} />
+                <span className="mb-2 flex items-center justify-between gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent-read)">
+                    <Icon name={cell.icon} size={18} />
+                  </span>
+                  {cell.soon === true && <span className="chip text-[0.72rem] text-muted">{say('soon in the app')}</span>}
                 </span>
                 <h3 className="mb-1 text-[1rem] font-bold">{cell.title}</h3>
                 <p className="text-[0.9rem] text-muted">{cell.text}</p>
@@ -436,11 +441,13 @@ function LandingPage({ lang }: { lang: LandingLang }) {
         {/* ==== Monday · The crew ==== */}
         <section className="pb-16">
           <Hour time={say('MON')}>{say('The whole shift, not only you')}</Hour>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
             {[
-              { icon: 'users', title: say("A shared rota without other people's money"), text: say('Colleagues see who works when. Earnings — only for those who switched on «share» themselves. Privacy is not a setting but the construction.') },
+              { icon: 'users', title: say("A shared rota without other people's money"), text: say('A team where everybody has a Shifter account: colleagues see who works when, and shifts land in each one\'s own calendar. Earnings — only for those who switched on «share» themselves.') },
               { icon: 'swap', title: say('Cover in two taps'), text: say("«Need cover» — and the offer goes to the team. The manager's board publishes the whole week.") },
-              { icon: 'spark', title: say('Gig board'), text: say("29 hospitality roles, one-off shifts and steady work, photos of venues. «I'll come» — and the employer gets exactly the contacts you entered.") },
+              { icon: 'calendar', title: say('Schedule by link'), text: say('For a crew without accounts: you write the month for everybody — positions, opening hours, «Fill the month» — and drop one link in the chat. Nothing reaches anybody\'s calendar.') },
+              // The count is the catalogue's own, so the page cannot fall behind it again.
+              { icon: 'spark', title: say('Gig board'), text: say("{count} hospitality roles, one-off shifts and steady work, photos of venues. «I'll come» — and the employer gets exactly the contacts you entered.").replace('{count}', String(GIG_CATEGORIES.length)) },
             ].map((cell) => (
               <article key={cell.title} className="card lift reveal p-4">
                 <span className="mb-2 grid h-9 w-9 place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent-read)">
@@ -506,7 +513,7 @@ function LandingPage({ lang }: { lang: LandingLang }) {
           {[
             { value: '1 400+', label: say('automated tests hold every figure') },
             { value: '×1', label: say('tap to mark a shift') },
-            { value: '29', label: say('hospitality roles on the board') },
+            { value: String(GIG_CATEGORIES.length), label: say('hospitality roles on the board') },
             { value: '3', label: say('languages: Russian, Ukrainian, English') },
           ].map((stat) => (
             <div key={stat.label} className="card !p-4">
@@ -603,10 +610,10 @@ function LandingPage({ lang }: { lang: LandingLang }) {
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
             {[
-              { icon: '🏦', date: say('August 2026'), title: say('The «Bank» tab'), text: say('The monobank statement right in the browser, a «until the next money» forecast, the wage finds itself in the statement.') },
-              { icon: '📄', date: say('August 2026'), title: say('Papers'), text: say('An income statement PDF, a CSV for the accountant, a private chronicle of places and a full zip of the whole account.') },
-              { icon: '⏰', date: say('August 2026'), title: say('The shift starts itself'), text: say('Set an hour — the live shift begins without you. Or press it by hand, as before.') },
-              { icon: '🧹', date: say('August 2026'), title: say('Payout register'), text: say('Any payout can be corrected or removed, and the whole register erased and filled in again.') },
+              { icon: '👥', date: say('December 2026'), title: say('Teams, run properly'), text: say('Remove a member, rename the team, hand it over or tie it to a place. An invite code lasts a week, and joining can wait for approval.') },
+              { icon: '🗓️', date: say('November 2026'), title: say('Schedule by link'), text: say('A month for the whole crew, people without accounts included: one link in the chat opens it without signing up.') },
+              { icon: '🧩', date: say('November 2026'), title: say('«Fill the month»'), text: say('Positions, opening hours and usual days — by weekday or 2/2 — and the month fills itself in one press.') },
+              { icon: '⏰', date: say('November 2026'), title: say('Shift hours by weekday'), text: say('A template keeps other hours on Fridays, and the shift opens and closes itself on schedule.') },
             ].map((item) => (
               <article key={item.title} className="card lift p-4">
                 <p className="mb-1 flex items-center justify-between text-[0.72rem] font-bold uppercase tracking-wide text-faint">

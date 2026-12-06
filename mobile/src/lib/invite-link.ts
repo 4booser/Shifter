@@ -32,3 +32,44 @@ export const takeInvite = (): string | null => {
 
   return code;
 };
+
+/** The path of a link the system hands the app, whichever form it came in: the site's address, the app's own scheme, or a bare path. */
+const linkPath = (link: string): string => {
+  const scheme = /^([a-z][\w+.-]*):\/\//i.exec(link);
+  let rest = scheme === null ? link : link.slice(scheme[0].length);
+
+  // https://shifter.ink/join: the host is not part of the path. shifter://join:
+  // with the app's own scheme, the first word is.
+  if (scheme !== null && /^https?$/i.test(scheme[1])) rest = rest.replace(/^[^/?#]*/, '');
+
+  return rest.startsWith('/') ? rest : `/${rest}`;
+};
+
+/**
+ * Where an invite link opened from outside goes, or null for a link that is
+ * not an invite and goes where it says.
+ *
+ * Rewritten before any screen is opened, rather than by a screen that then
+ * moves on: one more screen on the stack, opened over the tabs while the app
+ * was running, would put a second copy of the tabs under the first. Somebody
+ * signed in lands on the rota tab with the door open and the code in it.
+ * Anybody else — signed out, or the app still reading the keychain on a cold
+ * start — lands on the rota tab too, which sends whoever is signed out to sign
+ * in, and the code waits to be taken once somebody is (see the root layout).
+ */
+export function inviteRedirect(link: string, signedIn: boolean): string | null {
+  const [address] = linkPath(link).split('#');
+  const [pathname, query = ''] = address.split('?');
+
+  if (pathname.replace(/\/+$/, '') !== '/join') return null;
+
+  const code = inviteCode(new URLSearchParams(query).get('code'));
+
+  if (code === null) return '/schedule';
+
+  if (signedIn) return `/schedule?join=${code}`;
+
+  holdInvite(code);
+
+  return '/schedule';
+}

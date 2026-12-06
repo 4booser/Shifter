@@ -4,11 +4,11 @@ import { holdInvite, inviteCode } from '@/lib/invite-link';
 import { useSession } from '@/store/session';
 
 /**
- * shifter.ink/join?code=… opened in the app: the invite link a team hands
- * out, which the phone gives to the app instead of the browser once the app
- * is installed. The door itself is on the rota tab; this only carries the
- * code there. Somebody not signed in signs in first, and the code waits for
- * them (see the root layout).
+ * /join?code=… reached by navigating inside the app rather than from a link
+ * the system opened, which +native-intent rewrites before it gets here. The
+ * door itself is on the rota tab; this only carries the code there. Somebody
+ * not signed in signs in first, and the code waits for them (see the root
+ * layout).
  */
 export default function JoinLink() {
   const params = useLocalSearchParams<{ code?: string }>();

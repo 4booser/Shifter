@@ -101,10 +101,14 @@ describe('the server a release build may talk to', () => {
 describe('every request the app makes', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.resetModules();
   });
 
   it('says which build it came from, and goes to the production site when nothing else is set', async () => {
+    // As in a build made without the variable; app.json's extra is empty here.
+    vi.stubEnv('EXPO_PUBLIC_API_BASE', '');
+
     const sent: { url: string; headers: Record<string, string> }[] = [];
 
     vi.stubGlobal('fetch', async (url: string, init: { headers: Record<string, string> }) => {
@@ -129,5 +133,19 @@ describe('every request the app makes', () => {
 
     // And the headers it already had stay.
     expect(sent[1].headers['Content-Type']).toBe('application/json');
+  });
+
+  it('is never sent from a release build that points at a laptop, and the app says why', async () => {
+    vi.stubEnv('EXPO_PUBLIC_API_BASE', 'http://192.168.1.20:5208');
+
+    const fetch = vi.fn();
+
+    vi.stubGlobal('fetch', fetch);
+
+    const { api, ADDRESS_FAULT, NoAnswer } = await import('@/lib/api');
+
+    expect(ADDRESS_FAULT).toBe('not https');
+    await expect(api('/shifter/v1/days')).rejects.toBeInstanceOf(NoAnswer);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

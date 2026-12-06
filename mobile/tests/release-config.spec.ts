@@ -5,7 +5,7 @@ import { inflateSync } from 'node:zlib';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import appConfig, { releaseProblems } from '../app.config';
+import appConfig, { bundleProblem, releaseProblems } from '../app.config';
 import { addressFault } from '@/lib/client-version';
 
 /*
@@ -99,6 +99,13 @@ describe('a store build', () => {
     );
 
     expect(config.android?.googleServicesFile).toBe('/tmp/google-services.json');
+  });
+
+  it('is what the production profile marks, on a laptop as on the build server', () => {
+    expect(EAS.build.production.env.SHIFTER_STORE_BUILD).toBe('1');
+    expect(() => evaluate({}, { SHIFTER_STORE_BUILD: '1' })).toThrow(/extra\.eas\.projectId is not set/);
+    // Which platform is only certain on the server, where Android is held to its file.
+    expect(() => evaluate({ eas: { projectId: 'abc-123' } }, { SHIFTER_STORE_BUILD: '1' })).not.toThrow();
   });
 
   it('is not what a preview or a laptop build is held to', () => {
@@ -223,5 +230,22 @@ describe('the Android notification icon', () => {
     // A calendar's outline and one day, not a disc: most of the square is clear.
     expect(clear / total).toBeGreaterThan(0.6);
     expect(drawn / total).toBeGreaterThan(0.1);
+  });
+});
+
+describe('a bundle made for release', () => {
+  it('is refused with a laptop’s address, which eas update would send to every phone', () => {
+    expect(bundleProblem({ NODE_ENV: 'production', EXPO_PUBLIC_API_BASE: 'http://192.168.1.20:5208' })).toMatch(
+      /\.env\.development\.local/,
+    );
+    expect(() =>
+      evaluate({}, { NODE_ENV: 'production', EXPO_PUBLIC_API_BASE: 'http://192.168.1.20:5208' }),
+    ).toThrow(/must not use/);
+  });
+
+  it('goes ahead with the production site or with no address set, and in development with anything', () => {
+    expect(bundleProblem({ NODE_ENV: 'production', EXPO_PUBLIC_API_BASE: 'https://shifter.ink' })).toBeNull();
+    expect(bundleProblem({ NODE_ENV: 'production' })).toBeNull();
+    expect(bundleProblem({ NODE_ENV: 'development', EXPO_PUBLIC_API_BASE: 'http://192.168.1.20:5208' })).toBeNull();
   });
 });

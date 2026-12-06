@@ -16,10 +16,8 @@ import { useAutoStart } from '../store/autostart';
 import { liveFrom, useLive } from '../store/live';
 
 /** Phone notifications, end to end: ask once, hand the address to the server, and open the screen a tap was… */
-/** The token this phone registered with, for the screen that lets somebody change what it is notified about. */
+/** The token this phone registered with in this run, for signing out. */
 let registered: string | null = null;
-
-export const deviceToken = (): string | null => registered;
 
 /**
  * Where registering for pushes got to, for the screen that has to say so.

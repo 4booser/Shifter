@@ -41,6 +41,17 @@ public sealed class AppLinksOverHttpTests(Api api)
     }
 
     [Fact]
+    public async Task The_apple_file_is_not_there_when_no_app_is_named()
+    {
+        using var host = api.WithWebHostBuilder(builder => builder.UseSetting("AppLinks:AppleAppIds", ""));
+
+        var response = await host.CreateClient().GetAsync("/.well-known/apple-app-site-association");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.NotEqual("text/html", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
     public async Task The_android_file_is_not_there_until_the_signing_key_is_named()
     {
         using var host = api.WithWebHostBuilder(builder => builder.UseSetting("AppLinks:AndroidFingerprints", ""));

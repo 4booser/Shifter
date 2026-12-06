@@ -27,12 +27,16 @@ npx expo start          # только Metro, если сборка уже ст�
 (`https://shifter.ink`) → `https://shifter.ink`. Сборка, в которой ничего не задали,
 ходит на прод, а не в localhost самого телефона.
 
-Для своего сервера на ноутбуке положите рядом с `app.json` файл `.env.local`
-(он в `.gitignore`):
+Для своего сервера на ноутбуке положите рядом с `app.json` файл
+`.env.development.local` (он в `.gitignore`):
 
 ```bash
 EXPO_PUBLIC_API_BASE=http://192.168.1.20:5208   # адрес ноутбука в той же сети
 ```
+
+Именно `.env.development.local`, а не `.env.local`: `.env.local` читается и при
+сборке релизного бандла, то есть и в `eas update`, и адрес ноутбука уехал бы на все
+телефоны. Такой бандл `app.config.ts` собрать не даст.
 
 Выпущенная сборка (`!__DEV__`) принимает только публичный адрес по https. С любым
 другим она показывает экран «Эта сборка не может работать» и ничего никуда не
@@ -72,8 +76,10 @@ EXPO_PUBLIC_API_BASE=http://192.168.1.20:5208   # адрес ноутбука в
 
 `https://shifter.ink/join?code=…` и то же на `www` открывают приложение, если оно
 установлено (`ios.associatedDomains`, Android `intentFilters` с `autoVerify`).
-Маршрут `src/app/join.tsx` переносит код на вкладку графика, где открывается
-вступление в команду с подставленным кодом. Кто не вошёл, сначала входит, код ждёт.
+`src/app/+native-intent.tsx` до выбора экрана переписывает такую ссылку на вкладку
+графика, где открывается вступление в команду с подставленным кодом. Кто не вошёл,
+сначала входит, код ждёт. `src/app/join.tsx` делает то же для перехода внутри
+приложения.
 Остальные ссылки (`/g/…`, `/r/…`, `/reset`) остаются браузеру.
 
 Файлы для телефонов отдаёт сервер: `/.well-known/apple-app-site-association` и
@@ -92,7 +98,7 @@ EXPO_PUBLIC_API_BASE=http://192.168.1.20:5208   # адрес ноутбука в
 
 | Профиль | Что это | Канал обновлений |
 |---|---|---|
-| `development` | debug-сборка для своих телефонов, JS берёт из Metro | `development` |
+| `development` | debug-сборка для симулятора iOS и эмулятора Android, JS берёт из Metro на той же машине; на свой телефон — `npx expo run:ios --device` | — |
 | `preview` | release-сборка для тестировщиков, раздаётся ссылкой | `preview` |
 | `production` | сборка для сторов, номер сборки растёт сам | `production` |
 
@@ -102,7 +108,7 @@ EXPO_PUBLIC_API_BASE=http://192.168.1.20:5208   # адрес ноутбука в
 JS-исправления едут через EAS Update без стора:
 
 ```bash
-npx eas-cli update --channel production --message "что исправлено"
+npx eas-cli update --channel production --environment production --message "что исправлено"
 ```
 
 `runtimeVersion` идёт по политике `appVersion`: обновление получают только сборки той
@@ -114,9 +120,11 @@ npx eas-cli build --profile production --platform all
 npx eas-cli submit --profile production --platform ios      # и android
 ```
 
-Сборка `production` проверяет конфиг до начала (`app.config.ts`) и отказывается с
-понятным сообщением, если нет `projectId`, адрес API не публичный https или для
-Android нет `google-services.json`.
+Сборка `production` проверяет конфиг до начала (`app.config.ts`, метка
+`SHIFTER_STORE_BUILD` из `eas.json`) и отказывается с понятным сообщением, если нет
+`projectId` или адрес API не публичный https; Android-сборка на сервере EAS — ещё и
+без `google-services.json`. Релизный бандл (и `eas update`) с адресом не https или из
+локальной сети не собирается вовсе.
 
 ## Что нужно от владельца
 

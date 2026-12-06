@@ -128,8 +128,9 @@ cd web && npm run dev            # SPA на http://localhost:4200
 Dev-сервер Next проксирует всё, что начинается с `/shifter`, на порт 5208
 (см. rewrites в `web/next.config.ts`), так что CORS в разработке не нужен.
 
-Приложение для телефона ходит на https://shifter.ink, пока в `mobile/.env.local` не
-задан `EXPO_PUBLIC_API_BASE` (адрес ноутбука в локальной сети). Запуск, сборка через
+Приложение для телефона ходит на https://shifter.ink, пока в
+`mobile/.env.development.local` не задан `EXPO_PUBLIC_API_BASE` (адрес ноутбука в
+локальной сети). Запуск, сборка через
 EAS и что для неё нужно от владельца — в `mobile/README.md`.
 
 Если PostgreSQL стоит прямо в системе, а не в Docker, роль и базы создаются так:

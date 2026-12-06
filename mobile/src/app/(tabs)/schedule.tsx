@@ -722,9 +722,14 @@ export default function ScheduleScreen() {
         open={joining}
         code={invited}
         palette={palette}
-        onClose={() => setJoining(false)}
+        onClose={() => {
+          setJoining(false);
+          // A link's code is for that one door: typed by hand next time.
+          setInvited(null);
+        }}
         onJoined={async (team) => {
           setJoining(false);
+          setInvited(null);
 
           // Asked, not in: the team opens once somebody lets them in, and
           // until then it is a request they are waiting on.

@@ -8,7 +8,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * accounts: the EAS project (pushes and over-the-air updates both name the app
  * by it) and the Firebase file Android needs to get a push token at all.
  *
- * A build for people — an EAS build with the production profile — refuses to
+ * A build for people — the production profile in eas.json — refuses to
  * be made without them, with a sentence saying what is missing, instead of
  * coming out of the build looking fine and quietly never receiving a push. A
  * build on a laptop, a development build and a preview for testers go on
@@ -16,8 +16,13 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * set up in this build. See mobile/README, «Что нужно от владельца».
  */
 
-/** The profile EAS is building with, if this is an EAS build at all. */
-const profile = (): string | undefined => process.env.EAS_BUILD_PROFILE || undefined;
+/**
+ * A build for the stores: marked by the production profile in eas.json,
+ * whose env is set both where eas-cli reads this file on a laptop and on the
+ * build server; EAS_BUILD_PROFILE is the server's own word for the same.
+ */
+const storeBuild = (env: Record<string, string | undefined>): boolean =>
+  env.SHIFTER_STORE_BUILD === '1' || env.EAS_BUILD_PROFILE === 'production';
 
 /** Where the Firebase file is: the EAS file variable on a build server, the file beside this one on a laptop. */
 function googleServicesFile(root: string, env: Record<string, string | undefined>): string | undefined {
@@ -49,7 +54,9 @@ export function releaseProblems(config: ExpoConfig, env: Record<string, string |
     problems.push(`The API address «${apiBase}» is not a public https address; set EXPO_PUBLIC_API_BASE in eas.json.`);
   }
 
-  if (env.EAS_BUILD_PLATFORM !== 'ios' && googleServicesFile(root, env) === undefined) {
+  // Known for certain only on the build server, which is where an Android
+  // build without the file is stopped.
+  if (env.EAS_BUILD_PLATFORM === 'android' && googleServicesFile(root, env) === undefined) {
     problems.push(
       'No google-services.json for Android pushes. Upload it as the EAS file variable GOOGLE_SERVICES_JSON (eas env:create --type file).',
     );
@@ -58,11 +65,29 @@ export function releaseProblems(config: ExpoConfig, env: Record<string, string |
   return problems;
 }
 
+/**
+ * Why a bundle made for release must not be made with this address, or null.
+ *
+ * A release bundle is also what `eas update` sends to every phone, and it
+ * reads mobile/.env.local like any other: a laptop's address left there would
+ * put every phone on that version on the «this build cannot work» screen.
+ */
+export function bundleProblem(env: Record<string, string | undefined>): string | null {
+  const base = env.EXPO_PUBLIC_API_BASE;
+
+  if (env.NODE_ENV !== 'production' || base === undefined || base === '' || publicHttps(base)) return null;
+
+  return `EXPO_PUBLIC_API_BASE is «${base}», which a release bundle must not use. Keep a laptop's address in mobile/.env.development.local, which only development reads.`;
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const root = __dirname;
   const expo = config as ExpoConfig;
+  const bundle = bundleProblem(process.env);
 
-  if (profile() === 'production') {
+  if (bundle !== null) throw new Error(bundle);
+
+  if (storeBuild(process.env)) {
     const problems = releaseProblems(expo, process.env, root);
 
     if (problems.length > 0) {

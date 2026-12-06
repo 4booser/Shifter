@@ -6,8 +6,8 @@
   "build": {
     "development": {
       "distribution": "internal",
-      "channel": "development",
       "ios": {
+        "simulator": true,
         "buildConfiguration": "Debug"
       },
       "android": {
@@ -32,7 +32,8 @@
       "channel": "production",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_BASE": "https://shifter.ink"
+        "EXPO_PUBLIC_API_BASE": "https://shifter.ink",
+        "SHIFTER_STORE_BUILD": "1"
       }
     }
   },

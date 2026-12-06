@@ -1,6 +1,6 @@
 import { BrowserContext, Page, expect, test } from '@playwright/test';
 
-import { E2eUser, registerUser, signIn } from './helpers';
+import { E2eUser, apiGet, apiPut, createShiftTemplate, registerUser, signIn, todayKey } from './helpers';
 
 /**
  * The app opened with the network gone, through the real service worker.
@@ -154,5 +154,134 @@ test.describe('the offline shell', () => {
     await expect(page.getByText(BROKEN)).toHaveCount(0);
 
     await context.close();
+  });
+});
+
+/*
+ * The days themselves, not the shell: a day changed with the network gone is
+ * kept in the browser (lib/store/offline.ts, IndexedDB), counted in the
+ * header, survives the page being reloaded, and goes to the server once when
+ * the network comes back. The unit tests run that queue against a stand-in
+ * for IndexedDB; this is the one place it runs in a browser.
+ */
+test.describe('the days kept while offline', () => {
+  test('a day changed offline survives a reload and is saved once when the network returns', async ({ context }) => {
+    const owner = await registerUser();
+    const shift = await createShiftTemplate(owner.token, { autoClock: false });
+    const today = todayKey();
+
+    // Today's shift planned beforehand, as it would be: offline is where it
+    // gets marked as worked.
+    await apiPut(owner.token, `/days/${today}`, {
+      shifts: [
+        {
+          shift_id: shift,
+          worked: false,
+          needs_cover: false,
+          actual_start: null,
+          actual_end: null,
+          break_minutes: null,
+          revenue: null,
+        },
+      ],
+      sales: [],
+      tips: null,
+      tips_cash: null,
+      deductions: 0,
+      deduction_reason: null,
+      note: null,
+    });
+
+    const day = async () => {
+      const read = (await apiGet(owner.token, `/days?from=${today}&to=${today}`)) as {
+        days: { shifts: { worked: boolean }[]; tips: number | null; note: string | null }[];
+      };
+      const found = read.days[0];
+
+      return {
+        shifts: found?.shifts.length ?? 0,
+        worked: found?.shifts.every((one) => one.worked) ?? false,
+        tips: found?.tips ?? null,
+        note: found?.note ?? null,
+      };
+    };
+
+    const saved = { shifts: 1, worked: true, tips: 350, note: 'written in the cellar' };
+    const page = await context.newPage();
+
+    await signIn(page, owner);
+    await page.goto('/dashboard');
+    await expect(page.locator('[data-day]').first()).toBeVisible({ timeout: 15_000 });
+    await controlled(page);
+    await page.waitForLoadState('networkidle');
+
+    // Today's panel open, then the network gone: the shift marked as worked,
+    // the tips and a note go in with nothing to send them to.
+    await page.locator(`[data-day="${today}"]`).click();
+
+    const panel = page.getByTestId('day-panel');
+
+    await expect(panel).toBeVisible();
+    await context.setOffline(true);
+
+    await panel.getByRole('button', { name: 'Planned' }).click();
+    await panel.getByRole('spinbutton', { name: 'Tips' }).fill('350');
+
+    const note = panel.getByRole('textbox', { name: 'Note' });
+
+    await note.fill('written in the cellar');
+    await note.blur();
+
+    await expect(page.getByTitle('days waiting to sync')).toBeVisible();
+    await expect(panel.getByRole('status')).toHaveText(/sent when the network returns/);
+
+    // The panel saves a moment after each change, so the first copy can be
+    // queued before the tips and the note are in it. Reloading before the
+    // last one is held would test a smaller day than the one typed.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (date) =>
+            new Promise<unknown>((resolve) => {
+              const opened = indexedDB.open('shifter-offline-2');
+
+              opened.onsuccess = () => {
+                const all = opened.result.transaction('held').objectStore('held').getAll();
+
+                all.onsuccess = () => {
+                  const held = (all.result as { date: string; body: { tips: unknown; note: unknown } }[]).find(
+                    (entry) => entry.date === date,
+                  );
+
+                  opened.result.close();
+                  resolve(held === undefined ? null : { tips: held.body.tips, note: held.body.note });
+                };
+              };
+              opened.onerror = () => resolve(null);
+            }),
+          today,
+        ),
+      )
+      .toEqual({ tips: 350, note: 'written in the cellar' });
+
+    // Reloaded with no network: the worker draws the page, the browser still
+    // holds the day, and the header still counts it.
+    await page.reload();
+    await expect(page.locator('[data-day]').first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTitle('days waiting to sync')).toBeVisible({ timeout: 10_000 });
+    expect(await day()).toEqual({ shifts: 1, worked: false, tips: null, note: null });
+
+    await context.setOffline(false);
+
+    await expect.poll(day, { timeout: 15_000 }).toEqual(saved);
+    await expect(page.getByTitle('days waiting to sync')).toHaveCount(0, { timeout: 10_000 });
+
+    // Sent once: nothing left to send again on the next load, and the shift
+    // still the one it was rather than a second beside it.
+    await page.reload();
+    await expect(page.locator('[data-day]').first()).toBeVisible({ timeout: 15_000 });
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTitle('days waiting to sync')).toHaveCount(0);
+    expect(await day()).toEqual(saved);
   });
 });

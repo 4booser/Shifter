@@ -230,7 +230,7 @@ export default function ImportScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}>
       <View style={styles.head}>
         <Text style={styles.title}>{t('График с фото')}</Text>
-        <Press hitSlop={12} onPress={() => router.back()}>
+        <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
           <Ionicons name="close" size={26} color={palette.textSecondary} />
         </Press>
       </View>
@@ -315,6 +315,7 @@ export default function ImportScreen() {
                 <View style={styles.fates}>
                   {templates.map((template) => (
                     <Press
+                      selected={row.templateId === template.id}
                       key={template.id}
                       style={[styles.fate, row.templateId === template.id && styles.fateOn]}
                       onPress={() => choose(index, template.id)}
@@ -325,6 +326,7 @@ export default function ImportScreen() {
                     </Press>
                   ))}
                   <Press
+                    selected={row.templateId === null}
                     style={[styles.fate, row.templateId === null && styles.fateOn]}
                     onPress={() => choose(index, null)}
                   >

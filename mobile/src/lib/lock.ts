@@ -1,6 +1,8 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 
+import { t } from '@/lib/i18n';
+
 const KEY = 'shifter.lock';
 const BANK_KEY = 'shifter.lock.bank';
 
@@ -51,17 +53,17 @@ export async function lockKind(): Promise<'face' | 'finger' | 'code' | null> {
 export type LockKind = 'face' | 'finger' | 'code' | null;
 
 export const lockName = (kind: LockKind): string =>
-  kind === 'face' ? 'Face ID' : kind === 'finger' ? 'отпечаток' : kind === 'code' ? 'код' : 'замок';
+  kind === 'face' ? 'Face ID' : kind === 'finger' ? t('отпечаток') : kind === 'code' ? t('код') : t('замок');
 
-/** The same word after "по". */
+/** The same word after "по" — in Ukrainian, after «за», which wants another case. */
 export const lockNameBy = (kind: LockKind): string =>
-  kind === 'face' ? 'Face ID' : kind === 'finger' ? 'отпечатку' : kind === 'code' ? 'коду' : 'замку';
+  kind === 'face' ? 'Face ID' : kind === 'finger' ? t('отпечатку') : kind === 'code' ? t('коду') : t('замку');
 
 /** Asks the phone. True means the person is who the phone thinks they are. */
-export async function unlock(reason = 'Откройте Shifter'): Promise<boolean> {
+export async function unlock(reason = t('Откройте Shifter')): Promise<boolean> {
   const result = await LocalAuthentication.authenticateAsync({
     promptMessage: reason,
-    cancelLabel: 'Отмена',
+    cancelLabel: t('Отмена'),
     // The device passcode is the honest fallback: a wet thumb or a mask
     // should not lock somebody out of their own shifts.
     disableDeviceFallback: false,

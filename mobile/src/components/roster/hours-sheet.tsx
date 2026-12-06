@@ -77,7 +77,7 @@ export function HoursSheet({
   };
 
   const chip = (key: string, label: string, on: boolean, put: () => void) => (
-    <Press key={key} style={[styles.chip, on && styles.chipOn]} onPress={put}>
+    <Press selected={on} key={key} style={[styles.chip, on && styles.chipOn]} onPress={put}>
       <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
     </Press>
   );

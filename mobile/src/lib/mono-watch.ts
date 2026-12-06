@@ -1,3 +1,4 @@
+import { t, tf } from '@/lib/i18n';
 import { ExpectedWage, MonoStatementItem, WageMatch, wageCandidates } from '@/lib/mono';
 
 /** Noticing that the wage arrived, without a server ever holding the token. */
@@ -49,11 +50,11 @@ export function wakingWords(
   const short = waking.match.difference;
 
   return {
-    title: 'Похоже, пришла зарплата',
+    title: t('Похоже, пришла зарплата'),
     body:
       `${place} — ${money(waking.match.total)}.`
       + (short < -0.02
-        ? ` На ${Math.round(Math.abs(short) * 100)}% меньше ожидаемого. Проверить?`
-        : ' Проверить?'),
+        ? ` ${tf('На {share}% меньше ожидаемого. Проверить?', { share: Math.round(Math.abs(short) * 100) })}`
+        : ` ${t('Проверить?')}`),
   };
 }

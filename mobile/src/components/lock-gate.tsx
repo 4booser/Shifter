@@ -4,7 +4,7 @@ import { AppState, AppStateStatus, Pressable, StyleSheet, Text, View, useColorSc
 
 import { Colors } from '@/constants/theme';
 import { lockKind, LockKind, lockNameBy, lockStore, unlock } from '@/lib/lock';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 
 /** Long enough to answer a call or copy a code, short enough to matter. */
 const GRACE_MS = 30_000;
@@ -91,7 +91,7 @@ export function LockGate({ children }: { children: React.ReactNode }) {
           />
           <Text style={styles.title}>{t('Shifter закрыт')}</Text>
           <Text style={styles.lead}>
-            Ваши смены и деньги видите только вы. Откройте по {lockNameBy(kind)}.
+            {tf('Ваши смены и деньги видите только вы. Откройте по {way}.', { way: lockNameBy(kind) })}
           </Text>
           <Pressable style={styles.button} onPress={() => void ask()} disabled={asking}>
             <Text style={styles.buttonText}>{asking ? t('Ждём…') : t('Открыть')}</Text>

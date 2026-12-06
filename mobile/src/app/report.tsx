@@ -63,17 +63,17 @@ export default function ReportScreen() {
     >
       <View style={styles.head}>
         <Text style={styles.title}>{t('Отчёт за месяц')}</Text>
-        <Press hitSlop={12} onPress={() => router.back()}>
+        <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
           <Ionicons name="close" size={26} color={palette.textSecondary} />
         </Press>
       </View>
 
       <View style={styles.monthRow}>
-        <Press style={styles.stepper} onPress={() => step(-1)}>
+        <Press accessibilityLabel={t('Предыдущий месяц')} style={styles.stepper} onPress={() => step(-1)}>
           <Ionicons name="chevron-back" size={18} color={palette.text} />
         </Press>
         <Text style={styles.monthLabel}>{monthLabel(month)}</Text>
-        <Press style={styles.stepper} onPress={() => step(1)}>
+        <Press accessibilityLabel={t('Следующий месяц')} style={styles.stepper} onPress={() => step(1)}>
           <Ionicons name="chevron-forward" size={18} color={palette.text} />
         </Press>
       </View>
@@ -130,7 +130,7 @@ export default function ReportScreen() {
 
           <Press
             style={styles.paper}
-            onPress={() => void shareIncomePdf('ru', { from: bounds.from, to: bounds.to })}
+            onPress={() => void shareIncomePdf({ from: bounds.from, to: bounds.to })}
           >
             <Ionicons name="reader-outline" size={18} color={palette.accent} />
             <Text style={styles.paperText}>{t('Справка о доходе за этот месяц')}</Text>

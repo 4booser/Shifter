@@ -52,7 +52,7 @@ import { CalendarDayData, DaysResponse, money, moneyIn } from '@/lib/types';
 import { chosenAccount, loadSetup, saveWatching, useMono } from '@/store/mono';
 import { watchForWage } from '@/lib/wage-watch';
 import { useWidgetMoney } from '@/lib/use-widget';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 import { LockKind, bankLock, lockKind, lockNameBy } from '@/lib/lock';
 import { buzz } from '@/lib/haptics';
 import { sumEarned } from '@/lib/earned';
@@ -543,6 +543,7 @@ function Bank() {
 
               return (
                 <Press
+                  selected={entry.id === mono.accountId}
                   key={entry.id}
                   style={[
                     styles.account,
@@ -579,6 +580,7 @@ function Bank() {
           <View style={styles.accounts}>
             {(mono.client?.jars ?? []).map((jar) => (
               <Press
+                selected={jar.id === mono.jarId}
                 key={jar.id}
                 style={[styles.jar, jar.id === mono.jarId && styles.jarOn]}
                 onPress={() => void mono.chooseJar(jar.id === mono.jarId ? null : jar.id)}
@@ -733,6 +735,7 @@ function Bank() {
             .filter(([value]) => !(mono.demo && value === 'todo'))
             .map(([value, label]) => (
             <Press
+              selected={view === value}
               key={value}
               style={[styles.segment, view === value && styles.segmentOn]}
               onPress={() => {
@@ -867,11 +870,13 @@ function Bank() {
                 ))}
 
                 <Text style={styles.against}>
-                  Начислено {money(entry.expected.amount)}
+                  {tf('Начислено {sum}', { sum: money(entry.expected.amount) })}
                   {Math.abs(match.difference) >= 0.005 && (
                     <Text style={match.difference < 0 ? styles.short : styles.over}>
-                      {' '}· {match.difference < 0 ? t('меньше') : t('больше')} на{' '}
-                      {Math.abs(Math.round(match.difference * 100))}%
+                      {' · '}
+                      {match.difference < 0
+                        ? tf('меньше на {share}%', { share: Math.abs(Math.round(match.difference * 100)) })
+                        : tf('больше на {share}%', { share: Math.abs(Math.round(match.difference * 100)) })}
                     </Text>
                   )}
                 </Text>
@@ -917,6 +922,7 @@ function Bank() {
             </View>
             <Text style={styles.spendSum}>{money(fromMinor(-row.item.amount))}</Text>
             <Press
+              accessibilityLabel={t('Записать в расходы')}
               style={styles.add}
               disabled={saving !== null}
               onPress={() => void addExpense(row.item, row.kind, row.day)}
@@ -950,6 +956,7 @@ function Bank() {
             </View>
             <Text style={styles.spendSum}>{money(row.amount)}</Text>
             <Press
+              accessibilityLabel={t('Записать как чаевые')}
               style={styles.add}
               disabled={saving !== null}
               onPress={() => void addCashTip(row.item, row.after)}

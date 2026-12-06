@@ -1,3 +1,4 @@
+import { spaced } from '@/lib/format';
 import { t } from '@/lib/i18n';
 
 /** Where a listing being written waits between visits to the form. It is the person's, and goes when they sign out. */
@@ -93,8 +94,8 @@ export interface Gig {
 /** "₴250 за час + 3% с продаж" — base, percent, or the two stacked. */
 export function payLine(gig: Gig): string {
   const period =
-    gig.pay_period === 'hour' ? 'за час' : gig.pay_period === 'month' ? 'в месяц' : 'за смену';
-  const base = gig.pay_amount > 0 ? `₴${Math.round(gig.pay_amount).toLocaleString('ru')} ${period}` : null;
+    gig.pay_period === 'hour' ? t('за час') : gig.pay_period === 'month' ? t('в месяц') : t('за смену');
+  const base = gig.pay_amount > 0 ? `₴${spaced(gig.pay_amount)} ${period}` : null;
   const percent = gig.pay_percent !== null ? `${gig.pay_percent}% ${t('с продаж')}` : null;
 
   return [base, percent].filter((part) => part !== null).join(' + ');
@@ -104,18 +105,18 @@ export function payLine(gig: Gig): string {
 export function postedAgo(iso: string): string {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
 
-  if (days <= 0) return 'сегодня';
-  if (days === 1) return 'вчера';
+  if (days <= 0) return t('сегодня');
+  if (days === 1) return t('вчера');
   if (days < 7) return `${days} ${t('дн. назад')}`;
   if (days < 31) {
     const weeks = Math.floor(days / 7);
 
-    return weeks === 1 ? 'неделю назад' : `${weeks} ${t('нед. назад')}`;
+    return weeks === 1 ? t('неделю назад') : `${weeks} ${t('нед. назад')}`;
   }
 
   const months = Math.floor(days / 30);
 
-  return months === 1 ? 'месяц назад' : `${months} ${t('мес. назад')}`;
+  return months === 1 ? t('месяц назад') : `${months} ${t('мес. назад')}`;
 }
 
 /** Only the photos that are actually there. */

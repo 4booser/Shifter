@@ -91,6 +91,7 @@ export function GigReport({
       <Text style={styles.heading}>{t('Что не так?')}</Text>
       {REPORT_REASONS.map((option) => (
         <Press
+          selected={reason === option.id}
           key={option.id}
           style={[styles.reason, reason === option.id && styles.reasonOn]}
           onPress={() => setReason(reason === option.id ? null : option.id)}

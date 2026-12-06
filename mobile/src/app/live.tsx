@@ -24,7 +24,7 @@ import {
   plannedEndInstant,
   useLive,
 } from '@/store/live';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 import { buzz } from '@/lib/haptics';
 
 /** Minutes from midnight, so a shift ending after it still measures forwards. */
@@ -173,7 +173,7 @@ export default function LiveScreen() {
             {live.symbol ?? '🕐'} {live.name}
           </Text>
           <Text style={styles.since}>
-            с {clock(started)} ·{' '}
+            {tf('с {start}', { start: clock(started) })} ·{' '}
             {planEndsClock(live)
               ? `${t('закроется в')} ${clock(liveWindow(live).closes)}`
               : `${t('план до')} ${live.plannedEnd.slice(0, 5)}`}
@@ -264,6 +264,7 @@ export default function LiveScreen() {
       <Appear index={3} style={styles.actions}>
         <View style={styles.row}>
           <Press
+            checked={resting}
             style={[styles.break, resting && styles.breakOn]}
             onPress={() => {
               toggleBreak();

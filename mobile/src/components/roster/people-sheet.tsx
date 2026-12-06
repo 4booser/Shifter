@@ -227,6 +227,7 @@ export function PeopleSheet({
 
             return (
               <Press
+                selected={on}
                 key={position?.id ?? 'none'}
                 style={[styles.chipSmall, on && styles.chipOn]}
                 onPress={() => setPositionId(position?.id ?? null)}
@@ -270,6 +271,7 @@ export function PeopleSheet({
       <View style={styles.swatches}>
         {ROSTER_COLOURS.map((swatch) => (
           <Press
+            selected={colour === swatch}
             key={swatch}
             style={[styles.swatch, { backgroundColor: swatch }, colour === swatch && styles.swatchOn]}
             onPress={() => setColour(swatch)}

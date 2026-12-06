@@ -507,6 +507,7 @@ export default function ScheduleScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.teamRow}>
             {teams.map((team) => (
               <Press
+                selected={team.id === teamId}
                 key={team.id}
                 style={[styles.teamChip, team.id === teamId && styles.teamChipOn]}
                 onPress={() => setTeamId(team.id)}
@@ -902,6 +903,7 @@ function TemplateModal({
                 ['month', t('в месяц')],
               ] as const).map(([value, label]) => (
                 <Press
+                  selected={period === value}
                   key={value}
                   style={[styles.segment, period === value && styles.segmentOn]}
                   onPress={() => setPeriod(value)}
@@ -940,6 +942,7 @@ function TemplateModal({
                 [true, t('доля общака')],
               ] as const).map(([value, label]) => (
                 <Press
+                  selected={pooled === value}
                   key={label}
                   style={[styles.segment, pooled === value && styles.segmentOn]}
                   onPress={() => setPooled(value)}

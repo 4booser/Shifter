@@ -91,6 +91,7 @@ export function PatternFields({
 
             return (
               <Press
+                checked={on}
                 key={day}
                 style={[styles.weekDay, on && styles.weekDayOn]}
                 haptic={false}
@@ -120,6 +121,7 @@ export function PatternFields({
 
               return (
                 <Press
+                  selected={held}
                   key={`${on}/${off}`}
                   style={[styles.chipSmall, held && styles.chipOn]}
                   onPress={() => {
@@ -219,6 +221,7 @@ function MonthPick({
               <View key={column} style={styles.gridDay} />
             ) : (
               <Press
+                selected={date === pattern.from}
                 key={date}
                 style={[styles.gridDay, lit.has(date) && styles.gridDayOn, date === pattern.from && styles.gridDayFrom]}
                 scale={0.92}

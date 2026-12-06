@@ -20,7 +20,7 @@ import { ApiError } from '@/lib/api';
 import { AssistantGap, AssistantMessage, AssistantReport, assistant } from '@/lib/assistant';
 import { Consents, consents } from '@/lib/consents';
 import { currentMonth, monthBounds, monthLabel, todayKey } from '@/lib/calendar';
-import { t } from '@/lib/i18n';
+import { t, tf } from '@/lib/i18n';
 
 type Tab = 'chat' | 'gaps' | 'report';
 
@@ -132,7 +132,7 @@ export default function AssistantScreen() {
     >
       <View style={[styles.head, { paddingTop: insets.top + 12 }]}>
         <Text style={styles.title}>{t('Помощник')}</Text>
-        <Press hitSlop={12} onPress={() => router.back()}>
+        <Press accessibilityLabel={t('Закрыть')} hitSlop={12} onPress={() => router.back()}>
           <Ionicons name="close" size={26} color={palette.textSecondary} />
         </Press>
       </View>
@@ -140,6 +140,7 @@ export default function AssistantScreen() {
       <View style={styles.tabs}>
         {(Object.keys(TAB_LABEL) as Tab[]).map((value) => (
           <Press
+            selected={tab === value}
             key={value}
             style={[styles.tab, tab === value && styles.tabOn]}
             onPress={() => setTab(value)}
@@ -221,8 +222,10 @@ export default function AssistantScreen() {
         {tab === 'report' && (
           <>
             <Text style={styles.lead}>
-              Соберём {monthLabel(currentMonth()).toLowerCase()} в короткий разбор: откуда деньги,
-              лучший день, как этот месяц сидит против прошлого.
+              {tf(
+                'Соберём {month} в короткий разбор: откуда деньги, лучший день, как этот месяц сидит против прошлого.',
+                { month: monthLabel(currentMonth()).toLowerCase() },
+              )}
             </Text>
 
             <Press
@@ -276,6 +279,7 @@ export default function AssistantScreen() {
             returnKeyType="send"
           />
           <Press
+            accessibilityLabel={t('Отправить')}
             style={[styles.send, (busy || draft.trim() === '') && { opacity: 0.4 }]}
             disabled={busy || draft.trim() === ''}
             onPress={() => void ask(draft)}

@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette } from '@/constants/theme';
 import { api } from '@/lib/api';
+import { monthShort } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { money, moneyIn } from '@/lib/types';
 
@@ -106,11 +107,11 @@ export default function RecordScreen() {
 
     const [year, month] = key.split('-');
 
-    return `${new Date(Number(year), Number(month) - 1, 1).toLocaleDateString('ru', { month: 'short' })} ${year}`;
+    return `${monthShort(Number(month))} ${year}`;
   };
 
   const saidDay = (key: string | null) =>
-    key === null ? '' : new Date(key).toLocaleDateString('ru', { month: 'short', year: 'numeric' });
+    key === null ? '' : `${monthShort(Number(key.slice(5, 7)))} ${key.slice(0, 4)}`;
 
   return (
     <ScrollView
@@ -119,7 +120,7 @@ export default function RecordScreen() {
     >
       <View style={styles.headerRow}>
         <Text style={styles.title}>{t('Послужной список')}</Text>
-        <Press onPress={() => router.back()} hitSlop={10}>
+        <Press accessibilityLabel={t('Закрыть')} onPress={() => router.back()} hitSlop={10}>
           <Ionicons name="close" size={24} color={palette.textSecondary} />
         </Press>
       </View>

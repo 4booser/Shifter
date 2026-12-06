@@ -251,6 +251,7 @@ export function BankSpending({
           ] as [View3, string][]
         ).map(([value, label]) => (
           <Press
+            selected={view === value}
             key={value}
             style={[styles.tab, view === value && styles.tabOn]}
             onPress={() => setView(value)}
@@ -473,6 +474,7 @@ export function BankSpending({
                     </Text>
                   </View>
                   <Press
+                    accessibilityLabel={t('Удалить правило')}
                     hitSlop={10}
                     onPress={() => onRules(rules.filter((one) => one.id !== rule.id))}
                   >

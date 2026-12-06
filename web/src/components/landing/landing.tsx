@@ -569,7 +569,7 @@ function LandingPage({ lang }: { lang: LandingLang }) {
             <div>
               <p className="mb-1 text-[0.78rem] font-bold uppercase tracking-wide text-(--accent-read)">{say('iOS and Android')}</p>
               <h2 className="mb-2 text-balance text-[1.6rem] font-extrabold leading-tight">
-                {say('The app is already in development — full parity with the web')}
+                {say('The app is already in development — your shifts, money and team, in Russian and Ukrainian')}
               </h2>
               <p className="mb-4 max-w-md text-muted">
                 {say(

@@ -18,7 +18,6 @@ import {
 } from '@/lib/calendar/models';
 import { atLocal, hoursLabel, shiftWindow, spanMinutes } from '@/lib/calendar/shift-hours';
 import { api } from '@/lib/api/http';
-import { useWide } from '@/lib/use-wide';
 import { useI18n } from '@/lib/i18n';
 import { BreakTimer } from '@/components/dashboard/break-timer';
 import { foldBreak } from '@/lib/calendar/break-timer';
@@ -109,8 +108,6 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
   const settings = useSettings((state) => state.settings);
   const day = useCalendar((state) => state.days.get(key));
   const templates = useCalendar((state) => state.templates);
-  // Below lg the shift list stands under this panel rather than beside it.
-  const beside = useWide('64rem');
   const live = useLive((state) => state.live);
   const allDays = useCalendar((state) => state.days);
 
@@ -463,11 +460,17 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
 
         {shifts.length === 0 ? (
           <p className="field-hint">
-            {!templates.some((item) => !item.archived)
-              ? t('None yet. First set up a shift.')
-              : beside
-                ? t('None. Pick a shift on the left, then click this day.')
-                : t('None. Pick a shift in the «Shifts» block below, then tap this day.')}
+            {!templates.some((item) => !item.archived) ? (
+              t('None yet. First set up a shift.')
+            ) : (
+              // Below lg the shift list stands under this panel rather than
+              // beside it. Both are drawn and CSS picks, so the right one is
+              // there from the first paint.
+              <>
+                <span className="hidden lg:inline">{t('None. Pick a shift on the left, then click this day.')}</span>
+                <span className="lg:hidden">{t('None. Pick a shift in the «Shifts» block below, then tap this day.')}</span>
+              </>
+            )}
           </p>
         ) : (
           <ul className="flex flex-col gap-1.5">

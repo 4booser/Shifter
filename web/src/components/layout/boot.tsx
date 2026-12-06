@@ -3,7 +3,6 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { isLanding } from '@/components/landing/paths';
 import { reportCollectedErrors } from '@/lib/diagnostics/report';
 import { loadDictionary } from '@/lib/i18n';
 import { bindSettingsToDocument, useSettings } from '@/lib/settings/store';
@@ -17,7 +16,10 @@ export function Boot({ children }: { children: React.ReactNode }) {
   // language of their address, so they are drawn into the HTML at build time
   // and shown before any dictionary arrives; and the document's language is
   // theirs, not the one the app's settings would write over it.
-  const landing = isLanding(usePathname());
+  // The addresses are LANDING_PATHS, written out: importing them would put a
+  // module into the script every page of the app loads.
+  const path = usePathname();
+  const landing = path === '/' || path === '/uk';
 
   useEffect(() => (landing ? undefined : bindSettingsToDocument()), [landing]);
 

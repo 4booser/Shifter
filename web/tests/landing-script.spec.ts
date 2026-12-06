@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
-import { landingScript, type LandingLang } from '../src/components/landing/paths';
+import { LANDING_PATHS, landingScript, type LandingLang } from '../src/components/landing/paths';
 
 /** Runs the landing's inline script against a pretend browser and says where it sent the visitor. */
 function run(
@@ -48,5 +51,14 @@ describe('the script the landing runs before it is drawn', () => {
     // addresses it is not; a Ukrainian visitor at /stats stays at /stats.
     expect(run('ru', { path: '/stats', languages: ['uk-UA'] })).toEqual({ sent: [], lang: 'en' });
     expect(run('ru', { path: '/dashboard/', session: true }).sent).toEqual([]);
+  });
+});
+
+describe('the app shell', () => {
+  it('lets every landing address draw before the dictionary, by the same addresses', () => {
+    // Written out in Boot to keep a module out of every page's script.
+    const boot = readFileSync(join(__dirname, '../src/components/layout/boot.tsx'), 'utf8');
+
+    for (const path of Object.values(LANDING_PATHS)) expect(boot).toContain(`path === '${path}'`);
   });
 });

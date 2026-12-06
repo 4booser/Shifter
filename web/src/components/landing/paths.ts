@@ -4,11 +4,6 @@ export type LandingLang = 'ru' | 'uk';
 /** Where each language's landing lives. */
 export const LANDING_PATHS: Record<LandingLang, string> = { ru: '/', uk: '/uk' };
 
-/** Whether an address is one of the landings, which draw before the app's dictionary is fetched. */
-export function isLanding(path: string | null): boolean {
-  return path === LANDING_PATHS.ru || path === LANDING_PATHS.uk;
-}
-
 /**
  * The script the page runs before it is drawn: somebody signed in goes on to
  * their calendar, and a visitor who reads Ukrainian — by their own choice

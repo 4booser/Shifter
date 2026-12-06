@@ -73,11 +73,32 @@ enum SharedStore {
               let raw = defaults.string(forKey: key),
               let data = raw.data(using: .utf8) else { return nil }
 
+        return try? decoder().decode(Snapshot.self, from: data)
+    }
+
+    /// How the snapshot is read, here and in tools/widget-check.
+    ///
+    /// The app writes the time with `toISOString()`, which always carries
+    /// milliseconds («…T19:30:00.000Z»). `.iso8601` refuses those on iOS 17
+    /// and 18, the oldest systems the widget runs on, and a snapshot that does
+    /// not decode is a widget that says nothing. Both spellings are read.
+    static func decoder() -> JSONDecoder {
         let decoder = JSONDecoder()
+        let withFraction = ISO8601DateFormatter()
+        let whole = ISO8601DateFormatter()
 
-        decoder.dateDecodingStrategy = .iso8601
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
 
-        return try? decoder.decode(Snapshot.self, from: data)
+        decoder.dateDecodingStrategy = .custom { from in
+            let text = try from.singleValueContainer().decode(String.self)
+
+            if let date = withFraction.date(from: text) ?? whole.date(from: text) { return date }
+
+            throw DecodingError.dataCorrupted(
+                .init(codingPath: from.codingPath, debugDescription: "Expected date string to be ISO8601-formatted."))
+        }
+
+        return decoder
     }
 }
 

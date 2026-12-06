@@ -64,9 +64,8 @@ func checkDecoder(_ failures: inout Int) {
      "money":{"balance":8420,"untilPayday":6,"perDay":1403}}
     """
 
-    let decoder = JSONDecoder()
-
-    decoder.dateDecodingStrategy = .iso8601
+    // The widget's own decoder: whatever it accepts is what is checked.
+    let decoder = SharedStore.decoder()
 
     guard let snapshot = try? decoder.decode(Snapshot.self, from: Data(full.utf8)) else {
         print("FAIL decode: a complete snapshot did not decode")
@@ -126,9 +125,8 @@ func checkDecoder(_ failures: inout Int) {
 /// app's, so a change on the TypeScript side reaches the decoder.
 func checkWritten(_ failures: inout Int) {
     let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("snapshots")
-    let decoder = JSONDecoder()
-
-    decoder.dateDecodingStrategy = .iso8601
+    // The widget's own decoder: whatever it accepts is what is checked.
+    let decoder = SharedStore.decoder()
 
     func read(_ name: String) -> Snapshot? {
         guard let data = try? Data(contentsOf: folder.appendingPathComponent("\(name).json")) else {
@@ -179,9 +177,8 @@ func checkWritten(_ failures: inout Int) {
 }
 
 func checkStaleness(_ failures: inout Int) {
-    let decoder = JSONDecoder()
-
-    decoder.dateDecodingStrategy = .iso8601
+    // The widget's own decoder: whatever it accepts is what is checked.
+    let decoder = SharedStore.decoder()
 
     let formatter = ISO8601DateFormatter()
     let old = formatter.string(from: Date().addingTimeInterval(-9 * 3600))

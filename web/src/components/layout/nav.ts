@@ -36,7 +36,7 @@ export const SERVICE: NavGroup = {
   head: 'Service',
   items: [
     { href: '/account', label: 'Account', icon: 'user' },
-    { href: '/roster', label: 'Schedule for a team', icon: 'users' },
+    { href: '/roster', label: 'Schedule by link', icon: 'calendar' },
     { href: '/webhooks', label: 'Webhooks', icon: 'swap' },
     { href: '/whats-new', label: 'What’s new', icon: 'spark' },
   ],

@@ -343,13 +343,16 @@ function Schedule() {
       <div ref={revealHost} className="mx-auto flex max-w-md flex-col gap-3">
         {/* The empty page is the first one a new account sees: it still says what page it is. */}
         <h1 className="sr-only">{t('Schedule')}</h1>
+        {/* Two ways to keep a crew's schedule, and each card says which is
+            which: a team needs everybody's account and writes into their
+            calendars; the schedule by link needs nobody's. */}
         <RosterEntry />
         <Empty
           icon="users"
           title={t('No team yet')}
           action={{ label: t('Join or start a team'), href: '/team' }}
         >
-          {t('Share a rota with your crew: who is on and when, without anyone’s money.')}
+          {t('A team is for people who each have a Shifter account: everybody sees who is on and when, shifts land in each one’s own calendar, and covers and swaps work — without anyone’s money.')}
         </Empty>
       </div>
     );
@@ -357,8 +360,6 @@ function Schedule() {
 
   return (
     <div ref={revealHost} className="flex flex-col gap-4">
-      <RosterEntry />
-
       {/* ==== Toolbar ==== */}
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-[1.3rem] font-bold tracking-tight">
@@ -870,6 +871,10 @@ function Schedule() {
       </div>
       </>
       )}
+
+      {/* Last, and below the team's own schedule rather than over it: it is
+          not a way to share this one, and the line in it says so. */}
+      <RosterEntry />
     </div>
   );
 }

@@ -15,6 +15,9 @@ const SCREENS = [
   { path: '/team', name: 'team' },
   { path: '/gigs', name: 'gigs' },
   { path: '/account', name: 'account' },
+  // The month a team's owner writes for people with no account, shot with
+  // the seed below rather than the shifts above.
+  { path: '/roster', name: 'roster' },
 ] as const;
 
 // The baselines are Linux-only: shot on a runner, by the screens job and the
@@ -104,6 +107,8 @@ async function holdStill(page: Page): Promise<void> {
   // Every badge either seed can earn, already celebrated.
   await page.addInitScript(() => {
     localStorage.setItem('shifter.achievements', JSON.stringify(['first-shift', 'first-money', 'streak-3']));
+    // The roster's one-off word about what is new on it, already read.
+    localStorage.setItem('shifter.roster.news.positions', '1');
   });
 
   // The dice as well as the clock, which page.clock does not reach. The tips
@@ -120,6 +125,67 @@ async function holdStill(page: Page): Promise<void> {
       return (seed - 1) / 2147483646;
     };
   });
+}
+
+/**
+ * A team's month as an owner leaves it: the venue's hours with Sunday shut,
+ * two positions (one on its own hours, one on the venue's), three people, and
+ * a week of shifts in the pinned month — one of them a day with no set time,
+ * which the page draws differently from a shift with hours.
+ */
+async function seedRoster(token: string): Promise<void> {
+  const roster = (await apiPost(token, '/rosters', { title: 'Кофейня на Прорезной' })) as { id: number };
+  const at = `/rosters/${roster.id}`;
+
+  await apiPut(token, `${at}/venue-hours`, {
+    venue_hours: [1, 2, 3, 4, 5, 6].map((weekday) => ({
+      weekday,
+      start_time: weekday === 6 ? '10:00' : '08:00',
+      end_time: '22:00',
+    })),
+  });
+
+  const hours = (mode: string, start: string | null = null, end: string | null = null) => ({
+    mode,
+    start_time: start,
+    end_time: end,
+    week_hours: [],
+  });
+
+  const barista = (await apiPost(token, `${at}/positions`, { name: 'Бариста', hours: hours('own', '08:00', '16:00') })) as {
+    id: number;
+  };
+  const admin = (await apiPost(token, `${at}/positions`, { name: 'Админ', hours: hours('venue') })) as { id: number };
+
+  const none = { kind: 'none', weekdays: [], on: null, off: null, from: null };
+  const people: { id: number }[] = [];
+
+  for (const [name, colour, position] of [
+    ['Оля', '#4f46e5', barista.id],
+    ['Тарас', '#0d9488', barista.id],
+    ['Ира', '#db2777', admin.id],
+  ] as const) {
+    people.push(
+      (await apiPost(token, `${at}/people`, {
+        name,
+        colour,
+        position_id: position,
+        hours: hours('inherit'),
+        pattern: none,
+      })) as { id: number },
+    );
+  }
+
+  const [olya, taras, ira] = people.map((person) => person.id) as [number, number, number];
+  const set = [
+    ...['14', '15', '16'].map((day) => ({ person_id: olya, date: `${MONTH}-${day}`, start_time: '08:00', end_time: '16:00' })),
+    ...['17', '18', '19'].map((day) => ({ person_id: taras, date: `${MONTH}-${day}`, start_time: '14:00', end_time: '22:00' })),
+    { person_id: ira, date: `${MONTH}-15`, start_time: '08:00', end_time: '22:00' },
+    // A day somebody is on with no hours put to it.
+    { person_id: ira, date: `${MONTH}-18`, start_time: null, end_time: null },
+  ];
+
+  await apiPut(token, `${at}/cells`, { set, clear: [] });
 }
 
 test.describe('screens', () => {
@@ -143,6 +209,9 @@ test.describe('screens', () => {
     for (const screen of SCREENS) {
       test(`${screen.name} in ${theme}`, async ({ page }) => {
         const user = await registerUser();
+
+        if (screen.name === 'roster') await seedRoster(user.token);
+
         const shift = await createShiftTemplate(user.token);
 
         /* A believable month, not an empty one: three worked days with tips and one planned ahead, so every screen has… */

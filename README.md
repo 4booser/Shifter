@@ -1722,6 +1722,26 @@ CI гоняет обе половины на каждый pull request в `main`
 Отдельного прогона на push нет: `main` проверяет сам деплой, вызывая тот же файл,
 так что проверки у pull request и у выката одни и те же.
 
+**Что гоняет `scripts/check.sh`, а что только CI.** Ворота перед коммитом
+(`sh scripts/check.sh`) и CI проверяют одно и то же там, где это можно
+сделать на ноутбуке:
+
+| Проверка | `check.sh` | CI |
+|---|---|---|
+| Один источник «сегодня» в сервере, юнит-тесты сервера, контракт API | да | «Build and test» |
+| API по HTTP на настоящем Postgres | да, если Postgres на `localhost` есть (иначе пропуск и итог `all clear (api skipped)`) | «The API answering over HTTP» |
+| web: типы, сборка, бюджет веса, vitest (сегодня и через 45 дней) | да | «Build and test», «What the deploy checks» |
+| mobile: типы, vitest (сегодня и через 45 дней) | да | «Mobile typecheck» |
+| Макет `design/ui`: `tsc -b` и `oxlint` | да | «The mock compiles» |
+| Swift-виджет: декодер снапшота и форматтер денег на тех же снапшотах, что пишет приложение (`mobile/tools/widget-check/snapshots`, их держит `mobile/tests/widget-agreement.spec.ts`) | да, если есть `swiftc` | `widget.yml` на macOS, только при изменениях в `mobile/` |
+
+Только в CI, потому что им нужен поднятый сервер, база с данными или Linux-раннер:
+миграции на базе со строками и откат через `Down`, `scripts/leak-check.sh`
+(чужие строки), e2e-прогон Playwright «Walk through it», скрипты сервера
+(`host-check.sh`, ему нужен Docker) и снимки экранов, эталоны которых сняты на
+Linux. Всё это можно запустить и руками — команды ниже, — но ворота перед
+коммитом их не ждут.
+
 **Скрипты сервера** — бэкап, учение восстановления, копия вне сервера, проверка
 сервера, настройка sshd в `bootstrap.sh` и crontab в `release.sh` — проверяет
 `scripts/host-check.sh`. Он поднимает временный стек из одной базы тем же
@@ -1756,9 +1776,19 @@ from» выбрать ветку pull request; на `main` он откажетс
 pull request или запустить CI на этой ветке. Запустить workflow GitHub даёт,
 только когда его файл уже лежит в `main`.
 
+Снимает их и джоба «The screens, looked at», и «Refresh the screens» одним
+скриптом `scripts/screens.sh`: Playwright запускается в образе
+`mcr.microsoft.com/playwright` той версии, что стоит в `web/package-lock.json`,
+со шрифтами внутри образа. Из apt ничего не ставится — 11 ноября зеркала Ubuntu
+были недоступны полчаса, и джоба краснела на каждом pull request. Обновление
+`@playwright/test` меняет и образ, поэтому после него эталоны, скорее всего,
+придётся переснять. Среди снимков есть и график команды `/roster` (светлый и
+тёмный), засеянный должностями, часами заведения и днём без времени.
+
 `SCREENS=1` на ноутбуке не запишет эталоны в репозиторий: вне Linux
 `playwright.config.ts` не пишет недостающие снимки, а `*-darwin.png` и
-`*-win32.png` в папке эталонов игнорируются git. `scripts/check.sh` снимки не
+`*-win32.png` в папке эталонов игнорируются git, а `scripts/screens.sh` вне
+Linux-раннера CI отказывается запускаться. `scripts/check.sh` снимки не
 гоняет — это делает только CI.
 
 ---

@@ -1,0 +1,8 @@
+{
+  "at": "2026-08-29T19:30:00.000Z",
+  "hidden": true,
+  "currency": "₴",
+  "today": { "shift": "Вечер", "start": "18:00", "end": "02:00", "worked": true, "earned": null, "next": null },
+  "month": { "label": "август", "earned": null, "goal": null, "days": 17 },
+  "money": { "balance": null, "untilPayday": 6, "perDay": null }
+}

@@ -26,11 +26,13 @@ sh scripts/openapi.sh --check
 # The same application over real HTTP against a real Postgres. Skipped rather
 # than failed where there is no database to talk to: a laptop on a train should
 # still be able to run everything else, and CI has one either way.
+api_skipped=
 if pg_isready -h localhost -q 2> /dev/null; then
   echo "── api"
   dotnet test tests/Shifter.Api.Tests/Shifter.Api.Tests.csproj --nologo --verbosity quiet
 else
   echo "── api (skipped: no postgres on localhost)"
+  api_skipped=1
 fi
 
 echo "── web"
@@ -66,21 +68,20 @@ npx tsc --noEmit
 TZ=UTC npm test --silent
 SHIFTER_TEST_DAYS_AHEAD=45 TZ=UTC npm test --silent
 
-# The front end being built on Vite. --quiet on the linter reports errors
-# only; the fast-refresh warnings shadcn's own files raise are not worth
-# failing a push over. In a subshell: the widget step below reads paths
-# relative to mobile/, and a `cd` that leaks out of here would send it looking
-# for Swift files in the wrong tree.
-
 # The mock. It ships nothing and has no tests to run — but it is a whole site
 # now, and a caption that does not compile is still a caption nobody sees.
-# Same subshell rule as above.
+# CI runs the same two commands as the job "The mock compiles". --quiet on the
+# linter reports errors only: the fast-refresh warnings shadcn's own files
+# raise are not worth failing a push over. In a subshell, because the widget
+# step below reads paths relative to mobile/, and a `cd` that leaked out of
+# here would send it looking for Swift files in the wrong tree.
 echo "── design/ui"
 (cd ../design/ui && npx tsc -b && npx oxlint --quiet)
 
 # The widget's own arithmetic, where a Swift compiler exists. It is skipped
-# rather than failed elsewhere: the widget only ships from a Mac, and a Linux
-# runner that could not check it must not stop everything else.
+# rather than failed elsewhere: the widget only ships from a Mac, and a laptop
+# without Xcode must still be able to run everything else. CI runs it on a
+# macOS runner for every pull request that touches mobile/ (widget.yml).
 if command -v swiftc > /dev/null 2>&1; then
   echo "── widget"
   swiftc -O -o "${TMPDIR:-/tmp}/shifter-widget-check" \
@@ -88,4 +89,10 @@ if command -v swiftc > /dev/null 2>&1; then
   "${TMPDIR:-/tmp}/shifter-widget-check"
 fi
 
-echo "── all clear"
+# Said again at the end, where a reader looks: a green gate that never talked
+# to a database is a smaller promise. The exit code stays zero, as above.
+if [ -n "$api_skipped" ]; then
+  echo "── all clear (api skipped)"
+else
+  echo "── all clear"
+fi

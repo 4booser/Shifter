@@ -2,6 +2,7 @@
 
 import { stagger } from '@/lib/fx';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 import { Shell } from '@/components/layout/shell';
 
 export default function WhatsNewPage() {
@@ -138,6 +139,7 @@ const RELEASES: Release[] = [
 
 function WhatsNew() {
   const { t, lang } = useI18n();
+  useTitle('What’s new');
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4">

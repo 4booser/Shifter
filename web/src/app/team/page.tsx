@@ -381,21 +381,29 @@ function TeamAdmin() {
       {/* ==== Join ==== */}
       <section className="card reveal p-4">
         <h2 className="mb-2 text-[0.98rem] font-bold">{t('Join a crew')}</h2>
-        <div className="flex flex-wrap gap-2">
-          <input
-            className="field-input !w-40 uppercase tracking-[0.15em]"
-            maxLength={6}
-            placeholder="ABC123"
-            value={joinCode}
-            onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
-          />
-          <input
-            className="field-input flex-1"
-            placeholder={t('Name the crew sees (optional)')}
-            maxLength={40}
-            value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
-          />
+        {/* Labelled fields, each on its own line: a placeholder for a name
+            vanished as soon as somebody typed, and squeezed beside the code it
+            was cut down to «Name for» on a phone. */}
+        <div className="flex flex-col items-start gap-2">
+          <label className="w-40">
+            <span className="field-label">{t('Invite code')}</span>
+            <input
+              className="field-input uppercase tracking-[0.15em]"
+              maxLength={6}
+              placeholder="ABC123"
+              value={joinCode}
+              onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
+            />
+          </label>
+          <label className="w-full">
+            <span className="field-label">{t('Name the crew sees (optional)')}</span>
+            <input
+              className="field-input"
+              maxLength={40}
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+            />
+          </label>
           <button
             type="button"
             className="btn btn-primary"
@@ -442,6 +450,7 @@ function TeamAdmin() {
         <div className="flex gap-2">
           <input
             className="field-input flex-1"
+            aria-label={t('Team name')}
             placeholder={t('Bar on the corner')}
             maxLength={40}
             value={newName}

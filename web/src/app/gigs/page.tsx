@@ -284,6 +284,7 @@ function Gigs() {
                 </button>
                 <input
                   className="field-input ml-auto !w-36 !py-1 !text-[0.85rem]"
+                  aria-label={t('City')}
                   placeholder={t('City')}
                   value={city}
                   onChange={(event) => setCity(event.target.value)}
@@ -1254,6 +1255,7 @@ function EditModal({
               inputMode="numeric"
               min={0}
               className="field-input w-full"
+              aria-label={t('Amount')}
               value={form.pay_amount === 0 ? '' : form.pay_amount}
               placeholder={form.pay_percent !== null ? t('0 — percent only') : '250'}
               onChange={(event) => set('pay_amount', Number(event.target.value) || 0)}

@@ -6,6 +6,7 @@ import { calendarApi } from '@/lib/api/calendar';
 import { apiErrorMessage } from '@/lib/api/http';
 import { keysBetween, monthBounds, todayKey } from '@/lib/calendar/calendar-date';
 import { useI18n } from '@/lib/i18n';
+import { useSubmitLock } from '@/lib/submit-lock';
 import { useMoney } from '@/lib/settings/money';
 import { loadCatalogues, reload } from '@/lib/store/calendar';
 import { Alert } from '@/components/ui/bits';
@@ -24,7 +25,9 @@ export function FirstRun() {
   const [start, setStart] = useState('18:00');
   const [end, setEnd] = useState('02:00');
   const [days, setDays] = useState<number[]>([4, 5]);
-  const [busy, setBusy] = useState(false);
+  // Held after a send that worked as well: the calendar is about to replace
+  // this card, and a second press on the way out would set it all up twice.
+  const { busy, run } = useSubmitLock();
   const [error, setError] = useState<string | null>(null);
 
   /** The days left in this month that fall on the chosen weekdays. */
@@ -57,10 +60,11 @@ export function FirstRun() {
         : amount;
   }, [amount, period, hours, dates.length]);
 
-  const finish = async () => {
-    if (venue.trim() === '' || amount === null || amount <= 0) return;
+  const ready = venue.trim() !== '' && amount !== null && amount > 0;
 
-    setBusy(true);
+  const finish = async () => {
+    if (!ready) return;
+
     setError(null);
 
     try {
@@ -120,8 +124,9 @@ export function FirstRun() {
       await loadCatalogues();
       reload();
     } catch (caught) {
+      // Thrown on, so the lock opens again for another try.
       setError(apiErrorMessage(caught));
-      setBusy(false);
+      throw caught;
     }
   };
 
@@ -273,7 +278,11 @@ export function FirstRun() {
               type="button"
               className="btn btn-primary"
               disabled={busy}
-              onClick={() => void finish()}
+              onClick={() => {
+                // Checked before the lock is taken: a send that did nothing
+                // would otherwise count as one that worked and keep it shut.
+                if (ready) void run(finish, { keepOnSuccess: true }).catch(() => undefined);
+              }}
             >
               {t(busy ? 'Setting up…' : 'Put it on my calendar')}
             </button>

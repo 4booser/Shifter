@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { apiErrorMessage } from '@/lib/api/http';
 import { EMOJI_GROUPS, EventKind, EventTemplate, MARK_COLOURS } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
+import { useSubmitLock } from '@/lib/submit-lock';
 import { catalogueActions } from '@/lib/store/calendar';
 import { Alert, SwatchRow } from '@/components/ui/bits';
 import { Modal } from '@/components/ui/modal';
@@ -55,6 +56,9 @@ export function EventTemplateModal({
     setPriced(editing === null ? false : editing.cost !== null);
     setCost(editing?.cost ?? 0);
   }, [open, editing]);
+
+  // One send at a time: a double click used to record the same thing twice.
+  const lock = useSubmitLock();
 
   const submit = async () => {
     if (name.trim() === '') return;
@@ -219,10 +223,10 @@ export function EventTemplateModal({
           <button
             type="button"
             className="btn btn-primary ml-auto"
-            disabled={name.trim() === ''}
-            onClick={() => void submit()}
+            disabled={name.trim() === '' || lock.busy}
+            onClick={() => void lock.run(submit)}
           >
-            {t('Save')}
+            {t(lock.busy ? 'Saving…' : 'Save')}
           </button>
         </div>
       </div>

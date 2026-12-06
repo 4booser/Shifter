@@ -7,6 +7,7 @@ import { readSession } from '@/lib/api/http';
 import { apiErrorMessage } from '@/lib/api/http';
 import { teamApi } from '@/lib/api/team';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 
 export default function JoinPage() {
   return (
@@ -21,6 +22,7 @@ function Join() {
   const router = useRouter();
   const params = useSearchParams();
   const { t } = useI18n();
+  useTitle('Join a crew');
 
   const code = (params.get('code') ?? '').toUpperCase().slice(0, 12);
   const [name, setName] = useState('');

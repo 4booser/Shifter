@@ -36,6 +36,9 @@
       "@/lib/password-rules": [
         "../shared/auth/password-rules"
       ],
+      "@/lib/signup-names": [
+        "../shared/auth/signup-names"
+      ],
       "@/lib/own-path": [
         "../shared/navigation/own-path"
       ],

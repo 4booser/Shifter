@@ -8,6 +8,7 @@ const BUILT_ON: string | null = process.env.NEXT_PUBLIC_BUILT_ON
   : null;
 
 import { useReveal } from '@/lib/fx';
+import { useTitle } from '@/lib/use-title';
 
 /** Open development, as a page: what shipped, what is being built, what is queued — with the honest score up top. */
 const SHIPPED: { icon: string; title: string; note: string }[] = [
@@ -49,6 +50,7 @@ const QUEUED: string[] = [
 
 export default function RoadmapPage() {
   const revealHost = useReveal<HTMLDivElement>();
+  useTitle('Roadmap');
   const total = SHIPPED.length + BUILDING.length + QUEUED.length;
   const percent = Math.round((SHIPPED.length / total) * 100);
 
@@ -57,7 +59,7 @@ export default function RoadmapPage() {
       <header className="app-chrome sticky top-0 z-40 border-b border-border bg-(--bg)/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3">
           <Link href="/" className="flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
-            <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-white">S</span>
+            <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
             Shifter
           </Link>
           <nav className="ml-auto flex items-center gap-2">
@@ -142,12 +144,12 @@ export default function RoadmapPage() {
           </div>
         </section>
 
-        <section className="reveal rounded-[calc(var(--radius)*1.6)] bg-(--accent) p-7 text-center text-white">
+        <section className="reveal rounded-[calc(var(--radius)*1.6)] bg-(--accent) p-7 text-center text-(--accent-ink)">
           <h2 className="text-[1.3rem] font-extrabold">Чего-то не хватает?</h2>
-          <p className="mx-auto mt-1 max-w-sm text-white/85">
+          <p className="mx-auto mt-1 max-w-sm text-(--accent-ink)/85">
             План растёт из настоящих болей смены. Напишите нам — и пункт появится здесь.
           </p>
-          <Link href="/login" className="mt-4 inline-block rounded-(--radius) bg-white px-6 py-2.5 font-bold text-(--accent-read)">
+          <Link href="/register" className="mt-4 inline-block rounded-(--radius) bg-white px-6 py-2.5 font-bold text-(--accent-read)">
             Попробовать Shifter
           </Link>
         </section>

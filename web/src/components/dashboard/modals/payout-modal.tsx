@@ -7,6 +7,7 @@ import { formatDate, todayKey } from '@/lib/calendar/calendar-date';
 import { MAX_AMOUNT, amountProblem } from '@/lib/calendar/money-limits';
 import { Payout } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
+import { useSubmitLock } from '@/lib/submit-lock';
 import { catalogueActions, summaryRange, useCalendar } from '@/lib/store/calendar';
 import { Alert, Money } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
@@ -117,6 +118,9 @@ export function PayoutModal({
   // Said under the box and the button held, rather than sent to be refused.
   // Nought is a payment: «nothing arrived for this period» is worth recording.
   const amountWrong = amountProblem(amount, 'Amount cannot be negative.');
+
+  // One send at a time: a double click used to record the same thing twice.
+  const lock = useSubmitLock();
 
   const submit = async () => {
     if (amount === null || amountWrong !== null || from === '' || to === '') return;
@@ -277,8 +281,8 @@ export function PayoutModal({
           <button type="button" className="btn btn-quiet" onClick={onClose}>
             {t('Cancel')}
           </button>
-          <button type="button" className="btn btn-primary" disabled={amount === null || amountWrong !== null} onClick={() => void submit()}>
-            {editing != null ? t('Fix') : t('Record payment')}
+          <button type="button" className="btn btn-primary" disabled={amount === null || amountWrong !== null || lock.busy} onClick={() => void lock.run(submit)}>
+            {lock.busy ? t('Saving…') : editing != null ? t('Fix') : t('Record payment')}
           </button>
         </div>
       </div>

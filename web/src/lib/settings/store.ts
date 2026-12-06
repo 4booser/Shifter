@@ -4,6 +4,7 @@ import { create } from 'zustand';
 
 import { DEFAULT_SETTINGS, Settings, ColourScheme } from './settings';
 import { remember } from '@/lib/api/http';
+import { ACCENT_TOKENS, DEFAULT_ACCENT, accentTokens, fitAccent, isHex } from './accent';
 
 const STORAGE_KEY = 'shifter.settings';
 
@@ -96,47 +97,42 @@ export function bindSettingsToDocument(): () => void {
     root.style.setProperty('--radius', `${settings.roundness}px`);
     root.style.setProperty('--radius-lg', `${settings.roundness + 4}px`);
     root.style.setProperty('--font-size', `${settings.fontScale}px`);
-    root.style.setProperty('--accent', settings.accent);
-    root.style.setProperty('--accent-hover', lighten(settings.accent, 0.14));
-    root.style.setProperty('--accent-ink', readable(settings.accent));
-    root.style.setProperty('--ring', hexToRgba(settings.accent, 0.2));
-    root.style.setProperty('--accent-soft', hexToRgba(settings.accent, 0.12));
+    paintAccent(root, settings.accent);
   };
 
   apply(useSettings.getState().settings);
 
-  return useSettings.subscribe((state) => apply(state.settings));
+  const unsubscribe = useSettings.subscribe((state) => apply(state.settings));
+
+  // «System» turns dark with the OS, and a picked accent has to be fitted to
+  // the new ground when it does.
+  const scheme = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const repaint = () => paintAccent(document.documentElement, useSettings.getState().settings.accent);
+
+  scheme?.addEventListener('change', repaint);
+
+  return () => {
+    unsubscribe();
+    scheme?.removeEventListener('change', repaint);
+  };
 }
 
-function parse(hex: string): [number, number, number] {
-  const value = hex.replace('#', '');
+/**
+ * The accent onto the root, or nothing when it is the default: then the theme
+ * in globals.css speaks, and its dark grounds carry a lighter accent of their
+ * own. A colour somebody picked is written inline, moved until it clears 3 to
+ * 1 against the theme's surface and page: lighter on a dark ground, darker on
+ * a light one.
+ */
+export function paintAccent(root: HTMLElement, accent: string): void {
+  // Cleared first, so what is read below is the theme's own ground and scheme.
+  for (const token of ACCENT_TOKENS) root.style.removeProperty(token);
 
-  return [
-    parseInt(value.slice(0, 2), 16),
-    parseInt(value.slice(2, 4), 16),
-    parseInt(value.slice(4, 6), 16),
-  ];
-}
+  if (!isHex(accent) || accent.trim().toUpperCase() === DEFAULT_ACCENT) return;
 
-function lighten(hex: string, amount: number): string {
-  const channels = parse(hex).map((channel) => Math.round(channel + (255 - channel) * amount));
+  const style = getComputedStyle(root);
+  const grounds = ['--surface', '--bg'].map((token) => style.getPropertyValue(token).trim()).filter(isHex);
+  const fitted = fitAccent(accent.trim(), grounds);
 
-  return `#${channels.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
-}
-
-function hexToRgba(hex: string, alpha: number): string {
-  const [r, g, b] = parse(hex);
-
-  return `rgb(${r} ${g} ${b} / ${alpha * 100}%)`;
-}
-
-/** White or near-black, whichever survives on the accent as button ink. */
-function readable(hex: string): string {
-  const [r, g, b] = parse(hex).map((channel) => {
-    const c = channel / 255;
-
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.35 ? '#111319' : '#ffffff';
+  for (const [token, value] of Object.entries(accentTokens(fitted))) root.style.setProperty(token, value);
 }

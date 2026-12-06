@@ -21,7 +21,7 @@ import {
   summaryRange,
   useCalendar,
 } from '@/lib/store/calendar';
-import { Delta, Money } from '@/components/ui/bits';
+import { Delta, Money, Segmented } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
 import { Teach } from '@/components/ui/teach';
 import { PhotoImportModal } from './modals/photo-import-modal';
@@ -455,18 +455,14 @@ export function Sidebar() {
       <section className="card p-3.5">
         <h2 className="mb-2 text-[0.95rem] font-bold">{t('Earnings')}</h2>
 
-        <div className="mb-3 grid grid-cols-2 gap-1 rounded-(--radius) border border-border bg-surface-2 p-1">
-          {SUMMARY_PERIODS.map((period) => (
-            <button
-              key={period.value}
-              type="button"
-              className={`seg-btn justify-center text-center !text-[0.76rem] ${state.summaryPeriod === period.value ? 'is-active' : ''}`}
-              onClick={() => calendarActions.setSummaryPeriod(period.value)}
-            >
-              {t(period.label)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          className="mb-3 !grid w-full grid-cols-2 !gap-1 !p-1"
+          buttonClassName="justify-center text-center !text-[0.76rem]"
+          label={t('Period')}
+          value={state.summaryPeriod}
+          options={SUMMARY_PERIODS.map((period) => ({ value: period.value, label: t(period.label) }))}
+          onChange={calendarActions.setSummaryPeriod}
+        />
 
         <dl className="flex flex-col gap-1 text-[0.85rem]">
           <Row label={t('Days worked')}>{summary.days_worked}</Row>

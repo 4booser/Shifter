@@ -16,44 +16,15 @@ import { hoursLabel } from '@/lib/calendar/shift-hours';
 import { calendarActions, useCalendar } from '@/lib/store/calendar';
 import { useMoney } from '@/lib/settings/money';
 import { Icon } from '@/components/ui/icon';
+import { type Command, rank } from '@/lib/command-search';
 
 /** Cmd+K from anywhere: navigation, day search, appearance, the live shift — one text box away. */
-
-interface Command {
-  id: string;
-  icon: string;
-  label: string;
-  hint?: string;
-  run: () => void;
-}
 
 /** Dashboard-only actions announce themselves over this event. */
 export const PALETTE_EVENT = 'shifter:cmd';
 
 /** Anything can open the palette by firing this — the header button does. */
 export const PALETTE_OPEN_EVENT = 'shifter:palette';
-
-function score(query: string, label: string): number | null {
-  const hay = label.toLowerCase();
-  const needle = query.toLowerCase();
-
-  if (needle.length === 0) return 0;
-
-  let at = -1;
-  let gaps = 0;
-
-  for (const char of needle) {
-    const next = hay.indexOf(char, at + 1);
-
-    if (next === -1) return null;
-
-    if (at !== -1) gaps += next - at - 1;
-    at = next;
-  }
-
-  // Earlier and tighter matches beat scattered ones.
-  return gaps * 2 + hay.indexOf(needle[0]);
-}
 
 export function CommandPalette() {
   const router = useRouter();
@@ -140,7 +111,15 @@ export function CommandPalette() {
       },
       { id: 'today', icon: 'spark', label: t('Go to today'), run: emit('today') },
       { id: 'search', icon: 'search', label: t('Search days'), hint: '⌘F', run: emit('search') },
-      { id: 'settings', icon: 'sliders', label: t('Appearance'), run: emit('settings') },
+      {
+        id: 'settings',
+        icon: 'sliders',
+        // Named as the window it opens is, and found by what is in it: it
+        // used to be «Appearance», and «settings» or «language» found nothing.
+        label: t('Settings'),
+        keywords: `${t('Appearance')} ${t('language, theme, rounding, text size')} appearance settings language theme`,
+        run: emit('settings'),
+      },
       {
         id: 'hide',
         icon: settings.hideAmounts ? 'eye' : 'eye-off',
@@ -245,7 +224,7 @@ export function CommandPalette() {
     }
 
     return commands
-      .map((command) => ({ command, rank: score(query, command.label) }))
+      .map((command) => ({ command, rank: rank(query, command) }))
       .filter((entry): entry is { command: Command; rank: number } => entry.rank !== null)
       .sort((a, b) => a.rank - b.rank)
       .slice(0, 9)

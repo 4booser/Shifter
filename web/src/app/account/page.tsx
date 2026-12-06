@@ -7,6 +7,7 @@ import { HttpError, api, apiErrorMessage, readSession } from '@/lib/api/http';
 import { PASSWORD_HINT, PASSWORD_TOO_LONG } from '@/lib/auth/password';
 import { passwordProblem } from '@/lib/auth/password-rules';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 import { useReveal } from '@/lib/fx';
 import { Shell } from '@/components/layout/shell';
 import { signOut } from '@/components/layout/sign-out';
@@ -32,6 +33,7 @@ export default function AccountPage() {
 function Account() {
   const revealHost = useReveal<HTMLDivElement>();
   const { t, lang } = useI18n();
+  useTitle('Account');
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +84,8 @@ function Account() {
   const memberSince =
     profile === null
       ? ''
-      : new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'long' }).format(new Date(profile.created_at));
+      : // With the day, so the month is in the genitive: «с 1 декабря 2026 г.», never «с декабрь 2026 г.».
+        new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(profile.created_at));
 
   return (
     /* Четырнадцать карточек в колонке 576 px давали три тысячи пикселей прокрутки, пока по бокам простаивало по… */
@@ -604,6 +607,7 @@ function TwoFactorSection({ hasPassword, on }: { hasPassword: boolean; on: boole
             className="field-input !w-32 text-center tabular"
             inputMode="numeric"
             placeholder={t('code')}
+            aria-label={t('Two-factor code')}
             maxLength={8}
             value={code}
             onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
@@ -630,6 +634,7 @@ function TwoFactorSection({ hasPassword, on }: { hasPassword: boolean; on: boole
                 className="field-input !w-36 text-center !text-[1.05rem] tracking-[0.3em] tabular"
                 inputMode="numeric"
                 placeholder="000000"
+                aria-label={t('Two-factor code')}
                 maxLength={6}
                 value={code}
                 onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}

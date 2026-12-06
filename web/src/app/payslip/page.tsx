@@ -8,6 +8,7 @@ import { apiErrorMessage } from '@/lib/api/http';
 import { formatDayLabelShort, formatPeriod, monthBounds, todayKey } from '@/lib/calendar/calendar-date';
 import { DaysResponse, Reconciliation } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 import { Alert, Money } from '@/components/ui/bits';
 import { Shell } from '@/components/layout/shell';
 
@@ -57,6 +58,9 @@ function Payslip() {
       .then(setPeriods)
       .catch(() => setPeriods(null));
   }, []);
+
+  // The browser names a printed PDF after the tab: whose payslip, and for when.
+  useTitle('Payslip', [who, formatPeriod(from, to, lang)].filter(Boolean).join(' · '));
 
   const known = (periods?.periods ?? [])
     .slice(0, 8)

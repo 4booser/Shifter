@@ -526,13 +526,23 @@ describe('a person’s own hours, folded', () => {
   const own = { mode: 'own' as const, start: '18:00', end: '02:00', rows: [{ weekdays: [5], start: '18:00', end: '04:00' }] };
   const said = (hours: typeof own, today: string) => usualLine(hours, null, [], [], (key) => key, today);
 
+  // Written as the position's row and the venue's hours are beside it; the
+  // compact «18-2» is for the cells.
   it('says today’s time, a weekday of its own included', () => {
-    expect(said(own, '2026-11-13')).toBe('Own hours · 18-4');
-    expect(said(own, '2026-11-12')).toBe('Own hours · 18-2');
+    expect(said(own, '2026-11-13')).toBe('Own hours · 18:00–04:00');
+    expect(said(own, '2026-11-12')).toBe('Own hours · 18:00–02:00');
   });
 
   it('goes by the main pair while a row is half set, as a save would', () => {
-    expect(said({ ...own, rows: [{ weekdays: [], start: '18:00', end: '04:00' }] }, '2026-11-13')).toBe('Own hours · 18-2');
+    expect(said({ ...own, rows: [{ weekdays: [], start: '18:00', end: '04:00' }] }, '2026-11-13')).toBe('Own hours · 18:00–02:00');
+  });
+
+  it('writes the venue’s and the position’s hours the same way', () => {
+    const venue = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start_time: '12:00', end_time: '02:00' }));
+
+    expect(usualLine({ ...own, mode: 'inherit' } as never, null, [], venue as never, (key) => key, '2026-11-12')).toBe(
+      'As the venue · 12:00–02:00',
+    );
   });
 });
 

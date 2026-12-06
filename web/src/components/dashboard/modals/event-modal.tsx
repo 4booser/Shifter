@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CalendarEvent, EMOJI_GROUPS, EventKind, MARK_COLOURS } from '@/lib/calendar/models';
 import { apiErrorMessage } from '@/lib/api/http';
 import { useI18n } from '@/lib/i18n';
+import { useSubmitLock } from '@/lib/submit-lock';
 import { pluralWord } from '@/lib/i18n/plural';
 import { catalogueActions } from '@/lib/store/calendar';
 import { Alert, SwatchRow } from '@/components/ui/bits';
@@ -38,7 +39,7 @@ export function EventModal({
   const [repeatDays, setRepeatDays] = useState<number[]>([]);
   const [repeatUntil, setRepeatUntil] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const lock = useSubmitLock();
 
   const loadedFor = useRef<string | null>(null);
 
@@ -104,9 +105,8 @@ export function EventModal({
   const valid = name.trim().length > 0 && (repeats ? from !== '' : days > 0);
 
   const submit = async () => {
-    if (!valid || saving) return;
+    if (!valid) return;
 
-    setSaving(true);
     setError(null);
 
     try {
@@ -133,8 +133,6 @@ export function EventModal({
       onClose();
     } catch (caught) {
       setError(apiErrorMessage(caught));
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -316,8 +314,8 @@ export function EventModal({
           <button type="button" className="btn btn-quiet" onClick={onClose}>
             {t('Cancel')}
           </button>
-          <button type="button" className="btn btn-primary" disabled={!valid || saving} onClick={() => void submit()}>
-            {t(saving ? 'Saving…' : 'Save')}
+          <button type="button" className="btn btn-primary" disabled={!valid || lock.busy} onClick={() => void lock.run(submit)}>
+            {t(lock.busy ? 'Saving…' : 'Save')}
           </button>
         </div>
       </div>

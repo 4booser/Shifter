@@ -2,6 +2,7 @@ using MediatR;
 
 using Microsoft.EntityFrameworkCore;
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Features.Account.Services;
 using Shifter.Application.Features.Auth.DTOs;
 using Shifter.Application.Features.Auth.Services.Interfaces;
 using Shifter.Domain.Entities;
@@ -37,8 +38,10 @@ public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
         if (string.IsNullOrWhiteSpace(request.login) || string.IsNullOrEmpty(request.password))
             throw new ValidationException("Login or password is empty.");
         
-        if (string.IsNullOrWhiteSpace(request.first_name) || string.IsNullOrWhiteSpace(request.last_name))
-            throw new ValidationException("First name or last name is empty.");
+        // Only the first name is required, as wherever else an account gets a
+        // name (Google sign-in, the profile form): a blank surname is stored as
+        // nothing rather than refused.
+        var (firstName, lastName) = AccountRules.SignUpNames(request.first_name, request.last_name);
         
         const string AlowedChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@._-";
 
@@ -55,8 +58,8 @@ public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
         
         User user = new User()
         {
-            FirstName = request.first_name,
-            LastName = request.last_name,
+            FirstName = firstName,
+            LastName = lastName,
             Login = request.login,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.password),
             CreatedAt = now,

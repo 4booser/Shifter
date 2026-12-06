@@ -1,0 +1,21 @@
+{
+  "about": "The names an account is signed up with, one set of cases for the server, the web and the phone. The server runs them through AccountRules.SignUpNames; the web and the phone share shared/auth/signup-names.ts. A name is written as parts, each a text and how many times it repeats, or null when the field is not sent. expect is null when the names may be sent, and then first_name and last_name, where a case gives them, are what the account holds (a null last_name is no surname); otherwise the problem: first-missing, first-long or last-long.",
+
+  "max_length": 60,
+
+  "cases": [
+    { "name": "a first name and a surname", "first": [["Аня", 1]], "last": [["Ковальчук", 1]], "expect": null, "first_name": "Аня", "last_name": "Ковальчук" },
+    { "name": "no surname sent at all", "first": [["Аня", 1]], "last": null, "expect": null, "first_name": "Аня", "last_name": null },
+    { "name": "an empty surname is none", "first": [["Аня", 1]], "last": [], "expect": null, "first_name": "Аня", "last_name": null },
+    { "name": "a surname of spaces is none", "first": [["Аня", 1]], "last": [[" ", 3]], "expect": null, "first_name": "Аня", "last_name": null },
+    { "name": "both names are trimmed", "first": [["  Аня ", 1]], "last": [[" Ковальчук  ", 1]], "expect": null, "first_name": "Аня", "last_name": "Ковальчук" },
+    { "name": "sixty letters fill the bound", "first": [["а", 60]], "last": [["к", 60]], "expect": null },
+    { "name": "spaces around do not count towards the bound", "first": [[" ", 5], ["а", 60], [" ", 5]], "last": null, "expect": null },
+    { "name": "no first name sent", "first": null, "last": [["Ковальчук", 1]], "expect": "first-missing" },
+    { "name": "an empty first name", "first": [], "last": [["Ковальчук", 1]], "expect": "first-missing" },
+    { "name": "a first name of spaces", "first": [[" ", 4]], "last": null, "expect": "first-missing" },
+    { "name": "neither name", "first": [], "last": [], "expect": "first-missing" },
+    { "name": "sixty-one letters of first name", "first": [["а", 61]], "last": null, "expect": "first-long" },
+    { "name": "sixty-one letters of surname", "first": [["Аня", 1]], "last": [["к", 61]], "expect": "last-long" }
+  ]
+}

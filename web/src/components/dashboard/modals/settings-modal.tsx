@@ -219,18 +219,16 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
 
           <div>
             <span className="field-hint">{t('How a coloured day is drawn')}</span>
-            <div className="seg flex-wrap">
-              {(['outline', 'corner', 'underline', 'edge', 'wash', 'full'] as const).map((fill) => (
-                <button
-                  key={fill}
-                  type="button"
-                  className={`seg-btn ${settings.dayFill === fill ? 'is-active' : ''}`}
-                  onClick={() => update('dayFill', fill)}
-                >
-                  {t(fill.charAt(0).toUpperCase() + fill.slice(1))}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              className="flex-wrap"
+              label={t('How a coloured day is drawn')}
+              value={settings.dayFill}
+              options={(['outline', 'corner', 'underline', 'edge', 'wash', 'full'] as const).map((fill) => ({
+                value: fill,
+                label: t(fill.charAt(0).toUpperCase() + fill.slice(1)),
+              }))}
+              onChange={(fill) => update('dayFill', fill)}
+            />
           </div>
 
           <div>
@@ -384,18 +382,13 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
         {/* Statistics */}
         <section>
           <span className="field-label">{t('Statistics opens on')}</span>
-          <div className="seg flex-wrap">
-            {STATS_PERIODS.map((period) => (
-              <button
-                key={period.value}
-                type="button"
-                className={`seg-btn ${settings.statsPeriod === period.value ? 'is-active' : ''}`}
-                onClick={() => update('statsPeriod', period.value)}
-              >
-                {t(period.label)}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            className="flex-wrap"
+            label={t('Statistics opens on')}
+            value={settings.statsPeriod}
+            options={STATS_PERIODS.map((period) => ({ value: period.value, label: t(period.label) }))}
+            onChange={(period) => update('statsPeriod', period)}
+          />
         </section>
 
         <div className="flex justify-between">

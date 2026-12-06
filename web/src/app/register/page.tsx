@@ -2,64 +2,68 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
-import {
-  ALLOWED_CHARS,
-  LOGIN_MAX_LENGTH,
-  LOGIN_MIN_LENGTH,
-  authApi,
-} from '@/lib/api/auth';
+import { authApi } from '@/lib/api/auth';
 import { apiErrorMessage } from '@/lib/api/http';
-import { PASSWORD_HINT, passwordComplaint } from '@/lib/auth/password';
+import { PASSWORD_HINT } from '@/lib/auth/password';
+import { registerProblems, type RegisterField } from '@/lib/auth/register-form';
+import { signUpNames } from '@/lib/auth/signup-names';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 import { AuthCard } from '@/components/auth/auth-card';
 import { GoogleButton } from '@/components/auth/google-button';
 import { Alert } from '@/components/ui/bits';
+import { Field, focusFirstInvalid } from '@/components/ui/field';
 
 export default function RegisterPage() {
   const router = useRouter();
   const { t } = useI18n();
+  useTitle('Create an account');
 
   const [form, setForm] = useState({ login: '', password: '', first_name: '', last_name: '' });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Fields somebody has been in and left; an empty one says so only after that, or after a press of the button. */
+  const [touched, setTouched] = useState<Partial<Record<RegisterField, boolean>>>({});
+  const [attempted, setAttempted] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
-  // Mirrors the checks in RegisterHandler so the user sees them immediately.
-  const problem = (() => {
-    if (form.login.length > 0 && (form.login.length < LOGIN_MIN_LENGTH || form.login.length > LOGIN_MAX_LENGTH)) {
-      return t('Login must be 4–20 characters.');
-    }
+  // The same rules the server holds sign-up to, each said under its own field.
+  const problems = registerProblems(form);
 
-    if (form.login.length > 0 && !ALLOWED_CHARS.test(form.login)) {
-      return t('Only letters, digits and @ . _ -');
-    }
+  /** A field's complaint, once it is fair to make: typed into, left, or the form sent. */
+  const errorFor = (key: RegisterField): string | null => {
+    const problem = problems[key];
 
-    // The same rule a reset and a change of password go by, in the same words.
-    const complaint = form.password.length > 0 ? passwordComplaint(form.password) : null;
+    if (problem === undefined) return null;
 
-    return complaint === null ? null : t(complaint);
-  })();
-
-  const ready =
-    problem === null &&
-    form.login.length >= LOGIN_MIN_LENGTH &&
-    form.password.length > 0 &&
-    form.first_name.trim() !== '' &&
-    form.last_name.trim() !== '';
+    return attempted || touched[key] || form[key] !== '' ? t(problem) : null;
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
 
-    if (pending || !ready) return;
+    if (pending) return;
+
+    if (Object.keys(problems).length > 0) {
+      // The button is never greyed out with nothing said: a press shows every
+      // complaint under its field and puts the cursor in the first.
+      flushSync(() => setAttempted(true));
+      focusFirstInvalid(formRef.current);
+
+      return;
+    }
 
     setPending(true);
     setError(null);
 
     try {
       await authApi.register({
-        ...form,
-        last_name: form.last_name.trim() || null,
+        login: form.login,
+        password: form.password,
+        ...signUpNames(form.first_name, form.last_name),
         // The invite that brought them, if any: read at submit so a refresh
         // on the way through the form cannot lose it.
         referral: new URLSearchParams(window.location.search).get('ref'),
@@ -80,46 +84,46 @@ export default function RegisterPage() {
     }
   };
 
-  const bind = (key: keyof typeof form) => ({
+  const bind = (key: RegisterField) => ({
     value: form[key],
     onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
       setForm((current) => ({ ...current, [key]: event.target.value })),
+    onBlur: () => setTouched((current) => (current[key] ? current : { ...current, [key]: true })),
   });
 
   return (
     <AuthCard title={t('Create an account')} subtitle={t('Your shifts, counted properly.')}>
-      <form onSubmit={submit} className="flex flex-col gap-3.5" noValidate>
+      <form ref={formRef} onSubmit={submit} className="flex flex-col gap-3.5" noValidate>
         {error && <Alert>{error}</Alert>}
-        {problem && <Alert kind="info">{problem}</Alert>}
 
         <div className="grid grid-cols-2 gap-3">
-          <label>
-            <span className="field-label">{t('First name')}</span>
-            <input className="field-input" type="text" autoComplete="given-name" maxLength={60} {...bind('first_name')} />
-          </label>
-          <label>
-            <span className="field-label">{t('Last name')}</span>
-            <input className="field-input" type="text" autoComplete="family-name" maxLength={60} {...bind('last_name')} />
-          </label>
+          <Field label={t('First name')} error={errorFor('first_name')} required>
+            {(control) => (
+              <input {...control} className="field-input" type="text" autoComplete="given-name" maxLength={60} {...bind('first_name')} />
+            )}
+          </Field>
+          <Field label={t('Last name')} note={t('optional')} error={errorFor('last_name')}>
+            {(control) => (
+              <input {...control} className="field-input" type="text" autoComplete="family-name" maxLength={60} {...bind('last_name')} />
+            )}
+          </Field>
         </div>
 
-        <label>
-          <span className="field-label">{t('Login')}</span>
-          <input className="field-input" type="text" autoComplete="username" {...bind('login')} />
-        </label>
+        <Field label={t('Login')} hint={t('4–20 characters: Latin letters, digits and @ . _ -')} error={errorFor('login')} required>
+          {(control) => (
+            <input {...control} className="field-input" type="text" autoComplete="username" {...bind('login')} />
+          )}
+        </Field>
 
-        <label>
-          <span className="field-label">{t('Password')}</span>
-          <input
-            className="field-input"
-            type="password"
-            autoComplete="new-password"
-            {...bind('password')}
-          />
-          <span className="field-hint mt-1 block">{t(PASSWORD_HINT)}</span>
-        </label>
+        <Field label={t('Password')} hint={t(PASSWORD_HINT)} error={errorFor('password')} required>
+          {(control) => (
+            <input {...control} className="field-input" type="password" autoComplete="new-password" {...bind('password')} />
+          )}
+        </Field>
 
-        <button type="submit" className="btn btn-primary mt-1 w-full" disabled={pending || !ready}>
+        {/* Not disabled while the request is out: that drops the focus onto
+            the page, and a refusal would leave the person nowhere in the form. */}
+        <button type="submit" className="btn btn-primary mt-1 w-full" aria-disabled={pending || undefined}>
           {pending ? t('Creating…') : t('Create account')}
         </button>
 

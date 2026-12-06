@@ -7,7 +7,7 @@ import { MonoStatementItem, dayOf, fromMinor } from '@/lib/mono/mono';
 import { categorise } from '@/lib/mono/mono-rules';
 import { categoryStyle } from '@/lib/mono/spend-viz';
 import { useMono } from '@/lib/mono/store';
-import { Money } from '@/components/ui/bits';
+import { Money, Segmented } from '@/components/ui/bits';
 
 /** The statement itself — the rows every figure above is made of. */
 export function StatementCard({
@@ -74,29 +74,21 @@ export function StatementCard({
         {/* Три кнопки и поиск на 176 px не влезают в телефон: строка уезжала
             за край и тянула за собой горизонтальную прокрутку всей страницы. */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="seg">
-            {(
-              [
-                ['all', t('all of it')],
-                ['out', t('spendings')],
-                ['in', t('arrivals')],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={`seg-btn ${side === id ? 'is-active' : ''}`}
-                onClick={() => setSide(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </span>
+          <Segmented
+            value={side}
+            options={[
+              { value: 'all' as const, label: t('all of it') },
+              { value: 'out' as const, label: t('spendings') },
+              { value: 'in' as const, label: t('arrivals') },
+            ]}
+            onChange={setSide}
+          />
           <span className="relative">
             <input
               className="field-input !w-40 max-w-full !py-1.5 !pr-7 !text-[0.85rem]"
               value={needle}
               placeholder={t('Find by name…')}
+              aria-label={t('Search the statement')}
               onChange={(event) => {
                 setNeedle(event.target.value);
                 setShown(40);

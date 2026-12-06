@@ -34,7 +34,7 @@ test('an owner who lets people in by hand sees who is waiting and lets them in',
   await signIn(newcomerPage, newcomer);
   await newcomerPage.goto('/team');
   await newcomerPage.getByPlaceholder('ABC123').fill(made.invite_code!);
-  await newcomerPage.getByPlaceholder('Name the crew sees (optional)').fill('Hnat');
+  await newcomerPage.getByLabel('Name the crew sees (optional)').fill('Hnat');
   await newcomerPage.getByRole('button', { name: 'Join', exact: true }).click();
   await expect(newcomerPage.getByText(/Request sent/)).toBeVisible();
   await expect(newcomerPage.getByText('Waiting to be let into')).toBeVisible();

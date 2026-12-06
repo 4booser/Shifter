@@ -102,7 +102,7 @@ const overflow = (page: Page) =>
 const tabBar = (page: Page) => page.locator('nav[aria-label]').last();
 
 /** The calendar's month and year, over the grid. */
-const monthHeading = (page: Page) => page.locator('[data-day]').first().locator('xpath=ancestor::*[.//h2][1]').locator('h2').first();
+const monthHeading = (page: Page) => page.locator('[data-day]').first().locator('xpath=ancestor::*[.//h1][1]').locator('h1').first();
 
 test.describe('the tab bar on a phone', () => {
   test.use({ serviceWorkers: 'block' });

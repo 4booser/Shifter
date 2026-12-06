@@ -9,6 +9,7 @@ import { passwordApi } from '@/lib/api/auth';
 import { PASSWORD_HINT, PASSWORD_TOO_LONG } from '@/lib/auth/password';
 import { passwordProblem } from '@/lib/auth/password-rules';
 import { useI18n } from '@/lib/i18n';
+import { useTitle } from '@/lib/use-title';
 
 export default function ResetPage() {
   return (
@@ -21,6 +22,7 @@ export default function ResetPage() {
 /** Two doors behind one address: without a token it asks where to send the letter, with one it takes the new… */
 function Reset() {
   const { t } = useI18n();
+  useTitle('Password recovery');
   const params = useSearchParams();
   const token = params.get('token');
 
@@ -66,7 +68,7 @@ function Reset() {
     <main className="grid min-h-dvh place-items-center bg-(--bg) p-4">
       <div className="card w-full max-w-sm p-6">
         <p className="mb-4 flex items-center gap-2 text-[1.05rem] font-extrabold">
-          <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-white">S</span>
+          <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
           Shifter
         </p>
 

@@ -15,6 +15,7 @@ import { WEEKDAY_LABELS } from '@/lib/calendar/calendar-date';
 import { MAX_AMOUNT } from '@/lib/calendar/money-limits';
 import { WeekRow, flatOf, hasEmptyRow, rowsOf, toggleWeekday } from '@/lib/calendar/shift-hours';
 import { useI18n } from '@/lib/i18n';
+import { useSubmitLock } from '@/lib/submit-lock';
 import { catalogueActions, useCalendar } from '@/lib/store/calendar';
 import { Alert, Segmented, SwatchRow } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
@@ -92,6 +93,9 @@ export function ShiftModal({
 
   /** What the calendar will actually draw, given the place currently chosen. */
   const preview = colour ?? locations.find((place) => place.id === locationId)?.colour ?? null;
+
+  // One send at a time: a double click used to record the same thing twice.
+  const lock = useSubmitLock();
 
   const submit = async () => {
     if (name.trim() === '') return;
@@ -485,8 +489,8 @@ export function ShiftModal({
           <button type="button" className="btn btn-quiet" onClick={onClose}>
             {t('Cancel')}
           </button>
-          <button type="button" className="btn btn-primary" disabled={name.trim() === ''} onClick={() => void submit()}>
-            {t(editing === null ? 'Create shift' : 'Save changes')}
+          <button type="button" className="btn btn-primary" disabled={name.trim() === '' || lock.busy} onClick={() => void lock.run(submit)}>
+            {lock.busy ? t('Saving…') : t(editing === null ? 'Create shift' : 'Save changes')}
           </button>
         </div>
       </div>

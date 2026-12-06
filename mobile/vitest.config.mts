@@ -27,6 +27,7 @@ export default defineConfig({
       { find: /^@\/lib\/roster-rules$/, replacement: shared('roster', 'roster-rules') },
       { find: /^@\/lib\/auth-session$/, replacement: shared('auth', 'session') },
       { find: /^@\/lib\/password-rules$/, replacement: shared('auth', 'password-rules') },
+      { find: /^@\/lib\/signup-names$/, replacement: shared('auth', 'signup-names') },
       { find: /^@\/lib\/own-path$/, replacement: shared('navigation', 'own-path') },
       { find: /^@\/lib\/money$/, replacement: shared('money', 'money') },
       { find: /^@\/lib\/goal-target$/, replacement: shared('goals', 'goal-target') },

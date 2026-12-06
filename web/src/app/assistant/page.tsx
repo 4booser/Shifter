@@ -191,7 +191,7 @@ function Assistant() {
               key={message.id}
               className={
                 message.role === 'user'
-                  ? 'ml-auto max-w-[85%] rounded-(--radius) bg-(--accent) px-3 py-2 text-[0.9rem] text-white'
+                  ? 'ml-auto max-w-[85%] rounded-(--radius) bg-(--accent) px-3 py-2 text-[0.9rem] text-(--accent-ink)'
                   : 'mr-auto max-w-[92%] rounded-(--radius) border border-border bg-surface-2 px-3 py-2 text-[0.9rem]'
               }
             >
@@ -247,6 +247,7 @@ function Assistant() {
             className="field-input flex-1"
             value={draft}
             maxLength={500}
+            aria-label={t('Your question')}
             placeholder={t('Ask about a month, a day, an hour…')}
             onChange={(event) => setDraft(event.target.value)}
           />
@@ -391,6 +392,7 @@ function GapCards({ gaps, onAnswered }: { gaps: AssistantGap[]; onAnswered: (id:
               min={0}
               className="field-input flex-1"
               placeholder="0"
+              aria-label={gap.question}
               value={values[gap.id] ?? ''}
               onChange={(event) =>
                 setValues((current) => ({ ...current, [gap.id]: event.target.value }))

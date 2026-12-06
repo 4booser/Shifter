@@ -11,7 +11,9 @@ vi.mock('@/lib/store/calendar', () => ({
   catalogueActions: { dropConflict: vi.fn(), leaveConflict: vi.fn(), overwriteConflict: vi.fn() },
 }));
 
-vi.mock('@/lib/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock('@/lib/i18n', () => ({
+  useI18n: () => ({ t: (key: string) => key, n: (count: number, key: string) => `n(${count}, ${key})` }),
+}));
 vi.mock('@/lib/settings/money', () => ({ useMoney: () => ({ format: (value: number) => `${value}` }) }));
 
 const mine = { shifts: [], sales: [], tips: 100, note: null } as unknown as DaySave;
@@ -41,5 +43,14 @@ describe('the conflict modal', () => {
     state.conflict = { date: '2026-11-06', mine };
 
     expect(JSON.stringify(drawn().props.children)).toContain('Nothing is merged');
+  });
+
+  it('counts the shifts with the word bent to the number, not «shift(s)»', () => {
+    state.conflict = { date: '2026-11-06', mine };
+
+    const said = JSON.stringify(drawn().props.children);
+
+    expect(said).toContain('n(0, shifts)');
+    expect(said).not.toContain('shift(s)');
   });
 });

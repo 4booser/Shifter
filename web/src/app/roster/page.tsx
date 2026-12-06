@@ -736,6 +736,7 @@ function RosterDesk() {
   if (rosters !== null && rosters.length === 0) {
     return (
       <div ref={revealHost} className="mx-auto max-w-md">
+        <h1 className="sr-only">{t('Schedule for a team')}</h1>
         <Empty
           icon="users"
           title={t('No schedule yet')}

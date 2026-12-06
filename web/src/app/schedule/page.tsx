@@ -341,6 +341,8 @@ function Schedule() {
     return (
       // The shared one.
       <div ref={revealHost} className="mx-auto flex max-w-md flex-col gap-3">
+        {/* The empty page is the first one a new account sees: it still says what page it is. */}
+        <h1 className="sr-only">{t('Schedule')}</h1>
         <RosterEntry />
         <Empty
           icon="users"
@@ -363,23 +365,14 @@ function Schedule() {
           {mode === 'planner' ? t('Planning') : rangeLabel}
         </h1>
 
-        <div className="seg">
-          {(
-            [
-              { value: 'rota' as const, label: 'Rota' },
-              { value: 'planner' as const, label: 'Planning' },
-            ]
-          ).map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={`seg-btn ${mode === option.value ? 'is-active' : ''}`}
-              onClick={() => setMode(option.value)}
-            >
-              {t(option.label)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          value={mode}
+          options={[
+            { value: 'rota' as const, label: t('Rota') },
+            { value: 'planner' as const, label: t('Planning') },
+          ]}
+          onChange={setMode}
+        />
 
         {teams.length > 1 && (
           <select

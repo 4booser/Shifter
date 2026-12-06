@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test';
 
 import { apiGet, apiPost, createShiftTemplate, registerUser, signIn, todayKey } from './helpers';
 
+// The planner's «today» is the server's, in Kyiv, and so is the member's inbox
+// window; a browser on the runner's UTC sees a different week for the two hours
+// before midnight on a Sunday, and the Sunday it plans on has already gone.
+test.use({ timezoneId: 'Europe/Kyiv' });
+
 test('the manager plans a week, publishes it, and the member accepts at their own rate', async ({ page }) => {
   // Two people: the owner who plans, the member who answers.
   const owner = await registerUser();

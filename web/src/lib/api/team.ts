@@ -79,6 +79,8 @@ export interface RotaEntry {
   /** Null is "not shared", never "shared but zero". */
   pay: number | null;
   offers: RotaOffer[];
+  /** A pending swap already holds it, so no new swap is made of it. Absent from a server older than the flag. */
+  in_swap?: boolean;
 }
 
 export interface AcceptedCover {

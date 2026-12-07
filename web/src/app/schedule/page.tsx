@@ -40,6 +40,7 @@ import { LeavePanel } from '@/components/team/leave';
 import { TeamPlace } from '@/components/team/place';
 import { drawRotaCard } from '@/lib/export/rota-card';
 import { tightTurnarounds } from '@/lib/calendar/on-shift';
+import { linkedTeam } from '@/lib/calendar/swaps';
 import { accountApi } from '@/lib/api/auth';
 import { OnShiftNow } from '@/components/dashboard/on-shift-now';
 import { currentCardTheme } from '@/lib/export/share-card';
@@ -124,7 +125,11 @@ function Schedule() {
       .then((list) => {
         setTeams(list);
 
-        if (list.length > 0) setSelected((current) => current ?? list[0].id);
+        // A push about one team's rota names it; whatever else opens the page
+        // opens it on the first team.
+        const linked = linkedTeam(window.location.search, list);
+
+        if (list.length > 0) setSelected((current) => current ?? linked ?? list[0].id);
       })
       .catch((caught) => setError(apiErrorMessage(caught)))
       .finally(() => setLoading(false));

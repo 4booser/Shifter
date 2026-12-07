@@ -55,7 +55,7 @@ const CASES: Cases = JSON.parse(
 );
 
 /** Every path the server puts into a notification today. */
-const SENT = ['/', '/dashboard', '/payouts', '/stats', '/account', '/gigs', '/my-listings', '/schedule', '/team', '/day/2026-12-03'];
+const SENT = ['/', '/dashboard', '/payouts', '/stats', '/account', '/gigs', '/my-listings', '/schedule', '/schedule?team=12', '/team', '/day/2026-12-03'];
 
 /** The web pages the app answers on another screen. */
 const ELSEWHERE: Record<string, string> = { '/dashboard': '/', '/team': '/schedule' };

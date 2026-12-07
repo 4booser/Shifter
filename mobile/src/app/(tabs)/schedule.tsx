@@ -22,7 +22,7 @@ import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import type * as Wire from '@/lib/api-schema';
 import { dayLabel, pad, todayKey } from '@/lib/calendar';
-import { coverMove, leaveProblem, swapChoices, teamMoves } from '@/lib/cover';
+import { coverMove, leaveProblem, linkedTeam, swapChoices, teamMoves } from '@/lib/cover';
 import { inviteCode } from '@/lib/invite-link';
 import { answerable } from '@/lib/swaps';
 import { hoursOn, plural, rateLine, ShiftTemplate } from '@/lib/types';
@@ -104,6 +104,8 @@ interface RotaEntry {
   worked: boolean;
   /** Who offered to take the shift while it needs cover. */
   offers?: Wire.RotaOfferDto[];
+  /** A pending swap already holds it. Absent from a server older than the flag. */
+  in_swap?: boolean;
 }
 
 /** A crew member busy elsewhere that day — the hours, not the money and not what kind of work it is. */
@@ -244,7 +246,7 @@ export default function ScheduleScreen() {
   // An invite link opened in the app lands here with its code: the door to
   // the team opens with the code already in it, and the address forgets it,
   // so coming back to the tab does not open it again.
-  const { join: linked } = useLocalSearchParams<{ join?: string }>();
+  const { join: linked, team: named } = useLocalSearchParams<{ join?: string; team?: string }>();
 
   useEffect(() => {
     const code = inviteCode(linked);
@@ -255,6 +257,19 @@ export default function ScheduleScreen() {
     setJoining(true);
     router.setParams({ join: undefined });
   }, [linked, router]);
+
+  // A push about one team's rota opens it on that team, which need not be
+  // the one picked last. Once the list says the reader is in it, the address
+  // forgets it, so picking another team afterwards is not undone.
+  useEffect(() => {
+    if (named === undefined || teams === null) return;
+
+    const id = linkedTeam(named, teams);
+
+    if (id !== null) setTeamId(id);
+
+    router.setParams({ team: undefined });
+  }, [named, teams, router]);
 
   // Focus, not mount: the team screen opens over this one, and coming back
   // from leaving, deleting or renaming a team must not keep the old one.

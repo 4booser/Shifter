@@ -162,14 +162,44 @@ public sealed class SwapService
             targetUserId,
             language => language switch
             {
-                "ru" => ("Предлагают обмен", $"{names.GetValueOrDefault(userId, "Коллега")}: ваша {swap.TargetDate:dd.MM} за их {swap.ProposerDate:dd.MM}."),
-                "uk" => ("Пропонують обмін", $"{names.GetValueOrDefault(userId, "Колега")}: ваша {swap.TargetDate:dd.MM} за їхню {swap.ProposerDate:dd.MM}."),
-                _ => ("A swap is offered", $"{names.GetValueOrDefault(userId, "A colleague")}: your {swap.TargetDate:dd.MM} for their {swap.ProposerDate:dd.MM}."),
+                "ru" => ("Предлагают обмен", $"«{team.Name}», {names.GetValueOrDefault(userId, "коллега")}: ваша {swap.TargetDate:dd.MM} за их {swap.ProposerDate:dd.MM}."),
+                "uk" => ("Пропонують обмін", $"«{team.Name}», {names.GetValueOrDefault(userId, "колега")}: ваша {swap.TargetDate:dd.MM} за їхню {swap.ProposerDate:dd.MM}."),
+                _ => ("A swap is offered", $"{team.Name}, {names.GetValueOrDefault(userId, "a colleague")}: your {swap.TargetDate:dd.MM} for their {swap.ProposerDate:dd.MM}."),
             },
-            "/schedule",
+            TeamRules.ScheduleOf(teamId),
             ct);
 
         return ToDto(swap, userId, names);
+    }
+
+    /// <summary>Of these placements, the ones a pending swap still holds, in any team.</summary>
+    /// <remarks>
+    /// The question an offer is put before it is made, asked ahead of it for
+    /// the rota: a shift held here would only be refused with "swap.busy", so
+    /// the clients leave it out of what a new swap can be made of. An offer
+    /// that can no longer be agreed to is called off on the way, exactly as
+    /// a new offer would call it off, and then holds nothing.
+    /// </remarks>
+    public async Task<HashSet<int>> PromisedAsync(int[] dayShiftIds, Team team, CancellationToken ct)
+    {
+        if (dayShiftIds.Length == 0) return [];
+
+        int?[] ids = dayShiftIds.Select(id => (int?)id).ToArray();
+
+        ShiftSwap[] promised = await _db.ShiftSwaps
+            .AsNoTracking()
+            .Where(swap => swap.Status == SwapStatus.Pending
+                && (ids.Contains(swap.ProposerDayShiftId) || ids.Contains(swap.TargetDayShiftId)))
+            .ToArrayAsync(ct);
+
+        await CallOffAsync(promised, team, ct);
+
+        return promised
+            .Where(swap => swap.Status == SwapStatus.Pending)
+            .SelectMany(swap => new[] { swap.ProposerDayShiftId, swap.TargetDayShiftId })
+            .Where(id => id is not null)
+            .Select(id => id!.Value)
+            .ToHashSet();
     }
 
     /// <summary>The target's yes: both placements go, both people are asked to place the other's.</summary>

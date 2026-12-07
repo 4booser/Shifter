@@ -104,6 +104,7 @@ public class OfferCoverHandler : IRequestHandler<OfferCoverDto, RotaOfferDto>
         await _teams.AddOfferAsync(offer, ct);
 
         // The owner hears about it wherever they are; accepting stays theirs.
+        // Named by its team, since the rota shows one team's offers at a time.
         var who = caller.DisplayName;
         var when = $"{offer.Date:dd.MM} · {offer.StartTime:HH\\:mm}–{offer.EndTime:HH\\:mm}";
 
@@ -111,11 +112,11 @@ public class OfferCoverHandler : IRequestHandler<OfferCoverDto, RotaOfferDto>
             shift.OwnerUserId,
             language => language switch
             {
-                "ru" => ("Смену готовы забрать", $"{who} берёт «{offer.ShiftName}» {when}. Подтвердите в графике."),
-                "uk" => ("Зміну готові забрати", $"{who} бере «{offer.ShiftName}» {when}. Підтвердьте у графіку."),
-                _ => ("Someone will take your shift", $"{who} offers to take “{offer.ShiftName}” {when}. Confirm on the rota."),
+                "ru" => ("Смену готовы забрать", $"«{team.Name}»: {who} берёт «{offer.ShiftName}» {when}. Подтвердите в графике."),
+                "uk" => ("Зміну готові забрати", $"«{team.Name}»: {who} бере «{offer.ShiftName}» {when}. Підтвердьте у графіку."),
+                _ => ("Someone will take your shift", $"{team.Name}: {who} offers to take “{offer.ShiftName}” {when}. Confirm on the rota."),
             },
-            "/schedule",
+            TeamRules.ScheduleOf(team.Id),
             ct);
 
         return CoverRules.ToDto(offer, caller, request.UserId);

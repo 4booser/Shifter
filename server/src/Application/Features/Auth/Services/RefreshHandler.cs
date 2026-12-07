@@ -17,6 +17,7 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
     private readonly ITokenCommand _tokenCommand;
     private readonly IUserQuery _userQuery;
     private readonly IHasher _hasher;
+    private readonly RenewalAttempts _attempts;
     private readonly Telegram.TelegramAccess _telegram;
     private readonly ILogger<RefreshHandler> _logger;
 
@@ -26,9 +27,11 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
         ITokenCommand tokenCommand,
         IUserQuery userQuery,
         IHasher hasher,
+        RenewalAttempts attempts,
         Telegram.TelegramAccess telegram,
         ILogger<RefreshHandler> logger)
     {
+        _attempts = attempts;
         _telegram = telegram;
         _issuer = issuer;
         _tokenQuery = tokenQuery;
@@ -43,8 +46,10 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
         if (string.IsNullOrWhiteSpace(request.refresh_token))
             throw new ValidationException("Refresh token is empty.");
 
-        JwtToken? stored = await _tokenQuery.GetByHashAsync(
-            _hasher.Hash(request.refresh_token), ct);
+        string hash = _hasher.Hash(request.refresh_token);
+        string? attempt = RenewalAttempts.Named(request.attempt);
+
+        JwtToken? stored = await _tokenQuery.GetByHashAsync(hash, ct);
 
         // Unknown and expired get the same answer: a caller probing for valid
         // tokens learns nothing from the difference.
@@ -72,10 +77,21 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
             // most likely a request that left together with the one that
             // spent it, from another tab or a retry, and arrived second. It
             // gets 401 and ends nothing, so the pair the first one got stays
-            // good. Presented later than that it is a replay as before.
+            // good. Presented later than that it is a replay as before,
+            // unless it comes with the attempt that spent it: then it is the
+            // client offering it a second time after no answer, however long
+            // the network held that offer.
             bool rotated = await _tokenQuery.WasRotatedAsync(stored, ct);
 
-            if (rotated && stored.RevokedAt > DateTime.UtcNow - ReplayGrace)
+            if (rotated && _attempts.SpentBy(hash, attempt))
+            {
+                // A warning, like the grace below: whoever got there first
+                // with the same attempt holds the pair.
+                _logger.LogWarning(
+                    "Refresh for user {UserId} came in again from the attempt that renewed it.",
+                    stored.UserId);
+            }
+            else if (rotated && stored.RevokedAt > DateTime.UtcNow - ReplayGrace)
             {
                 // A warning all the same: the same answer would be given to
                 // a stolen copy that got there first, and then the one shut
@@ -129,7 +145,12 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
 
         try
         {
-            renewed = await _issuer.IssueAsync(user.Id, user.Login, stored, ct);
+            // Not cancelled with the request. A phone that gave up waiting
+            // drops this one and offers the token again, and the drop can
+            // reach here after the rotation is in: stopped then, the token
+            // would be spent with no attempt on record, and the second offer
+            // read as a stolen token.
+            renewed = await _issuer.IssueAsync(user.Id, user.Login, stored, CancellationToken.None);
         }
         catch (UnauthorizedException)
         {
@@ -137,6 +158,8 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
 
             throw;
         }
+
+        if (attempt is not null) _attempts.Spent(hash, attempt);
 
         _logger.LogInformation("User {UserId} refreshed their session.", user.Id);
 

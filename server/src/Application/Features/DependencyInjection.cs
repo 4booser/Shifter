@@ -171,6 +171,7 @@ public static class DependencyInjection
         services.AddSingleton<IHasher, Hasher>();
         services.AddScoped<IAuthTokenIssuer, AuthTokenIssuer>();
         services.AddSingleton<Shifter.Application.Features.Auth.Services.LoginThrottle>();
+        services.AddSingleton<Shifter.Application.Features.Auth.Services.RenewalAttempts>();
         services.AddSingleton<Shifter.Application.Features.Auth.Services.IGoogleCredentials, Shifter.Application.Features.Auth.Services.GoogleCredentials>();
         services.AddSingleton<Shifter.Application.Features.Auth.Services.IPasswordCheck, Shifter.Application.Features.Auth.Services.PasswordCheck>();
         services.AddSingleton(provider => new Shifter.Application.Features.Auth.Services.TrustedDevice(

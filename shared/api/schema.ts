@@ -1105,6 +1105,7 @@ export type ReconciliationDto = {
 
 export type RefreshDto = {
   refresh_token: string;
+  attempt: string | null;
 };
 
 export type RegisterDto = {

@@ -5,6 +5,7 @@ import { PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/password-words';
 import { CLIENT } from '@/lib/build-info';
 import { addressFault } from '@/lib/client-version';
 import Constants from 'expo-constants';
+import { randomUUID } from 'expo-crypto';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
@@ -248,9 +249,10 @@ const errorOf = async (response: Answer): Promise<ApiError> => {
  * No answer at all is `later` too, once the same token has been offered a
  * second time straight away. A phone loses the network on the way to the
  * server far more often than on the way back; and where the first one did
- * get through, the server takes the same token offered again within seconds
- * of its renewal as a lost answer, not a stolen token, and refuses it without
- * ending anything, which ends the session here and nowhere else.
+ * get through, the server takes the same token offered again under the same
+ * attempt as a lost answer, not a stolen token, however late the second offer
+ * reaches it, and refuses it without ending anything, which ends the session
+ * here and nowhere else.
  *
  * `ended` is everything else: the server saying the token is no good, and
  * every answer that says the server read the request but leaves it unknown
@@ -269,10 +271,12 @@ type Renewal =
   | { outcome: 'gone' };
 
 /**
- * How long the first offer of a refresh token waits. Short, so that offering
- * it again straight away still reaches the server within the seconds it
- * forgives a token offered twice (ten); after that the second offer reads as
- * a stolen token and signs the account out on every device.
+ * How long the first offer of a refresh token waits. Short, so that somebody
+ * on a dead network is not kept waiting long before the second offer. Both
+ * offers name one attempt, by which the server knows the second for the
+ * phone asking again whenever it arrives; a server of a build that keeps no
+ * attempts forgives a token offered twice only for ten seconds, and this
+ * keeps the second offer well inside them where the network allows.
  */
 export const RENEW_WAIT_MS = 6_000;
 
@@ -286,6 +290,14 @@ const NEVER_READ = new Set([408, 429, 503]);
 const LONGEST_PAUSE_SECONDS = 300;
 
 let current: Session | null = null;
+/**
+ * The attempt the current refresh token is offered under. Kept for as long as
+ * the token is: a renewal whose offers both went unanswered leaves the token
+ * here, and either of them may have spent it, so the next renewal offers it
+ * again under the same attempt rather than one the server never saw.
+ */
+let named: { token: string; attempt: string } | null = null;
+
 /** The renewal under way, and the session it is renewing. */
 let refreshing: { from: Session; renewal: Promise<Renewal> } | null = null;
 let authLost: (() => void) | null = null;
@@ -338,13 +350,19 @@ async function refresh(used: string | null): Promise<Renewal> {
   const from = current;
   const renewal = (async (): Promise<Renewal> => {
     const offered = from.refresh_token;
+    // One name for every offer of this token: a token one offer spent,
+    // offered again by the next, is this phone asking twice to the server,
+    // not somebody else holding the token.
+    if (named?.token !== offered) named = { token: offered, attempt: randomUUID() };
+
+    const { attempt } = named;
     const offer = (ms: number) =>
       reach(
         `${API_BASE}${AUTH_PATHS.refresh}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: offered }),
+          body: JSON.stringify({ refresh_token: offered, attempt }),
         },
         ms,
       );

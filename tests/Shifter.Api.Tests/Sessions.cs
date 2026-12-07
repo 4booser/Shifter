@@ -73,4 +73,8 @@ public static class Sessions
 
     public static Task<HttpResponseMessage> RefreshAsync(this WebApplicationFactory<Program> host, string refresh)
         => host.CreateClient().PostAsJsonAsync("/shifter/v1/auth/refresh", new { refresh_token = refresh }, Ct);
+
+    /// <summary>A renewal named with the client's own attempt, as the phone names both offers of one renewal.</summary>
+    public static Task<HttpResponseMessage> RefreshAsync(this WebApplicationFactory<Program> host, string refresh, string attempt)
+        => host.CreateClient().PostAsJsonAsync("/shifter/v1/auth/refresh", new { refresh_token = refresh, attempt }, Ct);
 }

@@ -36,7 +36,7 @@ const expired = (authorization: string | null): Reply =>
 
 /** What the server says to each call, renewal apart from everything else. */
 const server = {
-  calls: [] as { url: string; authorization: string | null }[],
+  calls: [] as { url: string; authorization: string | null; body?: string }[],
   renewal: (() => ({ status: 200, body: RENEWED })) as () => Reply,
   request: expired as (authorization: string | null) => Reply,
 };
@@ -68,11 +68,11 @@ beforeEach(() => {
   server.renewal = () => ({ status: 200, body: RENEWED });
   server.request = expired;
 
-  vi.stubGlobal('fetch', async (input: unknown, init?: { headers?: Record<string, string> }) => {
+  vi.stubGlobal('fetch', async (input: unknown, init?: { headers?: Record<string, string>; body?: unknown }) => {
     const url = String(input);
     const authorization = init?.headers?.Authorization ?? null;
 
-    server.calls.push({ url, authorization });
+    server.calls.push({ url, authorization, body: typeof init?.body === 'string' ? init.body : undefined });
 
     return answer(url.includes('/refresh') ? server.renewal() : server.request(authorization));
   });
@@ -222,6 +222,49 @@ describe('a session that needs renewing', () => {
     expect(renewals()).toBe(2);
     expect(getSession()).toEqual(RENEWED);
     expect(lost).not.toHaveBeenCalled();
+  });
+
+  it('names every offer of one token with one attempt, and a new token with another', async () => {
+    const replies = [
+      () => new TypeError('Network request failed'),
+      () => new TypeError('Network request failed'),
+      () => ({ status: 200, body: RENEWED }),
+      () => ({ status: 200, body: { access_token: 'third-access', refresh_token: 'third-refresh' } }),
+    ];
+
+    server.renewal = () => replies.shift()!();
+
+    const { api } = await load();
+    const offers = () =>
+      server.calls
+        .filter((call) => call.url.includes('/refresh'))
+        .map((call) => JSON.parse(call.body ?? '{}') as { refresh_token?: string; attempt?: string });
+
+    await api('/shifter/v1/days').catch(() => undefined);
+
+    const [first, second] = offers();
+
+    // The server knows the second for the phone asking again, however late
+    // it gets there, only by the attempt the first one spent the token under.
+    expect(first.refresh_token).toBe(SESSION.refresh_token);
+    expect(second.refresh_token).toBe(SESSION.refresh_token);
+    expect(first.attempt).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second.attempt).toBe(first.attempt);
+
+    // Both went unanswered, and either may have spent the token: the next
+    // renewal offers it under the same attempt, or a late one would read as
+    // somebody else's.
+    await api('/shifter/v1/days');
+
+    expect(offers()[2]).toEqual({ refresh_token: SESSION.refresh_token, attempt: first.attempt });
+
+    // The token it got is a new one, and is offered under a new attempt.
+    server.request = () => ({ status: 401, body: { message: 'Unauthorized' } });
+    await api('/shifter/v1/days').catch(() => undefined);
+
+    expect(offers()[3].refresh_token).toBe(RENEWED.refresh_token);
+    expect(offers()[3].attempt).toMatch(/^[0-9a-f-]{36}$/);
+    expect(offers()[3].attempt).not.toBe(first.attempt);
   });
 
   it('ends when the second offer is refused, the first having got through unanswered', async () => {

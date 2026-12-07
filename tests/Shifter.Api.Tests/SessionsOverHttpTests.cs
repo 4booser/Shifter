@@ -128,6 +128,63 @@ public sealed class SessionsOverHttpTests(Api api)
         Assert.Equal(HttpStatusCode.Unauthorized, await api.ProfileAsync(laptop.Access));
     }
 
+    /// <summary>
+    /// A client that got no answer offers the same token again under the same
+    /// attempt. Arriving long after the first offer spent the token, it is
+    /// still the client asking twice: refused, and nothing else ends.
+    /// </summary>
+    [Fact]
+    public async Task A_spent_token_offered_again_late_by_the_attempt_that_spent_it_ends_nothing()
+    {
+        var login = await RegisterAsync(api, "again");
+        var phone = await EnterAsync(api, login);
+        var laptop = await EnterAsync(api, login);
+
+        var renewed = await PairAsync(await api.RefreshAsync(phone.Refresh, "attempt-1"));
+
+        // Thirty seconds on, well past the grace a token offered twice gets.
+        await RowAsync(login, async (tokens, userId) =>
+        {
+            await tokens.Tokens
+                .Where(row => row.UserId == userId && row.RevokedAt != null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.RevokedAt, row => row.RevokedAt!.Value.AddSeconds(-30)), Ct);
+
+            return null!;
+        });
+
+        var again = await api.RefreshAsync(phone.Refresh, "attempt-1");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, again.StatusCode);
+
+        // The pair the first offer got, and the other device, stay good.
+        Assert.Equal(HttpStatusCode.OK, await api.ProfileAsync(renewed.Access));
+        Assert.Equal(HttpStatusCode.OK, await api.ProfileAsync(laptop.Access));
+        Assert.Equal(HttpStatusCode.OK, (await api.RefreshAsync(laptop.Refresh)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.RefreshAsync(renewed.Refresh)).StatusCode);
+    }
+
+    /// <summary>The same late offer with another attempt, or with none, is the replay it always was.</summary>
+    [Theory]
+    [InlineData("attempt-2")]
+    [InlineData(null)]
+    public async Task A_spent_token_offered_late_under_another_attempt_ends_every_session(string? attempt)
+    {
+        var login = await RegisterAsync(api, attempt is null ? "noattempt" : "otherattempt");
+        var phone = await EnterAsync(api, login);
+        var laptop = await EnterAsync(api, login);
+
+        var renewed = await PairAsync(await api.RefreshAsync(phone.Refresh, "attempt-1"));
+
+        await AgeSpentAsync(login);
+
+        var again = attempt is null ? await api.RefreshAsync(phone.Refresh) : await api.RefreshAsync(phone.Refresh, attempt);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, again.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.RefreshAsync(renewed.Refresh)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.RefreshAsync(laptop.Refresh)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, await api.ProfileAsync(laptop.Access));
+    }
+
     /// <summary>One token is one renewal, however many requests carry it at once; the ones that lose are told no and nothing else ends.</summary>
     [Fact]
     public async Task Simultaneous_renewals_with_one_token_give_one_pair_and_end_nothing()

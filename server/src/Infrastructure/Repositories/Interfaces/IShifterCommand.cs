@@ -76,13 +76,14 @@ public interface IShifterCommand
         MergeTerms terms,
         CancellationToken ct);
 
-    /// <summary>Adds or removes one template across many dates, creating the missing days, in a single save. The time is the wall clock where the person is. Every day it reached comes back, each with whether the stroke changed it.</summary>
+    /// <summary>Adds or removes one template across many dates, creating the missing days, in a single save. The time is a moment in UTC, and the zone the person's clock. Every day it reached comes back, each with whether the stroke changed it.</summary>
     Task<StruckDay[]> ApplyShiftAsync(
         int userId,
         DateOnly[] dates,
         Shift shift,
         bool add,
-        DateTime now,
+        DateTime utcNow,
+        TimeZoneInfo zone,
         CancellationToken ct);
 
     /// <summary>Brings the placements still waiting on a template onto its new hours. Written by the save that follows, so the template and its days land together.</summary>

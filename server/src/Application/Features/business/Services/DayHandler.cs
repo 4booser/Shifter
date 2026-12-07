@@ -52,9 +52,9 @@ public partial class DayHandler : IDayHandler
     private Task<DateOnly> TodayAsync(int userId, CancellationToken ct)
         => _today is null ? Task.FromResult(_clock.Today) : _today.OfAsync(userId, ct);
 
-    /// <summary>The wall clock where the person is; the app's when nothing here can ask where they are.</summary>
-    private Task<DateTime> NowAsync(int userId, CancellationToken ct)
-        => _today is null ? Task.FromResult(_clock.Now) : _today.NowAsync(userId, ct);
+    /// <summary>The zone the person's clock is in; the app's when nothing here can ask where they are.</summary>
+    private Task<TimeZoneInfo> ClockZoneAsync(int userId, CancellationToken ct)
+        => _today is null ? Task.FromResult(_clock.Zone) : _today.ZoneAsync(userId, ct);
 
     public async Task<DaysDto> ListAsync(
         int userId,
@@ -419,7 +419,7 @@ public partial class DayHandler : IDayHandler
         // midnight in Kyiv is the evening before in New York, and a shift put
         // on tomorrow there is still a plan, with no money on it yet.
         StruckDay[] touched = await _shifterCommand.ApplyShiftAsync(
-            userId, request.dates, shifts[0], add, await NowAsync(userId, ct), ct);
+            userId, request.dates, shifts[0], add, _clock.UtcNow, await ClockZoneAsync(userId, ct), ct);
 
         Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
         Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);

@@ -204,7 +204,8 @@ public sealed class FakeShifterCommand : IShifterCommand
         DateOnly[] dates,
         Shift shift,
         bool add,
-        DateTime now,
+        DateTime utcNow,
+        TimeZoneInfo zone,
         CancellationToken ct)
     {
         Day[] touched = dates
@@ -213,7 +214,7 @@ public sealed class FakeShifterCommand : IShifterCommand
                 UserId = userId,
                 Date = date,
                 // The same rule the real one follows.
-                Shifts = add ? [DayShift.Painted(shift, date, now)] : [],
+                Shifts = add ? [DayShift.Painted(shift, date, utcNow, zone)] : [],
             })
             .ToArray();
 

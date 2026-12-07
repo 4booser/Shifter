@@ -379,7 +379,7 @@ export async function loadGrid(): Promise<void> {
     // with no network or over a limit: what is shown is still the newest this
     // page has, with the queue laid over it, and the bar says it is offline.
     // Only a range never read has nothing to show, and says why.
-    if (isOffline(error) && gridHeld === `${from}|${to}`) return;
+    if (unreachedAgain(error) && gridHeld === `${from}|${to}`) return;
 
     set({ error: apiErrorMessage(error) });
   }
@@ -518,7 +518,7 @@ export async function loadSummary(): Promise<void> {
     // it had. Another period, or one never read, has nothing to keep.
     const again = summaryPeriodHeld === period && state.summaryFor?.from === from && state.summaryFor.to === to;
     const kept = (part: PromiseSettledResult<unknown>): boolean =>
-      again && part.status === 'rejected' && isOffline(part.reason);
+      again && part.status === 'rejected' && unreachedAgain(part.reason);
     const loadError = state.cataloguesStatus === 'error' ? state.loadError : null;
 
     return {
@@ -967,24 +967,12 @@ async function strike(
   let again = true;
 
   for (let at = 0; ok && at < plain.length; at += STROKE_DATES) {
+    let painted: Awaited<ReturnType<typeof calendarApi.bulk>>;
+
+    // Only the request itself decides whether there was a network: the dates
+    // of a stroke that landed are never written again day by day.
     try {
-      const painted = await calendarApi.bulk(plain.slice(at, at + STROKE_DATES), templateId, mode);
-      const now = get().days;
-      const left: CalendarDayData[] = [];
-
-      for (const day of painted) {
-        // An older server does not say; every day it named was one it changed.
-        if (day.changed === false) continue;
-
-        changed.push(day.date);
-
-        const before = now.get(day.date);
-        const after = before === undefined ? null : afterStroke(before, day.version, templateId, mode);
-
-        if (after !== null) left.push(after);
-      }
-
-      showStruck(left);
+      painted = await calendarApi.bulk(plain.slice(at, at + STROKE_DATES), templateId, mode);
     } catch (error) {
       if (noNetwork(error)) {
         unreachable = error;
@@ -997,7 +985,26 @@ async function strike(
       set({ error: apiErrorMessage(error) });
       ok = false;
       again = mayGoThrough(error);
+
+      break;
     }
+
+    const now = get().days;
+    const left: CalendarDayData[] = [];
+
+    for (const day of painted) {
+      // An older server does not say; every day it named was one it changed.
+      if (day.changed === false) continue;
+
+      changed.push(day.date);
+
+      const before = now.get(day.date);
+      const after = before === undefined ? null : afterStroke(before, day.version, templateId, mode);
+
+      if (after !== null) left.push(after);
+    }
+
+    showStruck(left);
   }
 
   const template = get().templates.find((item) => item.id === templateId);
@@ -1153,9 +1160,10 @@ async function colour({ days, was }: ColourAction): Promise<Done> {
   for (let at = 0; at < stroked.length; at += STROKE_DATES) {
     const run = stroked.slice(at, at + STROKE_DATES);
 
+    let coloured: CalendarDayData[];
+
     try {
-      for (const day of await calendarApi.colourDays(run)) takeIn(day);
-      for (const { date } of run) painted.add(date);
+      coloured = await calendarApi.colourDays(run);
     } catch (error) {
       if (noNetwork(error)) {
         unreachable = error;
@@ -1167,6 +1175,9 @@ async function colour({ days, was }: ColourAction): Promise<Done> {
 
       break;
     }
+
+    for (const day of coloured) takeIn(day);
+    for (const { date } of run) painted.add(date);
   }
 
   for (const { date, colour: value } of failed === undefined ? byDay : []) {
@@ -1282,10 +1293,22 @@ function isOffline(error: unknown): boolean {
 /**
  * No network at all, which is what sends a stroke to the queue day by day. Not
  * a server asking for a pause: a stroke turned away for that is undone on the
- * page and said to be, and pressed again; its undo stays on the stack.
+ * page and said to be, and pressed again; its undo stays on the stack. Nor a
+ * server that answered: a browser can call itself offline behind some VPNs
+ * while requests still go, and a refusal is not to be queued as a stroke.
  */
 function noNetwork(error: unknown): boolean {
-  return (typeof navigator !== 'undefined' && !navigator.onLine) || error instanceof TypeError;
+  if (error instanceof HttpError) return false;
+
+  return error instanceof TypeError || (typeof navigator !== 'undefined' && !navigator.onLine);
+}
+
+/**
+ * Why a read of what is on screen again may leave it there: no network, or a
+ * server asking for a pause. A server that answered with anything else is said.
+ */
+function unreachedAgain(error: unknown): boolean {
+  return noNetwork(error) || askedToWait(error);
 }
 
 /** How long the queue is left alone where the server asked for a pause and did not say how long. */
@@ -2105,6 +2128,16 @@ async function colourOver(label: string, wanted: DayColour[]): Promise<void> {
     const read = await calendarApi.days(days[0].date, days[days.length - 1].date, { fresh: true });
 
     had = new Map(read.days.map((day) => [day.date, day.colour ?? null]));
+
+    // A day whose edit waits in the queue is the copy's colour, not the
+    // server's: the copy goes out after, and what the person sees and undo
+    // puts back is the copy's. Measured by the server, a colour the copy took
+    // off would read as already there, and nothing would be written.
+    for (const { date } of days) {
+      const held = get().days.get(date);
+
+      if (held?.queued_at !== undefined) had.set(date, held.colour ?? null);
+    }
   } catch (error) {
     // The colours to put back would be a guess.
     if (!noNetwork(error)) {
@@ -2433,6 +2466,21 @@ export async function placeOnCalendar(
   }
 
   const read = new Map(standing.days.map((day) => [day.date, day]));
+
+  // A day whose edit waits in the queue is the copy, not what the server has:
+  // the copy goes out after, whole. Measured by the server, a shift the copy
+  // took off would read as there already and never be put back; and the
+  // server's stroke would land under the copy, which then takes it off again.
+  // Such a date goes day by day, on the copy, like the brush's.
+  const waiting = new Set<string>();
+
+  for (const [date, held] of get().days) {
+    if (held.queued_at === undefined) continue;
+
+    waiting.add(date);
+    read.set(date, held);
+  }
+
   /** Per template, the dates that lack it, with how many times each was named. */
   const missing = new Map<number, Map<string, number>>();
 
@@ -2455,40 +2503,20 @@ export async function placeOnCalendar(
 
   for (const [templateId, wanted] of missing) {
     const lacking = [...wanted.keys()].sort();
+    const byDay = lacking.filter((date) => waiting.has(date));
+    const stroked = lacking.filter((date) => !waiting.has(date));
+    /** Why the server could not be asked, where that sent the rest day by day. */
+    let unreachable: unknown;
 
-    for (let at = 0; at < lacking.length; at += STROKE_DATES) {
-      const run = lacking.slice(at, at + STROKE_DATES);
+    for (let at = 0; at < stroked.length; at += STROKE_DATES) {
+      const run = stroked.slice(at, at + STROKE_DATES);
       const named = run.reduce((sum, date) => sum + (wanted.get(date) ?? 0), 0);
+      let painted: Awaited<ReturnType<typeof calendarApi.bulk>>;
 
+      // Only the request itself decides whether there was a network: the
+      // dates of a stroke that landed are never written again day by day.
       try {
-        const painted = await calendarApi.bulk(run, templateId, 'add');
-        const left: CalendarDayData[] = [];
-        const added: string[] = [];
-
-        for (const { date, version, changed } of painted) {
-          // Put there by another device since the read: not this run's to count,
-          // nor its undo's to take off. An older server does not say.
-          if (changed === false) continue;
-
-          added.push(date);
-
-          // No row in a read that covered the date is a day with nothing on it yet.
-          const after = afterStroke(read.get(date) ?? blankDay(date), version, templateId, 'add');
-
-          if (after === null) continue;
-
-          // For the page, and for another template's stroke over the same day to build on.
-          read.set(date, after);
-          left.push(after);
-        }
-
-        showStruck(left);
-
-        if (added.length > 0) strokes.push({ kind: 'stroke', templateId, dates: added, mode: 'remove' });
-
-        shifts.added += added.length;
-        // A day takes a template once, however many times the file names it.
-        shifts.already += named - added.length;
+        painted = await calendarApi.bulk(run, templateId, 'add');
       } catch (error) {
         if (!noNetwork(error)) {
           shifts.failed += named;
@@ -2497,40 +2525,73 @@ export async function placeOnCalendar(
           continue;
         }
 
-        // No network: each day goes whole through the queue instead.
-        const template = get().templates.find((item) => item.id === templateId);
-        const added: string[] = [];
+        // No network: each day left goes whole through the queue instead.
+        unreachable = error;
+        byDay.push(...stroked.slice(at));
 
-        for (const date of run) {
-          const times = wanted.get(date) ?? 0;
-          const outcome =
-            template === undefined
-              ? 'unread'
-              : await writeByDay(date, (payload) => {
-                  if (payload.shifts.some((entry) => entry.shift_id === templateId)) return false;
+        break;
+      }
 
-                  payload.shifts.push(entryFor(template, date));
+      const left: CalendarDayData[] = [];
+      const added: string[] = [];
 
-                  return true;
-                });
+      for (const { date, version, changed } of painted) {
+        // Put there by another device since the read: not this run's to count,
+        // nor its undo's to take off. An older server does not say.
+        if (changed === false) continue;
 
-          if (outcome === 'landed' || outcome === 'queued') {
-            added.push(date);
-            shifts.added += 1;
-            shifts.already += times - 1;
-          } else if (outcome === 'left') {
-            shifts.already += times;
-          } else {
-            shifts.failed += times;
+        added.push(date);
 
-            // A refusal has said its own word already.
-            if (outcome === 'unread') missed = error;
-          }
-        }
+        // No row in a read that covered the date is a day with nothing on it yet.
+        const after = afterStroke(read.get(date) ?? blankDay(date), version, templateId, 'add');
 
-        if (added.length > 0) strokes.push({ kind: 'stroke', templateId, dates: added, mode: 'remove' });
+        if (after === null) continue;
+
+        // For the page, and for another template's stroke over the same day to build on.
+        read.set(date, after);
+        left.push(after);
+      }
+
+      showStruck(left);
+
+      if (added.length > 0) strokes.push({ kind: 'stroke', templateId, dates: added, mode: 'remove' });
+
+      shifts.added += added.length;
+      // A day takes a template once, however many times the file names it.
+      shifts.already += named - added.length;
+    }
+
+    const template = get().templates.find((item) => item.id === templateId);
+    const added: string[] = [];
+
+    for (const date of byDay.sort()) {
+      const times = wanted.get(date) ?? 0;
+      const outcome =
+        template === undefined
+          ? 'unread'
+          : await writeByDay(date, (payload) => {
+              if (payload.shifts.some((entry) => entry.shift_id === templateId)) return false;
+
+              payload.shifts.push(entryFor(template, date));
+
+              return true;
+            });
+
+      if (outcome === 'landed' || outcome === 'queued') {
+        added.push(date);
+        shifts.added += 1;
+        shifts.already += times - 1;
+      } else if (outcome === 'left') {
+        shifts.already += times;
+      } else {
+        shifts.failed += times;
+
+        // A refusal has said its own word already.
+        if (outcome === 'unread' && unreachable !== undefined) missed = unreachable;
       }
     }
+
+    if (added.length > 0) strokes.push({ kind: 'stroke', templateId, dates: added, mode: 'remove' });
   }
 
   // An event is known by its day, its name and its hours. One that runs over

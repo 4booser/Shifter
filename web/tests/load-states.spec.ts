@@ -281,6 +281,22 @@ describe('a read again that cannot reach the server', () => {
     expect(useCalendar.getState().error).toBeNull();
   });
 
+  it('of the grid on screen that the server refused says so, whatever the browser thinks of its network', async () => {
+    api.days.mockResolvedValue({ ...EMPTY_SUMMARY, days: [shown] });
+    await loadGrid();
+
+    vi.stubGlobal('navigator', { onLine: false });
+    api.days.mockRejectedValue(new HttpError(500, 'Internal server error.'));
+
+    try {
+      await loadGrid();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(useCalendar.getState().error).not.toBeNull();
+  });
+
   it('of a grid never read says why it is empty', async () => {
     api.days.mockResolvedValue({ ...EMPTY_SUMMARY, days: [shown] });
     await loadGrid();

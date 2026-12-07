@@ -380,16 +380,30 @@ describe('placing shifts', () => {
     expect(held?.shifts.map((item) => item.shift_id)).toEqual([7, 8]);
   });
 
-  it('does not touch a day with an edit still waiting for the network', async () => {
+  it('puts the shift on a day with an edit still waiting for the network on top of that edit, as a save of the day', async () => {
     server.set(SHOWN, day(SHOWN, [], { version: 4 }));
-    useCalendar.setState({ templates: [template(7)], days: new Map([[SHOWN, day(SHOWN, [], { version: 4, queued_at: 1 })]]) });
+    useCalendar.setState({
+      templates: [template(7)],
+      days: new Map([[SHOWN, day(SHOWN, [], { version: 4, queued_at: 1, tips: 250 })]]),
+    });
+    api.saveDay.mockImplementation(async (date, request) => {
+      const saved = { ...day(date, []), ...request, version: (request.version ?? 0) + 1 } as unknown as CalendarDayData;
+
+      server.set(date, saved);
+
+      return saved;
+    });
     holdReloads();
 
-    await placeShifts(on(7, SHOWN));
+    expect(await placeShifts(on(7, SHOWN))).toEqual({ added: 1, already: 0, failed: 0 });
 
-    // An edit waiting for the network is laid over this day; the read that
-    // follows lays it over again, and until then the day is left as it shows.
-    expect(useCalendar.getState().days.get(SHOWN)).toMatchObject({ version: 4, shifts: [] });
+    // Not the server's stroke under the copy, which the copy would then take
+    // off again: the day goes whole, the copy's edit and the shift together.
+    expect(api.bulk).not.toHaveBeenCalled();
+    expect(api.saveDay).toHaveBeenCalledTimes(1);
+    expect(api.saveDay.mock.calls[0][1]).toMatchObject({ version: 4, tips: 250 });
+    expect(api.saveDay.mock.calls[0][1].shifts.map((item) => item.shift_id)).toEqual([7]);
+    expect(useCalendar.getState().days.get(SHOWN)?.shifts.map((item) => item.shift_id)).toEqual([7]);
   });
 
   it('undoes by taking off what it put on, and nothing else', async () => {

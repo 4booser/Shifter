@@ -19,6 +19,7 @@ import {
   moveShift,
   paintColour,
   paintPattern,
+  placeShifts,
   redo,
   rewriteDay,
   saveDay,
@@ -1379,6 +1380,22 @@ describe('the brush without a network', () => {
     expect(shown(SHOWN)).toEqual([3, 7]);
   });
 
+  it('still goes by the server where the browser calls itself offline and the server answered', async () => {
+    await opened();
+    vi.stubGlobal('navigator', { onLine: false });
+    api.bulk.mockRejectedValueOnce(new HttpError(500, 'Internal server error.'));
+
+    await applyToDates([SHOWN], template(7), SHOWN);
+    await settle();
+
+    // A refusal is not a missing network: nothing waits to be sent again.
+    expect(queue.put).not.toHaveBeenCalled();
+    expect(api.saveDay).not.toHaveBeenCalled();
+    expect(useCalendar.getState().error).not.toBeNull();
+    expect(shown(SHOWN)).toEqual([3]);
+    expect(shiftsOn(SHOWN)).toEqual([3]);
+  });
+
   it('still goes by the server where it only asked for a pause', async () => {
     await opened();
     api.bulk.mockRejectedValueOnce(new HttpError(503, 'Service unavailable.'));
@@ -1452,6 +1469,60 @@ describe('a stroke over a day whose edit waits in the offline queue', () => {
     await settle();
 
     expect(on(SHOWN).colour).toBe('#FF5C7A');
+  });
+
+  it('of a colour the copy took off puts it back, and undo puts back the copy’s', async () => {
+    const blue = '#3B82F6';
+    const red = '#FF5C7A';
+
+    // Blue on the server; red in the copy, typed with no network.
+    server.set(SHOWN, day(SHOWN, [3], { colour: blue }));
+    await loadGrid();
+    offline();
+    await saveDay(SHOWN, { ...toSavePayload(on(SHOWN)), version: 1, colour: red });
+    await settle();
+    expect(kept.get(SHOWN)?.body.colour).toBe(red);
+    online();
+
+    // Measured by the server the day was blue already, and nothing was written.
+    await paintColour([SHOWN], blue);
+    await settle();
+    await flushOffline();
+    await settle();
+
+    expect(useCalendar.getState().days.get(SHOWN)?.colour).toBe(blue);
+    expect(on(SHOWN).colour).toBe(blue);
+
+    await undo();
+    await settle();
+    await flushOffline();
+    await settle();
+
+    expect(on(SHOWN).colour).toBe(red);
+  });
+
+  it('of the pattern filled over a shift the copy took off puts it back', async () => {
+    server.set(SHOWN, day(SHOWN, [3, 7]));
+    await loadGrid();
+    offline();
+
+    const payload = toSavePayload(on(SHOWN));
+
+    await saveDay(SHOWN, { ...payload, version: 1, shifts: payload.shifts.filter((item) => item.shift_id !== 7) });
+    await settle();
+    expect(kept.get(SHOWN)?.body.shifts.map((item) => item.shift_id)).toEqual([3]);
+    online();
+    useCalendar.setState({ templates: [template(7)] });
+
+    // The server still has it, so by the server it was there already, and the copy then took it off.
+    expect(await placeShifts([{ date: SHOWN, templateId: 7 }])).toEqual({ added: 1, already: 0, failed: 0 });
+    await settle();
+    await flushOffline();
+    await settle();
+
+    expect(shiftsOn(SHOWN)).toEqual([3, 7]);
+    expect(useCalendar.getState().days.get(SHOWN)?.shifts.map((item) => item.shift_id)).toEqual([3, 7]);
+    expect(kept.size).toBe(0);
   });
 
   it('of a colour refused because the day moved elsewhere shows the other side, as the question asks about it', async () => {

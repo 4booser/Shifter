@@ -13,16 +13,20 @@ import {
   clearShifts,
   copyPreviousWeek,
   fillPattern,
+  flushOffline,
+  loadGrid,
+  loadSummary,
   moveShift,
   paintColour,
   paintPattern,
+  placeShifts,
   redo,
   rewriteDay,
   saveDay,
   undo,
   useCalendar,
 } from '@/lib/store/calendar';
-import { offlineQueue } from '@/lib/store/offline';
+import { PendingDay, offlineQueue } from '@/lib/store/offline';
 
 /*
  * Everything on the calendar that changes several days at once, and the undo
@@ -137,6 +141,42 @@ const settle = async () => {
 const elsewhere = (date: string, over: Record<string, unknown>) =>
   server.set(date, { ...(server.get(date) ?? day(date, [], { version: 0 })), ...over, version: (server.get(date)?.version ?? 0) + 1 } as CalendarDayData);
 
+/** What the browser keeps in the offline queue, once a test has taken the network away. */
+let kept: Map<string, PendingDay>;
+
+/** What the server answered with before the network went. */
+let answers: Pick<typeof calendarApi, 'days' | 'bulk' | 'colourDays' | 'saveDay'>;
+
+/** The network gone: nothing the page sends reaches anybody, and the queue holds what it is given. */
+const offline = () => {
+  const gone = () => Promise.reject(new TypeError('Failed to fetch'));
+
+  vi.stubGlobal('navigator', { onLine: false });
+  api.days.mockImplementation(gone);
+  api.bulk.mockImplementation(gone);
+  api.colourDays.mockImplementation(gone);
+  api.saveDay.mockImplementation(gone);
+
+  queue.all.mockImplementation(async () => [...kept.values()]);
+  queue.put.mockImplementation(async (entry) => {
+    kept.set(entry.date, entry);
+
+    return true;
+  });
+  queue.remove.mockImplementation(async (date) => {
+    kept.delete(date);
+  });
+};
+
+/** The network back, and the server answering as it did. */
+const online = () => {
+  vi.stubGlobal('navigator', { onLine: true });
+  api.days.mockImplementation(answers.days);
+  api.bulk.mockImplementation(answers.bulk);
+  api.colourDays.mockImplementation(answers.colourDays);
+  api.saveDay.mockImplementation(answers.saveDay);
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal('navigator', { onLine: true });
@@ -215,6 +255,14 @@ beforeEach(() => {
   queue.all.mockResolvedValue([]);
   queue.put.mockResolvedValue(true);
   queue.remove.mockResolvedValue();
+
+  kept = new Map();
+  answers = {
+    days: api.days.getMockImplementation() as typeof calendarApi.days,
+    bulk: api.bulk.getMockImplementation() as typeof calendarApi.bulk,
+    colourDays: api.colourDays.getMockImplementation() as typeof calendarApi.colourDays,
+    saveDay: api.saveDay.getMockImplementation() as typeof calendarApi.saveDay,
+  };
 
   useSettings.setState({ settings: { ...DEFAULT_SETTINGS } });
 
@@ -798,7 +846,7 @@ describe('colouring days', () => {
   });
 
   it('paints nothing where what is there cannot be asked', async () => {
-    api.days.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    api.days.mockRejectedValueOnce(new HttpError(500, 'Internal server error.'));
 
     await paintColour([SHOWN, AWAY], '#FF5C7A');
 
@@ -807,6 +855,30 @@ describe('colouring days', () => {
     expect(useCalendar.getState().undoStack).toHaveLength(0);
     expect(useCalendar.getState().error).not.toBeNull();
     expect(useCalendar.getState().days.get(SHOWN)?.colour ?? null).toBeNull();
+  });
+
+  it('without a network, colours the days the page holds through the offline queue, and no day it never loaded', async () => {
+    server.set(SHOWN, day(SHOWN, [7], { version: 2, tips: 500 }));
+    show(SHOWN);
+    offline();
+
+    await paintColour([SHOWN, AWAY], '#FF5C7A');
+    await settle();
+
+    // The day on screen waits whole, on the version it showed; nothing is
+    // guessed for a day the page never loaded.
+    expect(queue.put).toHaveBeenCalledTimes(1);
+    expect(queue.put.mock.calls[0][0]).toMatchObject({
+      date: SHOWN,
+      body: { colour: '#FF5C7A', tips: 500, version: 2, shifts: [expect.objectContaining({ shift_id: 7 })] },
+    });
+    expect(on(SHOWN).colour).toBeNull();
+    expect(useCalendar.getState().days.get(SHOWN)?.colour).toBe('#FF5C7A');
+    expect(useCalendar.getState().days.has(AWAY)).toBe(false);
+    expect(useCalendar.getState().error).not.toBeNull();
+    expect(useCalendar.getState().undoStack.at(-1)?.actions).toEqual([
+      { kind: 'colour', days: [{ date: SHOWN, colour: null }], was: [{ date: SHOWN, colour: '#FF5C7A' }] },
+    ]);
   });
 
   it('sends a long run in strokes the server will take', async () => {
@@ -1176,5 +1248,293 @@ describe('carrying a shift whose day waits in the offline queue', () => {
     // What else was typed on the day it left lands with it, and the copy is done with.
     expect(on(SHOWN)).toMatchObject({ tips: 250 });
     expect(queue.remove).toHaveBeenCalledWith(SHOWN);
+  });
+});
+
+describe('the brush without a network', () => {
+  const next = shiftDays(SHOWN, 1);
+
+  /** The page as it stood before the network went: the grid and its totals read. */
+  const opened = async () => {
+    server.set(SHOWN, day(SHOWN, [3], { tips: 500 }));
+    await loadGrid();
+    await loadSummary();
+    expect(useCalendar.getState().days.get(SHOWN)?.shifts.map((item) => item.shift_id)).toEqual([3]);
+  };
+
+  const shown = (date: string) => useCalendar.getState().days.get(date)?.shifts.map((item) => item.shift_id);
+
+  it('puts each day in the offline queue on the version it showed, and the queue sends them once the network is back', async () => {
+    await opened();
+    offline();
+
+    // Pressed on a day with another shift on it, and dragged onto an empty one.
+    await applyToDates([SHOWN, next], template(7), SHOWN);
+    await settle();
+
+    expect(kept.get(SHOWN)?.body).toMatchObject({ version: 1, tips: 500 });
+    expect(kept.get(SHOWN)?.body.shifts.map((item) => item.shift_id)).toEqual([3, 7]);
+    expect(kept.get(next)?.body).toMatchObject({ version: 0 });
+    expect(kept.get(next)?.body.shifts.map((item) => item.shift_id)).toEqual([7]);
+
+    // The page keeps them, counts them, and says nothing went wrong: the
+    // reads after the stroke could not be made, and what is on screen stays.
+    expect(shown(SHOWN)).toEqual([3, 7]);
+    expect(shown(next)).toEqual([7]);
+    expect(useCalendar.getState()).toMatchObject({ pendingOffline: 2, error: null, summaryStatus: 'ready' });
+    expect(useCalendar.getState().dayStatus.get(SHOWN)).toBe('queued');
+    expect(useCalendar.getState().undoStack.at(-1)?.actions).toEqual([
+      expect.objectContaining({ kind: 'stroke', templateId: 7, dates: [SHOWN, next], mode: 'remove' }),
+    ]);
+
+    // Nothing reached the server.
+    expect(shiftsOn(SHOWN)).toEqual([3]);
+    expect(server.has(next)).toBe(false);
+
+    online();
+    await flushOffline();
+    await settle();
+
+    expect(shiftsOn(SHOWN)).toEqual([3, 7]);
+    expect(on(SHOWN)).toMatchObject({ tips: 500 });
+    expect(shiftsOn(next)).toEqual([7]);
+    expect(kept.size).toBe(0);
+    expect(useCalendar.getState().pendingOffline).toBe(0);
+  });
+
+  it('goes over a day that moved on another device meanwhile without taking back what was written there', async () => {
+    await opened();
+    offline();
+
+    await applyToDates([SHOWN], template(7), SHOWN);
+    await settle();
+
+    // Written elsewhere while this page had no network.
+    elsewhere(SHOWN, { tips: 900, note: 'from the phone' });
+
+    online();
+    await flushOffline();
+    await settle();
+
+    // Refused on its old version, replayed over the new one: the stroke and
+    // the phone's edit both stand.
+    expect(shiftsOn(SHOWN)).toEqual([3, 7]);
+    expect(on(SHOWN)).toMatchObject({ tips: 900, note: 'from the phone' });
+    expect(useCalendar.getState().conflict).toBeNull();
+    expect(kept.size).toBe(0);
+  });
+
+  it('takes a shift off the same way, and puts back what it carried on undo', async () => {
+    server.set(SHOWN, day(SHOWN, [3, worked(7)], { tips: 500 }));
+    await loadGrid();
+    offline();
+
+    await applyToDates([SHOWN], template(7), SHOWN);
+    await settle();
+
+    expect(kept.get(SHOWN)?.body.shifts.map((item) => item.shift_id)).toEqual([3]);
+    expect(shown(SHOWN)).toEqual([3]);
+
+    // Undone before the network is back: the copy in the queue is what changes.
+    await undo();
+    await settle();
+
+    expect(kept.get(SHOWN)?.body.shifts).toEqual([expect.objectContaining({ shift_id: 3 }), worked(7)]);
+
+    online();
+    await flushOffline();
+    await settle();
+
+    expect(entryOn(SHOWN, 7)).toEqual(worked(7));
+    expect(kept.size).toBe(0);
+  });
+
+  it('is taken back by an undo made once the network is back, before the queue went', async () => {
+    await opened();
+    offline();
+
+    await applyToDates([SHOWN], template(7), SHOWN);
+    await settle();
+
+    // Back, and undone at once, while the copy is still waiting: the server
+    // has no shift to take off, and the copy sent after would put it on.
+    online();
+    await undo();
+    await settle();
+    await flushOffline();
+    await settle();
+
+    expect(shiftsOn(SHOWN)).toEqual([3]);
+    expect(kept.size).toBe(0);
+  });
+
+  it('leaves a day outside the grid alone, and says so', async () => {
+    await opened();
+    offline();
+
+    await applyToDates([SHOWN, AWAY], template(7), SHOWN);
+    await settle();
+
+    expect([...kept.keys()]).toEqual([SHOWN]);
+    expect(useCalendar.getState().error).not.toBeNull();
+    expect(shown(SHOWN)).toEqual([3, 7]);
+  });
+
+  it('still goes by the server where the browser calls itself offline and the server answered', async () => {
+    await opened();
+    vi.stubGlobal('navigator', { onLine: false });
+    api.bulk.mockRejectedValueOnce(new HttpError(500, 'Internal server error.'));
+
+    await applyToDates([SHOWN], template(7), SHOWN);
+    await settle();
+
+    // A refusal is not a missing network: nothing waits to be sent again.
+    expect(queue.put).not.toHaveBeenCalled();
+    expect(api.saveDay).not.toHaveBeenCalled();
+    expect(useCalendar.getState().error).not.toBeNull();
+    expect(shown(SHOWN)).toEqual([3]);
+    expect(shiftsOn(SHOWN)).toEqual([3]);
+  });
+
+  it('still goes by the server where it only asked for a pause', async () => {
+    await opened();
+    api.bulk.mockRejectedValueOnce(new HttpError(503, 'Service unavailable.'));
+
+    await applyToDates([SHOWN], template(7), SHOWN);
+    await settle();
+
+    // Said, and drawn back: pressed again, it goes.
+    expect(kept.size).toBe(0);
+    expect(api.saveDay).not.toHaveBeenCalled();
+    expect(useCalendar.getState().error).not.toBeNull();
+    expect(shiftsOn(SHOWN)).toEqual([3]);
+  });
+});
+
+describe('a stroke over a day whose edit waits in the offline queue', () => {
+  /** An edit typed with no network, waiting in the queue; the network back, and the page on what it read before. */
+  const queuedEdit = async (over: Partial<DaySave>) => {
+    server.set(SHOWN, day(SHOWN, [3]));
+    await loadGrid();
+    offline();
+    await saveDay(SHOWN, { ...toSavePayload(on(SHOWN)), version: 1, ...over });
+    await settle();
+    expect(kept.has(SHOWN)).toBe(true);
+    online();
+  };
+
+  it('built while the copy is on its way, goes over what the copy left rather than over the day before it', async () => {
+    await queuedEdit({ tips: 250 });
+
+    // The copy goes out and is held on the wire while the brush is pressed.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+
+    api.saveDay.mockImplementationOnce(async (...args) => {
+      await gate;
+
+      return answers.saveDay(...args);
+    });
+
+    const flushing = flushOffline();
+
+    await settle();
+
+    const painting = applyToDates([SHOWN], template(7), SHOWN);
+
+    await settle();
+    release();
+    await flushing;
+    await painting;
+    await settle();
+
+    // Not refused as somebody else's edit: the copy that just landed is this page's own.
+    expect(useCalendar.getState().conflict).toBeNull();
+    expect(shiftsOn(SHOWN)).toEqual([3, 7]);
+    expect(on(SHOWN)).toMatchObject({ tips: 250 });
+    expect(kept.size).toBe(0);
+  });
+
+  it('of a colour the copy already has leaves undo nothing to take back', async () => {
+    await queuedEdit({ colour: '#FF5C7A' });
+
+    await paintColour([SHOWN], '#FF5C7A');
+    await settle();
+
+    // Undo would have written the server's old colour over the copy.
+    expect(useCalendar.getState().undoStack.map((step) => step.label)).not.toContain('Coloured days');
+    expect(kept.get(SHOWN)?.body.colour).toBe('#FF5C7A');
+
+    await flushOffline();
+    await settle();
+
+    expect(on(SHOWN).colour).toBe('#FF5C7A');
+  });
+
+  it('of a colour the copy took off puts it back, and undo puts back the copy’s', async () => {
+    const blue = '#3B82F6';
+    const red = '#FF5C7A';
+
+    // Blue on the server; red in the copy, typed with no network.
+    server.set(SHOWN, day(SHOWN, [3], { colour: blue }));
+    await loadGrid();
+    offline();
+    await saveDay(SHOWN, { ...toSavePayload(on(SHOWN)), version: 1, colour: red });
+    await settle();
+    expect(kept.get(SHOWN)?.body.colour).toBe(red);
+    online();
+
+    // Measured by the server the day was blue already, and nothing was written.
+    await paintColour([SHOWN], blue);
+    await settle();
+    await flushOffline();
+    await settle();
+
+    expect(useCalendar.getState().days.get(SHOWN)?.colour).toBe(blue);
+    expect(on(SHOWN).colour).toBe(blue);
+
+    await undo();
+    await settle();
+    await flushOffline();
+    await settle();
+
+    expect(on(SHOWN).colour).toBe(red);
+  });
+
+  it('of the pattern filled over a shift the copy took off puts it back', async () => {
+    server.set(SHOWN, day(SHOWN, [3, 7]));
+    await loadGrid();
+    offline();
+
+    const payload = toSavePayload(on(SHOWN));
+
+    await saveDay(SHOWN, { ...payload, version: 1, shifts: payload.shifts.filter((item) => item.shift_id !== 7) });
+    await settle();
+    expect(kept.get(SHOWN)?.body.shifts.map((item) => item.shift_id)).toEqual([3]);
+    online();
+    useCalendar.setState({ templates: [template(7)] });
+
+    // The server still has it, so by the server it was there already, and the copy then took it off.
+    expect(await placeShifts([{ date: SHOWN, templateId: 7 }])).toEqual({ added: 1, already: 0, failed: 0 });
+    await settle();
+    await flushOffline();
+    await settle();
+
+    expect(shiftsOn(SHOWN)).toEqual([3, 7]);
+    expect(useCalendar.getState().days.get(SHOWN)?.shifts.map((item) => item.shift_id)).toEqual([3, 7]);
+    expect(kept.size).toBe(0);
+  });
+
+  it('of a colour refused because the day moved elsewhere shows the other side, as the question asks about it', async () => {
+    await queuedEdit({ tips: 250 });
+
+    // Written on the phone since this page last read the day.
+    elsewhere(SHOWN, { note: 'from the phone' });
+
+    await paintColour([SHOWN], '#FF5C7A');
+    await settle();
+
+    expect(useCalendar.getState().conflict?.date).toBe(SHOWN);
+    expect(useCalendar.getState().days.get(SHOWN)).toMatchObject({ version: 2, note: 'from the phone' });
   });
 });

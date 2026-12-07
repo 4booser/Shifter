@@ -44,9 +44,13 @@ runs:
         dotnet ef database update --project server/Shifter.csproj --context ShifterDbContext
         dotnet ef database update --project server/Shifter.csproj --context TokensDbContext
 
+    # With its commit, as the image is built: e2e/client-build.spec.ts reads
+    # it back from the requests and the crash report the site sends.
     - name: Build the site into wwwroot
       shell: bash
       working-directory: web
+      env:
+        NEXT_PUBLIC_BUILD: ${{ github.sha }}
       run: npm ci && npm run build
 
     # Release and no launch profile whatever the environment, so the only

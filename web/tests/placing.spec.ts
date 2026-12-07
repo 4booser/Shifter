@@ -241,8 +241,35 @@ describe('placing shifts', () => {
     expect(placed).toEqual({ added: 1, already: 1, failed: 0 });
   });
 
+  it('without a network, puts the shifts on the days the page holds through the offline queue, and on no day it never loaded', async () => {
+    const gone = () => Promise.reject(new TypeError('Failed to fetch'));
+
+    server.set(SHOWN, day(SHOWN, [3], { tips: 500, version: 4 }));
+    useCalendar.setState({ days: new Map([[SHOWN, server.get(SHOWN) as CalendarDayData]]), templates: [template(7)] });
+    vi.stubGlobal('navigator', { onLine: false });
+    api.days.mockImplementation(gone);
+    api.bulk.mockImplementation(gone);
+    api.saveDay.mockImplementation(gone);
+
+    const placed = await placeShifts(on(7, SHOWN, AWAY));
+
+    // The day on screen waits whole, on the version it showed, to be replayed
+    // over whatever the server has by the time it goes; nothing is guessed
+    // for a day the page never loaded.
+    expect(placed).toEqual({ added: 1, already: 0, failed: 1 });
+    expect(queue.put).toHaveBeenCalledTimes(1);
+    expect(queue.put.mock.calls[0][0]).toMatchObject({ date: SHOWN, body: { version: 4, tips: 500 } });
+    expect(queue.put.mock.calls[0][0].body.shifts.map((item) => item.shift_id)).toEqual([3, 7]);
+    expect(useCalendar.getState().days.get(SHOWN)?.shifts.map((item) => item.shift_id)).toEqual([3, 7]);
+    expect(shiftsOn(SHOWN)).toEqual([3]);
+    expect(useCalendar.getState().error).not.toBeNull();
+    expect(useCalendar.getState().undoStack.at(-1)?.actions).toEqual([
+      expect.objectContaining({ kind: 'stroke', templateId: 7, dates: [SHOWN], mode: 'remove' }),
+    ]);
+  });
+
   it('writes nothing where the days cannot be read', async () => {
-    api.days.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    api.days.mockRejectedValueOnce(new HttpError(500, 'Internal server error.'));
 
     const placed = await placeShifts(on(7, SHOWN, AWAY));
 
@@ -353,16 +380,30 @@ describe('placing shifts', () => {
     expect(held?.shifts.map((item) => item.shift_id)).toEqual([7, 8]);
   });
 
-  it('does not touch a day with an edit still waiting for the network', async () => {
+  it('puts the shift on a day with an edit still waiting for the network on top of that edit, as a save of the day', async () => {
     server.set(SHOWN, day(SHOWN, [], { version: 4 }));
-    useCalendar.setState({ templates: [template(7)], days: new Map([[SHOWN, day(SHOWN, [], { version: 4, queued_at: 1 })]]) });
+    useCalendar.setState({
+      templates: [template(7)],
+      days: new Map([[SHOWN, day(SHOWN, [], { version: 4, queued_at: 1, tips: 250 })]]),
+    });
+    api.saveDay.mockImplementation(async (date, request) => {
+      const saved = { ...day(date, []), ...request, version: (request.version ?? 0) + 1 } as unknown as CalendarDayData;
+
+      server.set(date, saved);
+
+      return saved;
+    });
     holdReloads();
 
-    await placeShifts(on(7, SHOWN));
+    expect(await placeShifts(on(7, SHOWN))).toEqual({ added: 1, already: 0, failed: 0 });
 
-    // An edit waiting for the network is laid over this day; the read that
-    // follows lays it over again, and until then the day is left as it shows.
-    expect(useCalendar.getState().days.get(SHOWN)).toMatchObject({ version: 4, shifts: [] });
+    // Not the server's stroke under the copy, which the copy would then take
+    // off again: the day goes whole, the copy's edit and the shift together.
+    expect(api.bulk).not.toHaveBeenCalled();
+    expect(api.saveDay).toHaveBeenCalledTimes(1);
+    expect(api.saveDay.mock.calls[0][1]).toMatchObject({ version: 4, tips: 250 });
+    expect(api.saveDay.mock.calls[0][1].shifts.map((item) => item.shift_id)).toEqual([7]);
+    expect(useCalendar.getState().days.get(SHOWN)?.shifts.map((item) => item.shift_id)).toEqual([7]);
   });
 
   it('undoes by taking off what it put on, and nothing else', async () => {

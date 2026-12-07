@@ -5,6 +5,7 @@ import { forgetPerson } from '@/lib/auth/device';
 import { PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/auth/password';
 import { loginFor } from '@/lib/auth/return-url';
 import { AUTH_BASE, AUTH_PATHS, accountOf } from '@/lib/auth/session';
+import { clientHeaders } from '@/lib/build';
 import { translate } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/store';
 
@@ -173,7 +174,7 @@ async function renew(used: string | null, inLock: boolean): Promise<Renewal> {
   try {
     const response = await fetch(AUTH_PATHS.refresh, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...clientHeaders() },
       body: JSON.stringify({ refresh_token: session.refresh_token }),
     });
 
@@ -397,7 +398,7 @@ export async function apiBlob(path: string): Promise<Blob> {
     used = session?.access_token ?? null;
 
     return fetch(path, {
-      headers: session === null ? {} : { Authorization: `Bearer ${session.access_token}` },
+      headers: session === null ? clientHeaders() : { Authorization: `Bearer ${session.access_token}`, ...clientHeaders() },
     });
   };
 
@@ -465,7 +466,7 @@ async function send(path: string, options: RequestOptions, signal: AbortSignal |
 
   const call = async (): Promise<Response> => {
     const session = readSession();
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = clientHeaders();
 
     used = session?.access_token ?? null;
 

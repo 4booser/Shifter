@@ -1,3 +1,5 @@
+import { BUILD, clientHeaders } from '@/lib/build';
+
 /** Sends the crashes the page collected before React existed, and the ones React caught after. */
 
 const SENT = 'shifter.errs.sent';
@@ -51,11 +53,11 @@ export function reportCaughtError(error: unknown): void {
 function send(message: string): void {
   void fetch('/shifter/v1/status/client-error', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...clientHeaders() },
     body: JSON.stringify({
       message,
       path: window.location.pathname,
-      build: process.env.NEXT_PUBLIC_BUILD ?? 'dev',
+      build: BUILD,
     }),
     // A crash report must never become the reason a page waits.
     keepalive: true,

@@ -4,7 +4,7 @@ import { HttpError } from '@/lib/api/http';
 import { calendarApi } from '@/lib/api/calendar';
 import { CalendarDayData, DaysResponse, EMPTY_SUMMARY, ShiftTemplate, WorkLocation } from '@/lib/calendar/models';
 import { shiftDays, todayKey } from '@/lib/calendar/calendar-date';
-import { loadCatalogues, loadClockDays, loadSummary, useCalendar } from '@/lib/store/calendar';
+import { loadCatalogues, loadClockDays, loadGrid, loadSummary, useCalendar } from '@/lib/store/calendar';
 import { offlineQueue } from '@/lib/store/offline';
 
 /*
@@ -215,6 +215,97 @@ describe('the totals', () => {
     await loadSummary();
 
     expect(useCalendar.getState().summaryStatus).toBe('error');
+  });
+});
+
+describe('a read again that cannot reach the server', () => {
+  const offline = () => new TypeError('Failed to fetch');
+  const limited = () => new HttpError(429, 'Too many requests.', null, 1);
+  const shown = { date: '2026-03-10', version: 3, shifts: [], sales: [], tips: 40 } as unknown as CalendarDayData;
+
+  beforeEach(() => {
+    useCalendar.setState({ month: { year: 2026, month: 3 }, summaryPeriod: 'month' });
+  });
+
+  it.each([
+    ['with no network', offline],
+    ['over a limit', limited],
+  ])('of the totals on screen, %s, leaves them on screen rather than say they could not be loaded', async (_, error) => {
+    api.days.mockResolvedValue(totals(800));
+    api.payouts.mockResolvedValue([{ id: 1 } as never]);
+    await loadSummary();
+
+    api.days.mockRejectedValue(error());
+    api.payouts.mockRejectedValue(error());
+    await loadSummary();
+
+    const state = useCalendar.getState();
+
+    expect(state.summaryStatus).toBe('ready');
+    expect(state.summary.total_earned).toBe(800);
+    expect(state.payouts).toHaveLength(1);
+    expect(state.loadError).toBeNull();
+    expect(state.error).toBeNull();
+  });
+
+  it('of a period never read says it could not be read', async () => {
+    api.days.mockResolvedValue(totals(800));
+    await loadSummary();
+
+    // Another month, opened with no network: its totals are not March's.
+    useCalendar.setState({ month: { year: 2026, month: 4 } });
+    api.days.mockRejectedValue(offline());
+    await loadSummary();
+
+    expect(useCalendar.getState().summaryStatus).toBe('error');
+
+    // March again, still with no network: what was read for it stands.
+    useCalendar.setState({ month: { year: 2026, month: 3 } });
+    await loadSummary();
+
+    expect(useCalendar.getState()).toMatchObject({ summaryStatus: 'ready', loadError: null });
+    expect(useCalendar.getState().summary.total_earned).toBe(800);
+  });
+
+  it.each([
+    ['with no network', offline],
+    ['over a limit', limited],
+  ])('of the grid on screen, %s, keeps its days and raises no alarm', async (_, error) => {
+    api.days.mockResolvedValue({ ...EMPTY_SUMMARY, days: [shown] });
+    await loadGrid();
+
+    api.days.mockRejectedValue(error());
+    await loadGrid();
+
+    expect(useCalendar.getState().days.get(shown.date)).toEqual(shown);
+    expect(useCalendar.getState().error).toBeNull();
+  });
+
+  it('of the grid on screen that the server refused says so, whatever the browser thinks of its network', async () => {
+    api.days.mockResolvedValue({ ...EMPTY_SUMMARY, days: [shown] });
+    await loadGrid();
+
+    vi.stubGlobal('navigator', { onLine: false });
+    api.days.mockRejectedValue(new HttpError(500, 'Internal server error.'));
+
+    try {
+      await loadGrid();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(useCalendar.getState().error).not.toBeNull();
+  });
+
+  it('of a grid never read says why it is empty', async () => {
+    api.days.mockResolvedValue({ ...EMPTY_SUMMARY, days: [shown] });
+    await loadGrid();
+
+    useCalendar.setState({ month: { year: 2026, month: 7 } });
+    api.days.mockRejectedValue(offline());
+    await loadGrid();
+
+    expect(useCalendar.getState().error).not.toBeNull();
   });
 });
 

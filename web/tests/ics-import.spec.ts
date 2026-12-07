@@ -44,8 +44,10 @@ describe('the small ICS reader', () => {
       'RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20260910T000000',
     ])), { today: '2026-09-01' });
 
+    // UNTIL is a moment: midnight going into the 10th is before that
+    // evening's 19:00, so Tuesday the 8th is the last, as RFC 5545 counts it.
     expect(read.occurrences.map((o) => o.date)).toEqual([
-      '2026-09-01', '2026-09-03', '2026-09-08', '2026-09-10',
+      '2026-09-01', '2026-09-03', '2026-09-08',
     ]);
     expect(read.occurrences[0].start).toBe('19:00');
   });
@@ -301,5 +303,155 @@ describe('calendar files as the big two export them', () => {
     ]);
     expect(read.unparsed).toEqual([]);
     expect(read.clipped).toEqual([]);
+  });
+});
+
+/*
+ * Files the two services really served, not written to look like them. A part
+ * of the public calendar of the Kubernetes project as Google Calendar exported
+ * it on 7 December 2026: five series of meetings in American zones with every
+ * date that was taken out or moved, and nothing else of them, no people, links
+ * or descriptions. And the public calendar of Ukrainian holidays iCloud serves,
+ * whole. What the reader makes of them was checked against the Python
+ * libraries icalendar and recurring-ical-events, over the whole Kubernetes
+ * calendar: five thousand series, in several zones.
+ */
+describe('calendar files the services really exported', () => {
+  const fixture = (name: string) =>
+    readFileSync(new URL(`../../shared/calendar/fixtures/${name}.ics`, import.meta.url), 'utf8');
+
+  /** Runs `read` with the device's clock in `zone`: a moment in UTC is read on it. */
+  const inZone = <T>(zone: string, read: () => T): T => {
+    const was = process.env.TZ;
+
+    process.env.TZ = zone;
+
+    try {
+      return read();
+    } finally {
+      if (was === undefined) delete process.env.TZ;
+      else process.env.TZ = was;
+    }
+  };
+
+  const datesOf = (read: ReturnType<typeof readIcs>, summary: string) =>
+    read.occurrences.filter((o) => o.summary === summary).map((o) => o.date);
+
+  it('reads endless series with dates taken out and moved, on their own clocks', () => {
+    const read = inZone('Europe/Kyiv', () => readIcs(fixture('google-public'), { today: '2026-12-07' }));
+
+    // Every other Tuesday in Los Angeles since September, with two dates taken
+    // out and dozens moved, some of them a year ahead: only the window's.
+    expect(datesOf(read, 'WG Device Management Meeting')).toEqual([
+      '2026-12-08', '2026-12-22', '2027-01-05', '2027-01-19', '2027-02-02',
+      '2027-02-16', '2027-03-02', '2027-03-16', '2027-03-30',
+    ]);
+    expect(read.occurrences.find((o) => o.summary === 'WG Device Management Meeting'))
+      .toMatchObject({ start: '08:30', end: '09:30' });
+    // Thursdays in New York, three of them taken out before the window.
+    expect(datesOf(read, 'COSI Standup Meeting')).toHaveLength(18);
+    expect(datesOf(read, 'COSI Standup Meeting').every((date) => new Date(`${date}T12:00:00Z`).getUTCDay() === 4)).toBe(true);
+    expect(read.clipped).toEqual(['COSI Standup Meeting', 'WG Device Management Meeting']);
+    expect(read.unparsed).toEqual([]);
+  });
+
+  it('ends a series where its UNTIL in UTC falls on the entry\'s own clock', () => {
+    // Google ends a series at 23:59:59 of the day before, in New York, written
+    // in UTC: 04:59 on Thursday the 3rd. Read as a date in Kyiv, it let the
+    // series have that Thursday too.
+    const read = inZone('Europe/Kyiv', () => readIcs(fixture('google-public'), { today: '2026-12-07' }));
+
+    expect(datesOf(read, 'WG AI Gateway Weekly Meeting')).toEqual(['2026-11-12', '2026-11-19']);
+    // Ended at 07:59 UTC on the 17th, before nine in Los Angeles: the 3rd,
+    // long before the window, was its last.
+    expect(datesOf(read, 'SIG Testing Bi-Weekly Meeting')).toEqual([]);
+  });
+
+  it('follows a series written in UTC on UTC\'s weekdays, and gives the dates on the device\'s clock', () => {
+    // Every other Tuesday at 21:00 UTC, which is midnight going into Wednesday
+    // in Kyiv in summer. Read on Kyiv's clock first, the rule found Tuesdays
+    // there and laid a date a day early next to each moved one.
+    const kyiv = inZone('Europe/Kyiv', () => readIcs(fixture('google-public'), { today: '2021-07-01' }));
+    const utc = inZone('UTC', () => readIcs(fixture('google-public'), { today: '2021-07-01' }));
+    const conformance = 'SIG Architecture: Conformance Definition';
+
+    expect(datesOf(kyiv, conformance)).toEqual(['2021-06-16', '2021-06-30', '2021-07-14', '2021-07-28']);
+    expect(kyiv.occurrences.find((o) => o.summary === conformance)?.start).toBe('00:00');
+    expect(datesOf(utc, conformance)).toEqual(['2021-06-15', '2021-06-29', '2021-07-13', '2021-07-27']);
+  });
+
+  it('reads yearly holidays, and still refuses «the second Sunday of May»', () => {
+    const read = inZone('Europe/Kyiv', () => readIcs(fixture('apple-holidays'), { today: '2026-12-07' }));
+
+    // FREQ=YEARLY;COUNT=6 from 2025: on its own date of the year.
+    expect(datesOf(read, 'Водохреще')).toEqual(['2027-01-06']);
+    expect(datesOf(read, 'День Соборності України')).toEqual(['2027-01-22']);
+    // A single entry for each year, as Apple writes the days that move.
+    expect(datesOf(read, 'Різдво Христове')[0]).toBe('2026-12-25');
+    expect(read.occurrences.every((o) => o.start === null && o.end === null)).toBe(true);
+    expect(read.unparsed).toEqual(['День матері', 'День батька', 'День учителя', "День пам'яті жертв голодоморів"]);
+  });
+
+  it('gives each date of a series in UTC its own hours on the device\'s clock, kept by the window there', () => {
+    // 22:30 UTC every day across the night Kyiv goes back to winter time: half
+    // past one after midnight before it, half past twelve after.
+    const read = inZone('Europe/Kyiv', () => readIcs(wrap(event([
+      'UID:night',
+      'SUMMARY:Ночь',
+      'DTSTART:20261020T223000Z',
+      'DTEND:20261020T233000Z',
+      'RRULE:FREQ=DAILY;COUNT=10',
+    ])), { today: '2026-10-25', backDays: 3, aheadDays: 3 }));
+
+    expect(read.occurrences.map((o) => [o.date, o.start, o.end])).toEqual([
+      ['2026-10-22', '01:30', '02:30'],
+      ['2026-10-23', '01:30', '02:30'],
+      ['2026-10-24', '01:30', '02:30'],
+      ['2026-10-25', '01:30', '02:30'],
+      ['2026-10-26', '00:30', '01:30'],
+      ['2026-10-27', '00:30', '01:30'],
+      ['2026-10-28', '00:30', '01:30'],
+    ]);
+  });
+
+  it('ends a series in a zone the device does not know by the date of UNTIL alone', () => {
+    // Outlook names zones its own way. UNTIL in UTC can then only be read on
+    // the device's clock, and its hour says nothing of the entry's own.
+    const read = inZone('UTC', () => readIcs(wrap(event([
+      'UID:outlook',
+      'SUMMARY:Склад',
+      'DTSTART;TZID=FLE Standard Time:20261201T090000',
+      'RRULE:FREQ=DAILY;UNTIL=20261205T070000Z',
+    ])), { today: '2026-12-01' }));
+
+    expect(read.occurrences.map((o) => o.date)).toEqual([
+      '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05',
+    ]);
+  });
+
+  it('keeps a moved date sent without its series, however far ahead', () => {
+    // An invitation to one date of somebody else's series: there is no series
+    // here to lay it out with, and it is a single entry like any other.
+    const read = readIcs(wrap(event([
+      'UID:theirs',
+      'RECURRENCE-ID:20270910T100000',
+      'SUMMARY:Планёрка',
+      'DTSTART:20270910T100000',
+    ])), { today: '2026-12-01' });
+
+    expect(read.occurrences.map((o) => o.date)).toEqual(['2027-09-10']);
+  });
+
+  it('lays a plain monthly rule on its own day, and skips a month without it', () => {
+    const read = readIcs(wrap(event([
+      'SUMMARY:Оренда',
+      'DTSTART;VALUE=DATE:20260131',
+      'RRULE:FREQ=MONTHLY;COUNT=6',
+    ])), { today: '2026-02-01', backDays: 31, aheadDays: 200 });
+
+    // February, April and June have no 31st, and are not among the six: they
+    // run to October, past the window, which is said.
+    expect(read.occurrences.map((o) => o.date)).toEqual(['2026-01-31', '2026-03-31', '2026-05-31', '2026-07-31']);
+    expect(read.clipped).toEqual(['Оренда']);
   });
 });

@@ -3,8 +3,8 @@
 #   docker compose up --build
 #
 # Postgres starts, the two databases are created, migrations are applied by a
-# throwaway container, and only then does the API begin serving the Angular
-# bundle it was built with.
+# throwaway container, and only then does the API begin serving the site's
+# static export it was built with.
 services:
   db:
     image: postgres:17-alpine

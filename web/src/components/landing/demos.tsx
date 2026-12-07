@@ -34,6 +34,8 @@ export function LiveShiftDemo() {
     }, 900);
 
     return () => clearTimeout(timer);
+    // Once, a beat after the page settles: a shift finished later must not set
+    // the timer going again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

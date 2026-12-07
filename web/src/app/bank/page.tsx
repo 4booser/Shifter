@@ -50,8 +50,7 @@ export default function BankPage() {
   const mono = useMono();
 
   useEffect(() => {
-    mono.hydrate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useMono.getState().hydrate();
   }, []);
 
   // The month being analysed. The bank's own screens all answer "this month"

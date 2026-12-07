@@ -37,7 +37,8 @@ fi
 
 echo "── web"
 cd web
-npx tsc --noEmit
+# The types and the hooks linter, as CI runs them: a warning fails it too.
+npm run lint
 # The weight budget lived only in the deploy pipeline, so a green gate said
 # nothing about whether the deploy would go out: two pushes reached main on a
 # red budget before anybody noticed production had not moved in a day.

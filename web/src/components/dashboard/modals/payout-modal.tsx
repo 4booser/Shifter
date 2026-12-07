@@ -108,6 +108,8 @@ export function PayoutModal({
     setAmount(null);
     setLocationId(only?.id ?? null);
     setKind(range.to > today ? 'advance' : 'settlement');
+    // Filled when the form opens: places arriving or changing while it is open
+    // must not wipe what has been typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, prefill, editing]);
 

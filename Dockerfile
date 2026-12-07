@@ -20,14 +20,33 @@ RUN npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
+# Published for the one platform the image runs on. Without a runtime
+# identifier the publish carries QuestPDF's native libraries for eight
+# platforms, some 70 MB of them never loaded. The identifier follows the
+# platform being built for rather than being written in: CI builds
+# linux/amd64, and `docker compose up --build` on an arm64 laptop has to get
+# arm64 libraries, or the PDFs fail there. TARGETARCH is set by BuildKit; a
+# builder without it gets x64, as production does, and an architecture with
+# no case here stops the build rather than shipping libraries it cannot load.
+# (The migration bundles below are still linux-x64 only.)
+ARG TARGETARCH
 WORKDIR /source
 COPY ["server/Shifter.csproj", "server/"]
-RUN dotnet restore "server/Shifter.csproj"
+RUN case "${TARGETARCH:-amd64}" in \
+        amd64) echo linux-x64 ;; \
+        arm64) echo linux-arm64 ;; \
+        *) echo "No runtime identifier for $TARGETARCH" >&2; exit 1 ;; \
+    esac > /source/rid \
+    && dotnet restore "server/Shifter.csproj" -r "$(cat /source/rid)"
 COPY server/ server/
 COPY --from=client /server/wwwroot server/wwwroot
 # SkipClientBuild: the bundle is already here, and this image has no npm.
+# Framework-dependent: the runtime is the base image's, as before.
 RUN dotnet publish "server/Shifter.csproj" \
     -c $BUILD_CONFIGURATION \
+    -r "$(cat /source/rid)" \
+    --self-contained false \
+    --no-restore \
     -o /app/publish \
     /p:UseAppHost=false \
     -p:SkipClientBuild=true

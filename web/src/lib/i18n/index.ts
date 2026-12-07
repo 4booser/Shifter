@@ -32,7 +32,6 @@ const loaded: Partial<Record<Language, Dictionary>> = {};
  * browser does.
  */
 if (typeof window === 'undefined' && process.env.NEXT_RUNTIME !== undefined) {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   loaded.ru = (require('./dictionaries.ru') as { default: Dictionary }).default;
 }
 

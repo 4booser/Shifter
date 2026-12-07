@@ -62,6 +62,10 @@ export function Boot({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
     };
+    // `path` is the page the build drew, taken when the dictionary was asked
+    // for: following it would restart the wait for a step taken while the
+    // dictionary loads, and mark the later page as the one already drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [landing, mounted]);
 
   /* A file dropped anywhere else is a file that is not opened. */

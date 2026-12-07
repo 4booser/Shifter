@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // The hooks and the one Next rule the code already speaks to, and nothing
+  // else: `npm run lint` fails on a warning, so every rule switched on here is
+  // one the whole of src/ has to be clean of first.
+  "plugins": ["react", "nextjs"],
+  "categories": { "correctness": "off" },
+  "rules": {
+    "react-hooks/rules-of-hooks": "error",
+    // useLoad takes a key list the way useEffect does, and a value read inside
+    // its loader but missing from the key is the same stale read.
+    "react-hooks/exhaustive-deps": ["warn", { "additionalHooks": "^useLoad$" }],
+    "nextjs/no-img-element": "warn"
+  }
+}

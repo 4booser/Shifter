@@ -37,14 +37,14 @@ public class BulkShiftTests
             Build.UserId,
             CancellationToken.None);
 
-    /// <summary>Whether the 09:00 to 17:00 template comes out worked when painted at this moment.</summary>
-    private async Task<bool> WorkedAt(string instant, string date)
+    /// <summary>Whether a template, the 09:00 to 17:00 one unless said, comes out worked when painted at this moment.</summary>
+    private async Task<bool> WorkedAt(string instant, string date, int shiftId = 7)
     {
         AppClock clock = new(time: new FixedTime(DateTimeOffset.Parse(instant)));
         DayHandler handler = new(_command, _query, clock: clock);
 
         DayDto[] days = await handler.BulkAsync(
-            new BulkShiftDto([DateOnly.Parse(date)], 7, "add"),
+            new BulkShiftDto([DateOnly.Parse(date)], shiftId, "add"),
             Build.UserId,
             CancellationToken.None);
 
@@ -78,6 +78,25 @@ public class BulkShiftTests
         // 16:30 and 17:30 in Kyiv, in summer.
         Assert.False(await WorkedAt("2026-08-04T13:30:00Z", "2026-08-04"));
         Assert.True(await WorkedAt("2026-08-04T14:30:00Z", "2026-08-04"));
+    }
+
+    [Fact]
+    public async Task OnTheNightTheClocksGoBackAShiftIsOverOnlyInTheSecondPassOfTheHour()
+    {
+        // Kyiv, 25 October 2026: at 04:00 the clocks go back to 03:00, and the
+        // wall shows 03:00 to 04:00 twice. A night shift to 03:30 is over at
+        // the second 03:30, as the automatic close has it; 03:40 the first
+        // time round is still inside it.
+        Shift night = Build.Template(9, start: "22:00", end: "03:30");
+
+        _query.Shifts.Add(night);
+
+        // 03:40 the first time, summer time: 00:40 UTC.
+        Assert.False(await WorkedAt("2026-10-25T00:40:00Z", "2026-10-24", night.Id));
+        // 03:20 the second time, winter time: 01:20 UTC, ten minutes to go.
+        Assert.False(await WorkedAt("2026-10-25T01:20:00Z", "2026-10-24", night.Id));
+        // 03:40 the second time: 01:40 UTC, over.
+        Assert.True(await WorkedAt("2026-10-25T01:40:00Z", "2026-10-24", night.Id));
     }
 
     [Fact]

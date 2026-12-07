@@ -35,7 +35,6 @@ server/src/Application/Features/Teams/Services/TeamHandlers.cs|DateOnly.FromDate
 server/src/Application/Features/Import/PhotoImportService.cs|DateOnly.FromDateTime(DateTime.UtcNow.Date):yyyyMMdd|the key of a daily allowance, which turns over at one moment for everybody
 *|clock ?? new AppClock();|a constructor's default for unit tests; the container always passes the app's one clock
 *|_today is null ? Task.FromResult(_clock.Today)|the date for unit tests built around fakes; the container always passes UserToday
-*|_today is null ? Task.FromResult(_clock.Now)|the hour for unit tests built around fakes; the container always passes UserToday
 server/src/Application/Features/Money/PayoutRates.cs|var today = DateOnly.FromDateTime(_clock.UtcNow);|rates: the same "no rate yet" line RateService draws
 server/src/Application/Features/Gigs/GigService.cs|var today = DateOnly.FromDateTime(_clock.UtcNow);|whether a taken shift is behind a venue, for a count of them, where a day either way is nothing
 server/src/Application/Features/Gigs/GigService.cs|DateOnly earliest = DateOnly.FromDateTime(_clock.UtcNow).AddDays(-1);|a bound a day wide of everybody's today, not anybody's own

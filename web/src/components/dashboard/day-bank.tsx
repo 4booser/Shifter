@@ -18,8 +18,7 @@ export function DayBank({ dayKey }: { dayKey: string }) {
 
   useEffect(() => {
     hydrate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hydrate]);
 
   const day = useMemo(() => {
     const start = new Date(`${dayKey}T00:00:00`).getTime() / 1000;

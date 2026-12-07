@@ -47,6 +47,9 @@ function stripTone(row: PayPeriodRow): string {
   return 'other';
 }
 
+/** One empty list for every render before the data arrives, so the memos below keep their answers. */
+const NO_PERIODS: PayPeriodRow[] = [];
+
 const STATUS_LABEL: Record<PayPeriodRow['status'], string> = {
   open: 'Being worked',
   due: 'Expected',
@@ -62,8 +65,7 @@ export default function PayoutsPage() {
 
   useEffect(() => {
     hydrateBank();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hydrateBank]);
 
   return (
     <Shell>
@@ -130,7 +132,7 @@ function Payouts() {
 
   useEffect(load, [load]);
 
-  const periods = data?.periods ?? [];
+  const periods = data?.periods ?? NO_PERIODS;
   const shortfalls = data?.shortfalls ?? [];
   const unrecorded = data?.unrecorded ?? [];
   const upcoming = periods

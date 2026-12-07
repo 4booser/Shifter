@@ -542,6 +542,8 @@ function LandingPage({ lang }: { lang: LandingLang }) {
                     screen waits on. Two widths of WebP (web/e2e/landing-shots
                     bakes them); the size given up front keeps the page from
                     jumping when one arrives. */}
+                {/* Already sized and cut into widths by hand; next/image would add
+                    its script to the landing and change nothing in the export. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/landing/${shot.file}-1080.webp`}
@@ -583,6 +585,8 @@ function LandingPage({ lang }: { lang: LandingLang }) {
             </div>
             <div className="mx-auto w-[13.5rem] flex-none">
               <div className="rounded-[2.2rem] border-[6px] border-ink/85 bg-ink/85 shadow-(--shadow-lg)">
+                {/* Already sized and cut into widths by hand; next/image would add
+                    its script to the landing and change nothing in the export. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/landing/mobile-648.webp"

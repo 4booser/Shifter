@@ -37,20 +37,20 @@ function Compare() {
   useTitle('Compare periods');
   const { format } = useMoney();
 
-  const now = currentMonth();
-  const previous = addMonths(now, -1);
+  // Worked out again only when the language changes: the default pair does
+  // not move on its own when the month turns while the page is open.
+  const defaults = useMemo(() => {
+    const month = currentMonth();
+    const previous = addMonths(month, -1);
 
-  const defaults = useMemo(
-    () => ({
+    return {
       a: {
         ...monthBounds(`${previous.year}-${`${previous.month}`.padStart(2, '0')}-01`),
         label: monthLabel(previous, lang),
       },
-      b: { ...monthBounds(todayKey()), label: monthLabel(now, lang) },
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lang],
-  );
+      b: { ...monthBounds(todayKey()), label: monthLabel(month, lang) },
+    };
+  }, [lang]);
 
   const [preset, setPreset] = useState<Preset>('months');
   const [customA, setCustomA] = useState(() => ({ from: defaults.a.from, to: defaults.a.to }));
@@ -60,7 +60,9 @@ function Compare() {
     if (preset === 'months') return defaults;
 
     if (preset === 'years') {
-      const year = now.year;
+      // The year when the range is worked out, not followed by the clock: the
+      // range moves only when what it depends on does.
+      const year = currentMonth().year;
 
       return {
         a: { from: `${year - 1}-01-01`, to: `${year - 1}-12-31`, label: `${year - 1}` },
@@ -72,8 +74,7 @@ function Compare() {
       a: { ...customA, label: formatPeriod(customA.from, customA.to, lang) },
       b: { ...customB, label: formatPeriod(customB.from, customB.to, lang) },
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preset, customA, customB, defaults]);
+  }, [preset, customA, customB, defaults, lang]);
 
   const [a, setA] = useState<DaysResponse>(EMPTY_SUMMARY);
   const [b, setB] = useState<DaysResponse>(EMPTY_SUMMARY);

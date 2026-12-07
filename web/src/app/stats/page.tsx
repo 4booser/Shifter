@@ -239,7 +239,7 @@ function Stats() {
 
       return { summary, previous };
     },
-    [range],
+    [range, settings.baseCurrency],
   );
   const summary = period.data?.summary ?? EMPTY_SUMMARY;
   const previous = period.data?.previous ?? EMPTY_SUMMARY;

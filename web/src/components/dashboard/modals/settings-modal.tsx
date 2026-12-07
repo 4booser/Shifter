@@ -41,6 +41,9 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
     return () => {
       cancelled = true;
     };
+    // Once per opening: changes to the notification trio are the next
+    // effect's, and following the whole of `settings` here would send the
+    // subscription again for every other field in the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -54,6 +57,8 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
     return () => {
       cancelled = true;
     };
+    // Only the fields the server's copy holds: any other change to `settings`
+    // must not resend it, and the opening itself is the effect above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.notifyTomorrow, settings.notifyUnclosed, settings.notifyPayday, settings.notifyDigest, settings.notifyOvertime, settings.notifyAt, settings.language]);
 

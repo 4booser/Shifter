@@ -14986,6 +14986,10 @@
         "properties": {
           "refresh_token": {
             "type": "string"
+          },
+          "attempt": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

@@ -151,8 +151,71 @@ function inTurn(renew: (inLock: boolean) => Promise<Renewal>): Promise<Renewal> 
   return locks.request(RENEWAL_LOCK, () => renew(true)) as Promise<Renewal>;
 }
 
-/** How long a tab renewing without the lock waits, once refused, for a pair another tab may be storing. */
+/** How long a tab renewing without the lock waits at least, once refused, for a pair another tab may be storing. */
 const SPENT_WAIT_MS = 2_000;
+
+/**
+ * How long a renewal is given to come back. A tab that renews without the
+ * lock says so in storage for others to see, and a tab refused meanwhile
+ * waits on that word for as long as it is younger than this; one left behind
+ * by a tab closed mid-renewal stops counting then.
+ */
+const RENEWAL_TIMEOUT_MS = 15_000;
+
+/** Where each tab renewing without the lock says so: one key per tab, so that two of them starting at once cannot overwrite each other. */
+const RENEWING_PREFIX = 'shifter.renewing.';
+
+/** This tab, among the others of this browser. */
+const TAB = Math.random().toString(36).slice(2);
+
+/**
+ * Says in storage when this tab began offering the session's refresh token,
+ * and hands back what takes the word out again: once the pair is stored or
+ * the renewal has failed, and not before, since a tab that saw neither the
+ * mark nor a new pair would take the session for ended. The token itself is
+ * not written: the tabs share one session, and a renewal of an older one is
+ * over by the time a newer one is there to renew.
+ */
+function markRenewing(): () => void {
+  const key = RENEWING_PREFIX + TAB;
+
+  remember(key, String(Date.now()));
+
+  return () => {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // Storage refused: the mark goes stale on its own.
+    }
+  };
+}
+
+/** Until when another tab's renewal may still come back, or 0 when no other tab is renewing. Marks gone stale are swept on the way. */
+function othersRenewing(): number {
+  let until = 0;
+
+  try {
+    const keys: string[] = [];
+
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+
+      if (key?.startsWith(RENEWING_PREFIX) === true && key !== RENEWING_PREFIX + TAB) keys.push(key);
+    }
+
+    for (const key of keys) {
+      // Anything but a time is no mark this build can read, and goes.
+      const ends = Number(localStorage.getItem(key)) + RENEWAL_TIMEOUT_MS || 0;
+
+      if (ends <= Date.now() || ends > Date.now() + RENEWAL_TIMEOUT_MS) localStorage.removeItem(key);
+      else until = Math.max(until, ends);
+    }
+  } catch {
+    // No storage to look in: nobody can be seen renewing.
+  }
+
+  return until;
+}
 
 /**
  * Renews the session that `used` belongs to: the access token the request that
@@ -161,8 +224,8 @@ const SPENT_WAIT_MS = 2_000;
  * again with what that tab stored.
  *
  * Without the lock, another tab may have spent the same token a moment ago and
- * not yet stored what it got for it, so a refusal is held a little before it
- * ends the session.
+ * not yet stored what it got for it, so a refusal is held before it ends the
+ * session, and this tab marks its own renewal for others refused meanwhile.
  */
 async function renew(used: string | null, inLock: boolean): Promise<Renewal> {
   const session = readSession();
@@ -170,6 +233,8 @@ async function renew(used: string | null, inLock: boolean): Promise<Renewal> {
   if (session === null) return { outcome: 'ended' };
 
   if (used !== null && session.access_token !== used) return { outcome: 'renewed' };
+
+  const unmark = inLock ? () => undefined : markRenewing();
 
   try {
     const response = await fetch(AUTH_PATHS.refresh, {
@@ -179,7 +244,8 @@ async function renew(used: string | null, inLock: boolean): Promise<Renewal> {
     });
 
     if (response.ok) {
-      // Stored before the lock is let go, so the next tab in line reads it.
+      // Stored before the lock is let go, so the next tab in line reads it,
+      // and before the mark goes, so a tab waiting on it sees the pair.
       saveSession((await response.json()) as AuthResponse);
 
       return { outcome: 'renewed' };
@@ -198,11 +264,19 @@ async function renew(used: string | null, inLock: boolean): Promise<Renewal> {
       return { outcome: 'later', error };
     }
 
+    // Done asking: a tab waiting on this one's mark would wait on a tab that
+    // is itself only waiting.
+    unmark();
+
     return (await renewedElsewhere(session, inLock)) ? { outcome: 'renewed' } : { outcome: 'ended' };
   } catch {
+    unmark();
+
     // Nothing came back, or nothing that could be read. The request may
     // have been answered all the same, and the token with it.
     return (await renewedElsewhere(session, inLock)) ? { outcome: 'renewed' } : { outcome: 'ended' };
+  } finally {
+    unmark();
   }
 }
 
@@ -212,10 +286,13 @@ async function renew(used: string | null, inLock: boolean): Promise<Renewal> {
  * token; the second is refused, and signing out for it would take away the
  * pair the first one just stored for both.
  *
- * The refusal can come back before the first tab's answer does. A tab that
- * renewed without the lock therefore waits up to `SPENT_WAIT_MS` for storage
- * to say the session changed, which another tab's write does through the
- * `storage` event. A tab that held the lock has nobody to wait for: every
+ * The refusal can come back before the first tab's answer does, and that
+ * answer can take its time on a slow network. A tab that renewed without the
+ * lock therefore waits for storage to say the session changed, which another
+ * tab's write does through the `storage` event: for as long as another tab's
+ * mark says it is renewing, up to `RENEWAL_TIMEOUT_MS` from
+ * when it began, and `SPENT_WAIT_MS` at least, for a tab of a build that
+ * leaves no mark. A tab that held the lock has nobody to wait for: every
  * other tab of this build stores its pair before letting the lock go.
  */
 async function renewedElsewhere(offered: AuthResponse, inLock: boolean): Promise<boolean> {
@@ -229,21 +306,36 @@ async function renewedElsewhere(offered: AuthResponse, inLock: boolean): Promise
     return moved();
   }
 
+  const least = Date.now() + SPENT_WAIT_MS;
+
   return new Promise<boolean>((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
     const done = (): void => {
       clearTimeout(timer);
       window.removeEventListener('storage', heard);
       resolve(moved());
     };
 
+    // Waits on until the latest of the floor and every other tab's renewal
+    // of this token, looked at again whenever a mark comes or goes.
+    const check = (): void => {
+      const until = Math.max(least, othersRenewing());
+
+      clearTimeout(timer);
+
+      if (Date.now() >= until) done();
+      else timer = setTimeout(check, until - Date.now());
+    };
+
     const heard = (event: StorageEvent): void => {
       // A key of null is storage cleared as a whole: signed out elsewhere.
       if (event.key === SESSION_KEY || event.key === null) done();
+      else if (event.key.startsWith(RENEWING_PREFIX)) check();
     };
 
-    const timer = setTimeout(done, SPENT_WAIT_MS);
-
     window.addEventListener('storage', heard);
+    check();
   });
 }
 

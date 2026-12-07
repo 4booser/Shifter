@@ -1281,13 +1281,15 @@ function afterFailed(date: string, rest: Action): Done {
   return mayGoThrough(why) ? { ok: false, rest } : { ok: false };
 }
 
+/**
+ * A save that never reached anyone, as opposed to one a server considered and
+ * refused: that is what goes to the queue. One told to wait was not considered
+ * either, and is held the same way. Whether the network was there is the
+ * request's to say, as for a stroke: a refusal stays a refusal however the
+ * browser rates its connection.
+ */
 function isOffline(error: unknown): boolean {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
-
-  // A TypeError from fetch is a request that never reached anyone, as opposed
-  // to a server that considered it and refused. One told to wait was not
-  // considered either, and is held the same way.
-  return error instanceof TypeError || askedToWait(error);
+  return noNetwork(error) || askedToWait(error);
 }
 
 /**

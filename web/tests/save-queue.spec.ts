@@ -334,6 +334,34 @@ describe('saveDay', () => {
     expect(useCalendar.getState().error).toBeNull();
   });
 
+  it('shows a refusal rather than queue it, however offline the browser says it is', async () => {
+    // Some VPNs leave a browser calling itself offline while requests go and
+    // come back. A 400 is the server's answer, and sent again it gets the same.
+    vi.stubGlobal('navigator', { onLine: false });
+
+    const earlier = answer(4, 50);
+
+    useCalendar.setState({ days: new Map([[DATE, earlier]]) });
+    api.saveDay.mockRejectedValue(new HttpError(400, 'Not a day.'));
+
+    expect(await saveDay(DATE, save({ tips: 100 }))).toBe('failed');
+
+    expect(queue.put).not.toHaveBeenCalled();
+    expect(useCalendar.getState().dayStatus.get(DATE)).toBe('failed');
+    expect(useCalendar.getState().pendingOffline).toBe(0);
+    expect(useCalendar.getState().error).not.toBeNull();
+    expect(useCalendar.getState().days.get(DATE)).toBe(earlier);
+  });
+
+  it('still queues a save that never left, when the browser says it is offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    api.saveDay.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    expect(await saveDay(DATE, save({ tips: 100 }))).toBe('queued');
+
+    expect(queue.put).toHaveBeenCalledTimes(1);
+  });
+
   it('counts a day saved twice into the queue as one waiting day', async () => {
     api.saveDay.mockRejectedValue(new TypeError('Failed to fetch'));
     queue.all.mockResolvedValue([{ date: DATE, body: save(), queuedAt: 0 }]);

@@ -181,10 +181,11 @@ public sealed class DayShift
         };
     }
 
-    /// <summary>A template painted onto a date, the way a save would have placed it.</summary>
-    public static DayShift Painted(Shift shift, DateOnly date, DateTime now)
+    /// <summary>A template painted onto a date, the way a save would have placed it, at a moment in UTC, for a person
+    /// whose clock is <paramref name="zone"/>.</summary>
+    public static DayShift Painted(Shift shift, DateOnly date, DateTime utcNow, TimeZoneInfo zone)
     {
-        DayShift placed = From(shift, PaintedWorked(shift, date, now), date);
+        DayShift placed = From(shift, PaintedWorked(shift, date, utcNow, zone), date);
 
         // The house rule, as on any save, or a past date painted in a stroke
         // would earn more than the same date filled in by hand.
@@ -194,16 +195,19 @@ public sealed class DayShift
     }
 
     /// <summary>Whether a template painted onto a date counts as worked from the start.</summary>
-    private static bool PaintedWorked(Shift shift, DateOnly date, DateTime now)
+    private static bool PaintedWorked(Shift shift, DateOnly date, DateTime utcNow, TimeZoneInfo zone)
     {
         // A date already behind us is almost certainly worked; one ahead is a
         // plan. The user can flip either in the panel.
-        if (!shift.AutoClock) return date <= DateOnly.FromDateTime(now);
+        if (!shift.AutoClock) return date <= DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcNow, zone));
 
         // On the automatic clock the close says when it counts, so a shift
-        // painted on today stays a plan until it is over.
+        // painted on today stays a plan until it is over. Over is a moment,
+        // read the way the close reads it: on the night the clocks go back the
+        // wall shows 03:40 twice, and a shift ending at 03:30 is over only in
+        // the second of them. Compared on the wall, the first already paid it.
         (TimeOnly start, TimeOnly end) = shift.HoursOn(date);
 
-        return ShiftWindow.Of(date, start, end).Closes <= now;
+        return ShiftClock.Instant(ShiftWindow.Of(date, start, end).Closes, zone) <= utcNow;
     }
 }

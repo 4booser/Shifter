@@ -80,8 +80,80 @@ interface Stamp {
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
-/** One DTSTART/DTEND value into wall-clock date+time. */
-const parseStamp = (raw: string): Stamp | null => {
+/**
+ * One formatter for each zone asked about, or null for a zone this device
+ * does not know: an Outlook name such as «Pacific Standard Time», or one newer
+ * than its time zone data. Made once, since making one is the slow part, and a
+ * whole calendar asks about the same zone thousands of times.
+ */
+const formatters = new Map<string, Intl.DateTimeFormat | null>();
+
+const formatterFor = (zone: string): Intl.DateTimeFormat | null => {
+  if (formatters.has(zone)) return formatters.get(zone) ?? null;
+
+  let made: Intl.DateTimeFormat | null;
+
+  try {
+    made = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+  } catch {
+    made = null;
+  }
+
+  formatters.set(zone, made);
+
+  return made;
+};
+
+/** Whether a moment can be read on the clock of this zone here. UTC always can, without asking Intl. */
+const knowsZone = (zone: string): boolean => zone === 'UTC' || formatterFor(zone) !== null;
+
+/** The wall clock in a zone at a moment, or null where this device does not know the zone. */
+const wallIn = (at: Date, zone: string): Stamp | null => {
+  if (zone === 'UTC') {
+    return {
+      date: `${at.getUTCFullYear()}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())}`,
+      time: `${pad(at.getUTCHours())}:${pad(at.getUTCMinutes())}`,
+    };
+  }
+
+  const format = formatterFor(zone);
+
+  if (format === null) return null;
+
+  try {
+    const parts = format.formatToParts(at);
+    const part = (type: string) => parts.find((piece) => piece.type === type)?.value ?? '';
+    const date = `${part('year')}-${part('month')}-${part('day')}`;
+    // Midnight is «24» on some engines however the hour cycle is asked for.
+    const time = `${part('hour').replace(/^24$/, '00')}:${part('minute')}`;
+
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time) ? { date, time } : null;
+  } catch {
+    return null;
+  }
+};
+
+/** A moment on the device's own clock. */
+const wallHere = (at: Date): Stamp => ({
+  date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
+  time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
+});
+
+/**
+ * One date or date-time value into wall-clock date+time. A moment in UTC (the
+ * trailing Z) is read on the clock of `zone`, the entry's own, where it has
+ * one this device knows, and on the device's clock otherwise: the dates it is
+ * matched against, a series' own, are that zone's.
+ */
+const parseStamp = (raw: string, zone: string | null = null): Stamp | null => {
   const value = raw.trim();
   const dateOnly = /^(\d{4})(\d{2})(\d{2})$/.exec(value);
 
@@ -98,17 +170,24 @@ const parseStamp = (raw: string): Stamp | null => {
       Number(full[1]), Number(full[2]) - 1, Number(full[3]),
       Number(full[4]), Number(full[5]), Number(full[6] ?? '0'),
     ));
-
-    return {
-      date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
-      time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
-    };
+    return (zone === null ? null : wallIn(at, zone)) ?? wallHere(at);
   }
 
   return {
     date: `${full[1]}-${full[2]}-${full[3]}`,
     time: `${full[4]}:${full[5]}`,
   };
+};
+
+/** The TZID a property line names, without the quotes some writers put round it. */
+const zoneOf = (head: string): string | null => {
+  const param = head.split(';').slice(1).find((piece) => piece.trim().toUpperCase().startsWith('TZID='));
+
+  if (param === undefined) return null;
+
+  const zone = param.slice(param.indexOf('=') + 1).trim().replace(/^"(.*)"$/, '$1');
+
+  return zone === '' ? null : zone;
 };
 
 const BYDAY: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
@@ -125,6 +204,10 @@ const dayNumber = (date: string): number =>
   Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86_400_000;
 
 const dateOf = (day: number): string => new Date(day * 86_400_000).toISOString().slice(0, 10);
+
+/** A date and an "HH:mm" on UTC's clock as milliseconds since the epoch. */
+const momentOf = (date: string, time: string): number =>
+  dayNumber(date) * 86_400_000 + (Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))) * 60_000;
 
 /** 0 for Sunday, as Date.getDay counts. The first of January 1970 was a Thursday. */
 const weekdayOf = (day: number): number => (((day + 4) % 7) + 7) % 7;
@@ -155,7 +238,8 @@ interface Laid {
  * not laid out.
  */
 const expand = (
-  start: string,
+  start: Stamp,
+  zone: string | null,
   rrule: string,
   window: { from: number; to: number },
   excluded: Set<string>,
@@ -170,8 +254,15 @@ const expand = (
 
   const freq = parts.get('FREQ');
 
-  if (freq !== 'WEEKLY' && freq !== 'DAILY') return null;
+  if (freq !== 'WEEKLY' && freq !== 'DAILY' && freq !== 'MONTHLY' && freq !== 'YEARLY') return null;
   if (NARROWING.some((part) => parts.has(part))) return null;
+
+  // A monthly or yearly rule is followed only plain, on the first date's own
+  // day of the month or of the year: a birthday, a holiday, the day rent is
+  // due. BYDAY there is «the second Sunday», which is another matter.
+  const plain = freq === 'MONTHLY' || freq === 'YEARLY';
+
+  if (plain && parts.has('BYDAY')) return null;
 
   const interval = Number(parts.get('INTERVAL') ?? '1');
 
@@ -182,13 +273,28 @@ const expand = (
   if (count !== null && (!Number.isInteger(count) || count < 1)) return null;
 
   const untilRaw = parts.get('UNTIL');
-  const untilStamp = untilRaw !== undefined ? parseStamp(untilRaw) : null;
+  const untilStamp = untilRaw !== undefined ? parseStamp(untilRaw, zone) : null;
 
   if (untilRaw !== undefined && untilStamp === null) return null;
 
   const until = untilStamp === null ? null : dayNumber(untilStamp.date);
+  // UNTIL is a moment, and the last date is the one whose start is not past
+  // it. Google ends a series at 23:59:59 of the day before in the entry's own
+  // zone, written in UTC: read on another clock, or as a date alone, it ran
+  // the series a date too far or stopped it a date short.
+  // Where the series' zone is one this device does not know, a moment in UTC
+  // could only be read on the device's clock, and the hours of two different
+  // clocks say nothing about each other: the date alone decides there.
+  const untilOnOwnClock = !/Z$/i.test(untilRaw ?? '') || zone === null || knowsZone(zone);
+  const pastUntil = (day: number) =>
+    until !== null
+    && untilStamp !== null
+    && untilOnOwnClock
+    && day === until
+    && untilStamp.time !== null
+    && (start.time ?? '00:00') > untilStamp.time;
 
-  const first = dayNumber(start);
+  const first = dayNumber(start.date);
 
   // WEEKLY without BYDAY recurs on the start's own weekday — not daily.
   let weekdays: number[] | null = null;
@@ -214,7 +320,26 @@ const expand = (
   if (weekStart === undefined) return null;
 
   const firstWeek = first - ((weekdayOf(first) - weekStart + 7) % 7);
-  const period = freq === 'DAILY' ? interval : 7 * interval;
+  // What a day is stepped over by: whole periods of a daily or weekly rule,
+  // whose place in the period says whether it is on; any number of days of a
+  // monthly or yearly one, whose dates say it themselves.
+  const period = freq === 'DAILY' ? interval : freq === 'WEEKLY' ? 7 * interval : 1;
+  const [startYear, startMonth, startDay] = start.date.split('-').map(Number);
+
+  /**
+   * Whether a day is one of a plain monthly or yearly rule. A month without
+   * the day, the 31st in April or the 29th of February in most years, has no
+   * date of the rule, as RFC 5545 has it, rather than the last day instead.
+   */
+  const onPlain = (day: number): boolean => {
+    const [year, month, date] = dateOf(day).split('-').map(Number);
+
+    if (date !== startDay) return false;
+
+    return freq === 'MONTHLY'
+      ? ((year - startYear) * 12 + (month - startMonth)) % interval === 0
+      : month === startMonth && (year - startYear) % interval === 0;
+  };
   const stop = Math.min(until ?? Infinity, window.to);
 
   let step = 0;
@@ -235,10 +360,15 @@ const expand = (
     if (step > MOST_STEPS) return null;
 
     const day = first + step;
+
+    if (pastUntil(day)) break;
+
     const inSet = weekdays === null || weekdays.includes(weekdayOf(day));
-    const onInterval = freq === 'DAILY'
-      ? step % interval === 0
-      : Math.floor((day - firstWeek) / 7) % interval === 0;
+    const onInterval = plain
+      ? onPlain(day)
+      : freq === 'DAILY'
+        ? step % interval === 0
+        : Math.floor((day - firstWeek) / 7) % interval === 0;
 
     if (inSet && onInterval) {
       produced += 1;
@@ -262,6 +392,18 @@ interface Entry {
   uid: string | null;
   summary: string;
   start: Stamp | null;
+  /**
+   * The zone the series is laid out in, which UNTIL, EXDATE and RECURRENCE-ID
+   * written in UTC are read in: the one DTSTART names, UTC where DTSTART is
+   * itself in UTC, and the device's own (null) where it is floating.
+   */
+  zone: string | null;
+  /** DTSTART on the clock of that zone, which the rule's weekdays are counted on. */
+  ruleStart: Stamp | null;
+  /** DTSTART is a moment in UTC, and so is every date of the series until it is moved to the device's clock. */
+  utc: boolean;
+  /** DTEND read on UTC's clock, for how long each date of a series in UTC lasts. */
+  ruleEnd: Stamp | null;
   end: Stamp | null;
   rrule: string | null;
   /** Dates taken out of the series. */
@@ -277,6 +419,13 @@ const entriesOf = (text: string): Entry[] => {
   let current: Entry | null = null;
   /** Components opened inside the event and not yet closed, such as a VALARM. */
   let nested = 0;
+  /**
+   * EXDATE and RECURRENCE-ID as written, read once the event is closed: a
+   * value in UTC is read in the zone DTSTART names, and Apple writes DTSTART
+   * after them.
+   */
+  let exdates: string[] = [];
+  let recurrence: string | null = null;
 
   for (const line of unfold(text)) {
     const colon = line.indexOf(':');
@@ -294,6 +443,10 @@ const entriesOf = (text: string): Entry[] => {
           uid: null,
           summary: '',
           start: null,
+          zone: null,
+          ruleStart: null,
+          utc: false,
+          ruleEnd: null,
           end: null,
           rrule: null,
           exdates: new Set(),
@@ -301,6 +454,8 @@ const entriesOf = (text: string): Entry[] => {
           cancelled: false,
         };
         nested = 0;
+        exdates = [];
+        recurrence = null;
       } else if (current !== null) {
         nested += 1;
       }
@@ -313,6 +468,15 @@ const entriesOf = (text: string): Entry[] => {
 
       if (nested > 0) nested -= 1;
       else if (block === 'VEVENT') {
+        const zone = current.zone;
+
+        for (const raw of exdates) {
+          const date = parseStamp(raw, zone)?.date;
+
+          if (date !== undefined) current.exdates.add(date);
+        }
+
+        current.recurrenceId = recurrence === null ? null : parseStamp(recurrence, zone)?.date ?? null;
         entries.push(current);
         current = null;
       }
@@ -324,18 +488,19 @@ const entriesOf = (text: string): Entry[] => {
 
     if (name === 'UID') current.uid = value.trim();
     else if (name === 'SUMMARY') current.summary = unescapeText(value).trim();
-    else if (name === 'DTSTART') current.start = parseStamp(value);
-    else if (name === 'DTEND') current.end = parseStamp(value);
-    else if (name === 'RRULE') current.rrule = value.trim();
-    else if (name === 'RECURRENCE-ID') current.recurrenceId = parseStamp(value)?.date ?? null;
-    else if (name === 'STATUS') current.cancelled = block === 'CANCELLED';
-    else if (name === 'EXDATE') {
-      for (const piece of value.split(',')) {
-        const date = parseStamp(piece)?.date;
-
-        if (date !== undefined) current.exdates.add(date);
-      }
+    else if (name === 'DTSTART') {
+      current.start = parseStamp(value);
+      current.utc = /Z\s*$/i.test(value);
+      current.ruleStart = current.utc ? parseStamp(value, 'UTC') : current.start;
+      current.zone = zoneOf(head) ?? (current.utc ? 'UTC' : null);
+    } else if (name === 'DTEND') {
+      current.end = parseStamp(value);
+      current.ruleEnd = /Z\s*$/i.test(value) ? parseStamp(value, 'UTC') : null;
     }
+    else if (name === 'RRULE') current.rrule = value.trim();
+    else if (name === 'RECURRENCE-ID') recurrence = value;
+    else if (name === 'STATUS') current.cancelled = block === 'CANCELLED';
+    else if (name === 'EXDATE') exdates.push(...value.split(','));
   }
 
   return entries;
@@ -353,6 +518,8 @@ export const readIcs = (text: string, options: IcsOptions = {}): IcsRead => {
   // series' UID and the date it replaces. The series leaves that date alone,
   // and the entry is laid out where it now is, or nowhere if it was called off.
   const replaced = new Map<string, Set<string>>();
+  /** The UIDs whose series is in the file, as against a moved date sent alone. */
+  const series = new Set(entries.filter((entry) => entry.rrule !== null && entry.recurrenceId === null).map((entry) => entry.uid));
 
   for (const entry of entries) {
     if (entry.uid === null || entry.recurrenceId === null) continue;
@@ -373,21 +540,34 @@ export const readIcs = (text: string, options: IcsOptions = {}): IcsRead => {
 
     if (summary === '' || start === null || entry.cancelled) continue;
 
-    let dates: string[];
+    let laidOut: { date: string; start: string | null; end: string | null }[];
 
     if (entry.rrule === null || entry.recurrenceId !== null) {
       // The same window as a series': a single entry from three years ago is
-      // as much a history as the series' dates from then.
+      // as much a history as the series' dates from then. A moved date of a
+      // series goes with the series, which says itself whether it began
+      // earlier or goes on later: Google keeps every date ever moved, years of
+      // them each way, and counted one by one they filled the count of older
+      // entries, while a lone date next November came in with nothing round it.
+      const moved = entry.recurrenceId !== null;
+
       if (dayNumber(start.date) < from) {
-        older += 1;
+        if (!moved) older += 1;
 
         continue;
       }
 
-      dates = [start.date];
+      // One sent alone, an invitation to a single date of somebody else's
+      // series, is a single entry like any other.
+      if (moved && series.has(entry.uid) && dayNumber(start.date) > to) continue;
+
+      laidOut = [{ date: start.date, start: start.time, end: end?.time ?? null }];
     } else {
       const excluded = new Set([...entry.exdates, ...(entry.uid === null ? [] : replaced.get(entry.uid) ?? [])]);
-      const laid = expand(start.date, entry.rrule, window, excluded);
+      // A series in UTC is followed on UTC's days a day wider each way, and
+      // its dates are kept by the window once they are on the device's clock.
+      const wide = entry.utc ? { from: from - 1, to: to + 1 } : window;
+      const laid = expand(entry.ruleStart ?? start, entry.zone, entry.rrule, wide, excluded);
 
       if (laid === null) {
         unparsed.push(summary);
@@ -398,12 +578,35 @@ export const readIcs = (text: string, options: IcsOptions = {}): IcsRead => {
       if (laid.clipped) clipped.push(summary);
       if (laid.older) older += 1;
 
-      dates = laid.dates;
+      // A series written in UTC repeats on UTC's weekdays: a shift from midnight
+      // in Kyiv is 22:00 of the day before there. Each date is moved over to
+      // the device's clock after the rule has been followed, hours and all,
+      // since a change of the clocks there moves the hours of the later ones.
+      const first = entry.ruleStart;
+      const ruleTime = first?.time ?? null;
+      const ruleEnd = entry.ruleEnd;
+
+      if (entry.utc && first !== null && ruleTime !== null) {
+        const length = ruleEnd?.time != null ? momentOf(ruleEnd.date, ruleEnd.time) - momentOf(first.date, ruleTime) : null;
+
+        laidOut = laid.dates
+          .map((date) => {
+            const at = momentOf(date, ruleTime);
+            const here = wallHere(new Date(at));
+
+            return {
+              date: here.date,
+              start: here.time,
+              end: length === null ? end?.time ?? null : wallHere(new Date(at + length)).time,
+            };
+          })
+          .filter((item) => dayNumber(item.date) >= from && dayNumber(item.date) <= to);
+      } else {
+        laidOut = laid.dates.map((date) => ({ date, start: start.time, end: end?.time ?? null }));
+      }
     }
 
-    for (const date of dates) {
-      occurrences.push({ summary, date, start: start.time, end: end?.time ?? null });
-    }
+    for (const item of laidOut) occurrences.push({ summary, ...item });
   }
 
   occurrences.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

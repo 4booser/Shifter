@@ -305,16 +305,18 @@ public class ShifterCommand : IShifterCommand
         DateOnly[] dates,
         Shift shift,
         bool add,
-        DateTime now,
+        DateTime utcNow,
+        TimeZoneInfo zone,
         CancellationToken ct)
-        => OnceMoreAsync(() => StrokeAsync(userId, dates, shift, add, now, ct), () => { });
+        => OnceMoreAsync(() => StrokeAsync(userId, dates, shift, add, utcNow, zone, ct), () => { });
 
     private async Task<StruckDay[]> StrokeAsync(
         int userId,
         DateOnly[] dates,
         Shift shift,
         bool add,
-        DateTime now,
+        DateTime utcNow,
+        TimeZoneInfo zone,
         CancellationToken ct)
     {
         Day[] existing = await _db.Days
@@ -351,7 +353,7 @@ public class ShifterCommand : IShifterCommand
             {
                 changed = day.Shifts.All(entry => entry.ShiftId != shift.Id);
 
-                if (changed) day.Shifts.Add(DayShift.Painted(shift, date, now));
+                if (changed) day.Shifts.Add(DayShift.Painted(shift, date, utcNow, zone));
             }
             else
             {

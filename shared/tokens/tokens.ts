@@ -52,8 +52,8 @@ export const palette: Record<'light' | 'dark', BasePalette> = {
     borderStrong: '#c9c4b6',
     text: '#1c1b18',
     muted: '#605d55',
-    // Lighter than muted, and still 4.5 to 1 on the lightest inset ground of
-    // every light theme (sand's), where hints sit most of the time.
+    // Lighter than muted, and still 4.5 to 1 on the darkest ground of every
+    // light theme, sand's page and its inset panels, where hints sit most.
     faint: '#6d695d',
     accent: '#4f46e5',
     accentInk: '#ffffff',

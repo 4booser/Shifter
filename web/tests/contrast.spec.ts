@@ -30,6 +30,7 @@ function themes(): Map<string, Record<string, string>> {
   // Comments first: a stylesheet header full of prose about braces makes any
   // single sweeping regex read the file wrong, quietly and in its favour.
   const css = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  const print = css.indexOf('@media print');
 
   // Each selector, then the balanced block after it. Simpler than one pattern
   // over the whole file and it cannot swallow the block it was aiming at.
@@ -49,11 +50,12 @@ function themes(): Map<string, Record<string, string>> {
     if (Object.keys(tokens).length === 0) continue;
 
     if (selector.startsWith(':root')) {
-      // The first is the light theme every other one is laid over. A later
-      // one setting colours is the paper a page prints on, which is its own
-      // palette and must not be read as the light theme's.
-      if (Object.keys(base).length === 0) Object.assign(base, tokens);
-      else printed = { ...base, ...(printed ?? {}), ...tokens };
+      // The paper a page prints on is its own palette and must not be read
+      // as the light theme's, which every other theme is laid over.
+      const inPrint = print >= 0 && at.index! > print && css.lastIndexOf('@media', at.index!) === print;
+
+      if (inPrint) printed = { ...base, ...(printed ?? {}), ...tokens };
+      else Object.assign(base, tokens);
 
       continue;
     }

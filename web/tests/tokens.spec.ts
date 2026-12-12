@@ -235,6 +235,9 @@ describe('what the server draws on paper', () => {
 
   it('is the light palette of shared/tokens', () => {
     expect(Object.keys(colours).length).toBeGreaterThanOrEqual(5);
+    // Every colour in the file is one of the constants read above, so one
+    // written another way cannot slip past the comparison.
+    expect(paper.match(/#[0-9a-f]{3,8}\b/gi)).toHaveLength(Object.keys(colours).length);
 
     for (const [token, colour] of Object.entries(colours)) {
       expect(token in palette.light, `${token} is not a colour of the shared palette`).toBe(true);
@@ -246,6 +249,11 @@ describe('what the server draws on paper', () => {
     const source = drawers.find((drawer) => drawer.file === file)!.source.replace(/^\s*\/\/\/.*$/gm, '');
 
     expect(source).toMatch(/Paper\.[A-Z]/);
-    expect(source.match(/(?<!&)#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|Colors\.[A-Z]/gi) ?? []).toEqual([]);
+    expect(
+      source.match(/(?<!&)#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|\bColors?\.[A-Z]/gi) ?? [],
+    ).toEqual([]);
+    // An inline style names its colour by word as easily as by number:
+    // every colour a style sets is one of Paper's.
+    expect(source.match(/\b(?:color|background(?:-color)?|border(?:-[a-z]+)?-color)\s*:\s*(?!\{Paper\.|" \+ Paper\.)[^;"]*/gi) ?? []).toEqual([]);
   });
 });

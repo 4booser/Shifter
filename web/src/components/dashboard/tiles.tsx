@@ -248,7 +248,7 @@ export function TileStrip() {
       {/* The customiser rides the section's own header: hanging under the
           grid it left a stray gap and read as a stranded control. */}
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <h2 className="text-[0.72rem] font-semibold uppercase tracking-wide text-faint">{t('Overview')}</h2>
+        <h2 className="text-2xs font-semibold uppercase tracking-wide text-faint">{t('Overview')}</h2>
         <div className="relative">
           <button
             type="button"
@@ -343,7 +343,7 @@ function TilePicker({
                           className={`block h-3 w-3 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-3.5' : 'translate-x-0.5'}`}
                         />
                       </button>
-                      <span className="flex-1 text-[0.85rem]">{t(TILE_NAMES[id])}</span>
+                      <span className="flex-1 text-sm">{t(TILE_NAMES[id])}</span>
                       {on && (
                         <span className="flex gap-0.5">
                           <button type="button" className="btn btn-quiet btn-sm !px-1" aria-label={t('Up')} onClick={() => move(-1)}>
@@ -433,7 +433,7 @@ function BankTile() {
       <>
         <Label icon="coins">{t('Bank')}</Label>
         {/* «Подключить выписку» is one word too many for a tile: «Подключить» alone is 125 pixels against 119 of box… */}
-        <span className="tile-value !text-[0.95rem] !font-semibold text-muted">
+        <span className="tile-value !text-md !font-semibold text-muted">
           {t('Connect')} →
         </span>
         <span className="field-hint">{t('The statement stays in this browser')}</span>
@@ -593,7 +593,7 @@ function PlacesTile({ monthDays }: { monthDays: CalendarDayData[] }) {
   return (
     <>
       <Label icon="business">{t('Where it comes from')}</Label>
-      <span className="tile-value truncate !text-[1.15rem]">{top?.[0] ?? '—'}</span>
+      <span className="tile-value truncate !text-xl">{top?.[0] ?? '—'}</span>
       <span className="field-hint">
         {top !== undefined && total > 0
           ? `${Math.round((top[1] / total) * 100)}% ${t('of the month')}`
@@ -936,7 +936,7 @@ function GoalTile({ monthDays, goals }: { monthDays: CalendarDayData[]; goals: G
     return (
       <>
         <Label icon="target">{t('Goal')}</Label>
-        <span className="mt-1 text-[0.86rem] font-semibold text-(--accent-read)">{t('Set one in statistics')} →</span>
+        <span className="mt-1 text-sm font-semibold text-(--accent-read)">{t('Set one in statistics')} →</span>
         <span className="field-hint">{t('The period fills this meter.')}</span>
       </>
     );

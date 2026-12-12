@@ -338,7 +338,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
         <button type="button" className="btn btn-sm !px-2" aria-label={t('Previous')} onClick={() => setAnchor((a) => shiftDays(a, -7))}>
           <Icon name="chevron-left" size={15} />
         </button>
-        <strong className="w-32 text-center text-[0.92rem] tabular">{weekLabel}</strong>
+        <strong className="w-32 text-center text-md tabular">{weekLabel}</strong>
         <button type="button" className="btn btn-sm !px-2" aria-label={t('Next')} onClick={() => setAnchor((a) => shiftDays(a, 7))}>
           <Icon name="chevron-right" size={15} />
         </button>
@@ -393,7 +393,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
         <table className="w-full min-w-[46rem] border-collapse">
           <thead>
             <tr>
-              <th className="w-32 p-1.5 text-left text-[0.72rem] font-semibold uppercase tracking-wide text-faint">
+              <th className="w-32 p-1.5 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
                 {t('People')}
               </th>
               {days.map((day) => {
@@ -408,12 +408,12 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
                       title={t('Who can, that day')}
                       onClick={() => askWho(day)}
                     >
-                    <span className={`block text-[0.72rem] font-semibold uppercase ${isToday ? 'text-(--accent-read)' : 'text-faint'}`}>
+                    <span className={`block text-2xs font-semibold uppercase ${isToday ? 'text-(--accent-read)' : 'text-faint'}`}>
                       {new Date(`${day}T00:00:00`).toLocaleDateString(lang, { weekday: 'short' })}
                     </span>
-                    <span className={`text-[0.82rem] font-bold tabular ${isToday ? 'text-(--accent-read)' : ''}`}>{day.slice(8)}</span>
+                    <span className={`text-xs font-bold tabular ${isToday ? 'text-(--accent-read)' : ''}`}>{day.slice(8)}</span>
                     {/* «пусто» under every date of a week the rota shows five shifts in. */}
-                    <span className={`block text-[0.64rem] tabular ${covered === 0 ? 'text-danger-read' : 'text-faint'}`}>
+                    <span className={`block text-micro tabular ${covered === 0 ? 'text-danger-read' : 'text-faint'}`}>
                       ×{covered}
                     </span>
                     </button>
@@ -423,7 +423,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
                     {/* Shown when anything is planned at all: a day whose only cell has no station is exactly the one worth fixing… */}
                     {((stations.get(day)?.roles.length ?? 0) > 0 ||
                       (stations.get(day)?.unset ?? 0) > 0) && (
-                      <span className="mt-0.5 flex flex-wrap justify-center gap-x-1 gap-y-0.5 text-[0.62rem] leading-none">
+                      <span className="mt-0.5 flex flex-wrap justify-center gap-x-1 gap-y-0.5 text-micro leading-none">
                         {stations.get(day)?.roles.map((role) => (
                           <span
                             key={role.role}
@@ -444,7 +444,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
                   </th>
                 );
               })}
-              <th className="w-14 p-1.5 text-right text-[0.72rem] font-semibold uppercase tracking-wide text-faint">
+              <th className="w-14 p-1.5 text-right text-2xs font-semibold uppercase tracking-wide text-faint">
                 {t('Hours')}
               </th>
             </tr>
@@ -453,7 +453,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
             {board.members.map((member, rowIndex) => (
               <tr key={member.user_id} className="border-t border-border/60">
                 <td className="p-1.5">
-                  <span className="flex items-center gap-1.5 text-[0.85rem] font-medium">
+                  <span className="flex items-center gap-1.5 text-sm font-medium">
                     <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: member.colour }} />
                     <span className="min-w-0 truncate" title={member.display_name}>{member.display_name}</span>
                     {member.is_owner && <span title={t('owner')}>👑</span>}
@@ -498,7 +498,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
                           <button
                             key={entry.id}
                             type="button"
-                            className={`pop rounded-(--radius) border px-1.5 py-0.5 text-left text-[0.7rem] leading-tight ${STATUS_LOOK[entry.status]}`}
+                            className={`pop rounded-(--radius) border px-1.5 py-0.5 text-left text-2xs leading-tight ${STATUS_LOOK[entry.status]}`}
                             style={stagger(rowIndex)}
                             title={`${entry.title} · ${entry.start}–${entry.end} · ${t(entry.status)}`}
                             onClick={() =>
@@ -522,7 +522,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
                           type="button"
                           aria-label={t('Add a shift here')}
                           // Shown on hover and on focus, and never removed from the page: `hidden` is display:none, so this was not…
-                          className="rounded-(--radius) border border-dashed border-border-strong px-1.5 py-0.5 text-[0.72rem] text-faint opacity-0 transition-opacity hover:border-(--accent) hover:text-(--accent-read) focus-visible:opacity-100 group-hover:opacity-100"
+                          className="rounded-(--radius) border border-dashed border-border-strong px-1.5 py-0.5 text-2xs text-faint opacity-0 transition-opacity hover:border-(--accent) hover:text-(--accent-read) focus-visible:opacity-100 group-hover:opacity-100"
                           onClick={() =>
                             setEditing({
                               userId: member.user_id,
@@ -544,7 +544,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
                 })}
                 <td className="p-1.5 text-right align-middle">
                   {(load.get(member.user_id) ?? 0) > 0 && (
-                    <span className="text-[0.82rem] font-bold tabular">
+                    <span className="text-xs font-bold tabular">
                       {(Math.round((load.get(member.user_id) ?? 0) * 10) / 10).toLocaleString(lang, { maximumFractionDigits: 1 })}
                     </span>
                   )}
@@ -558,12 +558,12 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
             the board stops guessing about people who already answered. */}
         {who !== null && (
           <div className="mt-2 rounded-lg border border-border bg-surface-2/60 p-3">
-            <p className="mb-1.5 text-[0.8rem] font-bold">
+            <p className="mb-1.5 text-xs font-bold">
               {t('Who can')} {who.date.slice(8)}.{who.date.slice(5, 7)}
             </p>
-            <div className="flex flex-col gap-1 text-[0.85rem]">
+            <div className="flex flex-col gap-1 text-sm">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="w-20 text-[0.72rem] uppercase tracking-wide text-good-read">{t('free')}</span>
+                <span className="w-20 text-2xs uppercase tracking-wide text-good-read">{t('free')}</span>
                 {who.read.free.length === 0 && <span className="text-muted">{t('nobody left')}</span>}
                 {who.read.free.map((row) => (
                   <span key={row.user_id} className="chip !py-1">
@@ -575,7 +575,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
               </div>
               {who.read.busy.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="w-20 text-[0.72rem] uppercase tracking-wide text-faint">{t('standing')}</span>
+                  <span className="w-20 text-2xs uppercase tracking-wide text-faint">{t('standing')}</span>
                   {who.read.busy.map((row) => (
                     <span key={row.user_id} className="chip !py-1 opacity-75" title={row.detail ?? ''}>
                       <i className="h-2 w-2 rounded-full" style={{ background: row.colour }} />
@@ -586,7 +586,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
               )}
               {who.read.out.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="w-20 text-[0.72rem] uppercase tracking-wide text-faint">{t('on a gig')}</span>
+                  <span className="w-20 text-2xs uppercase tracking-wide text-faint">{t('on a gig')}</span>
                   {who.read.out.map((row) => (
                     <span key={row.user_id} className="chip !py-1 opacity-75">
                       <i className="h-2 w-2 rounded-full" style={{ background: row.colour }} />
@@ -597,7 +597,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
               )}
               {who.read.away.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="w-20 text-[0.72rem] uppercase tracking-wide text-warn-read">{t('said no')}</span>
+                  <span className="w-20 text-2xs uppercase tracking-wide text-warn-read">{t('said no')}</span>
                   {who.read.away.map((row) => (
                     <span key={row.user_id} className="chip !py-1 opacity-75">
                       <i className="h-2 w-2 rounded-full" style={{ background: row.colour }} />

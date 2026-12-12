@@ -103,7 +103,7 @@ export function YearHeat({ days }: { days: { date: string; earned: number }[] | 
       /* Легенда «меньше — больше» переехала в шапку карточки: снизу она стояла
          в одной строке с наведённой подсказкой и они толкали друг друга. */
       action={
-        <span className="flex items-center gap-1.5 text-[0.66rem] font-bold uppercase tracking-widest text-faint">
+        <span className="flex items-center gap-1.5 text-micro font-bold uppercase tracking-widest text-faint">
           {t('less')}
           {[14, 32, 55, 78, 100].map((share) => (
             <i
@@ -131,7 +131,7 @@ export function YearHeat({ days }: { days: { date: string; earned: number }[] | 
         >
           {/* Подписи стоят в той же сетке, что и клетки. */}
           <div
-            className="ml-8 grid h-4 gap-[4px] text-[0.62rem] text-faint"
+            className="ml-8 grid h-4 gap-[4px] text-micro text-faint"
             style={{ gridTemplateColumns: `repeat(${grid.weeks.length}, minmax(var(--heat-min), 1fr))` }}
           >
             {grid.months.map((month) => (
@@ -148,7 +148,7 @@ export function YearHeat({ days }: { days: { date: string; earned: number }[] | 
           <div className="mt-1 flex items-start gap-[3px]">
             {/* Семь строк той же сетки, а не семь блоков по 18 px: клетка теперь тянется под ширину карточки, и жёсткая… */}
             <div
-              className="grid w-8 flex-none gap-[4px] pr-1 text-right text-[0.62rem] text-faint"
+              className="grid w-8 flex-none gap-[4px] pr-1 text-right text-micro text-faint"
               style={{ gridTemplateRows: 'repeat(7, 1fr)' }}
             >
               {[t('Mon'), '', t('Wed'), '', t('Fri'), '', t('Sun')].map((label, row) => (
@@ -202,7 +202,7 @@ export function YearHeat({ days }: { days: { date: string; earned: number }[] | 
         </div>
       </div>
 
-      <p className="mt-2 flex min-h-[1.75rem] flex-wrap items-center gap-x-2 text-[0.72rem] text-muted">
+      <p className="mt-2 flex min-h-[1.75rem] flex-wrap items-center gap-x-2 text-2xs text-muted">
         {picked !== null ? say(picked) : ''}
         {/* Only while the line names the chosen day: under a pointer resting on another, the button would open a day the line is not about. */}
         {chosen !== null && (hover === null || hover.date === chosen.date) && (

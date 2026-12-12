@@ -41,19 +41,19 @@ export function MarketBandCard({ city, category }: { city: string; category: str
       </div>
 
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="tabular text-[1.5rem] font-bold">
+        <span className="tabular text-3xl font-bold">
           <Money value={band.median} />
-          <span className="text-[0.9rem] font-normal text-muted">/{t('h')}</span>
+          <span className="text-md font-normal text-muted">/{t('h')}</span>
         </span>
         {/* The spread is the honest half of the answer. A single number invites
             somebody to treat one city's middle as their own entitlement. */}
-        <span className="tabular text-[0.86rem] text-muted">
+        <span className="tabular text-sm text-muted">
           {t('most between')} <Money value={band.low} /> {t('and')} <Money value={band.high} />
         </span>
       </div>
 
       {band.mine !== null && standing !== null && (
-        <p className="mt-2 text-[0.88rem]">
+        <p className="mt-2 text-sm">
           {t('Your hourly rate')}: <strong className="tabular"><Money value={band.mine} /></strong>/{t('h')} —{' '}
           {standing === 'below' && (
             <span className="text-warn-read">{t('below what this city usually posts')}</span>

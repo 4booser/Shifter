@@ -76,7 +76,7 @@ export function Bars({
         if (thinWhenEmpty && row.value === 0 && row.marked !== true) {
           return (
             <div key={row.label} className="grid h-2 items-center gap-2" style={{ gridTemplateColumns: columns }}>
-              <span className="truncate text-right text-[0.62rem] capitalize text-faint">{row.label}</span>
+              <span className="truncate text-right text-micro capitalize text-faint">{row.label}</span>
               <span className="h-px min-w-0 bg-border" />
               <span />
             </div>
@@ -86,7 +86,7 @@ export function Bars({
         return (
           <div
             key={row.label}
-            className="grid items-center gap-2 text-[0.85rem]"
+            className="grid items-center gap-2 text-sm"
             style={{ gridTemplateColumns: columns }}
             onPointerEnter={() => setHover(index)}
           >
@@ -141,7 +141,7 @@ export function Bars({
       {scale && (
         <div className="grid items-center gap-2" style={{ gridTemplateColumns: columns }} aria-hidden>
           <span />
-          <span className="flex justify-between text-[0.62rem] tabular text-faint">
+          <span className="flex justify-between text-micro tabular text-faint">
             <span>0</span>
             <span>{format(peak / 2)}</span>
             <span>{format(peak)}</span>
@@ -196,7 +196,7 @@ export function MoneyFlow({ steps }: { steps: WaterfallStep[] }) {
         {sources.map((step, index) => (
           <span
             key={step.key}
-            className="flex cursor-default items-center gap-1.5 text-[0.82rem]"
+            className="flex cursor-default items-center gap-1.5 text-xs"
             style={{ opacity: hover === null || hover === step.key ? 1 : 0.4 }}
             onPointerEnter={() => setHover(step.key)}
             onPointerLeave={() => setHover(null)}
@@ -204,7 +204,7 @@ export function MoneyFlow({ steps }: { steps: WaterfallStep[] }) {
             <span className="h-2.5 w-2.5 rounded-[4px]" style={{ background: TINTS[index % TINTS.length] }} />
             <span className="text-muted">{t(step.key)}</span>
             <span className="font-semibold tabular">{format(step.value)}</span>
-            <span className="text-[0.7rem] text-faint tabular">{Math.round((step.value / total) * 100)}%</span>
+            <span className="text-2xs text-faint tabular">{Math.round((step.value / total) * 100)}%</span>
           </span>
         ))}
       </div>
@@ -214,13 +214,13 @@ export function MoneyFlow({ steps }: { steps: WaterfallStep[] }) {
         <span>
           {/* Not «Earned»: the page's own headline uses that word for the figure with the cuts already taken out, and this… */}
           <span className="field-hint block">{t('Before cuts')}</span>
-          <span className="text-[1.35rem] font-bold tracking-tight tabular">{format(gross.value)}</span>
+          <span className="text-2xl font-bold tracking-tight tabular">{format(gross.value)}</span>
         </span>
 
         {cuts.map((step) => (
           <span
             key={step.key}
-            className="rounded-full border border-warn/35 bg-(--warn-soft) px-2.5 py-1 text-[0.8rem] font-semibold text-warn-read tabular"
+            className="rounded-full border border-warn/35 bg-(--warn-soft) px-2.5 py-1 text-xs font-semibold text-warn-read tabular"
           >
             − {format(step.value)} <span className="font-normal opacity-80">{t(step.key)}</span>
           </span>
@@ -232,7 +232,7 @@ export function MoneyFlow({ steps }: { steps: WaterfallStep[] }) {
             <span className="text-faint">→</span>
             <span>
               <span className="field-hint block">{t('Net')}</span>
-              <span className={`text-[1.35rem] font-bold tracking-tight tabular ${earnedTone(net.value)}`}>
+              <span className={`text-2xl font-bold tracking-tight tabular ${earnedTone(net.value)}`}>
                 {format(net.value)}
               </span>
             </span>
@@ -272,7 +272,7 @@ export function WeekBandsChart({ bands }: { bands: WeekBand[] }) {
           {[6, 12, 18].map((hour) => (
             <span
               key={hour}
-              className="absolute -translate-x-1/2 text-[0.62rem] text-faint tabular"
+              className="absolute -translate-x-1/2 text-micro text-faint tabular"
               style={{ left: `${(hour / span) * 100}%` }}
             >
               {hour}:00
@@ -286,7 +286,7 @@ export function WeekBandsChart({ bands }: { bands: WeekBand[] }) {
 
         return (
           <div key={name} className="flex items-center gap-2.5" onPointerEnter={() => setHover(weekday)}>
-            <span className={`w-7 flex-none text-[0.72rem] ${band !== undefined ? 'font-semibold' : 'text-faint'}`}>
+            <span className={`w-7 flex-none text-2xs ${band !== undefined ? 'font-semibold' : 'text-faint'}`}>
               {t(name)}
             </span>
             <span className="relative h-[18px] min-w-0 flex-1 rounded-full bg-surface-2">
@@ -312,7 +312,7 @@ export function WeekBandsChart({ bands }: { bands: WeekBand[] }) {
                 />
               )}
             </span>
-            <span className="w-24 flex-none text-right text-[0.74rem] text-muted tabular">
+            <span className="w-24 flex-none text-right text-2xs text-muted tabular">
               {band === undefined ? (
                 <span className="text-faint">·</span>
               ) : hover === weekday ? (

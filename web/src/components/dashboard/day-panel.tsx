@@ -367,18 +367,18 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
       <section className="card rise p-4">
         {/* Not capitalize: it lifts «сентября» too, and the panel headed
             «Среда, 2 Сентября». The formatter puts the one capital on. */}
-        <h2 className="flex items-center gap-2 text-[1rem] font-bold">
+        <h2 className="flex items-center gap-2 text-base font-bold">
           <Icon name="calendar" size={16} className="text-(--accent-read)" />
           {formatDayLabel(key, lang)}
         </h2>
         {belowFloor && (
-          <p className="mt-0.5 flex items-center gap-1 text-[0.78rem] text-danger-read">
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-danger-read">
             <Icon name="flame" size={12} />
             {t('An hour here paid under your floor')}
           </p>
         )}
         {holiday && (
-          <p className="mt-0.5 flex items-center gap-1 text-[0.78rem] text-warn-read">
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-warn-read">
             <Icon name="spark" size={12} />
             {holiday}
           </p>
@@ -419,7 +419,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
               <li key={event.id} className="flex items-center gap-1">
                 <button
                   type="button"
-                  className="flex min-w-0 flex-1 items-center gap-2 rounded-(--radius) border border-border px-2 py-1.5 text-left text-[0.85rem] hover:border-border-strong"
+                  className="flex min-w-0 flex-1 items-center gap-2 rounded-(--radius) border border-border px-2 py-1.5 text-left text-sm hover:border-border-strong"
                   style={{ borderLeft: `3px solid ${event.colour}` }}
                   onClick={() => {
                     setEditingEvent(event);
@@ -429,13 +429,13 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
                   <span>{event.symbol ?? '•'}</span>
                   <span className="truncate" title={event.name}>{event.name}</span>
                   {event.start_time && (
-                    <span className="ml-auto text-[0.72rem] text-faint">
+                    <span className="ml-auto text-2xs text-faint">
                       {event.start_time}
                       {event.end_time ? `–${event.end_time}` : ''}
                     </span>
                   )}
                   {event.cost > 0 && (
-                    <span className="flex-none text-[0.72rem] text-danger-read tabular">
+                    <span className="flex-none text-2xs text-danger-read tabular">
                       −<Money value={event.cost} />
                     </span>
                   )}
@@ -488,7 +488,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
               return (
                 <li key={entry.shift_id} className="rounded-(--radius) border border-border p-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 flex-1 truncate text-[0.88rem] font-semibold" title={entry.name}>{entry.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={entry.name}>{entry.name}</span>
 
                     <button
                       type="button"
@@ -712,7 +712,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
                 >
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[0.86rem] font-medium" title={position.name}>{position.name}</span>
+                      <span className="block truncate text-sm font-medium" title={position.name}>{position.name}</span>
                       <span className="field-hint whitespace-nowrap tabular">
                         {position.price} × {position.percentage ?? 0}%
                         {quantity > 0 && (
@@ -886,7 +886,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
         )}
 
         {refused !== null && (
-          <p className="mt-1.5 text-[0.8rem] text-danger-read" role="alert" data-testid="day-save-error">
+          <p className="mt-1.5 text-xs text-danger-read" role="alert" data-testid="day-save-error">
             {refused}
           </p>
         )}
@@ -954,7 +954,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
       </p>
 
       {day && (
-        <dl className="flex flex-col gap-1 border-t border-border pt-3 text-[0.85rem]">
+        <dl className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
           {day.sales.map((entry) => (
             <div key={entry.sales_id} className="flex justify-between gap-2">
               <dt className="truncate text-muted">
@@ -975,7 +975,7 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
               <dd className="text-danger-read">−<Money value={day.deductions} /></dd>
             </div>
           )}
-          <div className="flex justify-between gap-2 border-t border-border pt-1 text-[0.95rem] font-bold">
+          <div className="flex justify-between gap-2 border-t border-border pt-1 text-md font-bold">
             <dt>{t('Earned')}</dt>
             <dd className={earnedTone(day.earned)}><Money value={day.earned} /></dd>
           </div>
@@ -1025,7 +1025,7 @@ function FieldProblem({ text }: { text: string | null }) {
   if (text === null) return null;
 
   return (
-    <p className="mt-1 text-[0.8rem] text-danger-read" role="alert">
+    <p className="mt-1 text-xs text-danger-read" role="alert">
       {t(text)}
     </p>
   );
@@ -1090,7 +1090,7 @@ function BulkPanel({ keys }: { keys: string[] }) {
   return (
     <aside className="card rise w-full p-4">
       <div className="mb-1 flex items-baseline justify-between">
-        <h2 className="text-[1.02rem] font-bold">
+        <h2 className="text-base font-bold">
           {n(keys.length, 'days')} {t('selected')}
         </h2>
         <button type="button" className="btn btn-quiet btn-sm" onClick={calendarActions.clearMultiSelect}>
@@ -1116,7 +1116,7 @@ function BulkPanel({ keys }: { keys: string[] }) {
             >
               <span>{template.symbol ?? '•'}</span>
               <span className="min-w-0 truncate" title={template.name}>{template.name}</span>
-              <span className="ml-auto text-[0.72rem] text-muted">{hoursLabel(template, t)}</span>
+              <span className="ml-auto text-2xs text-muted">{hoursLabel(template, t)}</span>
             </button>
           ))}
           {active.length === 0 && <p className="field-hint">{t('No shifts yet — create one in the sidebar.')}</p>}
@@ -1142,7 +1142,7 @@ function BulkPanel({ keys }: { keys: string[] }) {
           {!showAllColours && MARK_COLOURS.length > 8 && (
             <button
               type="button"
-              className="swatch grid place-items-center border !border-border-strong bg-surface text-[0.62rem] font-bold text-muted"
+              className="swatch grid place-items-center border !border-border-strong bg-surface text-micro font-bold text-muted"
               title={t('More colours')}
               onClick={() => setShowAllColours(true)}
             >
@@ -1210,14 +1210,14 @@ function ActualClockRow({
   const delta = recorded === null ? 0 : recorded - planned;
 
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[0.8rem]">
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
       <span className="field-hint flex-none">{t('Actually')}</span>
       {/* Начало и конец — одна величина, и переносить их порознь нельзя: в панели шириной в двести тридцать пикселей… */}
       {/* И ширина по содержимому, а не 5.2rem намертво. */}
       <span className="flex flex-none items-center gap-1.5">
       <input
         type="time"
-        className="field-input !w-auto !min-w-[5.2rem] !px-1.5 !py-0.5 !text-[0.8rem]"
+        className="field-input !w-auto !min-w-[5.2rem] !px-1.5 !py-0.5 !text-xs"
         aria-label={t('Actually started')}
         value={start ?? entry.start_time}
         onChange={(event) => {
@@ -1230,7 +1230,7 @@ function ActualClockRow({
       <span className="text-faint">–</span>
       <input
         type="time"
-        className="field-input !w-auto !min-w-[5.2rem] !px-1.5 !py-0.5 !text-[0.8rem]"
+        className="field-input !w-auto !min-w-[5.2rem] !px-1.5 !py-0.5 !text-xs"
         aria-label={t('Actually finished')}
         value={end ?? entry.end_time}
         onChange={(event) => {
@@ -1242,7 +1242,7 @@ function ActualClockRow({
       />
       </span>
       {recorded !== null && delta !== 0 && (
-        <span className={`tabular text-[0.72rem] font-semibold ${delta > 0 ? 'text-good-read' : 'text-warn-read'}`}>
+        <span className={`tabular text-2xs font-semibold ${delta > 0 ? 'text-good-read' : 'text-warn-read'}`}>
           {delta > 0 ? '+' : '−'}{Math.abs(Math.round((delta / 60) * 10) / 10)} {t('h')}
         </span>
       )}
@@ -1298,7 +1298,7 @@ function DayWeek({ dayKey }: { dayKey: string }) {
     <section className="card flex flex-col gap-1.5 p-4">
       <h3 className="panel-head">
         <span>{t('This week')}</span>
-        <span className="tabular text-[0.72rem] font-normal text-faint">
+        <span className="tabular text-2xs font-normal text-faint">
           {num(Math.round(hours * 10) / 10)} {t('h')}
         </span>
       </h3>
@@ -1312,12 +1312,12 @@ function DayWeek({ dayKey }: { dayKey: string }) {
             <li key={entry.key}>
               <button
                 type="button"
-                className={`flex w-full items-baseline gap-2 rounded-(--radius) px-1.5 py-1 text-left text-[0.8rem] transition-colors ${
+                className={`flex w-full items-baseline gap-2 rounded-(--radius) px-1.5 py-1 text-left text-xs transition-colors ${
                   here ? 'bg-(--accent-soft) text-(--accent-read)' : 'hover:bg-surface-2'
                 }`}
                 onClick={() => calendarActions.select(entry.key)}
               >
-                <span className={`w-7 flex-none text-[0.72rem] ${here ? '' : 'text-faint'}`}>
+                <span className={`w-7 flex-none text-2xs ${here ? '' : 'text-faint'}`}>
                   {weekday.format(fromKey(entry.key))}
                 </span>
                 <span className={`min-w-0 flex-1 truncate ${empty ? 'text-faint' : ''}`}>
@@ -1342,7 +1342,7 @@ function DayWeek({ dayKey }: { dayKey: string }) {
         })}
       </ul>
 
-      <dl className="flex flex-col gap-1 border-t border-border pt-1.5 text-[0.8rem]">
+      <dl className="flex flex-col gap-1 border-t border-border pt-1.5 text-xs">
         <div className="flex justify-between gap-2">
           <dt className="text-muted">{t('Earned this week')}</dt>
           <dd className="tabular font-semibold text-good-read"><Money value={earned} /></dd>
@@ -1414,7 +1414,7 @@ function DayContext({ dayKey }: { dayKey: string }) {
     <section className="card flex flex-col gap-2 p-4">
       <h3 className="panel-head">
         <span className="flex-none">{t('Last two weeks')}</span>
-        <span className="min-w-0 text-right tabular text-[0.72rem] font-normal text-faint">
+        <span className="min-w-0 text-right tabular text-2xs font-normal text-faint">
           {shown.earned > 0 ? format(shown.earned) : t('nothing')}
           {' · '}
           {formatDayLabelShort(shown.key, lang)}
@@ -1428,7 +1428,7 @@ function DayContext({ dayKey }: { dayKey: string }) {
           {ticks.map((value) => (
             <span
               key={value}
-              className="absolute right-0 -translate-y-1/2 whitespace-nowrap text-[0.58rem] text-faint tabular"
+              className="absolute right-0 -translate-y-1/2 whitespace-nowrap text-micro text-faint tabular"
               style={{ bottom: `${(value / ceiling) * 100}%` }}
             >
               {compact(value)}
@@ -1483,7 +1483,7 @@ function DayContext({ dayKey }: { dayKey: string }) {
         </div>
       </div>
 
-      <dl className="flex flex-col gap-1 text-[0.8rem]">
+      <dl className="flex flex-col gap-1 text-xs">
         <div className="flex justify-between gap-2">
           <dt className="text-muted">{t('Worked days here')}</dt>
           <dd className="tabular">{worked.length} / 14</dd>
@@ -1505,7 +1505,7 @@ function DayContext({ dayKey }: { dayKey: string }) {
               {/* The average has to be something before a day can be a percentage of it: past Tuesdays that all earned nothing… */}
               {here.earned > 0 && weekdayAverage > 0 && (
                 <span
-                  className={`ml-1.5 text-[0.72rem] ${here.earned >= weekdayAverage ? 'text-good-read' : 'text-danger-read'}`}
+                  className={`ml-1.5 text-2xs ${here.earned >= weekdayAverage ? 'text-good-read' : 'text-danger-read'}`}
                 >
                   {here.earned >= weekdayAverage ? '+' : '−'}
                   {Math.round(Math.abs((here.earned / weekdayAverage - 1) * 100))}%
@@ -1573,7 +1573,7 @@ function DayHistory({ dayKey }: { dayKey: string }) {
         {shown.map((entry, index) => (
           <li
             key={index}
-            className="flex items-baseline justify-between gap-2 text-[0.76rem] text-muted tabular"
+            className="flex items-baseline justify-between gap-2 text-2xs text-muted tabular"
           >
             <span className="truncate">
               <span className="text-faint">

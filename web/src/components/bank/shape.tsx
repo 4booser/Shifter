@@ -77,7 +77,7 @@ export function BankShape({
                     }}
                   />
                 </div>
-                <span className="text-[0.62rem] text-faint">{t(WEEKDAYS[row.weekday])}</span>
+                <span className="text-micro text-faint">{t(WEEKDAYS[row.weekday])}</span>
               </div>
             ))}
           </div>
@@ -113,11 +113,11 @@ export function BankShape({
 
           <div className="card-body flex flex-col gap-1.5">
             {heavy.map((day) => (
-              <div key={day.day} className="flex items-baseline justify-between gap-2 text-[0.88rem]">
+              <div key={day.day} className="flex items-baseline justify-between gap-2 text-sm">
                 <span className="tabular text-muted">
                   {day.day.slice(8)}.{day.day.slice(5, 7)}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[0.82rem] text-faint">
+                <span className="min-w-0 flex-1 truncate text-xs text-faint">
                   {t('mostly')} {day.mostly} (<Money value={Math.round(day.mostlyAmount)} />)
                 </span>
                 <span className="tabular flex-none font-semibold">
@@ -135,7 +135,7 @@ export function BankShape({
           <div className="card-head">
             <h3 className="card-head-title">{t('Against last month')}</h3>
             <span
-              className={`tabular text-[0.82rem] font-semibold ${
+              className={`tabular text-xs font-semibold ${
                 delta.now > delta.before ? 'text-danger-read' : 'text-good-read'
               }`}
             >
@@ -150,7 +150,7 @@ export function BankShape({
                 const grew = move.now > move.before;
 
                 return (
-                  <div key={move.name} className="flex items-baseline justify-between gap-2 text-[0.86rem]">
+                  <div key={move.name} className="flex items-baseline justify-between gap-2 text-sm">
                     <span className="truncate" title={move.name}>{move.name}</span>
                     <span className="tabular flex-none">
                       <span className="text-faint"><Money value={Math.round(move.before)} /></span>

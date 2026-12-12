@@ -75,11 +75,11 @@ export default function StatusPage() {
           {/* A whole page load, not a step within the app: the landing's own
               script, which sends a reader on to their language or to their
               calendar, runs only when the page is loaded. */}
-          <a href="/" className="flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
+          <a href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
             <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
             Shifter
           </a>
-          <Link href="/roadmap" className="ml-auto text-[0.85rem] font-semibold text-(--accent-read)">
+          <Link href="/roadmap" className="ml-auto text-sm font-semibold text-(--accent-read)">
             {t('Roadmap')} →
           </Link>
         </div>
@@ -125,8 +125,8 @@ export default function StatusPage() {
               {status.services.map((service) => (
                 <div key={service.name} className="card flex items-center gap-3 p-3">
                   <span className={`h-2.5 w-2.5 flex-none rounded-full ${service.ok ? 'bg-good' : 'bg-danger'}`} />
-                  <b className="text-[0.95rem]">{t(NAMES[service.name] ?? service.name)}</b>
-                  <span className="ml-auto text-[0.85rem] tabular text-muted">
+                  <b className="text-md">{t(NAMES[service.name] ?? service.name)}</b>
+                  <span className="ml-auto text-sm tabular text-muted">
                     {!service.ok
                       ? t('not responding')
                       : service.latency_ms === null
@@ -141,11 +141,11 @@ export default function StatusPage() {
 
             <section className="reveal grid grid-cols-2 gap-2 text-center">
               <div className="card p-3">
-                <p className="text-[1.2rem] font-extrabold tabular">{uptime(status.uptime_seconds)}</p>
+                <p className="text-xl font-extrabold tabular">{uptime(status.uptime_seconds)}</p>
                 <p className="field-hint">{t('without a restart')}</p>
               </div>
               <div className="card p-3">
-                <p className="text-[1.2rem] font-extrabold tabular">
+                <p className="text-xl font-extrabold tabular">
                   {new Date(status.checked_at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                 </p>
                 <p className="field-hint">{t('last checked')}</p>
@@ -154,7 +154,7 @@ export default function StatusPage() {
           </>
         )}
 
-        <p className="reveal mt-8 text-center text-[0.85rem] text-muted">
+        <p className="reveal mt-8 text-center text-sm text-muted">
           Бэкапы обеих баз снимаются каждую ночь с проверкой целостности и хранятся две недели.
         </p>
       </main>

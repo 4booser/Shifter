@@ -91,7 +91,7 @@ export function DocumentsPanel() {
     <section className="card reveal p-4">
       <header className="mb-2 flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-[0.98rem] font-bold">{t('Papers')}</h2>
+          <h2 className="text-base font-bold">{t('Papers')}</h2>
           <p className="field-hint">
             {t('A medical book that ran out is a shift you are sent home from.')}
           </p>
@@ -109,7 +109,7 @@ export function DocumentsPanel() {
 
       {pressing.length > 0 && (
         <p
-          className={`mb-2.5 rounded-(--radius) border px-3 py-2 text-[0.87rem] ${
+          className={`mb-2.5 rounded-(--radius) border px-3 py-2 text-sm ${
             pressing.some((row) => row.state === 'expired')
               ? 'border-danger/40 bg-(--danger-soft) text-danger-read'
               : 'border-warn/40 text-warn-read'
@@ -194,7 +194,7 @@ export function DocumentsPanel() {
           {rows.map((row) => (
             <li
               key={row.id}
-              className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-(--radius) border px-3 py-2 text-[0.87rem] ${
+              className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-(--radius) border px-3 py-2 text-sm ${
                 row.state === 'expired'
                   ? 'border-danger/40'
                   : row.state === 'urgent'

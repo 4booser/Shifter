@@ -133,7 +133,7 @@ export function BreakTimer({
   return (
     <span className="flex items-center gap-1.5">
       <span
-        className={`flex items-center gap-1 tabular text-[0.82rem] font-semibold ${over ? 'text-warn-read' : 'text-accent'}`}
+        className={`flex items-center gap-1 tabular text-xs font-semibold ${over ? 'text-warn-read' : 'text-accent'}`}
         title={t('Time on break')}
       >
         <Icon name="cup" size={12} />

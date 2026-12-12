@@ -63,26 +63,26 @@ export function DailyBrief() {
       ) : (
         <>
           <header className="relative mb-1.5 flex items-baseline gap-2">
-            <span className="text-[1.35rem] leading-none">{brief.mood ?? '💡'}</span>
-            <h2 className="text-[1.02rem] font-bold leading-tight">{brief.headline}</h2>
-            <span className="ml-auto flex-none text-[0.68rem] uppercase tracking-wide text-faint">
+            <span className="text-2xl leading-none">{brief.mood ?? '💡'}</span>
+            <h2 className="text-base font-bold leading-tight">{brief.headline}</h2>
+            <span className="ml-auto flex-none text-micro uppercase tracking-wide text-faint">
               {brief.source === 'model' ? t('written by AI') : t('daily summary')}
             </span>
           </header>
 
           {briefWordsShown(shut, brief.source) ? (
             <>
-              <p className="relative text-[0.92rem] leading-relaxed text-muted">{maskIf(shut, brief.body, mark)}</p>
+              <p className="relative text-md leading-relaxed text-muted">{maskIf(shut, brief.body, mark)}</p>
 
               {brief.tip !== null && (
-                <p className="relative mt-2.5 rounded-(--radius) bg-surface-2/70 px-3 py-2 text-[0.88rem]">
+                <p className="relative mt-2.5 rounded-(--radius) bg-surface-2/70 px-3 py-2 text-sm">
                   <b className="text-(--accent-read)">{t('Today')}: </b>
                   {maskIf(shut, brief.tip, mark)}
                 </p>
               )}
             </>
           ) : (
-            <p className="relative text-[0.92rem] leading-relaxed text-muted">
+            <p className="relative text-md leading-relaxed text-muted">
               {t('The summary is hidden while amounts are: the model may write a sum in any shape.')}
             </p>
           )}
@@ -95,8 +95,8 @@ export function DailyBrief() {
         <div className="relative mt-3.5 grid gap-2.5 sm:grid-cols-2">
           {blocks.map((block) => (
             <section key={block.kind} className="rounded-(--radius) border border-border bg-surface-2/60 p-3">
-              <h3 className="mb-1.5 flex items-center gap-1.5 text-[0.82rem] font-bold">
-                <span aria-hidden className="text-[0.95rem] leading-none">
+              <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold">
+                <span aria-hidden className="text-md leading-none">
                   {block.emoji}
                 </span>
                 {block.title}
@@ -104,7 +104,7 @@ export function DailyBrief() {
 
               <ul className="flex flex-col gap-1">
                 {block.lines.map((line, index) => (
-                  <li key={index} className="flex items-baseline justify-between gap-2 text-[0.84rem]">
+                  <li key={index} className="flex items-baseline justify-between gap-2 text-sm">
                     <span
                       className={
                         line.tone === 'warn' ? 'text-warn-read' : line.tone === 'good' ? '' : 'text-muted'
@@ -130,7 +130,7 @@ export function DailyBrief() {
               {(block.kind === 'observations' || block.kind === 'month') && (
                 <Link
                   href="/stats"
-                  className="mt-1.5 inline-flex items-center gap-1 text-[0.78rem] font-semibold text-(--accent-read) hover:underline"
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-(--accent-read) hover:underline"
                 >
                   {t(block.kind === 'month' ? 'The whole month, charted' : 'All the numbers behind this')}
                   <span aria-hidden>›</span>
@@ -144,7 +144,7 @@ export function DailyBrief() {
       {/* Who wrote the words and what they were written from, said under
           them every time rather than once in a settings page nobody opens. */}
       {brief !== null && (
-        <p className="relative mt-3 text-[0.74rem] leading-snug text-faint">
+        <p className="relative mt-3 text-2xs leading-snug text-faint">
           {brief.source === 'model'
             ? t('Worded by Google Gemini, an outside model. It was sent this month’s figures: earnings, shifts and hours, the goal and how far along, the forecast, the best day, the share of tips, the next payout, and when today’s shift is. Not the shift’s name, and not who you are.')
             : brief.model_wording === true
@@ -158,7 +158,7 @@ export function DailyBrief() {
 
       <Link
         href="/assistant"
-        className="relative mt-2 inline-flex items-center gap-1 text-[0.85rem] font-semibold text-(--accent-read) hover:underline"
+        className="relative mt-2 inline-flex items-center gap-1 text-sm font-semibold text-(--accent-read) hover:underline"
       >
         {t('Ask about this')}
         <span aria-hidden>›</span>

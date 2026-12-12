@@ -63,11 +63,11 @@ export function CrewDays({
             <li key={person.id} className="flex flex-col gap-1.5 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: person.colour }} />
-                <span className="min-w-0 flex-1 truncate text-[0.92rem] font-medium">{person.name}</span>
+                <span className="min-w-0 flex-1 truncate text-md font-medium">{person.name}</span>
                 {/* Whose, in the name a screen reader gives each control: tabbing passes the name by, and every row is alike. */}
                 <button
                   type="button"
-                  className={`chip max-w-[60%] !text-[0.8rem] ${expanded ? 'chip-accent' : 'hover:bg-surface-2'}`}
+                  className={`chip max-w-[60%] !text-xs ${expanded ? 'chip-accent' : 'hover:bg-surface-2'}`}
                   aria-label={`${person.name}, ${t('Working days')}: ${days}`}
                   aria-expanded={expanded}
                   onClick={() => setOpen(expanded ? null : person.id)}
@@ -87,7 +87,7 @@ export function CrewDays({
                       <button
                         key={id ?? 'none'}
                         type="button"
-                        className={`chip !px-2 !text-[0.74rem] ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
+                        className={`chip !px-2 !text-2xs ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
                         aria-pressed={chosen}
                         onClick={() => save(person, id, person.pattern)}
                       >

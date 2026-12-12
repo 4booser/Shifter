@@ -46,7 +46,7 @@ export function ChartTip({
 }) {
   return (
     <div
-      className="pointer-events-none absolute top-0 z-10 min-w-28 -translate-x-1/2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[0.78rem] shadow-(--shadow-lg)"
+      className="pointer-events-none absolute top-0 z-10 min-w-28 -translate-x-1/2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs shadow-(--shadow-lg)"
       style={{ left: `clamp(3.5rem, ${x}px, calc(100% - 3.5rem))` }}
     >
       {children}

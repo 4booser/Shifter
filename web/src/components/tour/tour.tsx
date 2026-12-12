@@ -164,7 +164,7 @@ export function FeatureTour() {
         className="tour-card"
         style={{ top: cardTop, bottom: cardBottom, left: cardLeft }}
       >
-        <strong className="block text-[0.95rem]">{t(step.title)}</strong>
+        <strong className="block text-md">{t(step.title)}</strong>
         <p className="field-hint mt-1">{t(step.text)}</p>
         <div className="mt-3 flex items-center gap-2">
           <span className="flex gap-1">

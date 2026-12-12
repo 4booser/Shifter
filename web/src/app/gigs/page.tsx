@@ -221,7 +221,7 @@ function Gigs() {
   return (
     <div ref={revealHost} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-[1.3rem] font-bold tracking-tight">{t('Gigs')}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t('Gigs')}</h1>
         <Segmented
           value={view}
           options={[
@@ -276,7 +276,7 @@ function Gigs() {
                 <button type="button" className="btn btn-sm !px-2" aria-label={t('Previous')} onClick={() => step(-1)}>
                   <Icon name="chevron-left" size={16} />
                 </button>
-                <strong className="min-w-28 text-center text-[0.9rem] tabular">{rangeLabel}</strong>
+                <strong className="min-w-28 text-center text-md tabular">{rangeLabel}</strong>
                 <button type="button" className="btn btn-sm !px-2" aria-label={t('Next')} onClick={() => step(1)}>
                   <Icon name="chevron-right" size={16} />
                 </button>
@@ -329,7 +329,7 @@ function Gigs() {
                   {t('All trades')}
                 </button>
                 <input
-                  className="field-input ml-auto !w-36 !py-1 !text-[0.85rem]"
+                  className="field-input ml-auto !w-36 !py-1 !text-sm"
                   aria-label={t('City')}
                   placeholder={t('City')}
                   value={city}
@@ -338,7 +338,7 @@ function Gigs() {
               </div>
               {GIG_GROUPS.map((group) => (
                 <div key={group} className="flex flex-wrap items-center gap-1.5">
-                  <span className="w-24 flex-none text-[0.68rem] font-semibold uppercase tracking-wide text-faint">
+                  <span className="w-24 flex-none text-micro font-semibold uppercase tracking-wide text-faint">
                     {t(group)}
                   </span>
                   {GIG_CATEGORIES.filter((entry) => entry.group === group).map((entry) => (
@@ -396,7 +396,7 @@ function Gigs() {
           ) : (
             byDate.map(([date, gigs]) => (
               <section key={date} className="reveal">
-                <h2 className="mb-1.5 text-[0.8rem] font-semibold uppercase tracking-wide text-faint">
+                <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-faint">
                   {new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${date}T00:00:00`))}
                 </h2>
                 <div className="grid items-start gap-2 md:grid-cols-2 xl:grid-cols-3">
@@ -584,7 +584,7 @@ function GigCalendar({
       <div className="card reveal p-3">
         <div className="grid grid-cols-7 gap-1">
           {weekdays.map((name) => (
-            <span key={name} className="pb-0.5 text-center text-[0.62rem] font-semibold uppercase tracking-wide text-faint">
+            <span key={name} className="pb-0.5 text-center text-micro font-semibold uppercase tracking-wide text-faint">
               {name}
             </span>
           ))}
@@ -607,13 +607,13 @@ function GigCalendar({
                 } ${key === today ? 'outline outline-1 outline-(--accent)/40' : ''}`}
                 onClick={() => onFocus(active ? null : key)}
               >
-                <span className={`absolute left-1.5 top-1 text-[0.64rem] font-semibold tabular ${dayGigs.length > 0 ? 'text-ink/70' : 'text-faint'}`}>
+                <span className={`absolute left-1.5 top-1 text-micro font-semibold tabular ${dayGigs.length > 0 ? 'text-ink/70' : 'text-faint'}`}>
                   {Number(key.slice(8))}
                 </span>
                 {dayGigs.length > 0 && (
                   <span className="mt-3.5 block px-0.5">
-                    <span className="block text-[1.02rem] font-bold leading-tight tabular">{dayGigs.length}</span>
-                    <span className="block truncate text-[0.66rem] font-semibold text-good-read tabular">
+                    <span className="block text-base font-bold leading-tight tabular">{dayGigs.length}</span>
+                    <span className="block truncate text-micro font-semibold text-good-read tabular">
                       {format(Math.round(worth))}
                     </span>
                   </span>
@@ -720,9 +720,9 @@ function GigCard({
       )}
       <header className="mt-2 flex items-start justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="text-[1.2rem]">{trade.emoji}</span>
+          <span className="text-xl">{trade.emoji}</span>
           <span className="min-w-0">
-            <strong className="block truncate text-[0.95rem] leading-tight" title={gig.title}>{gig.title}</strong>
+            <strong className="block truncate text-md leading-tight" title={gig.title}>{gig.title}</strong>
             <span className="field-hint flex items-center gap-1.5 truncate">
               {gig.venue} · {gig.city} <Stars rating={gig.employer_rating} count={gig.employer_count} small />
               {/* Earned by shifts that happened, not claimed on a form. */}
@@ -746,9 +746,9 @@ function GigCard({
             </span>
           </span>
         </span>
-        <b className="whitespace-nowrap text-[0.95rem] tabular text-(--accent-read)">{payLine(format, t, gig)}</b>
+        <b className="whitespace-nowrap text-md tabular text-(--accent-read)">{payLine(format, t, gig)}</b>
       </header>
-      <p className="text-[0.85rem] tabular text-muted">
+      <p className="text-sm tabular text-muted">
         {gig.employment === 'permanent'
           ? `${gig.schedule ?? `${gig.start}–${gig.end}`} · ${t('from')} ${gig.date.slice(8)}.${gig.date.slice(5, 7)}`
           : `${gig.start}–${gig.end}`}
@@ -756,17 +756,17 @@ function GigCard({
         {gig.responses > 0 && <span> · {gig.responses} 🙋</span>}
       </p>
       {gig.urgent && (
-        <p className="text-[0.82rem] font-bold text-danger-read">
+        <p className="text-xs font-bold text-danger-read">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-(--danger) align-middle" aria-hidden="true" />{' '}
           {t('Needed today')}
         </p>
       )}
-      {gig.details !== null && <p className="line-clamp-2 text-[0.85rem] text-muted">{gig.details}</p>}
+      {gig.details !== null && <p className="line-clamp-2 text-sm text-muted">{gig.details}</p>}
 
       {/* What the rate is worth to *this* reader. */}
       {!gig.is_mine && gig.worth !== null && (
         <p
-          className={`text-[0.82rem] ${
+          className={`text-xs ${
             gig.worth.difference_percent > 0
               ? 'text-good-read'
               : gig.worth.difference_percent < 0
@@ -781,7 +781,7 @@ function GigCard({
               )} ${Math.abs(gig.worth.difference_percent)}%`}
         </p>
       )}
-      <footer className="mt-auto flex items-center gap-2 pt-1 text-[0.78rem]">
+      <footer className="mt-auto flex items-center gap-2 pt-1 text-xs">
         <TimeAgo iso={gig.created_at} />
         <ShareGig gig={gig} />
         {!gig.is_mine && <ReportButton target={{ kind: 'gig', id: gig.id }} title={gig.title} onHidden={onHidden} />}
@@ -878,7 +878,7 @@ function ShareGig({ gig }: { gig: Gig }) {
       onClick={() => void share()}
     >
       {copied ? (
-        <span className="flex items-center gap-1 text-[0.8rem]">
+        <span className="flex items-center gap-1 text-xs">
           <Icon name="check" size={12} />
           {t('copied')}
         </span>
@@ -942,8 +942,8 @@ function MyListings({
       {rows.map(({ gig, replies }) => (
         <section key={gig.id} className="card reveal p-3">
           <header className="flex flex-wrap items-center gap-2">
-            <span className="text-[1.1rem]">{categoryOf(gig.category).emoji}</span>
-            <strong className="text-[0.95rem]">{gig.title}</strong>
+            <span className="text-lg">{categoryOf(gig.category).emoji}</span>
+            <strong className="text-md">{gig.title}</strong>
             <span className="field-hint">{gig.date.slice(8)}.{gig.date.slice(5, 7)} · {gig.start}–{gig.end} · {payLine(format, t, gig)}</span>
             <TimeAgo iso={gig.created_at} />
             <span className={`chip ${gig.status === 'open' ? 'chip-accent' : gig.status === 'filled' ? 'chip-good' : ''}`}>
@@ -985,7 +985,7 @@ function MyListings({
           {replies.length > 0 && (
             <ul className="mt-2 flex flex-col gap-1.5 border-t border-border/60 pt-2">
               {replies.map((reply) => (
-                <li key={reply.id} className="flex flex-wrap items-center gap-2 text-[0.88rem]">
+                <li key={reply.id} className="flex flex-wrap items-center gap-2 text-sm">
                   <b>{reply.name || t('Somebody')}</b>
                   <Stars rating={reply.worker_rating} count={reply.worker_count} small />
                   {reply.message !== null && <span className="text-muted">«{reply.message}»</span>}
@@ -1221,7 +1221,7 @@ function EditModal({
                 <button
                   type="button"
                   aria-label={t('Remove')}
-                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-danger text-[0.7rem] text-white"
+                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-danger text-2xs text-white"
                   onClick={() => set('photos', form.photos.filter((_, i) => i !== index))}
                 >
                   ×
@@ -1229,7 +1229,7 @@ function EditModal({
               </span>
             ))}
             {form.photos.length < 6 && (
-              <label className="grid h-16 w-16 cursor-pointer place-items-center rounded-(--radius) border border-dashed border-border-strong text-[1.3rem] text-faint hover:border-(--accent) hover:text-(--accent-read)">
+              <label className="grid h-16 w-16 cursor-pointer place-items-center rounded-(--radius) border border-dashed border-border-strong text-2xl text-faint hover:border-(--accent) hover:text-(--accent-read)">
                 {shrinking ? '…' : '+'}
                 <input
                   type="file"
@@ -1348,7 +1348,7 @@ function EditModal({
                   <button
                     type="button"
                     aria-label={t('Remove')}
-                    className="grid h-5 w-5 place-items-center rounded-full bg-surface-2 text-[0.7rem] text-muted hover:text-danger-read"
+                    className="grid h-5 w-5 place-items-center rounded-full bg-surface-2 text-2xs text-muted hover:text-danger-read"
                     onClick={() => set('pay_percent', null)}
                   >
                     ×
@@ -1369,7 +1369,7 @@ function EditModal({
           )}
 
           {(form.pay_amount > 0 || form.pay_percent !== null) && (
-            <p className="mt-2 rounded-(--radius) bg-(--accent-soft) px-2.5 py-1.5 text-[0.85rem] font-semibold text-(--accent-read)">
+            <p className="mt-2 rounded-(--radius) bg-(--accent-soft) px-2.5 py-1.5 text-sm font-semibold text-(--accent-read)">
               {t('The card will say')}:{' '}
               {[
                 form.pay_amount > 0
@@ -1399,7 +1399,7 @@ function EditModal({
               onChange={(event) => set('urgent', event.target.checked)}
             />
             <span>
-              <b className="block text-[0.9rem]">{t('Somebody has not turned up')}</b>
+              <b className="block text-md">{t('Somebody has not turned up')}</b>
               <span className="field-hint">
                 {t('Notifies people in your city who are looking for work in this trade and are free today. Nobody else, and never more than twice in an evening.')}
               </span>

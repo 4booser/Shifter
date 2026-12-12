@@ -85,7 +85,7 @@ export function StatementCard({
           />
           <span className="relative">
             <input
-              className="field-input !w-40 max-w-full !py-1.5 !pr-7 !text-[0.85rem]"
+              className="field-input !w-40 max-w-full !py-1.5 !pr-7 !text-sm"
               value={needle}
               placeholder={t('Find by name…')}
               aria-label={t('Search the statement')}
@@ -118,8 +118,8 @@ export function StatementCard({
           {groups.map(([day, group]) => (
             <div key={day} className="border-b border-border py-1.5 last:border-0">
               <div className="flex items-baseline justify-between gap-2 py-0.5">
-                <span className="text-[0.78rem] font-bold uppercase tracking-wide text-faint">{said(day)}</span>
-                <span className={`tabular text-[0.78rem] font-semibold ${group.total >= 0 ? 'text-good-read' : 'text-muted'}`}>
+                <span className="text-xs font-bold uppercase tracking-wide text-faint">{said(day)}</span>
+                <span className={`tabular text-xs font-semibold ${group.total >= 0 ? 'text-good-read' : 'text-muted'}`}>
                   {group.total > 0 ? '+' : ''}
                   <Money value={group.total} />
                 </span>
@@ -135,7 +135,7 @@ export function StatementCard({
                       style={{ background: item.amount > 0 ? 'var(--good)' : style.hue }}
                       title={item.amount > 0 ? t('arrivals') : category}
                     />
-                    <span className="min-w-0 flex-1 truncate text-[0.88rem]" title={item.description}>
+                    <span className="min-w-0 flex-1 truncate text-sm" title={item.description}>
                       {item.description}
                     </span>
                     {/* Категория словом, а не только цветом точки: по цвету её знает тот, кто уже посмотрел кольцо наверху. */}
@@ -144,10 +144,10 @@ export function StatementCard({
                         <span className="truncate">{item.amount > 0 ? t('arrivals') : category}</span>
                       </span>
                     </span>
-                    <span className="flex-none text-[0.72rem] text-faint tabular">{time(item)}</span>
+                    <span className="flex-none text-2xs text-faint tabular">{time(item)}</span>
                     <span className="w-28 flex-none text-right">
                       <span
-                        className={`tabular block text-[0.9rem] font-semibold ${
+                        className={`tabular block text-md font-semibold ${
                           item.amount > 0 ? 'text-good-read' : ''
                         }`}
                       >
@@ -156,7 +156,7 @@ export function StatementCard({
                       </span>
                       {/* Кешбэк тем же форматом, что и сумма рядом. */}
                       {item.cashbackAmount > 0 && (
-                        <span className="tabular block text-[0.66rem] leading-tight text-good-read" title={t('Cashback returned')}>
+                        <span className="tabular block text-micro leading-tight text-good-read" title={t('Cashback returned')}>
                           +<Money value={fromMinor(item.cashbackAmount)} />
                         </span>
                       )}

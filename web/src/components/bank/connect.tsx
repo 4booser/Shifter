@@ -18,9 +18,9 @@ export function BankConnect() {
 
   return (
     <section className="card reveal p-4">
-      <h1 className="mb-1 text-[1.1rem] font-bold">{t('Connect monobank')}</h1>
+      <h1 className="mb-1 text-lg font-bold">{t('Connect monobank')}</h1>
 
-      <p className="mb-3 text-[0.9rem] text-muted">
+      <p className="mb-3 text-md text-muted">
         {t('A read-only token from')}{' '}
         <a
           className="text-(--accent-read)"
@@ -36,7 +36,7 @@ export function BankConnect() {
 
       <div className="flex gap-2">
         <input
-          className="field-input flex-1 font-mono !text-[0.82rem]"
+          className="field-input flex-1 font-mono !text-xs"
           aria-label={t('monobank token')}
           placeholder="u…"
           value={token}
@@ -83,7 +83,7 @@ export function BankConnect() {
       </p>
 
       {/* The honest paragraph. */}
-      <div className="mt-4 flex flex-col gap-1.5 text-[0.82rem] text-muted">
+      <div className="mt-4 flex flex-col gap-1.5 text-xs text-muted">
         <p>— {t('The safest home for the statement is the phone app — there the token lives in the keychain. Pasting it here works too; it will not leave this browser.')}</p>
         <p>— {t('The token can only read. Nobody can move money with it.')}</p>
         <p>— {t('It is stored in this browser, not on our server. A browser is less protected than a phone’s keychain — on a shared computer, do not connect.')}</p>

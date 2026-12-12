@@ -25,7 +25,7 @@ export function RaiseCasePanel() {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="text-[0.98rem] font-bold">{t('Asking for more')}</h2>
+      <h2 className="text-base font-bold">{t('Asking for more')}</h2>
       <p className="field-hint mb-2.5">
         {t('Everything below is your own record. Nothing here is an opinion.')}
       </p>
@@ -39,7 +39,7 @@ export function RaiseCasePanel() {
             }`}
           >
             <header className="flex flex-wrap items-baseline gap-x-2">
-              <b className="text-[0.95rem]">{entry.location_name}</b>
+              <b className="text-md">{entry.location_name}</b>
               <span className="field-hint tabular">
                 {format(entry.per_hour)}
                 {t('/hour')} · {n(entry.months_here, 'months')}
@@ -52,7 +52,7 @@ export function RaiseCasePanel() {
             </header>
 
             {entry.points.length > 0 && (
-              <ul className="mt-1.5 flex flex-col gap-1 pl-4 text-[0.87rem]">
+              <ul className="mt-1.5 flex flex-col gap-1 pl-4 text-sm">
                 {entry.points.map((point) => (
                   <li key={point} className="list-disc">
                     {point}
@@ -69,7 +69,7 @@ export function RaiseCasePanel() {
 
             {entry.message !== null && (
               <>
-                <pre className="mt-2 whitespace-pre-wrap rounded-(--radius) bg-surface-2 p-2.5 text-[0.85rem]">
+                <pre className="mt-2 whitespace-pre-wrap rounded-(--radius) bg-surface-2 p-2.5 text-sm">
                   {entry.message}
                 </pre>
                 <button

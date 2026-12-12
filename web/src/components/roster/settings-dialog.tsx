@@ -92,7 +92,7 @@ function VenueHours({
       />
 
       {line !== null && rowsReady(rows) && (
-        <p className="flex items-start gap-1.5 text-[0.86rem]">
+        <p className="flex items-start gap-1.5 text-sm">
           <Icon name="clock" size={14} className="mt-0.5 flex-none text-muted" />
           {line}
         </p>
@@ -221,7 +221,7 @@ function PositionForm({
                 onChange={() => setHours((draft) => ({ ...draft, mode }))}
               />
               <span className="min-w-0">
-                <span className="block text-[0.9rem] font-medium">{label}</span>
+                <span className="block text-md font-medium">{label}</span>
                 {sub !== null && <span className="field-hint block">{sub}</span>}
               </span>
             </label>
@@ -318,7 +318,7 @@ function Positions({
                 onClick={() => setEditing(position.id)}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[0.92rem] font-medium">{position.name}</span>
+                  <span className="block truncate text-md font-medium">{position.name}</span>
                   <span className="field-hint block truncate">{positionHoursLabel(position, t)}</span>
                 </span>
                 <Icon name="sliders" size={14} className="flex-none text-muted" />
@@ -379,7 +379,7 @@ export default function RosterSettings({
   return (
     <div className="flex flex-col gap-4">
       {/* Three short tabs across the dialog, which a 320 px phone still fits. */}
-      <div className="[&_.seg-btn]:flex-1 [&_.seg-btn]:!px-1 [&_.seg-btn]:!text-[0.78rem] [&_.seg]:!flex">
+      <div className="[&_.seg-btn]:flex-1 [&_.seg-btn]:!px-1 [&_.seg-btn]:!text-xs [&_.seg]:!flex">
         <Segmented<SettingsTab>
           value={tab}
           options={[

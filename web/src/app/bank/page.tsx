@@ -140,7 +140,7 @@ export default function BankPage() {
 
             {/* ==== The page's own head: which month, and the way out ==== The month arrows used to sit halfway down the page */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h1 className="text-[1.3rem] font-bold tracking-tight">{t('Bank')}</h1>
+              <h1 className="text-2xl font-bold tracking-tight">{t('Bank')}</h1>
 
               {/* Wrapping: the month and the download button together are 372 px, and a 390 px phone gave the page four pixels… */}
               <div className="flex flex-wrap items-center justify-end gap-2">

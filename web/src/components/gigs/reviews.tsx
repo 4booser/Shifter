@@ -23,7 +23,7 @@ export function Stars({ rating, count, small = false }: { rating: number | null;
 
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap font-semibold tabular ${small ? 'text-[0.72rem]' : 'text-[0.8rem]'}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap font-semibold tabular ${small ? 'text-2xs' : 'text-xs'}`}
       title={`${rating} / 5 · ${nWord(lang, count, 'reviews')}`}
     >
       <span className={settled ? 'text-warn-read' : 'text-muted'} aria-hidden>
@@ -53,8 +53,8 @@ export function PendingReviews({ onChanged }: { onChanged?: () => void }) {
   return (
     <>
       <div className="card reveal flex flex-wrap items-center gap-2 !border-warn/40 !bg-(--warn-soft) p-3">
-        <span className="text-[1.2rem]" aria-hidden>⭐</span>
-        <p className="min-w-0 flex-1 text-[0.9rem]">
+        <span className="text-xl" aria-hidden>⭐</span>
+        <p className="min-w-0 flex-1 text-md">
           <b>{t('A shift happened — rate it.')}</b>{' '}
           <span className="text-muted">
             {pending[0].by_employer ? t('How was') : t('How was working at')} <b>{pending[0].target_name}</b> («{pending[0].listing_title}»)?
@@ -123,7 +123,7 @@ function ReviewModal({ pending, onClose, onDone }: { pending: PendingReview; onC
               key={star}
               type="button"
               aria-label={`${star} / 5`}
-              className={`text-[2.1rem] leading-none transition-transform hover:scale-110 ${star <= rating ? 'text-warn-read' : 'text-faint opacity-40'}`}
+              className={`text-4xl leading-none transition-transform hover:scale-110 ${star <= rating ? 'text-warn-read' : 'text-faint opacity-40'}`}
               onClick={() => setRating(star)}
             >
               ★

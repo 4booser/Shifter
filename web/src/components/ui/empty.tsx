@@ -34,7 +34,7 @@ export function Empty({
         <Icon name={icon} size={20} />
       </span>
 
-      <p className="text-[1.02rem] font-bold">{title}</p>
+      <p className="text-base font-bold">{title}</p>
       <p className="field-hint max-w-[34rem]">{children}</p>
 
       {action !== undefined &&

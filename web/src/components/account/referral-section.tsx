@@ -45,19 +45,19 @@ export function ReferralSection() {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Bring a colleague')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Bring a colleague')}</h2>
       <p className="field-hint mb-3">
         {t('Your own link. Nothing about them ever reaches you — only the count.')}
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
-        <code className="field-input min-w-0 flex-1 truncate !py-2 !text-[0.85rem]">{link}</code>
+        <code className="field-input min-w-0 flex-1 truncate !py-2 !text-sm">{link}</code>
         <button type="button" className="btn btn-primary" onClick={() => void share()}>
           {copied ? `✓ ${t('copied')}` : t('Share')}
         </button>
       </div>
 
-      <p className="mt-2 text-[0.9rem]">
+      <p className="mt-2 text-md">
         {state.invited === 0 ? (
           <span className="text-muted">{t('Nobody has come through it yet.')}</span>
         ) : (

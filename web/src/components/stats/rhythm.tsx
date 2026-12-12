@@ -59,7 +59,7 @@ export function RhythmCard() {
           <div className="flex flex-col gap-1.5">
             {recent.map((window) => (
               <div key={window.ended} className="flex items-center gap-2">
-                <span className="w-28 flex-none text-[0.75rem] text-muted tabular">
+                <span className="w-28 flex-none text-2xs text-muted tabular">
                   {said(window.ended)}
                 </span>
                 <div className="relative h-4 flex-1 overflow-hidden rounded-full bg-surface-2">
@@ -74,14 +74,14 @@ export function RhythmCard() {
                     style={{ left: `${(11 / 24) * 100}%` }}
                   />
                 </div>
-                <span className={`w-14 flex-none text-right text-[0.8rem] font-semibold tabular ${window.short ? 'text-danger-read' : ''}`}>
+                <span className={`w-14 flex-none text-right text-xs font-semibold tabular ${window.short ? 'text-danger-read' : ''}`}>
                   {num(window.hours)} {t('h')}
                 </span>
               </div>
             ))}
           </div>
 
-          <p className="mt-3 text-[0.88rem]">
+          <p className="mt-3 text-sm">
             {rest.short_count > 0 ? (
               <>
                 <b className={rest.short_count >= 3 ? 'text-danger-read' : ''}>
@@ -102,7 +102,7 @@ export function RhythmCard() {
 
       {worthFatigue && fatigue !== null && (
         <div className="mt-3 border-t border-border pt-3">
-          <p className="text-[0.88rem]">
+          <p className="text-sm">
             <b>{t('Long runs show in the tips:')}</b>{' '}
             <span className="text-muted">
               {t('days one-two of a run pay')} {format(fatigue.fresh_per_hour)}/{t('h')}{' '}

@@ -59,12 +59,12 @@ export function RecordsHealthCard() {
 
           return (
             <div key={gap.kind} className="flex items-start gap-2.5">
-              <span className="mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-full bg-(--warn-soft) text-[0.78rem] font-bold text-warn-read tabular">
+              <span className="mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-full bg-(--warn-soft) text-xs font-bold text-warn-read tabular">
                 {gap.count}
               </span>
               <div className="min-w-0">
-                <p className="text-[0.9rem] font-semibold">{t(known.title)}</p>
-                <p className="text-[0.8rem] text-muted">
+                <p className="text-md font-semibold">{t(known.title)}</p>
+                <p className="text-xs text-muted">
                   {t(known.hurts)}
                   {gap.sample.length > 0 && (
                     <span className="text-faint"> · {t('e.g.')} {gap.sample.join(', ')}</span>

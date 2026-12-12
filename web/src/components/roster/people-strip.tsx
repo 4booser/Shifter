@@ -46,7 +46,7 @@ export function PeopleStrip({
 
   return (
     <details className="card group p-3">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[0.88rem] font-semibold">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold">
         <Icon name="chevron-right" size={14} className="transition-transform group-open:rotate-90" />
         {n(people.length, 'people')}
       </summary>

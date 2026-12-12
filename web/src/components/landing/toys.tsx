@@ -66,9 +66,9 @@ export function BankForecastDemo() {
 
   return (
     <div className="card min-w-0 !p-5 text-left">
-      <p className="mb-1 text-[0.8rem] font-bold uppercase tracking-wider text-faint">{say('«Bank» tab · demo')}</p>
-      <h3 className="mb-1 text-[1.05rem] font-bold">{say('Until the next money')}</h3>
-      <p className="mb-3 text-[0.85rem] text-muted">
+      <p className="mb-1 text-xs font-bold uppercase tracking-wider text-faint">{say('«Bank» tab · demo')}</p>
+      <h3 className="mb-1 text-lg font-bold">{say('Until the next money')}</h3>
+      <p className="mb-3 text-sm text-muted">
         {say('The solid line has already happened. The dashed one is a forecast, and it is drawn as a forecast.')}
       </p>
 
@@ -85,14 +85,14 @@ export function BankForecastDemo() {
         <circle cx={x(past.length - 1)} cy={y(past[past.length - 1])} r="4" fill="var(--accent)" />
       </svg>
 
-      <p className={`mt-2 text-[0.9rem] font-semibold tabular ${crosses ? 'text-danger-read' : ''}`}>
+      <p className={`mt-2 text-md font-semibold tabular ${crosses ? 'text-danger-read' : ''}`}>
         {crosses
           ? say('You will not make it: the low point is {sum} — move the wage closer').replace('{sum}', UAH(thinnest.value))
           : say('The thinnest point is {sum}, you make it').replace('{sum}', UAH(thinnest.value))}
       </p>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="text-[0.8rem] font-semibold text-muted">
+        <label className="text-xs font-semibold text-muted">
           {say('Wage in {n} d.').replace('{n}', String(salaryDay))}
           <input
             type="range"
@@ -103,7 +103,7 @@ export function BankForecastDemo() {
             onChange={(event) => setSalaryDay(Number(event.target.value))}
           />
         </label>
-        <label className="text-[0.8rem] font-semibold text-muted">
+        <label className="text-xs font-semibold text-muted">
           {say('Rent {sum}').replace('{sum}', UAH(rent))}
           <input
             type="range"
@@ -191,13 +191,13 @@ export function ReceiptDemo() {
 
   return (
     <div ref={host} className="card min-w-0 !p-5 text-left">
-      <p className="mb-1 text-[0.8rem] font-bold uppercase tracking-wider text-faint">{say('Papers · demo')}</p>
-      <h3 className="mb-1 text-[1.05rem] font-bold">{say('The statement prints from your shifts')}</h3>
-      <p className="mb-3 text-[0.85rem] text-muted">
+      <p className="mb-1 text-xs font-bold uppercase tracking-wider text-faint">{say('Papers · demo')}</p>
+      <h3 className="mb-1 text-lg font-bold">{say('The statement prints from your shifts')}</h3>
+      <p className="mb-3 text-sm text-muted">
         {say('PDF for the bank, CSV for the accountant, a zip of the whole account — from the same records as the calendar.')}
       </p>
 
-      <div className="mx-auto max-w-xs rounded-[4px] border border-border bg-surface px-4 pb-5 pt-4 font-mono text-[0.74rem] leading-relaxed shadow-(--shadow-lg) [mask-image:linear-gradient(black_calc(100%-8px),transparent)]">
+      <div className="mx-auto max-w-xs rounded-[4px] border border-border bg-surface px-4 pb-5 pt-4 font-mono text-2xs leading-relaxed shadow-(--shadow-lg) [mask-image:linear-gradient(black_calc(100%-8px),transparent)]">
         {LINES.slice(0, printed).map(([left, right], index) => (
           <p key={index} className="flex justify-between gap-3 whitespace-nowrap">
             <span className={index === 0 ? 'font-bold' : index === 1 ? 'text-muted' : ''}>{say(left)}</span>

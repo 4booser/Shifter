@@ -169,7 +169,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       {/* Above the chrome and not dismissable, because the one thing this account must never do is let somebody spend… */}
       {face?.is_demo === true && (
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-(--warn-soft) px-3 py-1.5 text-center text-[0.82rem] text-warn-read">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-(--warn-soft) px-3 py-1.5 text-center text-xs text-warn-read">
           <span>
             <b>{t('This is an example.')}</b>{' '}
             {t('The work in it is invented, and the account disappears in two days.')}
@@ -188,12 +188,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-1 px-3 sm:px-5">
           <Link href="/dashboard" className="mr-2 flex items-center gap-2 font-bold tracking-tight">
             <span
-              className="grid h-7 w-7 place-items-center rounded-lg text-[0.95rem]"
+              className="grid h-7 w-7 place-items-center rounded-lg text-md"
               style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
             >
               S
             </span>
-            <span className="hidden text-[1.05rem] sm:inline">Shifter</span>
+            <span className="hidden text-lg sm:inline">Shifter</span>
           </Link>
 
           <DesktopNav pathname={pathname} />
@@ -231,7 +231,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               onClick={() => dispatchEvent(new CustomEvent(PALETTE_OPEN_EVENT))}
             >
               <Icon name="search" size={16} />
-              <kbd className="hidden rounded border border-border px-1 text-[0.62rem] text-muted lg:inline">⌘K</kbd>
+              <kbd className="hidden rounded border border-border px-1 text-micro text-muted lg:inline">⌘K</kbd>
             </button>
 
             <button
@@ -265,7 +265,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       <Link
                         key={item.href}
                         href={item.href}
-                        className="flex items-center gap-2.5 px-3.5 py-2 text-[0.88rem] hover:bg-surface-2"
+                        className="flex items-center gap-2.5 px-3.5 py-2 text-sm hover:bg-surface-2"
                         onClick={() => setMenuOpen(false)}
                       >
                         <Icon name={item.icon} size={15} className="text-muted" />
@@ -274,7 +274,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     ))}
                     <button
                       type="button"
-                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[0.88rem] text-danger-read hover:bg-surface-2"
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-danger-read hover:bg-surface-2"
                       onClick={logout}
                     >
                       <Icon name="logout" size={15} />
@@ -319,7 +319,7 @@ function ShellSkeleton() {
         <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-1 px-3 sm:px-5">
           <span
             aria-hidden="true"
-            className="mr-2 grid h-7 w-7 place-items-center rounded-lg text-[0.95rem] font-bold"
+            className="mr-2 grid h-7 w-7 place-items-center rounded-lg text-md font-bold"
             style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
           >
             S
@@ -353,7 +353,7 @@ function TabBar({ pathname }: { pathname: string }) {
   const button = useRef<HTMLButtonElement>(null);
   const { open, toggle, close } = useMore(pathname, useMemo(() => [bar, sheet], []), button);
 
-  const cell = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2 text-[0.75rem] font-medium leading-tight tracking-tight';
+  const cell = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2 text-2xs font-medium leading-tight tracking-tight';
   const tone = (active: boolean) => (active ? 'text-(--accent-read)' : 'text-muted');
   const elsewhere = inMore(pathname);
 
@@ -457,7 +457,7 @@ function DesktopNav({ pathname }: { pathname: string }) {
     return () => removeEventListener('resize', place);
   }, [pathname]);
 
-  const item = 'relative z-10 flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.85rem] font-medium transition-colors';
+  const item = 'relative z-10 flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors';
   const tone = (active: boolean) => (active ? 'text-(--accent-ink)' : 'text-muted hover:text-ink');
 
   return (

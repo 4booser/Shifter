@@ -152,7 +152,7 @@ export function TaxCard({ year }: { year: number }) {
 
       {has && !editing && (
         <>
-          <dl className="flex flex-col gap-1 text-[0.88rem]">
+          <dl className="flex flex-col gap-1 text-sm">
             <div className="flex justify-between gap-2">
               <dt className="text-muted">
                 {reading.profile!.basis === 'paid' && reading.fell_back_to_earned !== true
@@ -205,7 +205,7 @@ export function TaxCard({ year }: { year: number }) {
           {/* The half nobody can do in their head. */}
           {taxShowsCeiling(reading) && reading.limit_used != null && (
             <div className="mt-3">
-              <div className="mb-1 flex justify-between gap-2 text-[0.84rem]">
+              <div className="mb-1 flex justify-between gap-2 text-sm">
                 <span className="text-muted">{t('Of your stated ceiling')}</span>
                 <span
                   className={`tabular font-semibold ${

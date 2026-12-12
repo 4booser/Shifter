@@ -31,7 +31,7 @@ export function Money({
 /** The small arrow beside a number: up in green, down in red, a dash when there is nothing to compare against. */
 export function Delta({ percent, invert = false }: { percent: number | null; invert?: boolean }) {
   if (percent === null) {
-    return <span className="text-[0.72rem] text-faint" aria-hidden="true">—</span>;
+    return <span className="text-2xs text-faint" aria-hidden="true">—</span>;
   }
 
   // Rounded first, so "+0.4%" never draws a green arrow next to "0%".
@@ -44,7 +44,7 @@ export function Delta({ percent, invert = false }: { percent: number | null; inv
 
   return (
     <span
-      className={`inline-flex items-center gap-0.5 text-[0.72rem] font-semibold tabular ${
+      className={`inline-flex items-center gap-0.5 text-2xs font-semibold tabular ${
         up ? 'text-good-read' : down ? 'text-danger-read' : 'text-faint'
       }`}
     >
@@ -107,7 +107,7 @@ export function Toggle({
         />
       </span>
       <span className="min-w-0">
-        <span className="block text-[0.9rem]">{label}</span>
+        <span className="block text-md">{label}</span>
         {hint && <span className="field-hint block">{hint}</span>}
       </span>
     </button>
@@ -148,7 +148,7 @@ export function Segmented<T extends string | number>({
         <button
           key={String(option.value)}
           type="button"
-          className={`seg-btn ${size === 'sm' ? 'px-2 py-1 text-[0.74rem]' : ''} ${buttonClassName ?? ''} ${
+          className={`seg-btn ${size === 'sm' ? 'px-2 py-1 text-2xs' : ''} ${buttonClassName ?? ''} ${
             value === option.value ? 'is-active' : ''
           }`}
           title={option.title}
@@ -212,7 +212,7 @@ export function SwatchRow({
     <div className="flex flex-col gap-1.5">
       {saveable && saved.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[0.68rem] font-semibold uppercase tracking-wide text-faint">
+          <span className="text-micro font-semibold uppercase tracking-wide text-faint">
             {t('Mine')}
           </span>
           {saved.map((colour) => (
@@ -247,7 +247,7 @@ export function SwatchRow({
       {shown.length < colours.length && (
         <button
           type="button"
-          className="swatch grid place-items-center border !border-border-strong bg-surface text-[0.6rem] font-bold text-muted"
+          className="swatch grid place-items-center border !border-border-strong bg-surface text-micro font-bold text-muted"
           title="More"
           onClick={() => setUnfolded(true)}
         >
@@ -276,7 +276,7 @@ export function SwatchRow({
           title={t('Save this colour')}
           onClick={() => savePalette(value)}
         >
-          <span className="text-[0.7rem] font-bold leading-none">+</span>
+          <span className="text-2xs font-bold leading-none">+</span>
         </button>
       )}
       </div>
@@ -306,7 +306,7 @@ export function Alert({
   return (
     <p
       role={kind === 'error' ? 'alert' : 'status'}
-      className={`flex items-center gap-2 rounded-(--radius) border px-3 py-2 text-[0.85rem] ${tone}`}
+      className={`flex items-center gap-2 rounded-(--radius) border px-3 py-2 text-sm ${tone}`}
     >
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</span>
       {onDismiss && (

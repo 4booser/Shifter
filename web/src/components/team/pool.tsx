@@ -50,7 +50,7 @@ export function PoolPanel({ teamId }: { teamId: number }) {
     <section className="card reveal p-4">
       <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[0.98rem] font-bold">{t('The pool')}</h2>
+          <h2 className="text-base font-bold">{t('The pool')}</h2>
           <p className="field-hint">
             {t('Counted once, split by the shares you already agreed.')}
           </p>
@@ -105,7 +105,7 @@ export function PoolPanel({ teamId }: { teamId: number }) {
         >
           {pool !== null && pool.amount > 0 ? (
             <>
-              <Money value={pool.amount} className="text-[1.5rem] font-extrabold" />
+              <Money value={pool.amount} className="text-3xl font-extrabold" />
               {pool.entered_by !== null && (
                 <span className="field-hint">
                   {t('counted by')} {pool.entered_by}
@@ -132,7 +132,7 @@ export function PoolPanel({ teamId }: { teamId: number }) {
                 {pool.shares.map((share) => (
                   <li
                     key={share.user_id}
-                    className={`flex flex-wrap items-baseline gap-x-2.5 rounded-(--radius) px-3 py-1.5 text-[0.88rem] ${
+                    className={`flex flex-wrap items-baseline gap-x-2.5 rounded-(--radius) px-3 py-1.5 text-sm ${
                       share.mine ? 'bg-(--accent-soft)' : ''
                     }`}
                   >

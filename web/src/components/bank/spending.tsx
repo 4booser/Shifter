@@ -180,7 +180,7 @@ export function SpendDonut({
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             {/* Гривна была вбита прямо здесь, а соседние карточки печатали валюту из настроек — на одном экране выходило… */}
-            <span className="tabular text-[1.3rem] font-bold leading-tight text-danger-read">
+            <span className="tabular text-2xl font-bold leading-tight text-danger-read">
               <Money value={Math.round(spentAll)} />
             </span>
             <span className="field-hint">{t('over this stretch')}</span>
@@ -190,7 +190,7 @@ export function SpendDonut({
         <div className="mt-4 grid w-full grid-cols-2 gap-x-4 gap-y-2">
           {arcs.map((arc) => (
             <div key={arc.name} className="min-w-0">
-              <div className="flex justify-between gap-2 text-[0.74rem] font-semibold">
+              <div className="flex justify-between gap-2 text-2xs font-semibold">
                 <span className="truncate" title={arc.name}>{arc.name}</span>
                 <span className="tabular flex-none text-muted">{Math.round(arc.share)}%</span>
               </div>
@@ -205,7 +205,7 @@ export function SpendDonut({
         </div>
 
         {/* Pushed to the floor of the card: this one shares a row with the ranked table, which is always the taller of… */}
-        <div className="mt-auto w-full border-t border-border pt-3 text-[0.82rem]">
+        <div className="mt-auto w-full border-t border-border pt-3 text-xs">
           <div className="flex justify-between gap-2">
             <span className="text-muted">{t('Came in')}</span>
             <b className="tabular text-good-read"><Money value={totals.earned} /></b>
@@ -294,16 +294,16 @@ export function SpendCategories({
                 >
                   <span className="flex min-w-0 flex-1 items-center gap-2.5">
                     <span
-                      className="grid h-8 w-8 flex-none place-items-center rounded-lg text-[0.95rem]"
+                      className="grid h-8 w-8 flex-none place-items-center rounded-lg text-md"
                       style={{ background: `color-mix(in oklab, ${style.hue} 18%, transparent)` }}
                     >
                       {style.mark}
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[0.9rem] font-semibold" title={row.name}>
+                      <span className="block truncate text-md font-semibold" title={row.name}>
                         {row.name}
                       </span>
-                      <span className="tabular block text-[0.72rem] text-faint">
+                      <span className="tabular block text-2xs text-faint">
                         ×{row.count}
                         {row.percent !== null && (
                           <span className={row.percent > 10 ? 'text-danger-read' : row.percent < -10 ? 'text-good-read' : ''}>
@@ -331,17 +331,17 @@ export function SpendCategories({
                   </span>
 
                   <span className="w-24 flex-none text-right">
-                    <span className="tabular block text-[0.92rem] font-bold">
+                    <span className="tabular block text-md font-bold">
                       <Money value={row.total} />
                     </span>
                     {inHours(row.total, hourWorth) !== null && (
-                      <span className="tabular block text-[0.68rem] leading-tight text-faint">
+                      <span className="tabular block text-micro leading-tight text-faint">
                         ≈ {inHours(row.total, hourWorth)} {t('h of work')}
                       </span>
                     )}
                   </span>
 
-                  <span className="tabular w-12 flex-none text-right text-[0.8rem] text-muted">
+                  <span className="tabular w-12 flex-none text-right text-xs text-muted">
                     {Math.round(share * 100)}%
                   </span>
                 </button>
@@ -433,13 +433,13 @@ export function SpendPlaces({
       <div className="card-body flex-1 !py-0">
         {people.slice(0, 14).map((row) => (
           <div key={row.key} className="flex items-baseline gap-3 border-b border-border py-2 last:border-0">
-            <span className="min-w-0 flex-1 truncate text-[0.86rem] font-semibold" title={row.name}>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={row.name}>
               {row.name}
             </span>
-            <span className="tabular w-24 flex-none text-[0.75rem] text-faint">
+            <span className="tabular w-24 flex-none text-2xs text-faint">
               {row.count > 1 ? `×${row.count}` : ''}
             </span>
-            <span className="tabular flex-none text-right text-[0.88rem] font-bold">
+            <span className="tabular flex-none text-right text-sm font-bold">
               <Money value={row.total} />
             </span>
           </div>
@@ -488,10 +488,10 @@ export function SpendStanding({
             <div className="flex flex-col gap-2.5">
               {standing.map((row) => (
                 <div key={row.key}>
-                  <div className="flex items-baseline justify-between gap-2 text-[0.85rem]">
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
                     <span className="min-w-0 flex-1 truncate font-semibold" title={row.name}>
                       {row.name}
-                      {row.fresh && <span className="ml-1.5 text-[0.72rem] font-bold text-(--accent-read)">{t('new')}</span>}
+                      {row.fresh && <span className="ml-1.5 text-2xs font-bold text-(--accent-read)">{t('new')}</span>}
                     </span>
                     <span className="tabular flex-none font-semibold">
                       <Money value={row.amount} />
@@ -503,7 +503,7 @@ export function SpendStanding({
                       style={{ width: `${(row.amount / heaviest) * 100}%` }}
                     />
                   </span>
-                  <span className="tabular mt-0.5 block text-[0.7rem] text-faint">
+                  <span className="tabular mt-0.5 block text-2xs text-faint">
                     <Money value={yearOfStanding(row.amount)} />/{t('yr')} · {t('next around')}{' '}
                     {row.next.slice(8)}.{row.next.slice(5, 7)}
                   </span>
@@ -515,7 +515,7 @@ export function SpendStanding({
               <div className="mt-4 flex items-end justify-between gap-3 border-t border-border pt-3">
                 <div>
                   <span className="field-hint block font-semibold uppercase">{t('A year of it')}</span>
-                  <strong className="tabular text-[1.15rem] font-bold">
+                  <strong className="tabular text-xl font-bold">
                     <Money value={yearly} />
                   </strong>
                 </div>
@@ -558,14 +558,14 @@ export function SpendOddities({
       <div className="card-body flex-1 !py-0">
         {odd.slice(0, 6).map((row) => (
           <div key={row.item.id} className="flex items-baseline gap-3 border-b border-border py-2 last:border-0">
-            <span className="min-w-0 flex-1 truncate text-[0.86rem]" title={row.item.description}>
+            <span className="min-w-0 flex-1 truncate text-sm" title={row.item.description}>
               {row.item.description}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[0.76rem] text-faint" title={t(row.because)}>
+            <span className="min-w-0 flex-1 truncate text-2xs text-faint" title={t(row.because)}>
               {t(row.because)}
             </span>
             {/* `slice(5)` давал «09-01» — обрывок ISO, который читается как «9 января». */}
-            <span className="tabular flex-none text-[0.78rem] text-muted">
+            <span className="tabular flex-none text-xs text-muted">
               {dayOf(row.item).slice(8)}.{dayOf(row.item).slice(5, 7)}
             </span>
           </div>
@@ -650,11 +650,11 @@ function CategoryInside({
     <div className="mb-2 rounded-lg bg-(--surface-2)/60 p-3 pl-[2.9rem]">
       <div className="flex flex-col gap-1">
         {merchants.map((shop) => (
-          <div key={shop.name} className="flex items-baseline justify-between gap-2 text-[0.84rem]">
+          <div key={shop.name} className="flex items-baseline justify-between gap-2 text-sm">
             <span className="truncate" title={shop.name}>{shop.name}</span>
             <span className="tabular flex-none">
               <Money value={shop.total} />
-              {shop.count > 1 && <span className="ml-1 text-[0.72rem] text-faint">×{shop.count}</span>}
+              {shop.count > 1 && <span className="ml-1 text-2xs text-faint">×{shop.count}</span>}
             </span>
           </div>
         ))}
@@ -670,7 +670,7 @@ function CategoryInside({
         {editingLimit ? (
           <>
             <input
-              className="field-input !w-28 !py-1 !text-[0.85rem]"
+              className="field-input !w-28 !py-1 !text-sm"
               inputMode="numeric"
               value={limitDraft}
               placeholder="5000"
@@ -782,7 +782,7 @@ function DayRhythm({
           )}
         </div>
 
-        <div className="flex justify-between border-t border-border pr-14 pt-1 text-[0.72rem] text-muted tabular">
+        <div className="flex justify-between border-t border-border pr-14 pt-1 text-2xs text-muted tabular">
           <span>{said(days[0].day)}</span>
           <span>{said(days[days.length - 1].day)}</span>
         </div>

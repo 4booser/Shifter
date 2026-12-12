@@ -67,16 +67,16 @@ function Reset() {
   return (
     <main className="grid min-h-dvh place-items-center bg-(--bg) p-4">
       <div className="card w-full max-w-sm p-6">
-        <p className="mb-4 flex items-center gap-2 text-[1.05rem] font-extrabold">
+        <p className="mb-4 flex items-center gap-2 text-lg font-extrabold">
           <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
           Shifter
         </p>
 
-        {error !== null && <p className="mb-3 text-[0.88rem] text-danger-read">{error}</p>}
+        {error !== null && <p className="mb-3 text-sm text-danger-read">{error}</p>}
 
         {done ? (
           <>
-            <h1 className="mb-1 text-[1.1rem] font-bold">{t('Password changed')}</h1>
+            <h1 className="mb-1 text-lg font-bold">{t('Password changed')}</h1>
             <p className="field-hint mb-4">{t('Sign in with the new one.')}</p>
             <Link href="/login" className="btn btn-primary w-full">
               {t('Sign in')}
@@ -84,7 +84,7 @@ function Reset() {
           </>
         ) : token !== null ? (
           <>
-            <h1 className="mb-1 text-[1.1rem] font-bold">{t('New password')}</h1>
+            <h1 className="mb-1 text-lg font-bold">{t('New password')}</h1>
             <p className="field-hint mb-3">
               {t(PASSWORD_HINT)} {t('The link works once.')}
             </p>
@@ -97,14 +97,14 @@ function Reset() {
               onKeyDown={(event) => event.key === 'Enter' && problem === null && void finish()}
             />
             {/* Too short reads off the hint; too long would otherwise be a button that will not press and does not say why. */}
-            {problem === 'long' && <p className="mb-3 text-[0.88rem] text-danger-read">{t(PASSWORD_TOO_LONG)}</p>}
+            {problem === 'long' && <p className="mb-3 text-sm text-danger-read">{t(PASSWORD_TOO_LONG)}</p>}
             <button type="button" className="btn btn-primary w-full" disabled={busy || problem !== null} onClick={() => void finish()}>
               {t('Save the password')}
             </button>
           </>
         ) : sent ? (
           <>
-            <h1 className="mb-1 text-[1.1rem] font-bold">{t('Check the letter')}</h1>
+            <h1 className="mb-1 text-lg font-bold">{t('Check the letter')}</h1>
             <p className="field-hint mb-4">
               {t('If that address belongs to an account, a link is on its way. It lives an hour and works once.')}
             </p>
@@ -114,7 +114,7 @@ function Reset() {
           </>
         ) : (
           <>
-            <h1 className="mb-1 text-[1.1rem] font-bold">{t('Forgot the password?')}</h1>
+            <h1 className="mb-1 text-lg font-bold">{t('Forgot the password?')}</h1>
             <p className="field-hint mb-3">{t('Enter the address from your account and we will send a link.')}</p>
             <input
               type="email"
@@ -130,7 +130,7 @@ function Reset() {
             <button type="button" className="btn btn-primary w-full" disabled={busy || !email.includes('@')} onClick={() => void ask()}>
               {t('Send the link')}
             </button>
-            <Link href="/login" className="mt-3 block text-center text-[0.85rem] font-semibold text-(--accent-read)">
+            <Link href="/login" className="mt-3 block text-center text-sm font-semibold text-(--accent-read)">
               {t('Back to sign in')}
             </Link>
           </>

@@ -76,7 +76,7 @@ export function HandoverPanel({ teamId }: { teamId: number }) {
     <section className="card reveal p-4">
       <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[0.98rem] font-bold">{t('Handover')}</h2>
+          <h2 className="text-base font-bold">{t('Handover')}</h2>
           <p className="field-hint">
             {t('What the shift going home knows and the one coming in does not.')}
           </p>
@@ -125,7 +125,7 @@ export function HandoverPanel({ teamId }: { teamId: number }) {
         >
           {note !== null && note.text !== '' ? (
             <>
-              <span className="block whitespace-pre-wrap text-[0.9rem]">{note.text}</span>
+              <span className="block whitespace-pre-wrap text-md">{note.text}</span>
               {note.by !== null && (
                 <span className="field-hint mt-1 block">
                   {note.by} · {note.updated_at?.slice(11, 16)}
@@ -141,7 +141,7 @@ export function HandoverPanel({ teamId }: { teamId: number }) {
       {/* ==== What the room is missing ==== */}
       <div className="mt-3 border-t border-border pt-3">
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <h3 className="text-[0.88rem] font-bold">{t('Out and broken')}</h3>
+          <h3 className="text-sm font-bold">{t('Out and broken')}</h3>
           <span className="flex gap-1.5">
             <button
               type="button"
@@ -187,7 +187,7 @@ export function HandoverPanel({ teamId }: { teamId: number }) {
             {stops.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-(--radius) border border-border px-3 py-1.5 text-[0.86rem]"
+                className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-(--radius) border border-border px-3 py-1.5 text-sm"
               >
                 <span className={`chip ${item.kind === 'broken' ? 'chip-warn' : ''}`}>
                   {t(item.kind === 'broken' ? 'Broken' : 'Out')}

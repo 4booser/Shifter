@@ -81,19 +81,19 @@ export function MyAssignments({ teamId, onAnswered }: { teamId: number; onAnswer
 
   return (
     <section className="card reveal !border-(--accent)/40 p-4">
-      <h2 className="mb-1 flex items-center gap-2 text-[0.98rem] font-bold">
+      <h2 className="mb-1 flex items-center gap-2 text-base font-bold">
         {t('Shifts proposed to you')}
         <span className="chip chip-accent">{rows.length}</span>
       </h2>
       <p className="field-hint mb-3">{t('Accepting places the shift on your calendar with your own rate.')}</p>
 
-      {error !== null && <p className="mb-2 text-[0.85rem] text-danger-read">{error}</p>}
+      {error !== null && <p className="mb-2 text-sm text-danger-read">{error}</p>}
 
       <ul className="flex flex-col gap-2">
         {rows.map((row) => (
           <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-(--radius) border border-border p-2">
             <span className="min-w-0 flex-1">
-              <span className="block text-[0.9rem] font-semibold">
+              <span className="block text-md font-semibold">
                 {row.title}
                 <span className="ml-2 font-normal text-muted tabular">
                   {new Date(`${row.date}T00:00:00`).toLocaleDateString(lang, { weekday: 'short', day: 'numeric', month: 'short' })} · {row.start}–{row.end}
@@ -104,7 +104,7 @@ export function MyAssignments({ teamId, onAnswered }: { teamId: number; onAnswer
             {active.length > 1 && (
               <select
                 aria-label={t('Which shift')}
-                className="field-input !w-36 !py-1 !text-[0.82rem]"
+                className="field-input !w-36 !py-1 !text-xs"
                 value={choice[row.id] ?? matchFor(row)}
                 onChange={(event) => setChoice((current) => ({ ...current, [row.id]: Number(event.target.value) }))}
               >

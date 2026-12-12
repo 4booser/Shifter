@@ -41,15 +41,15 @@ export function PapersPanel() {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Income papers')}</h2>
-      <p className="mb-3 text-[0.82rem] text-muted">
+      <h2 className="mb-1 text-base font-bold">{t('Income papers')}</h2>
+      <p className="mb-3 text-xs text-muted">
         {t(
           'A statement of what these months came to, built from your own records — and saying so on the first line.',
         )}
       </p>
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-[0.78rem] text-muted">
+        <label className="grid gap-1 text-xs text-muted">
           {t('From')}
           <input
             type="date"
@@ -59,7 +59,7 @@ export function PapersPanel() {
             onChange={(event) => setFrom(event.target.value)}
           />
         </label>
-        <label className="grid gap-1 text-[0.78rem] text-muted">
+        <label className="grid gap-1 text-xs text-muted">
           {t('To')}
           <input
             type="date"
@@ -94,7 +94,7 @@ export function PapersPanel() {
         </div>
       )}
 
-      <p className="mt-3 text-[0.75rem] text-muted">
+      <p className="mt-3 text-2xs text-muted">
         {t('The PDF says on it that it is self-reported. That is not a weakness — a paper that pretends otherwise is worth less.')}
       </p>
     </section>

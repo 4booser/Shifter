@@ -99,7 +99,7 @@ export function BadgeWall() {
   return (
     <section className="card reveal p-4">
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-[1.05rem] font-bold">{t('Badges')}</h2>
+        <h2 className="text-lg font-bold">{t('Badges')}</h2>
         <span className="field-hint tabular">
           {done} / {ACHIEVEMENTS.length}
         </span>
@@ -113,8 +113,8 @@ export function BadgeWall() {
           return (
             <div key={def.id} className="badge-card reveal" data-locked={!unlocked} style={stagger(index % 10)}>
               <span className="badge-icon">{def.icon}</span>
-              <strong className="text-[0.78rem] leading-tight">{t(def.name)}</strong>
-              <span className="field-hint !text-[0.68rem] leading-tight">
+              <strong className="text-xs leading-tight">{t(def.name)}</strong>
+              <span className="field-hint !text-micro leading-tight">
                 {def.money === true
                   ? t(def.hint).replace(/\d[\d  ]*\d/, format(def.target))
                   : t(def.hint)}

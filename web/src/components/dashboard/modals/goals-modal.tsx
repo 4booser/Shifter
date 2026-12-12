@@ -102,7 +102,7 @@ export function GoalsModal({
             {goals.map((goal) => (
               <li key={goal.id} className="flex items-center gap-2 rounded-(--radius) border border-border px-2.5 py-1.5">
                 <span className="min-w-0 flex-1">
-                  <Money value={goal.amount} className="text-[0.9rem] font-semibold" />
+                  <Money value={goal.amount} className="text-md font-semibold" />
                   <span className="field-hint block">
                     {goal.anchor === null ? t(EVERY[goal.period]) : formatPeriod(goal.current_from, goal.current_to, lang)}
                     {goal.note ? ` · ${goal.note}` : ''}

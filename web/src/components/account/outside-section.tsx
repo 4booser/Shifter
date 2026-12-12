@@ -48,7 +48,7 @@ export function OutsideSection() {
 
   return (
     <section id="outside" className="card reveal scroll-mt-20 p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Outside services')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Outside services')}</h2>
       {(model || photo) && (
         <p className="field-hint mb-3">
           {t('Everything is counted on Shifter’s own server. These are the only things that can go further, and only once you switch them on.')}
@@ -68,7 +68,7 @@ export function OutsideSection() {
             onChange={(event) => flip('model_wording', event.target.checked)}
           />
           <span>
-            <span className="block text-[0.9rem] font-semibold">
+            <span className="block text-md font-semibold">
               {t('Word the summary and the assistant’s answers with a model')}
             </span>
             <span className="field-hint block">
@@ -87,7 +87,7 @@ export function OutsideSection() {
             onChange={(event) => flip('photo_reading', event.target.checked)}
           />
           <span>
-            <span className="block text-[0.9rem] font-semibold">{t('Read photos of rotas and receipts')}</span>
+            <span className="block text-md font-semibold">{t('Read photos of rotas and receipts')}</span>
             <span className="field-hint block">
               {t('A photo is read by an outside service. It gets the picture, without where, when and on what it was taken, and for a rota the name or initials that find your row. Without this, importing from a photo asks first.')}
             </span>

@@ -70,7 +70,7 @@ export function LeavePanel({ teamId, onChanged }: { teamId: number; onChanged?: 
   return (
     <section className="card reveal p-4">
       <header className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="text-[0.98rem] font-bold">{t('Time off')}</h2>
+        <h2 className="text-base font-bold">{t('Time off')}</h2>
         <button type="button" className="btn btn-sm" onClick={() => setOpen((was) => !was)}>
           {t(open ? 'Cancel' : 'Ask for days off')}
         </button>
@@ -146,7 +146,7 @@ export function LeavePanel({ teamId, onChanged }: { teamId: number; onChanged?: 
             }`}
           >
             <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-1.5 text-[0.88rem] font-medium">
+              <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
                 {entry.mine ? t('You') : entry.user_name}
                 <span
                   className={`chip ${

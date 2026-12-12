@@ -157,7 +157,7 @@ export function IcsImportModal({ open, onClose }: { open: boolean; onClose: () =
 
         <button
           type="button"
-          className="grid min-h-24 place-items-center rounded-(--radius) border-2 border-dashed border-border-strong p-3 text-[0.9rem] text-muted hover:border-(--accent)"
+          className="grid min-h-24 place-items-center rounded-(--radius) border-2 border-dashed border-border-strong p-3 text-md text-muted hover:border-(--accent)"
           onClick={() => input.current?.click()}
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => {
@@ -200,7 +200,7 @@ export function IcsImportModal({ open, onClose }: { open: boolean; onClose: () =
         )}
 
         {split.past.length > 0 && (
-          <label className="flex items-start gap-2 rounded-lg border border-border p-2.5 text-[0.85rem]">
+          <label className="flex items-start gap-2 rounded-lg border border-border p-2.5 text-sm">
             <input
               type="checkbox"
               className="mt-0.5"
@@ -225,15 +225,15 @@ export function IcsImportModal({ open, onClose }: { open: boolean; onClose: () =
               return (
                 <div key={summary} className="rounded-lg border border-border p-2.5">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="min-w-0 truncate text-[0.9rem] font-semibold" title={summary}>{summary}</span>
-                    <span className="flex-none text-[0.78rem] text-muted tabular">
+                    <span className="min-w-0 truncate text-md font-semibold" title={summary}>{summary}</span>
+                    <span className="flex-none text-xs text-muted tabular">
                       {n(items.length, 'days')}
                       {usual?.start !== null && usual !== undefined && ` · ${usual.start}${usual.end !== null ? `–${usual.end}` : ''}`}
                     </span>
                   </div>
                   <select
                     aria-label={t('What to do with these days')}
-                    className="field-input mt-1.5 !py-1.5 !text-[0.85rem]"
+                    className="field-input mt-1.5 !py-1.5 !text-sm"
                     value={fate.kind === 'shift' ? `shift:${fate.templateId}` : fate.kind}
                     onChange={(event) => {
                       const value = event.target.value;

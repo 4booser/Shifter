@@ -159,7 +159,7 @@ function TeamAdmin() {
 
   return (
     <div ref={revealHost} className="mx-auto flex max-w-2xl flex-col gap-4">
-      <h1 className="text-[1.3rem] font-bold tracking-tight">{t('Team')}</h1>
+      <h1 className="text-2xl font-bold tracking-tight">{t('Team')}</h1>
 
       {error && <Alert onDismiss={() => setError(null)}>{error}</Alert>}
       {notice && (
@@ -171,7 +171,7 @@ function TeamAdmin() {
       {/* ==== Waiting to be let in ==== */}
       {waiting.map((row) => (
         <section key={`waiting-${row.team_id}`} className="card reveal flex flex-wrap items-center gap-2 p-4">
-          <span className="text-[0.92rem]">
+          <span className="text-md">
             {t('Waiting to be let into')} <b>{row.team_name}</b>
           </span>
           <button
@@ -192,7 +192,7 @@ function TeamAdmin() {
         teams.map((team) => (
           <section key={team.id} className="card reveal p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[1.05rem] font-bold">{team.name}</h2>
+              <h2 className="text-lg font-bold">{team.name}</h2>
               <span className="chip">
                 {n(team.member_count, 'people')}
               </span>
@@ -248,7 +248,7 @@ function TeamAdmin() {
                   const can = actionsFor(member, team.is_owner);
 
                   return (
-                    <div key={member.user_id} className="flex flex-wrap items-center gap-2 text-[0.88rem]">
+                    <div key={member.user_id} className="flex flex-wrap items-center gap-2 text-sm">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: member.colour }} />
                       <span>{member.display_name}</span>
                       {member.is_you && <span className="chip">{t('you')}</span>}
@@ -295,7 +295,7 @@ function TeamAdmin() {
             {team.invite_code && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="field-hint">{t('Invite code')}:</span>
-                <code className="rounded-(--radius) border border-border bg-surface-2 px-2.5 py-1 text-[1rem] font-bold tracking-[0.2em]">
+                <code className="rounded-(--radius) border border-border bg-surface-2 px-2.5 py-1 text-base font-bold tracking-[0.2em]">
                   {team.invite_code}
                 </code>
                 <button type="button" className="btn btn-sm" onClick={() => void copyCode(team)}>
@@ -335,7 +335,7 @@ function TeamAdmin() {
             )}
 
             {typeof team.join_approval === 'boolean' && (
-              <label className="mt-3 flex items-center gap-2 text-[0.88rem]">
+              <label className="mt-3 flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={team.join_approval}
@@ -350,7 +350,7 @@ function TeamAdmin() {
               <div className="mt-3 flex flex-col gap-1.5">
                 <span className="field-label">{t('Waiting to be let in')}</span>
                 {requests[team.id].map((request) => (
-                  <div key={request.id} className="flex flex-wrap items-center gap-2 text-[0.88rem]">
+                  <div key={request.id} className="flex flex-wrap items-center gap-2 text-sm">
                     <span>{request.display_name}</span>
                     <span className="ml-auto flex gap-1.5">
                       <button
@@ -380,7 +380,7 @@ function TeamAdmin() {
 
       {/* ==== Join ==== */}
       <section className="card reveal p-4">
-        <h2 className="mb-2 text-[0.98rem] font-bold">{t('Join a crew')}</h2>
+        <h2 className="mb-2 text-base font-bold">{t('Join a crew')}</h2>
         {/* Labelled fields, each on its own line: a placeholder for a name
             vanished as soon as somebody typed, and squeezed beside the code it
             was cut down to «Name for» on a phone. */}
@@ -446,7 +446,7 @@ function TeamAdmin() {
 
       {/* ==== Create ==== */}
       <section className="card reveal p-4">
-        <h2 className="mb-2 text-[0.98rem] font-bold">{t('Start a team')}</h2>
+        <h2 className="mb-2 text-base font-bold">{t('Start a team')}</h2>
         <div className="flex gap-2">
           <input
             className="field-input flex-1"

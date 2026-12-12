@@ -72,13 +72,13 @@ export default function ContractPage() {
     <Shell>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-3 py-4">
         <section className="card reveal p-4">
-          <h1 className="mb-1 text-[1.1rem] font-bold">{t('Questions to ask before you sign')}</h1>
+          <h1 className="mb-1 text-lg font-bold">{t('Questions to ask before you sign')}</h1>
           <p className="field-hint mb-3">
             {t('Paste the contract. This looks for the handful of things a hospitality contract should say, and asks about the ones it does not. It does not judge any term, and it does not keep the text.')}
           </p>
 
           <textarea
-            className="field-input min-h-[10rem] font-mono !text-[0.82rem]"
+            className="field-input min-h-[10rem] font-mono !text-xs"
             placeholder={t('The text of the contract')}
             value={text}
             onChange={(event) => setText(event.target.value)}
@@ -108,10 +108,10 @@ export default function ContractPage() {
 
         {result !== null && result.read && result.missing.length > 0 && (
           <section className="card reveal p-4">
-            <h2 className="mb-2 text-[0.98rem] font-bold">{t('Not mentioned anywhere in it')}</h2>
+            <h2 className="mb-2 text-base font-bold">{t('Not mentioned anywhere in it')}</h2>
             <ul className="flex flex-col gap-2.5">
               {result.missing.map((topic) => (
-                <li key={topic} className="flex gap-2 text-[0.9rem]">
+                <li key={topic} className="flex gap-2 text-md">
                   <span className="text-faint">—</span>
                   <span>{t(QUESTIONS[topic] ?? topic)}</span>
                 </li>
@@ -122,10 +122,10 @@ export default function ContractPage() {
 
         {result !== null && result.read && result.also.length > 0 && (
           <section className="card reveal p-4">
-            <h2 className="mb-2 text-[0.98rem] font-bold">{t('Worth asking anyway')}</h2>
+            <h2 className="mb-2 text-base font-bold">{t('Worth asking anyway')}</h2>
             <ul className="flex flex-col gap-2.5">
               {result.also.map((topic) => (
-                <li key={topic} className="flex gap-2 text-[0.9rem]">
+                <li key={topic} className="flex gap-2 text-md">
                   <span className="text-faint">—</span>
                   <span>{t(ALSO[topic] ?? topic)}</span>
                 </li>
@@ -136,7 +136,7 @@ export default function ContractPage() {
 
         {result === null && (
           <section className="card reveal p-4">
-            <h2 className="mb-2 text-[0.98rem] font-bold">{t('What it looks for')}</h2>
+            <h2 className="mb-2 text-base font-bold">{t('What it looks for')}</h2>
             <ul className="flex flex-wrap gap-1.5">
               {LOOKS_FOR.map((topic) => (
                 <li key={topic} className="chip">{t(topic)}</li>

@@ -95,7 +95,7 @@ export function CellForm({
         {usual !== null && (
           <button
             type="button"
-            className={`chip !text-[0.82rem] ${usualHere ? 'chip-accent' : 'hover:bg-surface-2'}`}
+            className={`chip !text-xs ${usualHere ? 'chip-accent' : 'hover:bg-surface-2'}`}
             aria-pressed={usualHere}
             onClick={put(usual)}
           >
@@ -104,7 +104,7 @@ export function CellForm({
         )}
         <button
           type="button"
-          className={`chip !text-[0.82rem] ${bare ? 'chip-accent' : 'hover:bg-surface-2'}`}
+          className={`chip !text-xs ${bare ? 'chip-accent' : 'hover:bg-surface-2'}`}
           aria-pressed={bare}
           onClick={put(null)}
         >
@@ -121,7 +121,7 @@ export function CellForm({
               <button
                 key={`${brush.start}-${brush.end}`}
                 type="button"
-                className={`chip tabular !text-[0.82rem] ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
+                className={`chip tabular !text-xs ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
                 aria-pressed={chosen}
                 onClick={put(brush)}
               >
@@ -156,7 +156,7 @@ export function CellForm({
               <button
                 key={person.id}
                 type="button"
-                className="chip min-h-8 max-w-full !text-[0.8rem] hover:bg-surface-2"
+                className="chip min-h-8 max-w-full !text-xs hover:bg-surface-2"
                 onClick={() => {
                   onSwap(person.id);
                   onClose();
@@ -301,7 +301,7 @@ function PositionPick({
               <button
                 key={id ?? 'none'}
                 type="button"
-                className={`chip max-w-full !text-[0.82rem] ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
+                className={`chip max-w-full !text-xs ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
                 aria-pressed={chosen}
                 onClick={() => onPick(id)}
               >
@@ -310,7 +310,7 @@ function PositionPick({
             );
           })}
           {positions.length < POSITIONS_MAX && (
-            <button type="button" className="chip !text-[0.82rem] hover:bg-surface-2" onClick={() => setTyping('')}>
+            <button type="button" className="chip !text-xs hover:bg-surface-2" onClick={() => setTyping('')}>
               <Icon name="plus" size={12} />
               {t('New position')}
             </button>
@@ -486,9 +486,9 @@ export function PersonForm({
         open={daysOpen}
         onToggle={(event) => setDaysOpen(event.currentTarget.open)}
       >
-        <summary className="flex cursor-pointer items-center gap-2 text-[0.86rem] font-semibold">
+        <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
           <span className="flex-1">{t('Working days')}</span>
-          <span className="truncate text-[0.8rem] font-medium text-muted">{patternLabel(pattern, t, lang)}</span>
+          <span className="truncate text-xs font-medium text-muted">{patternLabel(pattern, t, lang)}</span>
         </summary>
         <div className="mt-2.5">
           <PatternFields pattern={pattern} month={month} onChange={(next) => change({ pattern: next })} />
@@ -500,9 +500,9 @@ export function PersonForm({
         open={hoursOpen}
         onToggle={(event) => setHoursOpen(event.currentTarget.open)}
       >
-        <summary className="flex cursor-pointer items-center gap-2 text-[0.86rem] font-semibold">
+        <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
           <span className="flex-1">{t('Own hours')}</span>
-          <span className="truncate text-[0.8rem] font-medium text-muted">
+          <span className="truncate text-xs font-medium text-muted">
             {usualLine(hours, positionId, positions, venueHours, t)}
           </span>
         </summary>

@@ -40,17 +40,17 @@ export function CitiesCard() {
       <div className="flex flex-col gap-2">
         {rows.map((row) => (
           <div key={row.city} className="flex items-center gap-3">
-            <span className="w-24 flex-none truncate text-[0.9rem] font-semibold" title={row.city}>{row.city}</span>
+            <span className="w-24 flex-none truncate text-md font-semibold" title={row.city}>{row.city}</span>
             <div className="h-4 flex-1 overflow-hidden rounded-full bg-surface-2">
               <div
                 className="h-full rounded-full bg-(--accent)/55"
                 style={{ width: `${Math.max(6, (row.per_hour / top) * 100)}%` }}
               />
             </div>
-            <span className="w-20 flex-none text-right text-[0.9rem] font-bold tabular">
+            <span className="w-20 flex-none text-right text-md font-bold tabular">
               {format(row.per_hour)}/{t('h')}
             </span>
-            <span className="w-24 flex-none text-right text-[0.75rem] text-muted tabular">
+            <span className="w-24 flex-none text-right text-2xs text-muted tabular">
               {n(row.days, 'days')}
             </span>
           </div>
@@ -62,7 +62,7 @@ export function CitiesCard() {
           {rows
             .filter((row) => row.market !== null)
             .map((row) => (
-              <p key={row.city} className="text-[0.82rem] text-muted">
+              <p key={row.city} className="text-xs text-muted">
                 {t('Board in')} {row.city}: {format(row.market!.low)}–{format(row.market!.high)}/{t('h')},{' '}
                 {t('median')} {format(row.market!.median)} ·{' '}
                 {row.market!.employers} {t('employers')}

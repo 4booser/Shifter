@@ -50,7 +50,7 @@ export function TrophyShelf() {
       hint={t('Crossed goals, kept as they stood — raising the bar later does not move a trophy already won.')}
       action={
         shelf.weekly_streak >= 2 ? (
-          <span className="chip !border-transparent !bg-(--good-soft) !text-[0.78rem] !font-semibold chip-good">
+          <span className="chip !border-transparent !bg-(--good-soft) !text-xs !font-semibold chip-good">
             {n(shelf.weekly_streak, 'weeks')} {t('in a row')}
           </span>
         ) : undefined
@@ -60,7 +60,7 @@ export function TrophyShelf() {
         {shelf.cheers.slice(0, 18).map((cheer) => (
           <span
             key={`${cheer.period}-${cheer.period_from}`}
-            className="chip !py-1.5 !text-[0.82rem]"
+            className="chip !py-1.5 !text-xs"
             title={cheer.period_from}
           >
             🏆 <b className="tabular">{format(cheer.amount)}</b>

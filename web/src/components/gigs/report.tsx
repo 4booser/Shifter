@@ -77,7 +77,7 @@ export function ReportModal({
         <fieldset className="flex flex-col gap-1.5">
           <legend className="field-label">{t('What is wrong with it?')}</legend>
           {REPORT_REASONS.map((option) => (
-            <label key={option.id} className="flex items-center gap-2 text-[0.9rem]">
+            <label key={option.id} className="flex items-center gap-2 text-md">
               <input
                 type="radio"
                 name="report-reason"
@@ -99,7 +99,7 @@ export function ReportModal({
             />
           </label>
         )}
-        <label className="flex items-start gap-2 text-[0.9rem]">
+        <label className="flex items-start gap-2 text-md">
           <input type="checkbox" className="mt-1" checked={block} onChange={(event) => setBlock(event.target.checked)} />
           <span>{t('Hide this person: neither of you sees the other on the board, and neither can answer the other.')}</span>
         </label>
@@ -178,7 +178,7 @@ export function BlockedPeople({
   if (people.length === 0) return null;
 
   return (
-    <details className="card p-3 text-[0.88rem]">
+    <details className="card p-3 text-sm">
       <summary className="cursor-pointer text-muted">
         {t('People you hid')} · {people.length}
       </summary>

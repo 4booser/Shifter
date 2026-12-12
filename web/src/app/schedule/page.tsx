@@ -367,7 +367,7 @@ function Schedule() {
     <div ref={revealHost} className="flex flex-col gap-4">
       {/* ==== Toolbar ==== */}
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-[1.3rem] font-bold tracking-tight">
+        <h1 className="text-2xl font-bold tracking-tight">
           {mode === 'planner' ? t('Planning') : rangeLabel}
         </h1>
 
@@ -510,7 +510,7 @@ function Schedule() {
       {/* ==== Cover requests ==== */}
       {coverRequests.length > 0 && (
         <section className="card reveal !border-warn/40 p-4">
-          <h2 className="mb-2 flex items-center gap-2 text-[0.98rem] font-bold text-warn-read">
+          <h2 className="mb-2 flex items-center gap-2 text-base font-bold text-warn-read">
             <Icon name="swap" size={15} />
             {t('Looking for cover')}
           </h2>
@@ -519,7 +519,7 @@ function Schedule() {
               const yourOffer = entry.offers.find((offer) => offer.is_you && !offer.accepted) ?? null;
 
               return (
-                <li key={entry.day_shift_id} className="flex flex-wrap items-center gap-2 text-[0.88rem]">
+                <li key={entry.day_shift_id} className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: entry.member_colour }} />
                   <strong>{entry.who}</strong> · {entry.date} · {entry.shift_name} {entry.start_time}–{entry.end_time}
 
@@ -582,7 +582,7 @@ function Schedule() {
         <table className="w-full border-separate border-spacing-0">
           <thead>
             <tr>
-              <th className="sticky left-0 z-10 bg-surface px-2 py-1 text-left text-[0.78rem] font-semibold text-muted">
+              <th className="sticky left-0 z-10 bg-surface px-2 py-1 text-left text-xs font-semibold text-muted">
                 {rota?.team_name}
               </th>
               {days.map((key) => {
@@ -591,7 +591,7 @@ function Schedule() {
                 return (
                   <th
                     key={key}
-                    className={`min-w-7 px-0.5 py-1 text-center text-[0.68rem] font-medium ${
+                    className={`min-w-7 px-0.5 py-1 text-center text-micro font-medium ${
                       key === todayKey() ? 'text-(--accent-read)' : weekendDay ? 'text-warn-read' : 'text-faint'
                     }`}
                   >
@@ -601,17 +601,17 @@ function Schedule() {
                   </th>
                 );
               })}
-              <th className="px-2 py-1 text-right text-[0.72rem] font-semibold text-muted">{t('Hours')}</th>
+              <th className="px-2 py-1 text-right text-2xs font-semibold text-muted">{t('Hours')}</th>
             </tr>
           </thead>
           <tbody>
             {grid.map(({ member, cells }) => (
               <tr key={member.member_id} className="border-t border-border">
-                <td className="sticky left-0 z-10 whitespace-nowrap bg-surface px-2 py-1.5 text-[0.82rem]">
+                <td className="sticky left-0 z-10 whitespace-nowrap bg-surface px-2 py-1.5 text-xs">
                   <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full" style={{ background: member.colour }} />
                   {member.display_name}
                   {member.trainee && (
-                    <span className="ml-1 text-[0.72rem]" title={t('Training')}>🎓</span>
+                    <span className="ml-1 text-2xs" title={t('Training')}>🎓</span>
                   )}
                   {member.is_you && <span className="field-hint"> · {t('you')}</span>}
                 </td>
@@ -621,7 +621,7 @@ function Schedule() {
                       {outings.has(`${member.member_id}:${cell.key}`) && (
                         <span
                           /* Your own gig the crew is not shown: there for you, faded, and saying so. */
-                          className={`text-[0.7rem] ${outings.get(`${member.member_id}:${cell.key}`)!.only_you ? 'opacity-45' : ''}`}
+                          className={`text-2xs ${outings.get(`${member.member_id}:${cell.key}`)!.only_you ? 'opacity-45' : ''}`}
                           title={`${t('Out on a gig')} · ${outings.get(`${member.member_id}:${cell.key}`)!.start}–${outings.get(`${member.member_id}:${cell.key}`)!.end}${
                             outings.get(`${member.member_id}:${cell.key}`)!.only_you ? ` · ${t('only you see this')}` : ''
                           }`}
@@ -633,7 +633,7 @@ function Schedule() {
                         <span
                           key={entry.day_shift_id}
                           title={`${entry.shift_name} ${entry.start_time}–${entry.end_time}${entry.needs_cover ? ` · ${t('cover wanted')}` : ''}`}
-                          className={`grid h-4.5 w-4.5 place-items-center rounded text-[0.6rem] font-bold leading-none ${
+                          className={`grid h-4.5 w-4.5 place-items-center rounded text-micro font-bold leading-none ${
                             entry.needs_cover ? 'animate-pulse' : ''
                           } ${entry.worked ? '' : 'opacity-55'}`}
                           style={{ background: markColour(entry), color: readableInk(markColour(entry)) }}
@@ -644,7 +644,7 @@ function Schedule() {
                     </div>
                   </td>
                 ))}
-                <td className="px-2 py-1.5 text-right text-[0.82rem] tabular">{num(Math.round(member.hours * 10) / 10)}</td>
+                <td className="px-2 py-1.5 text-right text-xs tabular">{num(Math.round(member.hours * 10) / 10)}</td>
               </tr>
             ))}
           </tbody>
@@ -672,10 +672,10 @@ function Schedule() {
       {/* ==== One day, opened ==== */}
       {focusDay !== null && focusEntries.length > 0 && (
         <section className="card reveal p-4">
-          <h2 className="mb-2 text-[0.98rem] font-bold tabular">{focusDay}</h2>
+          <h2 className="mb-2 text-base font-bold tabular">{focusDay}</h2>
           <ul className="flex flex-col gap-1.5">
             {focusEntries.map((entry) => (
-              <li key={entry.day_shift_id} className="flex flex-wrap items-center gap-2 text-[0.88rem]">
+              <li key={entry.day_shift_id} className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: entry.member_colour }} />
                 <strong>{entry.who}</strong> · {entry.shift_name} · {entry.start_time}–{entry.end_time} · {num(entry.hours)}h
                 {entry.pay !== null && (
@@ -712,7 +712,7 @@ function Schedule() {
       <div className="grid gap-3 lg:grid-cols-2">
         {you !== null && (
           <section className="card reveal p-4">
-            <h2 className="mb-2 text-[0.98rem] font-bold">{t('You, on this rota')}</h2>
+            <h2 className="mb-2 text-base font-bold">{t('You, on this rota')}</h2>
 
             <div className="mb-3 flex gap-2">
               <input
@@ -752,7 +752,7 @@ function Schedule() {
             <TeamPlace teamId={selected!} bound={you.location_id ?? null} busy={busy} run={(call) => void run(call)} />
 
             <div className="mt-3 flex flex-col gap-1">
-              <label className="flex items-center gap-2 text-[0.88rem]">
+              <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={you.shares_earnings}
@@ -761,7 +761,7 @@ function Schedule() {
                 />
                 {t('Share my earnings with this crew')}
               </label>
-              <label className="flex items-center gap-2 text-[0.88rem]">
+              <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={you.private_by_default === true}
@@ -775,7 +775,7 @@ function Schedule() {
               <p className="field-hint">
                 {t('Nothing of yours reaches the rota until you show it, shift by shift. For a second job the crew has no part in.')}
               </p>
-              <label className="flex items-center gap-2 text-[0.88rem]">
+              <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={you.share_gigs === true}
@@ -794,7 +794,7 @@ function Schedule() {
                   {you.hidden} {t('of your shifts are hidden from the crew')}
                 </p>
               )}
-              <label className="flex items-center gap-2 text-[0.88rem]">
+              <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={you.trainee}
@@ -812,7 +812,7 @@ function Schedule() {
                 {t('I am training here — let the rota show it')}
               </label>
               {you.trainee && (
-                <label className="flex items-center gap-2 text-[0.85rem]">
+                <label className="flex items-center gap-2 text-sm">
                   <span className="field-label mb-0">{t('Trial ends')}</span>
                   <input
                     type="date"
@@ -839,14 +839,14 @@ function Schedule() {
             {/* The card prices whatever span is on screen, and said «эта
                 неделя» over a month's total whenever the month was chosen. */}
             {/* The total lives once, in the panel above that computes it. */}
-            <h2 className="mb-1 text-[0.98rem] font-bold">{t('Who shares their earnings')}</h2>
+            <h2 className="mb-1 text-base font-bold">{t('Who shares their earnings')}</h2>
             {/* The count said «0 / 1 делятся» directly above a list with a person in it, because the list also carries your… */}
             <p className="field-hint mb-3">
               {sharers.length} / {rota?.members.length} — {t('you and whoever shares their rate')}
             </p>
             <ul className="flex flex-col gap-1.5">
               {sharers.map((member) => (
-                <li key={member.member_id} className="grid grid-cols-[7rem_1fr_auto] items-center gap-2 text-[0.85rem]">
+                <li key={member.member_id} className="grid grid-cols-[7rem_1fr_auto] items-center gap-2 text-sm">
                   <span className="flex min-w-0 items-center gap-1.5">
                     <span className="h-2 w-2 flex-none rounded-full" style={{ background: member.colour }} />
                     <span className="truncate" title={member.display_name}>{member.display_name}</span>

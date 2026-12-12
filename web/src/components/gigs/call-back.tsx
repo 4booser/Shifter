@@ -49,7 +49,7 @@ export function CallBack({ gig, onClose }: { gig: Gig; onClose: () => void }) {
           <div key={worker.user_id} className="flex items-center gap-2.5 rounded-(--radius) border border-border bg-surface p-2.5">
             <Avatar kind={worker.avatar_kind} data={worker.avatar_data} name={worker.name} size={36} />
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-[0.9rem] leading-tight">{worker.name || t('Somebody')}</b>
+              <b className="block truncate text-md leading-tight">{worker.name || t('Somebody')}</b>
               <span className="field-hint flex items-center gap-1.5">
                 {worker.times_worked} {pluralWord(lang, 'shifts', worker.times_worked)} ·{' '}
                 {new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(new Date(`${worker.last_worked}T00:00:00`))}

@@ -21,7 +21,7 @@ export function AuthCard({
             S
           </span>
           <div>
-            <h1 className="text-[1.35rem] font-bold leading-tight tracking-tight">{title}</h1>
+            <h1 className="text-2xl font-bold leading-tight tracking-tight">{title}</h1>
             <p className="field-hint">{subtitle}</p>
           </div>
         </div>

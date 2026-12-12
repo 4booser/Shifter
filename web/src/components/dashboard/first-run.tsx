@@ -132,7 +132,7 @@ export function FirstRun() {
 
   return (
     <section className="card rise p-4">
-      <h2 className="mb-1 text-[1.05rem] font-bold">{t('Sixty seconds and it starts counting')}</h2>
+      <h2 className="mb-1 text-lg font-bold">{t('Sixty seconds and it starts counting')}</h2>
       <p className="field-hint mb-3">
         {t('Three questions. Everything else is a setting you can find later.')}
       </p>
@@ -262,7 +262,7 @@ export function FirstRun() {
 
           {/* The point of the whole flow: a number, before anybody has done any work. */}
           {forecast > 0 && (
-            <p className="rounded-(--radius) bg-(--accent-soft) px-3 py-2.5 text-[0.95rem]">
+            <p className="rounded-(--radius) bg-(--accent-soft) px-3 py-2.5 text-md">
               {t('Rest of the month:')} <b>{format(forecast)}</b>{' '}
               <span className="field-hint">
                 {t('over')} {n(dates.length, 'shifts')}

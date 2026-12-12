@@ -94,7 +94,7 @@ const WEEK_MODES: { id: WeekMode; label: string }[] = [
 ];
 
 /** A table's column heading, quiet and the same in all three tables here. */
-const TH = 'px-4 py-2 text-[0.66rem] font-bold uppercase tracking-widest text-faint';
+const TH = 'px-4 py-2 text-micro font-bold uppercase tracking-widest text-faint';
 
 /** 18.5 → «18:30». The same reading the week bands were drawn with. */
 const clockAt = (value: number) => {
@@ -708,7 +708,7 @@ function Stats() {
     <div ref={revealHost} className="flex flex-col gap-4">
       {/* ==== Range picker + exports ==== */}
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-2 text-[1.3rem] font-bold tracking-tight">{t('Statistics')}</h1>
+        <h1 className="mr-2 text-2xl font-bold tracking-tight">{t('Statistics')}</h1>
         <Segmented
           className="flex-wrap"
           label={t('Period')}
@@ -916,7 +916,7 @@ function Stats() {
             <div className="relative flex flex-col gap-2">
               <GoalCheer periodFrom={range.from} reached={goalProgress.reached} />
               <div className="flex items-baseline gap-2">
-                <span className="text-[2.1rem] font-bold leading-none tabular">
+                <span className="text-4xl font-bold leading-none tabular">
                   {Math.round(goalProgress.percent)}%
                 </span>
                 <span className="field-hint">
@@ -932,11 +932,11 @@ function Stats() {
                 />
               </span>
               <div className="min-w-0">
-                <p className="text-[0.9rem]">
+                <p className="text-md">
                   <Money value={summary.total_earned} className="font-bold" /> / <Money value={goalProgress.target} />
                 </p>
                 {goalProgress.reached ? (
-                  <p className="text-[0.85rem] font-semibold text-good-read">{t('Reached')} 🎉</p>
+                  <p className="text-sm font-semibold text-good-read">{t('Reached')} 🎉</p>
                 ) : (
                   <p className="field-hint">
                     <Money value={goalProgress.remaining} /> {t('to go')}
@@ -957,11 +957,11 @@ function Stats() {
           {rate.length > 1 && (
             <Panel title={t('Your hour, week by week')} hint={t('Where a raise — or a quiet cut — shows up first.')}>
               <div className="flex items-baseline justify-between gap-2">
-                <FlowMoney value={Math.round(rate[rate.length - 1].value)} className="text-[1.6rem] font-bold" />
+                <FlowMoney value={Math.round(rate[rate.length - 1].value)} className="text-3xl font-bold" />
                 <Delta percent={delta(rate[rate.length - 1].value, rate[rate.length - 2].value)} />
               </div>
               <Spark values={rate.map((point) => point.value)} />
-              <div className="flex justify-between text-[0.66rem] font-semibold uppercase text-faint tabular">
+              <div className="flex justify-between text-micro font-semibold uppercase text-faint tabular">
                 <span>{rate[0].label}</span>
                 <span>{rate[rate.length - 1].label}</span>
               </div>
@@ -980,7 +980,7 @@ function Stats() {
             <Panel title={t('How the money assembled')} hint={t('Every source in one bar; the cuts hang under it.')}>
               <MoneyFlow steps={waterfallSteps} />
               {(summary.tip_out > 0 || summary.deductions > 0 || summary.tax > 0) && (
-                <dl className="mt-3 flex flex-col gap-1 border-t border-border pt-2 text-[0.85rem]">
+                <dl className="mt-3 flex flex-col gap-1 border-t border-border pt-2 text-sm">
                   {summary.tip_out > 0 && (
                     <div className="flex justify-between">
                       <dt className="text-muted">{t('Tip-out')}</dt>
@@ -997,11 +997,11 @@ function Stats() {
                       much; only this says whether it is worth a conversation. */}
                   {summary.deductions_by_reason.map((split) => (
                     <div key={split.reason} className="flex justify-between pl-3">
-                      <dt className="text-muted text-[0.8rem]">
+                      <dt className="text-muted text-xs">
                         {t(REASON_LABEL[split.reason])}
                         {split.days > 1 && <span className="text-muted"> · {n(split.days, 'days')}</span>}
                       </dt>
-                      <dd className="text-muted text-[0.8rem] tabular">
+                      <dd className="text-muted text-xs tabular">
                         −<Money value={split.amount} />
                       </dd>
                     </div>
@@ -1028,8 +1028,8 @@ function Stats() {
                       </div>
                       {summary.expenses_by_kind.map((split) => (
                         <div key={split.kind} className="flex justify-between pl-3">
-                          <dt className="text-muted text-[0.8rem]">{t(EXPENSE_LABEL[split.kind])}</dt>
-                          <dd className="text-muted text-[0.8rem] tabular">
+                          <dt className="text-muted text-xs">{t(EXPENSE_LABEL[split.kind])}</dt>
+                          <dd className="text-muted text-xs tabular">
                             −<Money value={split.amount} />
                           </dd>
                         </div>
@@ -1061,7 +1061,7 @@ function Stats() {
               <div className="grid w-full grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
                 {dayParts.map((part) => (
                   <div key={part.label}>
-                    <p className="flex items-baseline justify-between gap-1 text-[0.72rem] font-semibold">
+                    <p className="flex items-baseline justify-between gap-1 text-2xs font-semibold">
                       <span className="text-muted">{t(part.label)}</span>
                       <span className="tabular">{Math.round((part.value / dialTotal) * 100)}%</span>
                     </p>
@@ -1098,7 +1098,7 @@ function Stats() {
           }
         >
           <div className="overflow-x-auto">
-            <table className="w-full text-[0.9rem]">
+            <table className="w-full text-md">
               <thead>
                 <tr className="border-b border-border bg-surface-2/40 text-left">
                   <th className={TH}>{t('Weekday')}</th>
@@ -1118,7 +1118,7 @@ function Stats() {
                         {/* На телефоне этой подписи нет: вместе с ней колонка
                             «Итого» уезжала за правый край таблицы. */}
                         {row.from !== null && row.to !== null && (
-                          <span className="ml-2 hidden whitespace-nowrap text-[0.74rem] text-faint tabular sm:inline">
+                          <span className="ml-2 hidden whitespace-nowrap text-2xs text-faint tabular sm:inline">
                             {clockAt(row.from)}–{clockAt(row.to)} ×{row.count}
                           </span>
                         )}
@@ -1176,7 +1176,7 @@ function Stats() {
               }
               flush
               action={
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.72rem] font-semibold text-muted">
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs font-semibold text-muted">
                   {([['Shifts', 'var(--s1)'], ['Sales', 'var(--s2)'], ['Tips', 'var(--s3)']] as const).map(
                     ([label, colour]) => (
                       <span key={label} className="flex items-center gap-1.5">
@@ -1189,7 +1189,7 @@ function Stats() {
               }
             >
               <div className="overflow-x-auto">
-                <table className="w-full text-[0.9rem]">
+                <table className="w-full text-md">
                   <thead>
                     <tr className="border-b border-border bg-surface-2/40 text-left">
                       <th className={TH}>{t('Month')}</th>
@@ -1262,7 +1262,7 @@ function Stats() {
             flush
           >
             <div className="overflow-x-auto">
-              <table className="w-full text-[0.9rem]">
+              <table className="w-full text-md">
                 <thead>
                   <tr className="border-b border-border bg-surface-2/40 text-left">
                     <th className={TH}>{t('Shift')}</th>
@@ -1307,7 +1307,7 @@ function Stats() {
           >
             {/* The headline is the part nobody can name off the top of their
                 head and everybody feels: how long it has been. */}
-            <p className="text-[1.6rem] font-extrabold tracking-tight">
+            <p className="text-3xl font-extrabold tracking-tight">
               {n(Math.round(summary.raises[0].days_ago / 30), 'months')}
             </p>
             <p className="field-hint">{t('since the last change')}</p>
@@ -1316,7 +1316,7 @@ function Stats() {
               {summary.raises.slice(0, 6).map((raise) => (
                 <li
                   key={`${raise.shift_id}-${raise.on}`}
-                  className="flex flex-wrap items-baseline gap-x-2 border-t border-border pt-1.5 text-[0.85rem]"
+                  className="flex flex-wrap items-baseline gap-x-2 border-t border-border pt-1.5 text-sm"
                 >
                   <span className="tabular text-muted">{raise.on}</span>
                   <span className="min-w-0 flex-1 truncate">
@@ -1327,7 +1327,7 @@ function Stats() {
                     <span className="text-muted">{t(PERIOD_SUFFIX[raise.period])}</span>
                   </span>
                   <span
-                    className={`tabular w-full text-right text-[0.78rem] ${
+                    className={`tabular w-full text-right text-xs ${
                       raise.worth_since < 0 ? 'text-danger-read' : 'text-good-read'
                     }`}
                   >
@@ -1345,7 +1345,7 @@ function Stats() {
             title={t('All of it in one currency')}
             hint={t('At the National Bank’s published rate, so you can check it against your own.')}
           >
-            <p className="text-[1.6rem] font-extrabold tracking-tight text-good-read">
+            <p className="text-3xl font-extrabold tracking-tight text-good-read">
               ≈ {formatWith(summary.conversion.base_currency, summary.conversion.total_earned)}
             </p>
             {summary.conversion.net_earned !== summary.conversion.total_earned && (
@@ -1358,7 +1358,7 @@ function Stats() {
               {summary.conversion.by_location.map((place) => (
                 <li
                   key={place.location_id}
-                  className="flex items-baseline justify-between gap-2 text-[0.86rem]"
+                  className="flex items-baseline justify-between gap-2 text-sm"
                 >
                   <span className="text-muted">
                     {placeName(place, t('No place set'))}
@@ -1395,7 +1395,7 @@ function Stats() {
             </ul>
 
             {summary.conversion.unconverted.length > 0 && (
-              <p className="mt-1 text-[0.82rem] text-warn-read">
+              <p className="mt-1 text-xs text-warn-read">
                 {t('No rate for')} {summary.conversion.unconverted.join(', ')} —{' '}
                 {t('that money is not in the total above.')}
               </p>
@@ -1470,7 +1470,7 @@ function Stats() {
               <span style={{ width: `${tipsSplit.cashShare}%`, background: 'var(--s3)' }} title={t('Cash')} />
               <span style={{ width: `${100 - tipsSplit.cashShare}%`, background: 'var(--s1)' }} title={t('Card')} />
             </div>
-            <p className="flex flex-wrap gap-x-3 text-[0.85rem]">
+            <p className="flex flex-wrap gap-x-3 text-sm">
               <span>
                 <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: 'var(--s3)' }} />
                 {t('Cash')} <Money value={tipsSplit.cash} className="font-semibold" />
@@ -1496,7 +1496,7 @@ function Stats() {
           )}
         >
           <div className="overflow-x-auto">
-            <table className="w-full text-[0.85rem]">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-surface-2/40 text-left">
                   {[t('Place of work'), t('Days worked'), t('Hours'), t('Earned'), t('Tips'), t('Per hour')].map((column) => (
@@ -1605,7 +1605,7 @@ function Tile({
   const sized =
     fit === undefined
       ? undefined
-      : ({ ['--tile-value-size' as string]: `min(1.35rem, calc(100cqi / ${(fit.length * 0.64).toFixed(2)}))` } as React.CSSProperties);
+      : ({ ['--tile-value-size' as string]: `min(var(--text-2xl), calc(100cqi / ${(fit.length * 0.64).toFixed(2)}))` } as React.CSSProperties);
 
   return (
     <div
@@ -1623,7 +1623,7 @@ function Tile({
         {hero
           ? change !== null && (
               <span
-                className="rounded px-1.5 py-0.5 text-[0.66rem] font-bold tabular"
+                className="rounded px-1.5 py-0.5 text-micro font-bold tabular"
                 style={{ background: 'color-mix(in srgb, var(--accent-ink) 22%, transparent)' }}
               >
                 {change > 0 ? '+' : change < 0 ? '−' : ''}

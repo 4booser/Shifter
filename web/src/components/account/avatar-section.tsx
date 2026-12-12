@@ -110,7 +110,7 @@ export function AvatarSection({
       <header className="mb-3 flex items-center gap-3">
         <Avatar kind={kind} data={data} name={name} size={56} />
         <div>
-          <h2 className="text-[0.98rem] font-bold">{t('Your face here')}</h2>
+          <h2 className="text-base font-bold">{t('Your face here')}</h2>
           <p className="field-hint">{t('Shown in the header, the rota, the board and your gig replies.')}</p>
         </div>
         {kind !== null && (
@@ -126,7 +126,7 @@ export function AvatarSection({
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-(--radius) border border-border p-3">
-          <p className="mb-2 text-[0.85rem] font-semibold">{t('A photo')}</p>
+          <p className="mb-2 text-sm font-semibold">{t('A photo')}</p>
           <input
             aria-label={t('Choose a photo')}
             ref={file}
@@ -147,13 +147,13 @@ export function AvatarSection({
         </div>
 
         <div className="rounded-(--radius) border border-border p-3">
-          <p className="mb-2 text-[0.85rem] font-semibold">{t('A role badge')}</p>
+          <p className="mb-2 text-sm font-semibold">{t('A role badge')}</p>
           <div className="mb-2 flex flex-wrap gap-1">
             {PRESET_EMOJI.map((emoji) => (
               <button
                 key={emoji}
                 type="button"
-                className={`grid h-8 w-8 place-items-center rounded-full text-[1rem] ${presetEmoji === emoji ? 'bg-(--accent-soft) ring-2 ring-(--accent)' : 'bg-surface-2'}`}
+                className={`grid h-8 w-8 place-items-center rounded-full text-base ${presetEmoji === emoji ? 'bg-(--accent-soft) ring-2 ring-(--accent)' : 'bg-surface-2'}`}
                 onClick={() => setPresetEmoji(emoji)}
               >
                 {emoji}
@@ -178,7 +178,7 @@ export function AvatarSection({
         </div>
 
         <div className="rounded-(--radius) border border-border p-3">
-          <p className="mb-2 text-[0.85rem] font-semibold">{t('Weave of your month')}</p>
+          <p className="mb-2 text-sm font-semibold">{t('Weave of your month')}</p>
           <div className="mb-2 flex items-center gap-2">
             {weaveSeed !== null && <Weave seed={weaveSeed} size={40} />}
             <p className="field-hint">{t('Woven from your last four weeks of shifts — nobody else’s looks like it.')}</p>
@@ -235,7 +235,7 @@ function EmailRow({ email, onSaved }: { email: string | null; onSaved: () => voi
           {t('Save')}
         </button>
       </div>
-      {error !== null && <p className="mt-1 text-[0.85rem] text-danger-read">{error}</p>}
+      {error !== null && <p className="mt-1 text-sm text-danger-read">{error}</p>}
       <p className="field-hint mt-1">
         {email === null
           ? t('Without it a forgotten password cannot be recovered. Nobody else ever sees this address.')

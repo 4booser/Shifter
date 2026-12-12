@@ -255,17 +255,17 @@ export function CommandPalette() {
           <Icon name="search" size={16} className="text-muted" />
           <input
             ref={input}
-            className="w-full bg-transparent text-[0.95rem] outline-none"
+            className="w-full bg-transparent text-md outline-none"
             placeholder={t('Command, page, or >2000 to find days…')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={onKeyDown}
           />
-          <kbd className="rounded border border-border px-1.5 py-0.5 text-[0.65rem] text-muted">esc</kbd>
+          <kbd className="rounded border border-border px-1.5 py-0.5 text-micro text-muted">esc</kbd>
         </div>
         <div className="max-h-[50vh] overflow-y-auto py-1.5" key={query}>
           {matches.length === 0 && (
-            <p className="px-4 py-6 text-center text-[0.88rem] text-muted">{t('Nothing matches')}</p>
+            <p className="px-4 py-6 text-center text-sm text-muted">{t('Nothing matches')}</p>
           )}
           {matches.map((command, index) => (
             <button
@@ -279,7 +279,7 @@ export function CommandPalette() {
             >
               <Icon name={command.icon} size={15} className="text-muted" />
               <span className="flex-1 truncate" title={command.label}>{command.label}</span>
-              {command.hint !== undefined && <span className="text-[0.72rem] text-muted">{command.hint}</span>}
+              {command.hint !== undefined && <span className="text-2xs text-muted">{command.hint}</span>}
             </button>
           ))}
         </div>

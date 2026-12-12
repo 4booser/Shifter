@@ -174,15 +174,15 @@ export function BankForecast({
       <div className="card-head">
         <h3 className="card-head-title">{t('Until the next money')}</h3>
         <div className="flex flex-wrap gap-3">
-          <span className="flex items-center gap-1.5 text-[0.72rem] font-semibold text-muted">
+          <span className="flex items-center gap-1.5 text-2xs font-semibold text-muted">
             <i className="h-2 w-2 rounded-full bg-(--accent)" />
             {t('Forecast')}
           </span>
-          <span className="flex items-center gap-1.5 text-[0.72rem] font-semibold text-muted">
+          <span className="flex items-center gap-1.5 text-2xs font-semibold text-muted">
             <i className="h-2 w-2 rounded-full bg-(--warn)" />
             {t('Charges')}
           </span>
-          <span className="flex items-center gap-1.5 text-[0.72rem] font-semibold text-muted">
+          <span className="flex items-center gap-1.5 text-2xs font-semibold text-muted">
             <i className="h-2 w-2 rounded-full bg-(--good)" />
             {t('Money in')}
           </span>
@@ -192,7 +192,7 @@ export function BankForecast({
       <div className="card-body grid flex-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-            <div className="tabular text-[1.35rem] font-bold leading-tight">
+            <div className="tabular text-2xl font-bold leading-tight">
               {runway.dry !== null ? (
                 <span className="text-danger-read">
                   {t('runs dry around')} {spellDay(runway.dry)}
@@ -233,12 +233,12 @@ export function BankForecast({
           >
             {/* The axis, as HTML rather than SVG text: the plot is stretched to the box and stretched letters are the one… */}
             <div className="pointer-events-none absolute inset-0 z-10" aria-hidden>
-              <span className="absolute right-0 top-0 text-[0.66rem] text-faint tabular">
+              <span className="absolute right-0 top-0 text-micro text-faint tabular">
                 {compact(Math.round(high))}
               </span>
               <div className="absolute inset-x-0 top-1/3 border-t border-dashed border-border" />
               <div className="absolute inset-x-0 top-2/3 border-t border-dashed border-border" />
-              <span className="absolute bottom-0 right-0 text-[0.66rem] text-faint tabular">
+              <span className="absolute bottom-0 right-0 text-micro text-faint tabular">
                 {compact(Math.round(low))}
               </span>
             </div>
@@ -251,7 +251,7 @@ export function BankForecast({
                   ≈<Money value={Math.round(hoverKit.hover.datum.balance)} />
                 </div>
                 {hoverKit.hover.datum.events.map((event) => (
-                  <div key={event.name} className={`tabular text-[0.72rem] ${event.amount > 0 ? 'text-good-read' : 'text-warn-read'}`}>
+                  <div key={event.name} className={`tabular text-2xs ${event.amount > 0 ? 'text-good-read' : 'text-warn-read'}`}>
                     {event.amount > 0 ? '+' : ''}<Money value={event.amount} /> {event.name}
                   </div>
                 ))}
@@ -342,7 +342,7 @@ export function BankForecast({
                 day.events.map((event) => (
                   <div
                     key={`${day.day}-${event.name}`}
-                    className="flex items-baseline justify-between gap-2 border-b border-border py-1.5 text-[0.8rem] last:border-0"
+                    className="flex items-baseline justify-between gap-2 border-b border-border py-1.5 text-xs last:border-0"
                   >
                     <span className="min-w-0 truncate" title={`${spellDay(day.day)} · ${event.name}`}>
                       <span className="tabular text-faint">{spellDay(day.day)}</span>{' '}

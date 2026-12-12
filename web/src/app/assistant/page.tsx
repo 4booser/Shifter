@@ -163,7 +163,7 @@ function Assistant() {
       {/* The floor is there so the card stops jumping as answers arrive; before the first question there is nothing to… */}
       <section className={`card flex flex-col gap-3 p-4 ${thread.length > 0 ? 'min-h-[26rem]' : ''}`}>
         <header className="flex items-center justify-between gap-2">
-          <h1 className="flex items-center gap-2 text-[1.05rem] font-bold">
+          <h1 className="flex items-center gap-2 text-lg font-bold">
             <Icon name="spark" size={16} className="text-(--accent-read)" />
             {t('Ask about your own months')}
           </h1>
@@ -193,13 +193,13 @@ function Assistant() {
               key={message.id}
               className={
                 message.role === 'user'
-                  ? 'ml-auto max-w-[85%] rounded-(--radius) bg-(--accent) px-3 py-2 text-[0.9rem] text-(--accent-ink)'
-                  : 'mr-auto max-w-[92%] rounded-(--radius) border border-border bg-surface-2 px-3 py-2 text-[0.9rem]'
+                  ? 'ml-auto max-w-[85%] rounded-(--radius) bg-(--accent) px-3 py-2 text-md text-(--accent-ink)'
+                  : 'mr-auto max-w-[92%] rounded-(--radius) border border-border bg-surface-2 px-3 py-2 text-md'
               }
             >
               <p className="whitespace-pre-wrap">{message.text}</p>
               {message.role === 'assistant' && (
-                <p className="mt-1 text-[0.7rem] text-muted">
+                <p className="mt-1 text-2xs text-muted">
                   {message.source === 'model' ? t('worded by the model') : t('counted and worded by Shifter')}
                 </p>
               )}
@@ -274,7 +274,7 @@ function Assistant() {
       {/* ==== The conversation about money, prepared in advance ==== */}
       <RaiseCasePanel />
         <section className="card flex flex-col gap-3 p-4">
-          <h2 className="flex items-center gap-2 text-[1rem] font-bold">
+          <h2 className="flex items-center gap-2 text-base font-bold">
             <Icon name="note" size={15} className="text-(--accent-read)" />
             {t('A period, written out')}
           </h2>
@@ -302,7 +302,7 @@ function Assistant() {
               >
                 ‹
               </button>
-              <span className="flex-1 text-center text-[0.9rem] font-semibold tabular">
+              <span className="flex-1 text-center text-md font-semibold tabular">
                 {monthLabel(month, lang)}
               </span>
               <button
@@ -327,24 +327,24 @@ function Assistant() {
 
           {report !== null && (
             <article className="flex flex-col gap-3 border-t border-border pt-3">
-              <p className="text-[0.95rem] font-semibold">{report.summary}</p>
+              <p className="text-md font-semibold">{report.summary}</p>
 
               <ul className="grid grid-cols-2 gap-1.5">
                 {report.stats.map((stat) => (
                   <li key={stat.label} className="rounded-(--radius) bg-surface-2 px-2.5 py-2">
-                    <span className="block text-[0.7rem] text-muted">{stat.label}</span>
-                    <span className="block text-[0.95rem] font-bold tabular">{stat.value}</span>
+                    <span className="block text-2xs text-muted">{stat.label}</span>
+                    <span className="block text-md font-bold tabular">{stat.value}</span>
                   </li>
                 ))}
               </ul>
 
               {report.paragraphs.map((paragraph, index) => (
-                <p key={index} className="text-[0.88rem] leading-relaxed text-muted">
+                <p key={index} className="text-sm leading-relaxed text-muted">
                   {paragraph}
                 </p>
               ))}
 
-              <p className="text-[0.7rem] text-muted">
+              <p className="text-2xs text-muted">
                 {report.source === 'model' ? t('worded by the model') : t('counted and worded by Shifter')}
               </p>
             </article>
@@ -380,7 +380,7 @@ function GapCards({ gaps, onAnswered }: { gaps: AssistantGap[]; onAnswered: (id:
 
   return (
     <section className="card flex flex-col gap-3 p-4">
-      <h2 className="flex items-center gap-2 text-[1rem] font-bold">
+      <h2 className="flex items-center gap-2 text-base font-bold">
         <Icon name="target" size={15} className="text-(--accent-read)" />
         {t('Fill in the blanks')}
       </h2>
@@ -390,7 +390,7 @@ function GapCards({ gaps, onAnswered }: { gaps: AssistantGap[]; onAnswered: (id:
 
       {gaps.map((gap) => (
         <div key={gap.id} className="rounded-(--radius) border border-border p-3">
-          <p className="text-[0.88rem]">{gap.question}</p>
+          <p className="text-sm">{gap.question}</p>
           <div className="mt-2 flex gap-2">
             <input
               type="number"
@@ -436,7 +436,7 @@ function ModelNote({ consents }: { consents: Consents | null }) {
   const outside = consents.model_wording && consents.model_available;
 
   return (
-    <p className="text-[0.74rem] leading-snug text-faint">
+    <p className="text-2xs leading-snug text-faint">
       {outside
         ? t('Answers and written-out periods are worded by Google Gemini, an outside model. It is sent your question exactly as typed, so leave out what you would not tell a stranger, and the period’s figures: earned, net, tax, deductions, tip-out, hours and earnings by place, the period before and the payout due. Places go under stand-ins, not by name.')
         : t('Answers are counted and worded by Shifter. Neither your questions nor your figures are sent to an outside service.')}{' '}

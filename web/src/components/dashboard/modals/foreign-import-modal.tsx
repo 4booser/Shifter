@@ -255,7 +255,7 @@ export function ForeignImportModal({
           <div className="mb-3 flex flex-col gap-2">
             {FIELDS.map((field) => (
               <label key={field.id} className="flex items-center gap-2">
-                <span className="w-28 flex-none text-[0.82rem] text-muted">{t(field.label)}</span>
+                <span className="w-28 flex-none text-xs text-muted">{t(field.label)}</span>
                 <select
                   className="field-input flex-1"
                   value={mapping[field.id] ?? -1}
@@ -280,7 +280,7 @@ export function ForeignImportModal({
 
           {askOrder && (
             <label className="mb-3 flex items-center gap-2">
-              <span className="w-28 flex-none text-[0.82rem] text-muted">{t('Dates are written')}</span>
+              <span className="w-28 flex-none text-xs text-muted">{t('Dates are written')}</span>
               <select
                 className="field-input flex-1"
                 value={preview.order ?? 'dmy'}
@@ -297,7 +297,7 @@ export function ForeignImportModal({
 
           {/* The file has hours but no clock. */}
           <label className="mb-3 flex items-center gap-2">
-            <span className="w-28 flex-none text-[0.82rem] text-muted">{t('Day starts at')}</span>
+            <span className="w-28 flex-none text-xs text-muted">{t('Day starts at')}</span>
             <input
               type="time"
               className="field-input flex-1"
@@ -310,7 +310,7 @@ export function ForeignImportModal({
           </p>
 
           <div className="mb-3 overflow-x-auto">
-            <table className="w-full text-[0.78rem]">
+            <table className="w-full text-xs">
               <thead>
                 <tr className="text-faint">
                   {FIELDS.map((field) => (
@@ -390,7 +390,7 @@ export function ForeignImportModal({
 
           {/* Which days, by the server's own account, and before the button rather than after it. */}
           {taken.length > 0 && (
-            <p className="mb-3 text-[0.85rem] text-warn-read">
+            <p className="mb-3 text-sm text-warn-read">
               {t('Already on your calendar, so these stay as they are')}: {taken.slice(0, TAKEN_SHOWN).map(asDay).join(', ')}
               {taken.length > TAKEN_SHOWN && `, +${taken.length - TAKEN_SHOWN}`}
             </p>

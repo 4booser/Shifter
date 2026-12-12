@@ -9,7 +9,7 @@ import { useArmed } from '@/lib/live/arm';
 import { Icon } from '@/components/ui/icon';
 
 /** A button of the month's toolbar: snug on a phone, where the three of them share one row at 360 px, «Налаштування» included. */
-export const TOOLBAR_BUTTON = 'btn btn-sm max-sm:!gap-1 max-sm:!px-1.5 max-sm:!text-[0.75rem]';
+export const TOOLBAR_BUTTON = 'btn btn-sm max-sm:!gap-1 max-sm:!px-1.5 max-sm:!text-2xs';
 
 /** The leading icon of a toolbar button. Under 360 px the words alone fit the row, down to 320 in Ukrainian; with the icons they did not. */
 export const TOOLBAR_ICON = 'max-[360px]:hidden';
@@ -116,12 +116,12 @@ export function FillMenu({
           title={overTitle}
           onClick={choose(onFill)}
         >
-          <span className="text-[0.88rem] font-semibold">{t('By working days')}</span>
+          <span className="text-sm font-semibold">{t('By working days')}</span>
           <span className="field-hint">{t('Each person on their days and hours')}</span>
         </button>
         <button
           type="button"
-          className="rounded px-2.5 py-2 text-left text-[0.88rem] font-semibold hover:bg-surface-2"
+          className="rounded px-2.5 py-2 text-left text-sm font-semibold hover:bg-surface-2"
           onClick={choose(onRepeat)}
         >
           {t('As last month')}
@@ -131,7 +131,7 @@ export function FillMenu({
 
         <button
           type="button"
-          className={`rounded px-2.5 py-2 text-left text-[0.88rem] disabled:opacity-50 ${clear.armed ? 'btn-armed' : 'text-danger-read hover:bg-surface-2'}`}
+          className={`rounded px-2.5 py-2 text-left text-sm disabled:opacity-50 ${clear.armed ? 'btn-armed' : 'text-danger-read hover:bg-surface-2'}`}
           disabled={over}
           title={overTitle}
           onClick={clear.press}

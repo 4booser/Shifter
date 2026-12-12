@@ -141,7 +141,7 @@ function LoginForm() {
             {(control) => (
               <input
                 {...control}
-                className="field-input text-center !text-[1.3rem] tracking-[0.4em] tabular"
+                className="field-input text-center !text-2xl tracking-[0.4em] tabular"
                 inputMode="numeric"
                 autoFocus
                 maxLength={8}
@@ -191,7 +191,7 @@ function LoginForm() {
                 <button
                   type="button"
                   tabIndex={-1}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[0.78rem] font-semibold text-muted hover:text-ink"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted hover:text-ink"
                   onClick={() => setPeeking((was) => !was)}
                 >
                   {peeking ? t('Hide') : t('Show')}
@@ -213,17 +213,17 @@ function LoginForm() {
         <button type="button" className="btn w-full" onClick={() => void show()} disabled={showing}>
           {showing ? t('Setting the example up…') : t('Look around on an example')}
         </button>
-        <p className="-mt-1 text-center text-[0.8rem] text-muted">
+        <p className="-mt-1 text-center text-xs text-muted">
           {t('Half a year of invented work, yours for two days. Nothing to fill in.')}
         </p>
 
-        <p className="text-center text-[0.85rem] text-muted">
+        <p className="text-center text-sm text-muted">
           {t('No account yet?')}{' '}
           <Link href="/register" className="font-semibold text-(--accent-read) hover:underline">
             {t('Create one')}
           </Link>
         </p>
-        <p className="text-center text-[0.82rem]">
+        <p className="text-center text-xs">
           <Link href="/reset" className="text-muted hover:text-(--accent-read) hover:underline">
             {t('Forgot the password?')}
           </Link>

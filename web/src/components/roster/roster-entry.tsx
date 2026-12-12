@@ -41,7 +41,7 @@ export function RosterEntry() {
         <Icon name="calendar" size={17} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.92rem] font-bold">{t('Schedule by link')}</span>
+        <span className="block text-md font-bold">{t('Schedule by link')}</span>
         <span className="field-hint block">
           {t('You write the month for everybody and drop one link in the chat. Nobody needs an account, and nothing reaches anybody’s own calendar.')}
         </span>

@@ -332,12 +332,12 @@ function Wrapped() {
         />
       )}
       <div className="flex items-center gap-2">
-        <h1 className="text-[1.3rem] font-bold tracking-tight">{t('Your year')}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t('Your year')}</h1>
         <span className="ml-auto flex items-center gap-1">
           <button type="button" className="btn btn-sm !px-2" onClick={() => setYear((value) => value - 1)} aria-label={t('Previous')}>
             <Icon name="chevron-left" size={15} />
           </button>
-          <span className="w-14 text-center text-[1.05rem] font-bold tabular">{year}</span>
+          <span className="w-14 text-center text-lg font-bold tabular">{year}</span>
           <button
             type="button"
             className="btn btn-sm !px-2"
@@ -395,7 +395,7 @@ function Wrapped() {
               {year}
             </span>
             <span className="pop text-[4rem] leading-none" style={{ ['--i' as string]: 1 }}>{tier.emoji}</span>
-            <h2 className="pop mt-2 text-[1.6rem] font-extrabold tracking-tight" style={{ ['--i' as string]: 2 }}>
+            <h2 className="pop mt-2 text-3xl font-extrabold tracking-tight" style={{ ['--i' as string]: 2 }}>
               {t(tier.name)}
             </h2>
             <span
@@ -410,7 +410,7 @@ function Wrapped() {
               />
             </span>
             <p
-              className={`pop mt-3 text-[1.05rem] ${filled ? 'opacity-80' : 'text-muted'}`}
+              className={`pop mt-3 text-lg ${filled ? 'opacity-80' : 'text-muted'}`}
               style={{ ['--i' as string]: 4 }}
             >
               {n(totalShifts, 'shifts')} · {n(Math.round(summary.hours), 'hours')}
@@ -438,14 +438,14 @@ function Wrapped() {
               <Big label={t('Earned')} delta={change(summary.total_earned, previous.total_earned)}>
                 <CountUp
                   value={summary.total_earned}
-                  className={`text-[1.35rem] font-extrabold tracking-tight ${filled ? '' : earnedTone(summary.total_earned)}`}
+                  className={`text-2xl font-extrabold tracking-tight ${filled ? '' : earnedTone(summary.total_earned)}`}
                 />
               </Big>
               <Big label={t('Hours worked')} delta={change(summary.hours, previous.hours)}>
-                <CountUp value={Math.round(summary.hours)} format={(value) => `${Math.round(value).toLocaleString(lang)}`} className="text-[1.35rem] font-extrabold tracking-tight" />
+                <CountUp value={Math.round(summary.hours)} format={(value) => `${Math.round(value).toLocaleString(lang)}`} className="text-2xl font-extrabold tracking-tight" />
               </Big>
               <Big label={t('Shifts')} delta={change(totalShifts, countShifts(previous.days))}>
-                <span className="text-[1.35rem] font-extrabold tabular tracking-tight">{totalShifts}</span>
+                <span className="text-2xl font-extrabold tabular tracking-tight">{totalShifts}</span>
               </Big>
               <Big
                 label={t('Per hour')}
@@ -456,9 +456,9 @@ function Wrapped() {
                 }
               >
                 {averages.perHour === null ? (
-                  <span className="text-[1.35rem] font-extrabold tabular tracking-tight">—</span>
+                  <span className="text-2xl font-extrabold tabular tracking-tight">—</span>
                 ) : (
-                  <Money value={averages.perHour} className="text-[1.35rem] font-extrabold tracking-tight" />
+                  <Money value={averages.perHour} className="text-2xl font-extrabold tracking-tight" />
                 )}
               </Big>
             </div>
@@ -468,7 +468,7 @@ function Wrapped() {
           <section className="card reveal">
             <div className="card-head">
               <h2 className="card-head-title">{t('Month by month')}</h2>
-              <span className="text-[0.72rem] font-semibold uppercase tracking-wide text-faint">
+              <span className="text-2xs font-semibold uppercase tracking-wide text-faint">
                 {t('against the same month last year')}
               </span>
             </div>
@@ -484,7 +484,7 @@ function Wrapped() {
                         key={bar.title}
                         className="flex items-center gap-3 border-b border-border py-2 last:border-b-0"
                       >
-                        <span className={`w-24 shrink-0 text-[0.85rem] ${bar.peak ? 'font-bold' : 'text-muted'}`}>
+                        <span className={`w-24 shrink-0 text-sm ${bar.peak ? 'font-bold' : 'text-muted'}`}>
                           {bar.title}
                         </span>
                         <span className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-surface-2">
@@ -509,7 +509,7 @@ function Wrapped() {
                         </span>
                         <Money
                           value={bar.value}
-                          className={`w-28 shrink-0 text-right text-[0.9rem] tabular ${bar.peak ? 'font-bold' : ''}`}
+                          className={`w-28 shrink-0 text-right text-md tabular ${bar.peak ? 'font-bold' : ''}`}
                         />
                         <span className="w-16 shrink-0 text-right">
                           <Delta percent={bar.before > 0 ? change(bar.value, bar.before) : null} />
@@ -527,7 +527,7 @@ function Wrapped() {
               <h2 className="card-head-title">{t('The shape of the year')}</h2>
               {/* Легенда теми же пятью ступенями, что и сетка: второй набор
                   цветов рядом — это то, с чего легенда начинает врать. */}
-              <span className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-wide text-faint">
+              <span className="flex items-center gap-1.5 text-micro font-semibold uppercase tracking-wide text-faint">
                 {t('less')}
                 {HEAT_LEVELS.map((level) => (
                   <span
@@ -570,12 +570,12 @@ function Wrapped() {
             <div className="card-body pt-0">
             {best !== null && (
               <Superlative emoji="🏆" title={t('Best day')}>
-                <Money value={best.value} className="text-[1.15rem] font-bold" /> · {dayLabel(best.date)}
+                <Money value={best.value} className="text-xl font-bold" /> · {dayLabel(best.date)}
               </Superlative>
             )}
             {week !== null && (
               <Superlative emoji="📈" title={t('Best week')}>
-                <Money value={week.value} className="text-[1.15rem] font-bold" /> · {dayLabel(week.from)} — {dayLabel(week.to)}
+                <Money value={week.value} className="text-xl font-bold" /> · {dayLabel(week.from)} — {dayLabel(week.to)}
               </Superlative>
             )}
             {streak !== null && (
@@ -588,14 +588,14 @@ function Wrapped() {
                 {yearCheers.length} · {t('the biggest')}{' '}
                 <Money
                   value={Math.max(...yearCheers.map((cheer) => cheer.amount))}
-                  className="text-[1.15rem] font-bold"
+                  className="text-xl font-bold"
                 />
               </Superlative>
             )}
             {cities.length >= 2 && (
               <Superlative emoji="🗺️" title={t('Dearest hour (all history)')}>
                 {cities[0].city} ·{' '}
-                <Money value={cities[0].per_hour} className="text-[1.15rem] font-bold" />/{t('h')}
+                <Money value={cities[0].per_hour} className="text-xl font-bold" />/{t('h')}
               </Superlative>
             )}
             {favouriteShift !== null && (
@@ -645,7 +645,7 @@ function Wrapped() {
               {/* Дни без записей не рисуются вовсе: строка с нулём и полоской
                   в два пикселя — это намёк на данные, которых нет. */}
               {weekdayRhythm.filter((day) => day.value > 0).map((day) => (
-                <li key={day.label} className="grid grid-cols-[2.6rem_1fr_auto] items-center gap-2 text-[0.85rem]">
+                <li key={day.label} className="grid grid-cols-[2.6rem_1fr_auto] items-center gap-2 text-sm">
                   <span className="capitalize text-muted">{day.label}</span>
                   <span className="h-2.5 overflow-hidden rounded-full bg-surface-2">
                     <span
@@ -687,8 +687,8 @@ function Wrapped() {
           {live && (
 
             <section className="card !border-(--accent)/40 p-4">
-              <h2 className="mb-1 text-[0.98rem] font-bold">{t('Where the year is heading')}</h2>
-              <p className="text-[0.9rem]">
+              <h2 className="mb-1 text-base font-bold">{t('Where the year is heading')}</h2>
+              <p className="text-md">
                 {t('At today’s pace the year ends at')} <Money value={forecast.projected} className="font-bold text-good-read" />{' '}
                 {t('and')} <strong className="tabular">{n(Math.round(projectedHours), 'hours')}</strong> —{' '}
                 <Money value={Math.max(0, forecast.projected - forecast.earnedSoFar)} /> {t('still ahead')}.
@@ -706,7 +706,7 @@ function Big({ label, delta, children }: { label: string; delta: number | null; 
   return (
     <div className="reveal border-t border-(--accent-ink)/15 px-3 py-3.5 text-center first:border-l-0 md:border-l md:border-l-(--accent-ink)/15 md:first:border-l-0">
       {children}
-      <span className="mt-0.5 flex items-center justify-center gap-1.5 text-[0.72rem] font-semibold uppercase tracking-wide opacity-70">
+      <span className="mt-0.5 flex items-center justify-center gap-1.5 text-2xs font-semibold uppercase tracking-wide opacity-70">
         {label} <Delta percent={delta} />
       </span>
     </div>
@@ -717,10 +717,10 @@ function Big({ label, delta, children }: { label: string; delta: number | null; 
 function Superlative({ emoji, title, children }: { emoji: string; title: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3 border-b border-border py-2.5 last:border-b-0">
-      <span className="w-7 shrink-0 text-center text-[1.15rem]">{emoji}</span>
+      <span className="w-7 shrink-0 text-center text-xl">{emoji}</span>
       <span className="min-w-0 flex-1">
         <span className="field-hint block leading-tight">{title}</span>
-        <span className="text-[0.92rem]">{children}</span>
+        <span className="text-md">{children}</span>
       </span>
     </div>
   );

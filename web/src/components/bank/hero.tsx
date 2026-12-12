@@ -49,7 +49,7 @@ export function BankTile({
       <span className="mt-auto block">
         <span className="tile-value block">{value}</span>
         {hint !== undefined && (
-          <span className={`block text-[0.72rem] font-semibold tabular ${ink}`}>{hint}</span>
+          <span className={`block text-2xs font-semibold tabular ${ink}`}>{hint}</span>
         )}
       </span>
     </div>
@@ -120,7 +120,7 @@ export function BankHero({
         )}
       </span>
 
-      <div className="tabular text-[1.75rem] font-bold leading-tight">
+      <div className="tabular text-3xl font-bold leading-tight">
         {/* The statement's own currency, not a hryvnia stamped on whatever
             the card is actually in. */}
         <FlowMoney
@@ -131,7 +131,7 @@ export function BankHero({
 
       {path !== null && curve !== null && (
         <>
-          <div className="text-[0.7rem] tabular opacity-80">
+          <div className="text-2xs tabular opacity-80">
             {t('low')} <Money value={Math.round(path.low)} /> · {t('high')}{' '}
             <Money value={Math.round(path.high)} />
             {account !== null && account.creditLimit > 0 && (

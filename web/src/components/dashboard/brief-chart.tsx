@@ -175,7 +175,7 @@ export function BriefChart() {
               <Money value={hover.datum.value} />
             </div>
             {hover.datum.projected && (
-              <div className="text-[0.7rem] text-muted">{t('the brief’s projection')}</div>
+              <div className="text-2xs text-muted">{t('the brief’s projection')}</div>
             )}
           </ChartTip>
         )}

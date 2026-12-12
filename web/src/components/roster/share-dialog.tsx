@@ -44,7 +44,7 @@ export function ShareBody({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[0.9rem]">{t('Anyone with the link sees the names and hours.')}</p>
+      <p className="text-md">{t('Anyone with the link sees the names and hours.')}</p>
 
       {slug === null ? (
         <button type="button" className="btn btn-primary self-start" disabled={busy} onClick={onShare}>

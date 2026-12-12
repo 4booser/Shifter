@@ -111,7 +111,7 @@ export function BankWage({
 
           return (
             <div key={id} className="flex flex-col gap-1.5">
-              <div className="flex items-baseline justify-between gap-2 text-[0.9rem]">
+              <div className="flex items-baseline justify-between gap-2 text-md">
                 <span className="font-semibold">{entry.row.location_name}</span>
                 <span className="tabular text-muted">
                   {t('owed')} <Money value={entry.expected.amount} />
@@ -123,7 +123,7 @@ export function BankWage({
                   key={index}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-(--radius) border border-border px-3 py-2"
                 >
-                  <div className="min-w-0 text-[0.84rem]">
+                  <div className="min-w-0 text-sm">
                     <span className="tabular font-semibold"><Money value={match.total} /></span>
                     {match.items.length > 1 && (
                       <span className="ml-1 text-faint">
@@ -131,7 +131,7 @@ export function BankWage({
                       </span>
                     )}
                     <span
-                      className={`ml-2 tabular text-[0.78rem] ${
+                      className={`ml-2 tabular text-xs ${
                         Math.abs(match.difference) <= 0.02
                           ? 'text-good-read'
                           : match.difference < 0
@@ -143,7 +143,7 @@ export function BankWage({
                         ? t('to the hryvnia')
                         : `${match.difference > 0 ? '+' : '−'}${Math.round(Math.abs(match.difference) * 100)}%`}
                     </span>
-                    <div className="truncate text-[0.76rem] text-faint">
+                    <div className="truncate text-2xs text-faint">
                       {match.items
                         .map((item) =>
                           `${new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' })

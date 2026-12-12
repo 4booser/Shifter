@@ -135,7 +135,7 @@ export function ExpensesPanel({
     <section className="card reveal p-4">
       <header className="mb-2 flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-[0.98rem] font-bold">{t('What the work cost')}</h2>
+          <h2 className="text-base font-bold">{t('What the work cost')}</h2>
           <p className="field-hint">
             {t('Never taken off your earnings — this is money that left afterwards.')}
           </p>
@@ -280,7 +280,7 @@ export function ExpensesPanel({
         !open && <p className="field-hint">{t('Nothing recorded for this stretch.')}</p>
       ) : (
         <>
-          <p className="mb-2 text-[1.3rem] font-extrabold tracking-tight text-danger-read">
+          <p className="mb-2 text-2xl font-extrabold tracking-tight text-danger-read">
             −<Money value={total} />
             <span className="field-hint ml-2 font-normal">
               {n(rows.filter((row) => !row.expected).length, 'expenses')}
@@ -297,7 +297,7 @@ export function ExpensesPanel({
             {rows.map((row) => (
               <li
                 key={row.id}
-                className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-(--radius) border border-border px-3 py-1.5 text-[0.85rem]"
+                className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-(--radius) border border-border px-3 py-1.5 text-sm"
               >
                 <span className="tabular text-muted">{row.date}</span>
                 <span className="chip">
@@ -404,7 +404,7 @@ function StandingCosts({
         className="flex w-full items-center justify-between gap-2 text-left"
         onClick={onToggle}
       >
-        <span className="text-[0.88rem] font-semibold">{t('Every month, without asking')}</span>
+        <span className="text-sm font-semibold">{t('Every month, without asking')}</span>
         <span className="field-hint">
           {rules.length === 0
             ? t('none yet')
@@ -421,7 +421,7 @@ function StandingCosts({
           {error && <Alert onDismiss={() => setError(null)}>{error}</Alert>}
 
           {rules.map((rule) => (
-            <div key={rule.id} className="flex flex-wrap items-center gap-2 text-[0.85rem]">
+            <div key={rule.id} className="flex flex-wrap items-center gap-2 text-sm">
               <span className="min-w-0 flex-1 truncate" title={rule.note}>{rule.note}</span>
               <span className="field-hint tabular">
                 {rule.period === 'week'

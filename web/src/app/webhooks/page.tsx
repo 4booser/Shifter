@@ -204,7 +204,7 @@ function Webhooks() {
   return (
     <div ref={revealHost} className="mx-auto flex max-w-3xl flex-col gap-4">
       <div className="flex items-center gap-2">
-        <h1 className="text-[1.3rem] font-bold tracking-tight">{t('Webhooks')}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t('Webhooks')}</h1>
         <button type="button" className="btn btn-primary btn-sm ml-auto" onClick={startNew}>
           <Icon name="plus" size={13} />
           {t('New endpoint')}
@@ -216,7 +216,7 @@ function Webhooks() {
 
       {/* ==== What this is ==== */}
       <section className="card reveal p-4">
-        <h2 className="mb-1 flex items-center gap-2 text-[0.98rem] font-bold">
+        <h2 className="mb-1 flex items-center gap-2 text-base font-bold">
           <Icon name="swap" size={15} />
           {t('Let other software fill the calendar in')}
         </h2>
@@ -225,7 +225,7 @@ function Webhooks() {
         </p>
 
         <details className="mt-2">
-          <summary className="cursor-pointer text-[0.85rem] text-muted">{t('How a sender should post')}</summary>
+          <summary className="cursor-pointer text-sm text-muted">{t('How a sender should post')}</summary>
           <div className="field-hint mt-2 flex flex-col gap-2">
             <p>{t('POST the JSON body to the endpoint address, and prove it is you in one of two ways.')}</p>
             <p>
@@ -235,7 +235,7 @@ function Webhooks() {
               <strong>{t('Signed')}</strong>: <code>X-Shifter-Timestamp</code> + <code>X-Shifter-Signature</code> ={' '}
               <code>sha256=</code>HMAC-SHA256({t('key')}, <code>timestamp.body</code>). {t('Accepted within five minutes.')}
             </p>
-            <pre className="overflow-x-auto rounded-(--radius) border border-border bg-surface-2 p-2.5 text-[0.72rem] leading-relaxed">
+            <pre className="overflow-x-auto rounded-(--radius) border border-border bg-surface-2 p-2.5 text-2xs leading-relaxed">
               {PAYLOAD_EXAMPLE.both}
             </pre>
             <p>
@@ -248,7 +248,7 @@ function Webhooks() {
       {/* ==== The form ==== */}
       {editing !== null && (
         <section className="card reveal p-4">
-          <h2 className="mb-3 text-[0.98rem] font-bold">{t(editing === 'new' ? 'New endpoint' : 'Edit endpoint')}</h2>
+          <h2 className="mb-3 text-base font-bold">{t(editing === 'new' ? 'New endpoint' : 'Edit endpoint')}</h2>
 
           <div className="flex flex-col gap-3.5">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -294,7 +294,7 @@ function Webhooks() {
               <textarea
                 rows={7}
                 spellCheck={false}
-                className="field-input font-mono !text-[0.78rem]"
+                className="field-input font-mono !text-xs"
                 value={mapping}
                 placeholder={MAPPING_EXAMPLE}
                 onChange={(event) => setMapping(event.target.value)}
@@ -330,7 +330,7 @@ function Webhooks() {
               {t('Fill both in when the sender cannot be told which headers to use: it keeps signing its own way, and this endpoint checks it. Reads the common form t=1787600865,v1=… — HMAC-SHA256 over the timestamp and the body. Leave empty and the sender must use the key above.')}
             </p>
 
-            <label className="flex items-center gap-2 text-[0.88rem]">
+            <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />
               {t('Accepting deliveries')}
             </label>
@@ -359,7 +359,7 @@ function Webhooks() {
           <section key={hook.id} className={`card p-4 ${hook.active ? '' : 'opacity-70'}`}>
             <div className="flex flex-wrap items-center gap-2">
               <Icon name={hook.kind === 'hours' ? 'clock' : hook.kind === 'both' ? 'swap' : 'coins'} size={16} className="text-(--accent-read)" />
-              <h2 className="text-[1rem] font-bold">{hook.name}</h2>
+              <h2 className="text-base font-bold">{hook.name}</h2>
               <span className="chip">{t(KIND_LABEL[hook.kind])}</span>
               {!hook.active && <span className="chip chip-danger">{t('Switched off')}</span>}
             </div>
@@ -476,7 +476,7 @@ function Webhooks() {
                   aria-label={t('Paste a payload as the sender would send it')}
                   rows={9}
                   spellCheck={false}
-                  className="field-input font-mono !text-[0.78rem]"
+                  className="field-input font-mono !text-xs"
                   value={testBody}
                   onChange={(event) => setTestBody(event.target.value)}
                 />
@@ -490,7 +490,7 @@ function Webhooks() {
                 </div>
 
                 {testResult && (
-                  <div className="rounded-(--radius) border border-border bg-surface-2 p-3 text-[0.85rem]">
+                  <div className="rounded-(--radius) border border-border bg-surface-2 p-3 text-sm">
                     <p className="font-semibold">
                       {t(testResult.status)}
                       {testResult.date && <span className="field-hint"> · {testResult.date}</span>}
@@ -568,10 +568,10 @@ function Webhooks() {
                           </button>
                         </span>
                       </div>
-                      {delivery.error && <p className="mt-1 text-[0.8rem] text-danger-read">{delivery.error}</p>}
+                      {delivery.error && <p className="mt-1 text-xs text-danger-read">{delivery.error}</p>}
                       <details className="mt-1">
                         <summary className="field-hint cursor-pointer">{t('What was sent')}</summary>
-                        <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded border border-border bg-surface-2 p-2 text-[0.7rem]">
+                        <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded border border-border bg-surface-2 p-2 text-2xs">
                           {delivery.payload}
                         </pre>
                       </details>
@@ -605,7 +605,7 @@ function ValueRow({
   return (
     <div className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-2">
       <span className="field-hint">{label}</span>
-      <code className="truncate rounded-(--radius) border border-border bg-surface-2 px-2 py-1 text-[0.78rem]">
+      <code className="truncate rounded-(--radius) border border-border bg-surface-2 px-2 py-1 text-xs">
         {masked ? '••••••••••••••••••••' : value}
       </code>
       <span className="flex gap-1">

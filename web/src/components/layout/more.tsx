@@ -18,7 +18,7 @@ export function MoreList({ pathname, onPick }: { pathname: string; onPick: () =>
     <>
       {MORE.map((group) => (
         <div key={group.head} className="py-1">
-          <span className="block px-3.5 pb-1 pt-1.5 text-[0.7rem] font-semibold uppercase tracking-wide text-muted">
+          <span className="block px-3.5 pb-1 pt-1.5 text-2xs font-semibold uppercase tracking-wide text-muted">
             {t(group.head)}
           </span>
           {group.items.map((item) => {
@@ -29,7 +29,7 @@ export function MoreList({ pathname, onPick }: { pathname: string; onPick: () =>
                 key={item.href}
                 href={item.href}
                 aria-current={here ? 'page' : undefined}
-                className={`flex min-h-11 items-center gap-2.5 px-3.5 py-2 text-[0.9rem] hover:bg-surface-2 ${
+                className={`flex min-h-11 items-center gap-2.5 px-3.5 py-2 text-md hover:bg-surface-2 ${
                   here ? 'font-semibold text-(--accent-read)' : ''
                 }`}
                 onClick={onPick}

@@ -308,7 +308,7 @@ public class AuthController : Controller
     [Route("tip-jar")]
     public async Task<ActionResult<TipJarStateDto>> GetTipJar(
         [FromServices] Shifter.Application.Common.Repositories.IUserQuery users,
-        [FromServices] Shifter.Application.Features.business.Services.Interfaces.IDayHandler days,
+        [FromServices] Shifter.Application.Features.Business.Services.Interfaces.IDayHandler days,
         [FromServices] Shifter.Application.Common.Time.UserToday userToday,
         CancellationToken ct)
     {

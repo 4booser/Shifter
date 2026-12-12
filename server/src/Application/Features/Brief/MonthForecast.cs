@@ -1,4 +1,4 @@
-using Shifter.Application.Features.business.DTOs;
+using Shifter.Application.Features.Business.DTOs;
 
 namespace Shifter.Application.Features.Brief;
 

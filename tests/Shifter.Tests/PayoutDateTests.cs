@@ -1,6 +1,6 @@
 using Shifter.Application.Common.Exceptions;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services;
 
 using Xunit;
 

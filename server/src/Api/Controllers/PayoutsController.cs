@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Shifter.Api.Extensions;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Repositories;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services.Interfaces;
 
 namespace Shifter.Api.Controllers;
 

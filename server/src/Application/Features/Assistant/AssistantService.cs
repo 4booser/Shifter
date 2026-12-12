@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Text;
 using Shifter.Application.Features.Account;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services.Interfaces;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
@@ -21,13 +21,13 @@ public sealed class AssistantService
 
     private readonly ShifterDbContext _db;
     private readonly IDayHandler _days;
-    private readonly Shifter.Application.Features.business.Services.Interfaces.IReconciliationHandler _reconciliation;
+    private readonly Shifter.Application.Features.Business.Services.Interfaces.IReconciliationHandler _reconciliation;
     private readonly GeminiAssistantClient _model;
 
     public AssistantService(
         ShifterDbContext db,
         IDayHandler days,
-        Shifter.Application.Features.business.Services.Interfaces.IReconciliationHandler reconciliation,
+        Shifter.Application.Features.Business.Services.Interfaces.IReconciliationHandler reconciliation,
         GeminiAssistantClient model)
     {
         _db = db;
@@ -249,7 +249,7 @@ public sealed class AssistantService
         var anchorDay = today ?? to;
         var schedule = await _reconciliation.BuildAsync(
             userId, anchorDay.AddDays(-45), anchorDay.AddDays(60), ct);
-        var due = Shifter.Application.Features.business.DTOs.NextPayout.From(schedule, anchorDay);
+        var due = Shifter.Application.Features.Business.DTOs.NextPayout.From(schedule, anchorDay);
 
         var worked = range.days.Where(day => day.shifts.Any(shift => shift.worked)).ToArray();
         var best = worked.OrderByDescending(day => day.earned).FirstOrDefault();

@@ -155,7 +155,7 @@ public class ShareController : ControllerBase
         var days = await query.GetDaysInRangeAsync(user.Id, new DateOnly(2000, 1, 1), today, ct);
         var places = await query.GetLocationsAsync(user.Id, true, ct);
 
-        var history = Shifter.Application.Features.business.Services.WorkHistory.Of(
+        var history = Shifter.Application.Features.Business.Services.WorkHistory.Of(
             days, places.ToDictionary(place => place.Id), today, user.CardShowsMoney);
 
         // «2025-08 — 2026-09» on the one page a stranger reads about somebody's

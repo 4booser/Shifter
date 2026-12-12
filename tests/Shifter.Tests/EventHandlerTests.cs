@@ -1,10 +1,10 @@
 using Shifter.Application.Common.Exceptions;
-using Shifter.Application.Features.business.DTOs;
+using Shifter.Application.Features.Business.DTOs;
 using Shifter.Domain.Entities;
 
 using Xunit;
 
-using EventHandler = Shifter.Application.Features.business.Services.EventHandler;
+using EventHandler = Shifter.Application.Features.Business.Services.EventHandler;
 
 namespace Shifter.Tests;
 

@@ -1,6 +1,6 @@
 using Shifter.Application.Common.Text;
 using Shifter.Application.Features.Assistant;
-using Shifter.Application.Features.business.DTOs;
+using Shifter.Application.Features.Business.DTOs;
 
 using Xunit;
 

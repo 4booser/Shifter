@@ -30,7 +30,7 @@ public partial class ErrorCodesTests
         "Application/Features/Auth/Services/SessionService.cs",
         "Application/Features/Auth/Services/SignInService.cs",
         "Application/Features/Auth/Services/TwoFactorService.cs",
-        "Application/Features/business/Services/DayHandler.cs",
+        "Application/Features/Business/Services/DayHandler.cs",
         "Application/Features/Teams/Services/TeamService.cs",
         "Application/Features/Teams/Services/RotaService.cs",
         "Application/Features/Teams/Services/JoinRequestService.cs",

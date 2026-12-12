@@ -1,6 +1,6 @@
 using Shifter.Application.Common.Text;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services;
 using Shifter.Application.Features.Mail;
 using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Telegram;

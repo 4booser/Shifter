@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shifter.Application.Common.Exceptions;
-using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Business.Services;
 using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;

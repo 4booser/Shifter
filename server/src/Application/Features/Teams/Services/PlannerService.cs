@@ -3,7 +3,7 @@ using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Teams.DTOs;
-using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Business.Services;
 using Shifter.Application.Common.Repositories;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Entities.Enums;

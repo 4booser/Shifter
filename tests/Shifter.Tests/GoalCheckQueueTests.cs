@@ -2,9 +2,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using Shifter.Application.Common.Exceptions;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services;
-using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services;
+using Shifter.Application.Features.Business.Services.Interfaces;
 using Shifter.Application.Features.Push;
 using Shifter.Domain.Entities;
 using Shifter.Application.Common.Repositories;

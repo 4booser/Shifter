@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Business.Services;
 using Shifter.Application.Features.Telegram;
 using Shifter.Application.Features.Webhooks.Services;
 using Shifter.Domain.Entities;

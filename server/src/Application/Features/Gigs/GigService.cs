@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 using Serilog;
-using Shifter.Application.Features.business.Services;
-using Shifter.Application.Features.business.DTOs;
+using Shifter.Application.Features.Business.Services;
+using Shifter.Application.Features.Business.DTOs;
 
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Time;

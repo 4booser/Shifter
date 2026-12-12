@@ -28,7 +28,7 @@ allowed() {
   cat <<'EOF'
 server/src/Application/Features/Money/RateService.cs|DateOnly.FromDateTime(DateTime.UtcNow)|rates: the bank publishes by its own calendar, not anybody's evening
 server/src/Application/Features/Money/MonoRateClient.cs|DateOnly.FromDateTime(DateTime.UtcNow)|rates: the day a bank quote is filed under
-server/src/Application/Features/business/Services/PayoutHandler.cs|receivedOn > DateOnly.FromDateTime(DateTime.UtcNow)|rates: the same "no rate yet" line RateService draws
+server/src/Application/Features/Business/Services/PayoutHandler.cs|receivedOn > DateOnly.FromDateTime(DateTime.UtcNow)|rates: the same "no rate yet" line RateService draws
 server/src/Application/Features/Gigs/MarketService.cs|DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-Months)|a window months wide, where a day either way is nothing
 server/src/Application/Features/Gigs/CityCompareService.cs|DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-6)|a window months wide, where a day either way is nothing
 server/src/Application/Features/Teams/Services/TeamService.cs|DateOnly.FromDateTime(DateTime.UtcNow).AddYears(|a sanity range years wide, not a day anybody lives in

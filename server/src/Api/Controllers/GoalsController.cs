@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shifter.Api.Extensions;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services;
-using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services;
+using Shifter.Application.Features.Business.Services.Interfaces;
 
 namespace Shifter.Api.Controllers;
 

@@ -6,6 +6,7 @@
     "dev": "next dev --port 4200",
     "build": "next build && node scripts/first-paint.mjs && node scripts/sync-wwwroot.mjs",
     "test": "vitest run",
+    "test:shared": "vitest run --config ../shared/vitest.config.mts",
     "lint": "tsc --noEmit && oxlint --report-unused-disable-directives --deny-warnings src",
     "e2e": "playwright test",
     "budget": "node scripts/budget.mjs"

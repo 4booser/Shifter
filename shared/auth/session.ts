@@ -20,6 +20,12 @@ export const AUTH_PATHS = {
   logoutEverywhere: `${AUTH_BASE}/logout/all`,
 } as const;
 
+/**
+ * The palette a person saved to reuse, kept on the account. Apart from the
+ * list above: that one is the session's own POSTs, and this is a PUT.
+ */
+export const AUTH_COLOURS = `${AUTH_BASE}/colours`;
+
 /** The claim the server writes the account id under: ClaimTypes.NameIdentifier. The token carries no `sub`. */
 const ACCOUNT_CLAIM = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier';
 

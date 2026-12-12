@@ -1,5 +1,7 @@
+import { BATCH_MAX } from '@/lib/roster-rules';
+
 import { QUIET_BEFORE_SAVE, SaveState } from './day-saver';
-import { BATCH_MOST, CellEdit, cellKey, goneFromServer, RosterBatch, toBatch } from './roster';
+import { CellEdit, cellKey, goneFromServer, RosterBatch, toBatch } from './roster';
 
 /**
  * Saving a roster without being asked to, with nothing native in it.
@@ -64,7 +66,7 @@ export function createRosterSaver(options: {
   };
 
   const sendOnce = async () => {
-    out = [...waiting.entries()].slice(0, BATCH_MOST);
+    out = [...waiting.entries()].slice(0, BATCH_MAX);
 
     for (const [key] of out) waiting.delete(key);
 

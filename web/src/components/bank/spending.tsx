@@ -561,8 +561,8 @@ export function SpendOddities({
             <span className="min-w-0 flex-1 truncate text-[0.86rem]" title={row.item.description}>
               {row.item.description}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[0.76rem] text-faint" title={row.because}>
-              {row.because}
+            <span className="min-w-0 flex-1 truncate text-[0.76rem] text-faint" title={t(row.because)}>
+              {t(row.because)}
             </span>
             {/* `slice(5)` давал «09-01» — обрывок ISO, который читается как «9 января». */}
             <span className="tabular flex-none text-[0.78rem] text-muted">

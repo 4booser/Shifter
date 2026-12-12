@@ -12,17 +12,13 @@ import {
   HoursDraft,
   hoursOf,
   INHERIT,
-  MOST_PEOPLE,
-  NAME_MAX,
   nextColour,
   nextFrom,
   NO_PATTERN,
   patternLabel,
   patternProblem,
   PersonHoursMode,
-  POSITION_MAX,
   positionTaken,
-  POSITIONS_MOST,
   ROSTER_COLOURS,
   RosterPattern,
   RosterPerson,
@@ -31,7 +27,7 @@ import {
   RosterSheet,
 } from '@/lib/roster';
 import { rosterApi } from '@/lib/roster-api';
-import { byPosition } from '@/lib/roster-rules';
+import { byPosition, MOST_PEOPLE, NAME_MAX, POSITION_MAX, POSITIONS_MAX } from '@/lib/roster-rules';
 
 import { OwnHoursFields } from './hours-fields';
 import { PatternFields } from './pattern-fields';
@@ -107,7 +103,7 @@ export function PeopleSheet({
       return;
     }
 
-    if (positions.length >= POSITIONS_MOST) {
+    if (positions.length >= POSITIONS_MAX) {
       setFailed(t('Больше 20 должностей не поместится.'));
 
       return;

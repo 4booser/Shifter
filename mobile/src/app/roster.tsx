@@ -45,7 +45,6 @@ import {
   hourPairs,
   LinkStep,
   monthKey,
-  MOST_ROSTERS,
   pressLink,
   repeatLine,
   restampLine,
@@ -57,7 +56,6 @@ import {
   RosterPerson,
   rosterProblem,
   stepMonth,
-  TITLE_MAX,
   undoFill,
   swapEdits,
   undoOf,
@@ -68,7 +66,7 @@ import {
   withPosition,
 } from '@/lib/roster';
 import { rosterApi, rosterSavers } from '@/lib/roster-api';
-import { venueLine } from '@/lib/roster-rules';
+import { MOST_ROSTERS, TITLE_MAX, venueLine } from '@/lib/roster-rules';
 import { readPast, RosterSaveState } from '@/lib/roster-saver';
 
 /** The most hour pairs offered in the editor: past that it is a shorter way to type them. */

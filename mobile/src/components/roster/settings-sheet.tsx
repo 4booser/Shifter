@@ -13,11 +13,9 @@ import {
   hoursOf,
   patternLabel,
   patternProblem,
-  POSITION_MAX,
   positionHoursLine,
   PositionHoursMode,
   positionTaken,
-  POSITIONS_MOST,
   RosterPattern,
   RosterPerson,
   RosterPosition,
@@ -28,7 +26,7 @@ import {
   withPosition,
 } from '@/lib/roster';
 import { rosterApi } from '@/lib/roster-api';
-import { byPosition, venueLine } from '@/lib/roster-rules';
+import { byPosition, POSITION_MAX, POSITIONS_MAX, venueLine } from '@/lib/roster-rules';
 import { toWeekHours, toWeekRows, WeekRow, weekRowsProblem } from '@/lib/week-rows';
 
 import { OwnHoursFields, WeekRowsEditor } from './hours-fields';
@@ -292,7 +290,7 @@ function Positions({
           onChange={onChange}
         />
       ) : (
-        sheet.positions.length < POSITIONS_MOST && (
+        sheet.positions.length < POSITIONS_MAX && (
           <Press style={styles.weekAdd} onPress={() => setOpen('new')}>
             <Ionicons name="add" size={16} color={palette.accent} />
             <Text style={styles.weekAddText}>{t('Добавить должность')}</Text>

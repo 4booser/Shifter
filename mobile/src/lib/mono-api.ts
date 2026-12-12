@@ -1,5 +1,9 @@
+/*
+ * Kept in each client on purpose: fetch and the token stay out of shared/.
+ * The twin is web/src/lib/mono/mono-api.ts, and shared/tests/twins.spec.ts fails
+ * when the two say different things.
+ */
 import { MonoClientInfo, MonoStatementItem } from '@/lib/mono';
-import { t } from '@/lib/i18n';
 
 /** The only place in this app that holds a monobank token, and the only place that talks to monobank. */
 const BASE = 'https://api.monobank.ua';
@@ -65,7 +69,7 @@ async function ask<T>(token: string, endpoint: string, path: string): Promise<T>
 
   if (!response.ok) {
     // The status alone was all this used to say, and "monobank ответил 400" is not something anybody can act on.
-    throw new Error(`monobank ${t('ответил')} ${response.status}${await because(response)}`);
+    throw new Error(`monobank: ${response.status}${await because(response)}`);
   }
 
   return (await response.json()) as T;

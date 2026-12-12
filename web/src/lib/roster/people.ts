@@ -1,6 +1,7 @@
 import type { PersonHoursMode, RosterHours, RosterPattern, RosterPerson, RosterPersonSave } from '@/lib/api/roster';
 import { WEEKDAY_LABELS, fromKey, shiftDays } from '@/lib/calendar/calendar-date';
 import { WeekRow, flatOf, hasEmptyRow, rowsOf } from '@/lib/calendar/shift-hours';
+import { CYCLE_MAX } from '@/lib/roster/rules';
 import { validHours } from './hours';
 
 /** The colours a roster is drawn in. Lower case, which is how the server holds them. */
@@ -16,12 +17,6 @@ export const ROSTER_COLOURS = [
   '#2563eb',
   '#78716c',
 ] as const;
-
-/** The most positions a roster holds, as the server counts them. */
-export const MAX_POSITIONS = 20;
-
-/** The longest a position's name may be. */
-export const POSITION_LENGTH = 40;
 
 /** A person who takes their position's time, or the venue's. */
 export const INHERIT: RosterHours<'inherit'> = { mode: 'inherit', start_time: null, end_time: null, week_hours: [] };
@@ -72,7 +67,7 @@ export function hoursOf<Mode extends string>(draft: HoursDraft<Mode>): RosterHou
   return { mode: draft.mode, start_time: draft.start, end_time: draft.end, week_hours: flatOf(draft.rows) };
 }
 
-const inCycle = (days: number | null): days is number => days !== null && Number.isInteger(days) && days >= 1 && days <= 28;
+const inCycle = (days: number | null): days is number => days !== null && Number.isInteger(days) && days >= 1 && days <= CYCLE_MAX;
 
 /** A pattern as the server keeps it, the fields of the other kinds let go, or null while it is not one yet. */
 export function patternOf(pattern: RosterPattern): RosterPattern | null {

@@ -18,12 +18,16 @@ const ROOTS = [
   join(import.meta.dirname, '..', '..', 'shared'),
 ];
 
+/** The specs of shared/: their Russian is test data, not something the app says. */
+const SHARED_SPECS = join(import.meta.dirname, '..', '..', 'shared', 'tests');
+
 const sources = (): string[] => {
   const found: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
 
+      if (path === SHARED_SPECS) continue;
       if (statSync(path).isDirectory()) walk(path);
       else if (name.endsWith('.ts') || name.endsWith('.tsx')) found.push(path);
     }
@@ -150,13 +154,8 @@ const untranslated = (): string[] => {
  * app that is written in Cyrillic is something it may show.
  */
 const NOT_PHRASES: { file: string; why: string }[] = [
-  // Bank statement rows of the example account, written in Ukrainian on purpose:
-  // that is what a Ukrainian bank prints.
-  { file: join('lib', 'mono-demo.ts'), why: 'example statement data' },
   // Word stems the dictation parser matches, in both languages at once.
   { file: join('lib', 'phrase.ts'), why: 'parser stems' },
-  // The bank export's columns, the same file the web writes; left to its own task.
-  { file: join('lib', 'mono-export.ts'), why: 'export columns shared with the web' },
 ];
 
 /** Each language is named in itself on the language switch. */
@@ -316,6 +315,9 @@ describe('the Ukrainian dictionary', () => {
       // Trades and a hall's corners that are the same word in Ukrainian.
       'Банкет', 'су-шеф', 'бармен', 'барбек', 'бариста', 'раннер', 'хостес', 'гриль',
       'сушист', 'кондитер', 'кейтеринг', 'промоутер',
+      // Said as the site says them, where the site's Ukrainian is the Russian
+      // word as it is (web/tests/uk-agreement.spec.ts).
+      'CSV бухгалтеру', 'На руки', 'Темп', 'не записано',
     ]);
 
     const untranslated = Object.entries(UK)

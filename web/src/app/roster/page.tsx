@@ -47,7 +47,7 @@ import {
 import { cellKey, cellsOf, fillFrom, monthKey, rosterDays } from '@/lib/roster/month';
 import { markNewsSeen, newsSeen } from '@/lib/roster/news';
 import { namesOf, nextColour } from '@/lib/roster/people';
-import { byPosition, hasUsualTime, positionGroups, venueLine } from '@/lib/roster/rules';
+import { TITLE_MAX, byPosition, hasUsualTime, positionGroups, venueLine } from '@/lib/roster/rules';
 import { behindSaves } from '@/lib/roster/saves';
 import { createUndo } from '@/lib/roster/undo';
 import { useRosterSaves } from '@/lib/roster/use-saves';
@@ -100,7 +100,7 @@ function TitleField({ value, onChange }: { value: string; onChange: (title: stri
     <input
       className="field-input min-w-40 flex-1 !text-[1.05rem] font-bold"
       aria-label={t('Title')}
-      maxLength={60}
+      maxLength={TITLE_MAX}
       value={draft}
       onChange={(event) => {
         setDraft(event.target.value);

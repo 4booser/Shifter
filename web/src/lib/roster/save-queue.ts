@@ -1,12 +1,11 @@
 /** Saving without a button: edits gather during a quiet spell, one request goes at a time, the newest batch waits behind it. */
 
+import { BATCH_MAX } from '@/lib/roster/rules';
+
 export type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
 
 /** The pause after the last change, the same the day panel waits. */
 export const QUIET_BEFORE_SAVE = 500;
-
-/** The most the server takes in one save. */
-export const BATCH_LIMIT = 500;
 
 export interface SaveQueueOptions<T> {
   send: (batch: T[]) => Promise<void>;
@@ -54,7 +53,7 @@ export function overallState(states: SaveState[]): SaveState {
 
 export function createSaveQueue<T>(options: SaveQueueOptions<T>): SaveQueue<T> {
   const quiet = options.quiet ?? QUIET_BEFORE_SAVE;
-  const limit = options.limit ?? BATCH_LIMIT;
+  const limit = options.limit ?? BATCH_MAX;
   const toBack = options.toBack ?? (() => false);
 
   const waiting = new Map<string, T>();

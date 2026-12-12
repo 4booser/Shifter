@@ -1,4 +1,7 @@
-/* The cases the server and both clients are held to, run through the phone's own formatters. */
+/*
+ * The cases the server and both clients are held to, run through the phone's
+ * own formatters. The rule itself runs on them once, in shared/tests/money.spec.ts.
+ */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -6,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/eye', () => ({ eyeShut: () => false }));
 
-const { DEFAULT_STYLE, moneyText, styleIn } = await import('@/lib/money');
+const { DEFAULT_STYLE, styleIn } = await import('@/lib/money');
 const { money, moneyIn } = await import('@/lib/types');
 
 interface MoneyCase {
@@ -25,8 +28,6 @@ const { cases } = JSON.parse(
 describe('the shared money cases', () => {
   it.each(cases.map((entry) => [entry.name, entry] as const))('%s', (_, entry) => {
     const style = { ...DEFAULT_STYLE, ...entry.style };
-
-    expect(moneyText(entry.value, styleIn(entry.currency, style, entry.base))).toBe(entry.text);
 
     // The phone has only the default style: its own two formatters write
     // those cases the site writes at its default settings.

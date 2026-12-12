@@ -6,9 +6,18 @@ import { describe, expect, it } from 'vitest';
 
 const SHARED = join(import.meta.dirname, '..', '..', 'shared');
 
+/*
+ * shared/tests holds the specs of these files, which run under vitest and
+ * read fixtures off the disk; no client bundles them, so the line below is
+ * not theirs to keep.
+ */
+const SPECS = join(SHARED, 'tests');
+
 const filesUnder = (directory: string): string[] =>
   readdirSync(directory).flatMap((entry) => {
     const full = join(directory, entry);
+
+    if (full === SPECS) return [];
 
     return statSync(full).isDirectory()
       ? filesUnder(full)

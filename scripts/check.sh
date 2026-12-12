@@ -56,6 +56,12 @@ TZ=UTC npm test --silent
 # it passes until the month turns. See web/tests/setup/clock.ts.
 SHIFTER_TEST_DAYS_AHEAD=45 TZ=UTC npm test --silent
 
+# The specs of shared/, once for both clients, with the web's vitest: shared/
+# has no packages of its own. The same two clocks as everything else.
+echo "── shared"
+TZ=UTC npm run test:shared --silent
+SHIFTER_TEST_DAYS_AHEAD=45 TZ=UTC npm run test:shared --silent
+
 # The screens are not shot here. Their baselines are Linux-only, rendered on a
 # runner, and a laptop draws fonts differently enough to fail every one of
 # them; the spec skips itself unless SCREENS=1 for that reason. They are the

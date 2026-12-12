@@ -151,7 +151,13 @@ describe('the addresses the clients call', () => {
     const files = new Map<string, string>();
 
     for (const dir of ['web/src', 'mobile/src', 'shared']) {
-      for (const file of sources(join(root, dir))) files.set(relative(root, file), readFileSync(file, 'utf8'));
+      for (const file of sources(join(root, dir))) {
+        // The specs of shared/ write wrong addresses on purpose, to show what
+        // a check refuses; no client sends them.
+        if (relative(root, file).startsWith(join('shared', 'tests'))) continue;
+
+        files.set(relative(root, file), readFileSync(file, 'utf8'));
+      }
     }
 
     const { local, exported } = constants(files);

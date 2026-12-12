@@ -105,17 +105,6 @@ public sealed class BriefService
                 .ExecuteDeleteAsync(ct);
         }
 
-        // A day keeps one brief whatever its language: the table allows one
-        // row per person per day. The brief kept in the other language makes
-        // way for this one. Left standing, it won the insert below and was
-        // handed back in its own language, on every request in this one,
-        // each a fresh call to the model whose words were then thrown away.
-        // Switching back costs one more writing, which is what a language
-        // switch is worth; a day asked for in one language is written once.
-        await _db.DailyBriefs
-            .Where(brief => brief.UserId == userId && brief.Date == today && brief.Language != language)
-            .ExecuteDeleteAsync(ct);
-
         // Without the consent the model's words go too, in whatever language
         // they are: a race could otherwise put them in front of this reader.
         if (!consented)
@@ -127,7 +116,9 @@ public sealed class BriefService
 
         // A brief is about one day and is read on that day and the next.
         // Kept, it only grows the table, so a person's old ones go whenever
-        // a new one is written: the table holds about a week per person.
+        // a new one is written: the table holds about a week per person, in
+        // each language they read it in. BriefSweeper clears the rest, of
+        // people who stopped coming.
         var expired = today.AddDays(-BriefRetentionDays);
 
         await _db.DailyBriefs
@@ -166,18 +157,14 @@ public sealed class BriefService
 
             var winner = await _db.DailyBriefs
                 .AsNoTracking()
-                .FirstOrDefaultAsync(row => row.UserId == userId && row.Date == today, ct);
+                .FirstOrDefaultAsync(
+                    row => row.UserId == userId && row.Date == today && row.Language == language,
+                    ct);
 
-            // Unless the winner is in the other language — the phone and the
-            // page asked at the same moment in different ones — or it is the
-            // model's and the consent has just been taken back: then ours is
-            // shown, and not kept.
+            // Unless the winner is the model's and the consent has just been
+            // taken back: then ours is shown, and not kept.
             return new TodaysBrief(
-                winner is not null
-                && winner.Language == language
-                && (consented || winner.Source != ModelSource)
-                    ? winner
-                    : brief,
+                winner is not null && (consented || winner.Source != ModelSource) ? winner : brief,
                 wording);
         }
 

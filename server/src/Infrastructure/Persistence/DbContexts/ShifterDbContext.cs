@@ -532,9 +532,11 @@ public class ShifterDbContext : DbContext
         modelBuilder.Entity<AssistantMessage>()
             .HasIndex(message => new { message.UserId, message.CreatedAt });
 
-        // One brief per person per day.
+        // One brief per person per day in each language: the page and the
+        // phone may read the same day in two, and each keeps its own words
+        // rather than writing over the other's.
         modelBuilder.Entity<DailyBrief>()
-            .HasIndex(brief => new { brief.UserId, brief.Date })
+            .HasIndex(brief => new { brief.UserId, brief.Date, brief.Language })
             .IsUnique();
 
         // Both sides read their own pending swaps.

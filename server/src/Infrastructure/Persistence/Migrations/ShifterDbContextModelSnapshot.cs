@@ -217,7 +217,7 @@ namespace Shifter.Migrations.ShifterDb
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId", "Date")
+                    b.HasIndex("UserId", "Date", "Language")
                         .IsUnique();
 
                     b.ToTable("DailyBriefs");

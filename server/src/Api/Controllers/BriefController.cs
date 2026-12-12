@@ -54,6 +54,11 @@ public class BriefController : ControllerBase
             tip = brief.Tip,
             mood = brief.Mood,
             source = brief.Source,
+            // When these words were put in the table: the same moment on every
+            // visit while they stand, a new one once they are written again.
+            // A language switch and back reads the first language's own words
+            // rather than writing them a second time, and this says so.
+            written_at = brief.CreatedAt,
             // Whether this account's figures go to the outside model to be
             // worded. Words of our own beside it are ours only until the
             // model's are in, and saying "nothing was sent" under them would

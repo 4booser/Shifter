@@ -106,7 +106,7 @@ find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d \
 # quoted argument did not survive. Otherwise, with a restic repository named,
 # it is offsite.sh.
 offsite() {
-  local mode status=0
+  local mode reason status=0
 
   if [ -n "$CONFIG_ERROR" ]; then
     say "offsite FAIL: $CONFIG_ERROR"
@@ -120,6 +120,10 @@ offsite() {
   case $mode in
     none)
       say "offsite: not configured — these dumps exist only on this disk (see docker/backup.env.example)"
+
+      if reason=$(offsite_waiver); then
+        say "offsite: .backup.env says it is not needed here: $reason"
+      fi
 
       if grep -q '^OFFSITE_CMD=.' "$STACK/.env" 2>/dev/null; then
         say "offsite: OFFSITE_CMD is set in .env, which only docker compose reads; it belongs in .backup.env"

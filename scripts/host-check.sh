@@ -741,6 +741,201 @@ EOF
   mv "$TMP/bin.kept" "$STACK/bin"
 fi
 
+# ==== The second road: fetched from outside ====
+
+# A server of its own, with the nights in it that backup.sh makes: a finished
+# one is a directory with shifter.sql.gz in it, one still being written has a
+# shifter.sql.gz.part. scripts/pull-backup.sh fetches from it through an ssh
+# that does to the request what sshd does for a key whose line in
+# authorized_keys has command= in it: runs that command, whatever was asked,
+# with what was asked in SSH_ORIGINAL_COMMAND.
+SERVE=$TMP/serve
+PULLED=$TMP/pulled-nights
+mkdir -p "$SERVE/docker" "$SERVE/backups" "$TMP/pull-bin" "$TMP/pull-home"
+cp "$ROOT/docker/pull-serve.sh" "$SERVE/docker/"
+
+step "the key's line in authorized_keys runs one script, and grants nothing else"
+
+ssh-keygen -q -t ed25519 -N '' -C shifter-pull -f "$TMP/pull-key"
+as_cron "$TMP/grant.log" bash "$ROOT/scripts/pull-backup.sh" grant "$TMP/pull-key.pub" "$SERVE"
+passed
+head -n 1 "$TMP/grant.log" > "$TMP/pull-authorized_keys"
+said "^restrict,command=\"bash $SERVE/docker/pull-serve.sh\" ssh-ed25519 [A-Za-z0-9+/=]+ shifter-pull\$"
+
+# A second key in the file would come out with no restriction in front of it.
+cat "$TMP/pull-key.pub" "$TMP/pull-key.pub" > "$TMP/two-keys.pub"
+as_cron "$TMP/grant.log" bash "$ROOT/scripts/pull-backup.sh" grant "$TMP/two-keys.pub" "$SERVE"
+failed
+said 'has more than one line'
+not_said '^ssh-'
+as_cron "$TMP/grant.log" bash "$ROOT/scripts/pull-backup.sh" grant "$TMP/pull-key.pub" '/opt/shifter; sh'
+failed
+said 'is not a plain absolute path'
+
+cat > "$TMP/pull-bin/ssh" <<EOF
+#!/bin/bash
+# ssh's own options, and then the destination, are not the server's to see.
+while [ "\$#" -gt 0 ]; do
+  case \$1 in
+    -o | -i | -p) shift 2 ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+shift
+
+forced=\$(sed -n 's/^restrict,command="\\(.*\\)" ssh-.*/\\1/p' "\${PULL_KEYS:-$TMP/pull-authorized_keys}")
+[ -n "\$forced" ] || { echo "no command= in the key's line" >&2; exit 1; }
+cd "$TMP/pull-home" && exec env -i PATH="\$PATH" SSH_ORIGINAL_COMMAND="\$*" sh -c "\$forced"
+EOF
+chmod +x "$TMP/pull-bin/ssh"
+
+# The ssh's settings go through as_cron's empty environment by name.
+pull() {
+  as_cron "$TMP/pull.log" PULL_SSH="$TMP/pull-bin/ssh" PULL_KEYS="${PULL_KEYS:-$TMP/pull-authorized_keys}" \
+    PULL_MAX_DAYS="${PULL_MAX_DAYS:-2}" bash "$ROOT/scripts/pull-backup.sh" --from shifter-pull@server --to "$PULLED" "$@"
+}
+
+# served <night> <complete|partial|cut> — a night on the server.
+served() {
+  mkdir -p "$SERVE/backups/$1"
+
+  case $2 in
+    complete) cp "$GOOD/shifter.sql.gz" "$SERVE/backups/$1/" ;;
+    partial) head -c 2000 "$GOOD/shifter.sql.gz" > "$SERVE/backups/$1/shifter.sql.gz.part" ;;
+    cut) head -n 40 "$GOOD/shifter.sql" | gzip -c > "$SERVE/backups/$1/shifter.sql.gz" ;;
+  esac
+}
+
+TWO_AGO=$(days_ago 2)
+YESTERDAY=$(days_ago 1)
+TODAY=$(days_ago 0)
+
+step "the last finished night is fetched, whole; one still being written is left where it is"
+
+served "$TWO_AGO" complete
+served "$YESTERDAY" complete
+served "$TODAY" partial
+cp "$GOOD/shifter.sql.gz" "$SERVE/backups/$YESTERDAY/shifter.sql.gz.part"
+pull
+passed
+said "^pull-backup ok: night $YESTERDAY from shifter-pull@server, [0-9]+ tables, [0-9]+ KB; 1 night\\(s\\) kept in "
+said "skipping $TODAY: not finished on the server"
+cmp -s "$PULLED/$YESTERDAY/shifter.sql.gz" "$GOOD/shifter.sql.gz" || die "what was fetched is not the night's dump"
+[ -z "$(find "$PULLED" -name '*.part')" ] || die "a dump that was still being written came along"
+[ ! -e "$PULLED/$TODAY" ] || die "the night still being written was kept"
+[ "$(tail -n 1 "$LOG" | cut -d: -f1)" = "pull-backup ok" ] || die "the last line is not the summary"
+
+step "the nights kept here are the newest few, and nothing that is not a night is touched"
+
+for day in 9 8 7 6; do
+  mkdir -p "$PULLED/$(days_ago "$day")"
+done
+mkdir -p "$PULLED/mine"
+pull --keep 3
+passed
+said '3 night\(s\) kept'
+[ -d "$PULLED/$YESTERDAY" ] && [ -d "$PULLED/$(days_ago 6)" ] && [ -d "$PULLED/$(days_ago 7)" ] \
+  || die "the newest three nights are not the ones kept: $(ls "$PULLED")"
+[ ! -e "$PULLED/$(days_ago 8)" ] || die "a fourth night was kept"
+[ -d "$PULLED/mine" ] || die "a directory that is not a night was removed"
+
+step "the night just fetched is kept, whatever newer nights are already here"
+
+mkdir -p "$PULLED/$TODAY"
+pull --keep 1
+passed
+[ -f "$PULLED/$YESTERDAY/shifter.sql.gz" ] || die "the night just fetched was pruned: $(ls "$PULLED")"
+
+step "a night dated in the future is not kept, and pushes no night out"
+
+served 2099-01-01 complete
+pull --keep 1
+failed
+said '^pull-backup FAIL: the server.s newest night, 2099-01-01, is dated [0-9]+ days ahead'
+[ ! -e "$PULLED/2099-01-01" ] || die "the night from the future was kept"
+[ -f "$PULLED/$YESTERDAY/shifter.sql.gz" ] || die "a night was pushed out"
+rm -rf "$SERVE/backups/2099-01-01"
+
+step "a night that is cut short is not kept, and what was here before stays"
+
+rm -rf "$SERVE/backups/$TODAY"
+served "$TODAY" cut
+pull
+failed
+said "^pull-backup FAIL: the night $TODAY is not whole: shifter.sql.gz is cut short"
+[ ! -e "$PULLED/$TODAY" ] || die "the night that was cut short was kept"
+cmp -s "$PULLED/$YESTERDAY/shifter.sql.gz" "$GOOD/shifter.sql.gz" || die "the night already here was touched"
+[ -z "$(find "$PULLED" -mindepth 1 -maxdepth 1 -name '.pull.*')" ] || die "the failed fetch left its leftovers: $(ls -a "$PULLED")"
+
+step "a server whose newest night is too old fails, though the night is fetched; the limit can come from the environment"
+
+rm -rf "$SERVE/backups/$TODAY"
+PULL_MAX_DAYS=0 pull
+failed
+said "^pull-backup FAIL: the newest finished night on the server is 1 days old \\(the limit is 0\\)"
+[ -f "$PULLED/$YESTERDAY/shifter.sql.gz" ] || die "the old night was not kept"
+
+step "a server that cannot be reached fails, and says which"
+
+PULL_KEYS=/dev/null pull
+failed
+said '^pull-backup FAIL: the server could not be asked for its nights \(shifter-pull@server\)'
+
+step "what the server sends is looked at before it is unpacked: a link is not a dump"
+
+mkdir -p "$TMP/evil/docker" "$TMP/evil/tar"
+ln -s /etc/hosts "$TMP/evil/tar/shifter.sql.gz"
+cat > "$TMP/evil/docker/serve.sh" <<EOF
+#!/bin/sh
+case "\$SSH_ORIGINAL_COMMAND" in
+  nights) echo "$TODAY complete" ;;
+  *) cd "$TMP/evil/tar" && tar -cf - * ;;
+esac
+EOF
+echo "restrict,command=\"sh $TMP/evil/docker/serve.sh\" $(cat "$TMP/pull-key.pub")" > "$TMP/evil-keys"
+PULL_KEYS=$TMP/evil-keys pull
+failed
+said "the night $TODAY came as something other than its dumps"
+[ ! -e "$PULLED/$TODAY" ] || die "what came was unpacked all the same"
+
+step "and so is a plain file whose name only ends like a dump's"
+
+rm -f "$TMP/evil/tar/shifter.sql.gz"
+cp "$GOOD/shifter.sql.gz" "$TMP/evil/tar/shifter.sql.gz"
+cp "$GOOD/shifter.sql.gz" "$TMP/evil/tar/x shifter.sql.gz"
+PULL_KEYS=$TMP/evil-keys pull
+failed
+said "the night $TODAY came as something other than its dumps"
+[ ! -e "$PULLED/$TODAY" ] || die "what came was unpacked all the same"
+
+step "the key can read the nights and nothing else: no command of its own, no path out, no write, no delete"
+
+# Everything on the server side, with its contents, before and after.
+served_state() { (cd "$SERVE" && find . | sort && find . -type f -exec cksum {} + | sort); }
+served_state > "$TMP/served.before"
+
+refused() {
+  as_cron "$TMP/refused.log" PULL_KEYS="$TMP/pull-authorized_keys" "$TMP/pull-bin/ssh" shifter-pull@server "$@" < "$TMP/pull-key.pub"
+  failed
+  said '^pull-serve: '
+}
+
+refused rm -rf "$SERVE/backups"
+refused sh -c "touch $SERVE/backups/written"
+refused night "../../docker"
+refused night "$YESTERDAY;" rm -rf "$SERVE/backups"
+refused "night \$(touch $TMP/pull-serve-ran)"
+refused night '*'
+refused scp -t "$SERVE/backups/$YESTERDAY"
+refused rsync --server -logDtpre.iLsfxC --remove-source-files . "$SERVE/backups/"
+refused nights extra
+refused
+
+served_state > "$TMP/served.after"
+cmp -s "$TMP/served.before" "$TMP/served.after" || die "the server's files changed: $(diff "$TMP/served.before" "$TMP/served.after")"
+[ ! -e "$TMP/pull-serve-ran" ] || die "a command in the request was run"
+
 # ==== The watch ====
 
 step "with everything in order the watch has nothing to report"
@@ -771,13 +966,13 @@ watch
 passed
 [ ! -s "$LOG" ] || die "the watch wrote to its log with nothing new to say"
 
-step "dumps with nowhere to go are a reminder: told once, then not again that week"
+step "dumps with nowhere to go are a reminder told every day: once, then not again that day"
 
 settings </dev/null
 watch
 passed
 said 'watch: 0 problem\(s\), 1 reminder\(s\)'
-reported '^~ offsite: not configured'
+reported '^~ offsite: not configured — every dump is on the disk it is a backup of, and no release will go out'
 verdict
 failed
 said 'the server has something to report'
@@ -787,6 +982,45 @@ passed
 watch
 verdict
 passed
+[ "$(cat "$STACK/status/watch.told-week")" = "$(days_ago 0)" ] || die "the reminder was not told for today: $(cat "$STACK/status/watch.told-week")"
+
+step "and the next day it is told again"
+
+days_ago 1 > "$STACK/status/watch.told-week"
+verdict
+failed
+said 'the server has something to report'
+verdict
+passed
+
+step "a bare yes in OFFSITE_NOT_NEEDED is no reason, and changes nothing"
+
+settings <<'EOF'
+OFFSITE_NOT_NEEDED='yes'
+EOF
+watch
+reported '^~ offsite: not configured — .*OFFSITE_NOT_NEEDED in \.backup\.env is not a reason'
+[ "$(cat "$STACK/status/watch.remind-period")" = day ] || die "a bare yes made the reminder weekly"
+
+step "a box that says why it needs no copy is reminded weekly, like anything else that is due"
+
+settings <<'EOF'
+OFFSITE_NOT_NEEDED='a test stand; its database is thrown away'
+EOF
+forget_watch
+watch
+passed
+reported '^~ offsite: not configured; \.backup\.env says it is not needed here: a test stand; its database is thrown away$'
+not_reported 'no release will go out'
+verdict
+failed
+verdict
+passed
+[ "$(cat "$STACK/status/watch.told-week")" = "$(date -u +%G-%V)" ] || die "the reminder was not told for this week: $(cat "$STACK/status/watch.told-week")"
+backup
+passed
+said 'offsite: \.backup\.env says it is not needed here: a test stand'
+status_is offsite unset
 
 step "a full disk is a problem: told for as long as it stays"
 
@@ -1159,6 +1393,19 @@ pinged '  \| .*FAIL shifter: dump truncated'
 pinged '^POST /watch/fail$'
 pinged '  \| ! disk: '
 
+step "the pull from outside pings too: bare when it passed, with its summary when it failed"
+
+: > "$TMP/pings"
+pull --ping "$PING/pull"
+passed
+pinged '^GET /pull$'
+served "$TODAY" cut
+pull --ping "$PING/pull/"
+failed
+pinged '^POST /pull/fail$'
+pinged "  \\| pull-backup FAIL: the night $TODAY is not whole"
+rm -rf "${SERVE:?}/backups/$TODAY"
+
 step "a ping that cannot be delivered changes no result"
 
 kill "$PINGS_PID" 2>/dev/null || true
@@ -1385,8 +1632,6 @@ fi
 
 # ==== A release ====
 
-step "a release puts four lines in the crontab, once each, for scripts that shipped, and leaves other lines alone"
-
 mkdir -p "$TMP/release-bin" "$TMP/home"
 
 cat > "$TMP/release-bin/crontab" <<EOF
@@ -1404,8 +1649,10 @@ EOF
 
 # Enough of docker for docker/release.sh to reach its end: every command
 # succeeds, the proxy has the Caddyfile that was shipped, the app is healthy.
+# Each call is written down, with any offsite password it was handed.
 cat > "$TMP/release-bin/docker" <<EOF
 #!/bin/bash
+echo "\$* \${RESTIC_PASSWORD:+RESTIC_PASSWORD=\$RESTIC_PASSWORD}" >> "$TMP/docker.calls"
 case " \$* " in
   *' exec -T proxy cat '*) cat "$STACK/docker/Caddyfile" ;;
   *' ps --format '*) echo 'shifter Up 3 seconds (healthy)' ;;
@@ -1427,9 +1674,87 @@ EOF
 
 chmod -x "$STACK"/docker/*.sh
 
-for _ in first second; do
+release() {
+  rm -f "$TMP/docker.calls" "$STACK/.env.release" "$STACK/.env.release.next"
+  cp "$TMP/crontab" "$TMP/crontab.before"
   HOME="$TMP/home" PATH="$TMP/release-bin:$PATH" as_cron "$TMP/release.log" bash "$STACK/docker/release.sh" 0123456789abcdef0123456789abcdef01234567
+}
+
+# refused_release <what the log says> — and nothing on the box was touched.
+refused_release() {
+  release
+  [ "$CODE" -eq 78 ] || die "it exited $CODE, and should have refused with 78"
+  said "$1"
+  said 'refusing to release 0123456789abcdef0123456789abcdef01234567: the release running on this box, its crontab and its images are as they were'
+  [ ! -e "$TMP/docker.calls" ] || die "docker was called: $(cat "$TMP/docker.calls")"
+  [ ! -e "$STACK/.env.release" ] && [ ! -e "$STACK/.env.release.next" ] || die "the release was written down"
+  cmp -s "$TMP/crontab" "$TMP/crontab.before" || die "the crontab was rewritten"
+}
+
+step "a release onto a box whose dumps never leave it stops before it changes anything, and says what to write"
+
+settings </dev/null
+refused_release '^offsite: not configured — the nightly dumps would never leave this box'
+said "RESTIC_REPOSITORY, RESTIC_PASSWORD, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY"
+said "OFFSITE_NOT_NEEDED='"
+
+step "and so does one with no .backup.env at all"
+
+rm -f "$STACK/.backup.env"
+refused_release '^offsite: not configured'
+
+step "a bare yes is not a reason"
+
+settings <<'EOF'
+OFFSITE_NOT_NEEDED='1'
+EOF
+refused_release "OFFSITE_NOT_NEEDED in .* says '1', which is not a reason"
+
+step "a restic repository without its password is not a copy"
+
+settings <<EOF
+RESTIC_REPOSITORY='$TMP/bucket'
+EOF
+refused_release 'RESTIC_REPOSITORY is set in .* and RESTIC_PASSWORD is not'
+
+step "nor are settings that cannot be read"
+
+printf "%s\nOFFSITE_CMD='unfinished\n" "$QUIET" > "$STACK/.backup.env"
+refused_release 'could not be read as shell'
+
+step "a box that says why it needs no copy is released onto, with a warning in the release's log"
+
+settings <<'EOF'
+OFFSITE_NOT_NEEDED='a test stand; its database is thrown away'
+EOF
+release
+passed
+said '^WARNING offsite: not configured, and .*\.backup\.env says it is not needed here: a test stand; its database is thrown away$'
+said 'healthy: 0123456789abcdef0123456789abcdef01234567'
+
+step "with an offsite copy configured a release goes out without a warning, and the copy's password stays out of docker's environment"
+
+settings <<EOF
+RESTIC_REPOSITORY='$TMP/bucket'
+RESTIC_PASSWORD='host-check'
+EOF
+release
+passed
+said '^offsite: restic, '
+not_said 'WARNING'
+[ -s "$TMP/docker.calls" ] || die "docker was never called"
+! grep -q RESTIC_PASSWORD "$TMP/docker.calls" || die "docker was run with the offsite password in its environment"
+
+step "a release puts four lines in the crontab, once each, for scripts that shipped, and leaves other lines alone"
+
+settings <<'EOF'
+OFFSITE_CMD='true'
+EOF
+
+for _ in first second; do
+  release
   passed
+  said '^offsite: OFFSITE_CMD$'
   said 'healthy: 0123456789abcdef0123456789abcdef01234567'
 done
 

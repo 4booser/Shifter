@@ -89,7 +89,7 @@ load_config() {
   # A name left empty in the file is a thing switched off, not an empty value
   # for the tool that reads it: restic given an empty password asks nobody and
   # fails in its own words.
-  for name in OFFSITE_CMD RESTIC_REPOSITORY RESTIC_PASSWORD RESTIC_PASSWORD_FILE \
+  for name in OFFSITE_CMD OFFSITE_NOT_NEEDED RESTIC_REPOSITORY RESTIC_PASSWORD RESTIC_PASSWORD_FILE \
               AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION \
               B2_ACCOUNT_ID B2_ACCOUNT_KEY; do
     if [ -z "${!name:-}" ]; then
@@ -107,6 +107,80 @@ offsite_mode() {
   else
     echo none
   fi
+}
+
+# Why this box may do without a copy anywhere else, in the words of
+# .backup.env: OFFSITE_NOT_NEEDED, for a stand whose data nobody will ever want
+# back. Prints the reason and succeeds when there is one. A bare yes is not a
+# reason — whoever reads the release log a year later needs to know why — so it
+# fails with 2, and with nothing written there it fails with 1.
+offsite_waiver() {
+  local value=${OFFSITE_NOT_NEEDED:-}
+
+  [ -n "$value" ] || return 1
+
+  case $(printf '%s' "$value" | tr '[:upper:]' '[:lower:]') in
+    1 | y | yes | true | on) return 2 ;;
+  esac
+
+  printf '%s\n' "$value"
+}
+
+# For docker/release.sh, before it changes anything: whether this box may be
+# released onto. A server whose dumps never leave it is one lost disk away
+# from losing every one of them, and it looks perfectly healthy until that
+# day — so the release, which somebody is watching, is where it is stopped.
+# Says which way the dumps leave, or why here they need not; otherwise fails
+# and says what to write.
+offsite_ready() {
+  local mode reason status=0 file="$STACK/.backup.env"
+
+  if [ -n "$CONFIG_ERROR" ]; then
+    echo "offsite: $CONFIG_ERROR; nothing in it can be relied on"
+    return 1
+  fi
+
+  mode=$(offsite_mode)
+
+  case $mode in
+    command)
+      echo "offsite: OFFSITE_CMD"
+      return 0
+      ;;
+    restic)
+      if [ -z "${RESTIC_PASSWORD:-}" ] && [ -z "${RESTIC_PASSWORD_FILE:-}" ] && [ -z "${RESTIC_PASSWORD_COMMAND:-}" ]; then
+        echo "offsite: RESTIC_REPOSITORY is set in $file and RESTIC_PASSWORD is not; restic sends nothing without it"
+        return 1
+      fi
+
+      echo "offsite: restic, $RESTIC_REPOSITORY"
+      return 0
+      ;;
+  esac
+
+  reason=$(offsite_waiver) || status=$?
+
+  if [ "$status" -eq 0 ]; then
+    echo "WARNING offsite: not configured, and $file says it is not needed here: $reason"
+    echo "WARNING every dump of this box stays on the disk it is a backup of"
+    return 0
+  fi
+
+  echo "offsite: not configured — the nightly dumps would never leave this box."
+
+  if [ "$status" -eq 2 ]; then
+    echo "OFFSITE_NOT_NEEDED in $file says '$OFFSITE_NOT_NEEDED', which is not a reason: write why this box needs no copy elsewhere."
+  fi
+
+  cat <<EOF
+Write where they go into $file (docker/backup.env.example describes it):
+  RESTIC_REPOSITORY, RESTIC_PASSWORD, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY,
+  or OFFSITE_CMD, a command of your own.
+On a box whose data nobody will want back, say so there instead, with the reason:
+  OFFSITE_NOT_NEEDED='a test stand; its database is thrown away'
+README, «Копия вне сервера», has the steps.
+EOF
+  return 1
 }
 
 # record <job> <ok|FAIL|...> <a few words>

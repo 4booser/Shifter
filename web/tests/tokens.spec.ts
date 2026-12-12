@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { fontSize, palette, ROOT_PX, type BasePalette } from '../../shared/tokens/tokens';
@@ -105,5 +107,102 @@ describe('the type scale in globals.css', () => {
 
     expect(sizes.length).toBeGreaterThan(10);
     expect(off).toEqual([]);
+  });
+});
+
+describe('the colour classes the site names', () => {
+  /*
+   * A colour utility the theme does not define builds no CSS and fails
+   * nowhere: `text-muted-foreground`, a name from another kit, left the 404
+   * in the ordinary text colour. Every `text-…` class is a step of the scale,
+   * a colour of the theme, Tailwind's white, or one of its non-colour text
+   * utilities.
+   */
+  const SRC = join(import.meta.dirname, '..', 'src');
+  const sources = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const full = join(dir, name);
+
+      if (statSync(full).isDirectory()) return sources(full);
+
+      return /\.tsx?$/.test(name) ? [full] : [];
+    });
+
+  const themed = new Set([...CSS.matchAll(/--color-([a-z0-9-]+):/g)].map((m) => m[1]));
+  const steps = new Set(Object.keys(fontSize));
+  const tailwind = new Set(['white', 'left', 'center', 'right', 'justify', 'start', 'end', 'wrap', 'nowrap', 'balance', 'pretty', 'ellipsis', 'clip']);
+
+  // Followed by a colon it is a property in a style string, not a class.
+  const named = sources(SRC).flatMap((file) =>
+    [...readFileSync(file, 'utf8').matchAll(/(?<![-\w])text-([a-z0-9][a-z0-9-]*)(?:\/\d+)?(?![-\w]|\s*:)/g)].map((m) => m[1]),
+  );
+
+  it('finds the classes to check', () => {
+    expect(themed.has('muted')).toBe(true);
+    expect(named.length).toBeGreaterThan(500);
+  });
+
+  it('are all ones the stylesheet builds', () => {
+    const unknown = [...new Set(named)].filter((name) => !themed.has(name) && !steps.has(name) && !tailwind.has(name));
+
+    expect(unknown).toEqual([]);
+  });
+});
+
+describe('the pages the server writes', () => {
+  /*
+   * A roster link and a gig card are written by the server and load no
+   * bundle, so the shell copies the palette into two :root blocks of its own.
+   * Those are held to shared/tokens like the web's, and nothing else on the
+   * two pages may spell a colour.
+   */
+  const pages = join(import.meta.dirname, '..', '..', 'server', 'src', 'Api', 'Pages');
+  const shell = readFileSync(join(pages, 'PublicPage.cs'), 'utf8');
+  const roster = readFileSync(join(pages, 'RosterPage.cs'), 'utf8');
+
+  const roots = [...shell.matchAll(/:root\{([^}]*)\}/g)].map((m) =>
+    Object.fromEntries([...m[1].matchAll(/--([a-z0-9-]+):([^;]+)(?:;|$)/g)].map((d) => [d[1], d[2].trim()])),
+  );
+
+  /** The shell's block, against the same properties of the shared palette. */
+  const expectShared = (css: Record<string, string>, tokens: BasePalette) => {
+    const byProperty = Object.fromEntries(Object.entries(PROPERTY).map(([token, property]) => [property, token as keyof BasePalette]));
+
+    expect(Object.keys(css).length).toBeGreaterThan(5);
+
+    for (const [property, colour] of Object.entries(css)) {
+      expect(byProperty[property], `--${property} is not a colour of the shared palette`).toBeDefined();
+      expect(rgba(colour), `--${property}`).toEqual(rgba(tokens[byProperty[property]]));
+    }
+  };
+
+  it('has a light block and a dark one', () => {
+    expect(roots).toHaveLength(2);
+    // The second one is the dark one only if it sits inside the query.
+    expect(shell).toMatch(/@media \(prefers-color-scheme:dark\)\{\s*:root\{/);
+  });
+
+  it('is shared/tokens in the light block', () => {
+    expectShared(roots[0], palette.light);
+  });
+
+  it('is shared/tokens in the dark block', () => {
+    expect(Object.keys(roots[1]).sort()).toEqual(Object.keys(roots[0]).sort());
+    expectShared(roots[1], palette.dark);
+  });
+
+  it('names no colour outside those blocks', () => {
+    // Only the doc comments go, so a line holding a link is still read whole.
+    const rest = (shell.replace(/:root\{[^}]*\}/g, '') + roster).replace(/^\s*\/\/\/.*$/gm, '');
+
+    expect(rest.match(/(?<!&)#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/gi) ?? []).toEqual([]);
+  });
+
+  it('uses only the variables it sets', () => {
+    const set = new Set(Object.keys(roots[0]));
+    const used = [...(shell + roster).matchAll(/var\(--([a-z0-9-]+)\)/g)].map((m) => m[1]);
+
+    expect(used.length).toBeGreaterThan(10);
+    expect([...new Set(used)].filter((name) => !set.has(name))).toEqual([]);
   });
 });

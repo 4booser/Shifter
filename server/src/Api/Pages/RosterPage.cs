@@ -11,58 +11,44 @@ namespace Shifter.Api.Pages;
 /// <summary>A roster as a crew reads it: the same month twice, a table for a wide screen and a list for a phone, with CSS choosing between them.</summary>
 internal static class RosterPage
 {
-    /// <summary>The roster's own look, on top of the shell's.</summary>
+    /// <summary>The roster's own look, on top of the shell's, in the shell's colours.</summary>
     private const string Style = """
         <style>
           h1,.person b,.day .group{overflow-wrap:anywhere}
-          .month{color:#6f6a5e;font-weight:600;margin:0 0 .75rem}
-          .venue{color:#6f6a5e;font-size:.9rem;margin:-.5rem 0 .75rem}
+          .month{color:var(--muted);font-weight:600;margin:0 0 .75rem}
+          .venue{color:var(--muted);font-size:.9rem;margin:-.5rem 0 .75rem}
           .venue span{white-space:nowrap}
           .turn{display:flex;justify-content:space-between;gap:1rem;margin:0 0 1.25rem}
           .sheet{display:none;overflow-x:auto;position:relative}
           .sheet table{border-collapse:separate;border-spacing:0;font-size:.72rem;min-width:calc(7.5rem + 31*2.25rem);table-layout:fixed;width:100%}
-          .sheet th,.sheet td{border-bottom:1px solid #e3ded2;min-width:2.1rem;padding:.35rem .08rem;text-align:center}
+          .sheet th,.sheet td{border-bottom:1px solid var(--border);min-width:2.1rem;padding:.35rem .08rem;text-align:center}
           .sheet thead th{font-weight:600}
-          .sheet small{color:#6f6a5e;display:block;font-size:.68rem;font-weight:400}
-          .sheet .who{background:#f4f2ed;left:0;width:7.5rem;overflow-wrap:anywhere;padding-right:.5rem;position:sticky;text-align:left;z-index:1}
-          .sheet .mon{border-left:1px solid #cfc9ba}
-          .sheet .we{background-color:rgba(74,68,200,.07)}
-          .sheet .shut{background-image:repeating-linear-gradient(135deg,rgba(111,106,94,.13) 0 3px,transparent 3px 7px)}
-          .sheet thead .shut{color:#a7a196}
-          .sheet .group th,.sheet .group td{background:#f4f2ed;color:#6f6a5e;font-size:.68rem;font-weight:600;padding:.2rem .5rem}
-          .sheet .today{box-shadow:inset 2px 0 0 #4a44c8,inset -2px 0 0 #4a44c8}
-          .sheet thead .today{box-shadow:inset 2px 0 0 #4a44c8,inset -2px 0 0 #4a44c8,inset 0 2px 0 #4a44c8}
-          .sheet tbody tr:last-child .today{box-shadow:inset 2px 0 0 #4a44c8,inset -2px 0 0 #4a44c8,inset 0 -2px 0 #4a44c8}
+          .sheet small{color:var(--muted);display:block;font-size:.68rem;font-weight:400}
+          .sheet .who{background:var(--bg);left:0;width:7.5rem;overflow-wrap:anywhere;padding-right:.5rem;position:sticky;text-align:left;z-index:1}
+          .sheet .mon{border-left:1px solid var(--border-strong)}
+          .sheet .we{background-color:color-mix(in srgb,var(--accent) 8%,transparent)}
+          .sheet .shut{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 13%,transparent) 0 3px,transparent 3px 7px)}
+          .sheet thead .shut{color:var(--faint)}
+          .sheet .group th,.sheet .group td{background:var(--bg);color:var(--muted);font-size:.68rem;font-weight:600;padding:.2rem .5rem}
+          .sheet .today{box-shadow:inset 2px 0 0 var(--accent),inset -2px 0 0 var(--accent)}
+          .sheet thead .today{box-shadow:inset 2px 0 0 var(--accent),inset -2px 0 0 var(--accent),inset 0 2px 0 var(--accent)}
+          .sheet tbody tr:last-child .today{box-shadow:inset 2px 0 0 var(--accent),inset -2px 0 0 var(--accent),inset 0 -2px 0 var(--accent)}
           .dot{border-radius:50%;display:inline-block;flex:none;height:.6rem;margin-right:.4rem;width:.6rem}
           .bare{border-radius:50%;display:inline-block;height:.45rem;width:.45rem}
           .sr{clip:rect(0 0 0 0);height:1px;overflow:hidden;position:absolute;width:1px}
           .day h2{font-size:1rem;margin:1.25rem 0 .25rem}
-          .day.now h2{color:#4a44c8}
-          .day.shut h2{color:#a7a196}
+          .day.now h2{color:var(--accent)}
+          .day.shut h2{color:var(--faint)}
           .day ul{margin:0}
-          .day .group{color:#6f6a5e;font-size:.75rem;font-weight:600;list-style:none;margin-top:.35rem}
+          .day .group{color:var(--muted);font-size:.75rem;font-weight:600;list-style:none;margin-top:.35rem}
           .person{align-items:baseline;display:flex;flex-wrap:wrap;gap:0 .4rem}
           .person .dot{align-self:center;margin-right:0}
           .hours{font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
           .past{margin-top:1.5rem}
-          .past summary{color:#6f6a5e;cursor:pointer}
+          .past summary{color:var(--muted);cursor:pointer}
           @media (min-width:48rem){
             .sheet{display:block}
             .days{display:none}
-          }
-          @media (prefers-color-scheme:dark){
-            .month,.venue,.sheet small,.day .group,.past summary{color:#a7a196}
-            .sheet th,.sheet td{border-bottom-color:#2f2e2a}
-            .sheet .who{background:#17171a}
-            .sheet .shut{background-image:repeating-linear-gradient(135deg,rgba(167,161,150,.12) 0 3px,transparent 3px 7px)}
-            .sheet thead .shut,.day.shut h2{color:#6f6a5e}
-            .sheet .group th,.sheet .group td{background:#17171a;color:#a7a196}
-            .sheet .mon{border-left-color:#45433d}
-            .sheet .we{background-color:rgba(169,164,255,.09)}
-            .sheet .today{box-shadow:inset 2px 0 0 #a9a4ff,inset -2px 0 0 #a9a4ff}
-            .sheet thead .today{box-shadow:inset 2px 0 0 #a9a4ff,inset -2px 0 0 #a9a4ff,inset 0 2px 0 #a9a4ff}
-            .sheet tbody tr:last-child .today{box-shadow:inset 2px 0 0 #a9a4ff,inset -2px 0 0 #a9a4ff,inset 0 -2px 0 #a9a4ff}
-            .day.now h2{color:#a9a4ff}
           }
         </style>
         """;

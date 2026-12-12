@@ -10,27 +10,29 @@ internal static class PublicPage
             .Select(part => part.Split(';')[0].Trim())
             .Any(tag => tag.StartsWith("uk", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The look, in one place.</summary>
+    /// <summary>
+    /// The look, in one place. The colours are the apps' own base palette
+    /// (shared/tokens), copied here because a page this server writes loads
+    /// no bundle; web/tests/tokens.spec.ts holds the two blocks below to that
+    /// file, and the rules after them, and the roster's, name only these.
+    /// </summary>
     private const string Style = """
+          :root{--bg:#f4f2ed;--text:#1c1b18;--border:#e2ded4;--border-strong:#c9c4b6;--muted:#6d6a61;--faint:#6b675b;--accent:#4f46e5}
+          @media (prefers-color-scheme:dark){
+            :root{--bg:#17181c;--text:#eceef2;--border:#30333b;--border-strong:#454955;--muted:#9aa0ac;--faint:#888e99;--accent:#8b8ef7}
+          }
           *{box-sizing:border-box}
-          body{margin:0;background:#f4f2ed;color:#1c1b18;font:16px/1.55 system-ui,sans-serif;padding:2rem 1.25rem}
+          body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif;padding:2rem 1.25rem}
           main{max-width:34rem;margin:0 auto}
           main.wide{max-width:88rem}
           h1{font-size:1.6rem;margin:0 0 .25rem;letter-spacing:-.02em}
           .big{font-size:1.15rem;font-weight:700;margin:0 0 1.25rem}
           ul{list-style:none;padding:0;margin:0 0 1.25rem}
-          li{padding:.5rem 0;border-bottom:1px solid #e3ded2}
-          .roles{color:#6f6a5e}
+          li{padding:.5rem 0;border-bottom:1px solid var(--border)}
+          .roles{color:var(--muted)}
           .lede{margin:0 0 1.25rem}
-          footer{margin-top:2rem;color:#8c8578;font-size:.85rem}
-          a{color:#4a44c8}
-          @media (prefers-color-scheme:dark){
-            body{background:#17171a;color:#ece9e2}
-            li{border-bottom-color:#2f2e2a}
-            .roles{color:#a7a196}
-            footer{color:#8c8578}
-            a{color:#a9a4ff}
-          }
+          footer{margin-top:2rem;color:var(--faint);font-size:.85rem}
+          a{color:var(--accent)}
         """;
 
     /// Ukrainian, as the reader asked.</param> The tab, and nothing else — cards add their own heading.</param>…

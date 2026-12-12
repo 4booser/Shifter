@@ -34,14 +34,14 @@ public sealed class SessionsOverHttpTests(Api api)
         => (await ReadAsync(await api.As(access).GetAsync("/shifter/v1/account/sessions", Ct)))
             .GetProperty("sessions").EnumerateArray().ToArray();
 
-    private async Task<JwtToken> RowAsync(string login, Func<TokensDbContext, int, Task<JwtToken>> pick)
+    private async Task<JwtToken> RowAsync(string login, Func<ShifterDbContext, int, Task<JwtToken>> pick)
     {
         using var scope = api.Services.CreateScope();
 
         var user = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().Users
             .SingleAsync(row => row.Login == login, Ct);
 
-        return await pick(scope.ServiceProvider.GetRequiredService<TokensDbContext>(), user.Id);
+        return await pick(scope.ServiceProvider.GetRequiredService<ShifterDbContext>(), user.Id);
     }
 
     /// <summary>Moves every spent row of the login back past the grace a just-renewed token gets, as if the replay came later.</summary>
@@ -240,7 +240,7 @@ public sealed class SessionsOverHttpTests(Api api)
 
         async Task<(ITokenCommand Command, JwtToken Row)> ReadLiveAsync(IServiceScope scope)
         {
-            var row = await scope.ServiceProvider.GetRequiredService<TokensDbContext>().Tokens
+            var row = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().Tokens
                 .SingleAsync(token => token.UserId == userId && token.RevokedAt == null, Ct);
 
             return (scope.ServiceProvider.GetRequiredService<ITokenCommand>(), row);
@@ -262,7 +262,7 @@ public sealed class SessionsOverHttpTests(Api api)
 
         using var check = api.Services.CreateScope();
 
-        Assert.Equal(1, await check.ServiceProvider.GetRequiredService<TokensDbContext>().Tokens
+        Assert.Equal(1, await check.ServiceProvider.GetRequiredService<ShifterDbContext>().Tokens
             .CountAsync(token => token.UserId == userId && token.RevokedAt == null, Ct));
     }
 

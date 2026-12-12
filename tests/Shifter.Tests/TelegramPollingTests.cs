@@ -98,6 +98,14 @@ public class TelegramPollingTests
         public IServiceScope CreateScope() => throw new InvalidOperationException("no database here");
     }
 
+    /// <summary>The bot is this process's; which process holds it is TelegramLeaseOverDatabaseTests' business.</summary>
+    private sealed class Held : ITelegramLease
+    {
+        public Task<bool> HoldAsync(CancellationToken ct) => Task.FromResult(true);
+
+        public ValueTask LetGoAsync() => ValueTask.CompletedTask;
+    }
+
     private sealed class Journal : ILogger<TelegramBotService>
     {
         public List<(LogLevel Level, string Text)> Lines { get; } = [];
@@ -122,9 +130,9 @@ public class TelegramPollingTests
             telegram,
             new NoScopes(),
             log,
-            new TelegramLinkCodes(clock),
             new TelegramLinkMisses(5, 20, clock),
-            clock);
+            clock,
+            new Held());
     }
 
     /// <summary>Runs the loop until <paramref name="done"/> says so, doing <paramref name="meanwhile"/> on every look.</summary>

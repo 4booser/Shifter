@@ -434,7 +434,7 @@ public sealed class TelegramLinkingOverHttpTests(Api api)
 
                 using (var scope = host.Services.CreateScope())
                 {
-                    await scope.ServiceProvider.GetRequiredService<TokensDbContext>().Tokens
+                    await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().Tokens
                         .Where(row => row.UserId == user && row.RevokedAt != null)
                         .ExecuteUpdateAsync(set => set.SetProperty(row => row.RevokedAt, row => row.RevokedAt!.Value.AddMinutes(-1)), Ct);
                 }

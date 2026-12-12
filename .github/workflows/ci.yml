@@ -220,7 +220,6 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       ConnectionStrings__Shifter: "Host=localhost;Port=5432;Database=shifter;Username=shifter_user;Password=ci"
-      ConnectionStrings__Tokens: "Host=localhost;Port=5432;Database=tokens;Username=shifter_user;Password=ci"
       SHIFTER_JWT_KEY: ci-only-key-thirty-two-characters!!
     steps:
       # Credentials kept (the default): the step below fetches main, which
@@ -232,9 +231,6 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-
-      - name: Create the second database
-        run: PGPASSWORD=ci psql -h localhost -U shifter_user -d shifter -c 'CREATE DATABASE tokens;'
 
       # Migrations have only ever been applied to an empty database, which
       # makes every failure that matters structurally invisible: a foreign key
@@ -252,8 +248,12 @@ jobs:
           git worktree add --detach ../released FETCH_HEAD
           dotnet restore ../released/server/Shifter.csproj
           dotnet restore server/Shifter.csproj
-          dotnet ef database update --project ../released/server/Shifter.csproj --context ShifterDbContext
-          dotnet ef database update --project ../released/server/Shifter.csproj --context TokensDbContext
+          # A release from before the refresh tokens moved into shifter refuses
+          # to start without the second database's connection string, though
+          # migrating shifter never opens it. Given to that step alone, and a
+          # no-op once main no longer asks for it.
+          ConnectionStrings__Tokens="$ConnectionStrings__Shifter" \
+            dotnet ef database update --project ../released/server/Shifter.csproj --context ShifterDbContext
 
       # ON_ERROR_STOP, or a statement that fails is printed and skipped, the
       # job stays green, and the migration is checked over fewer rows than the
@@ -261,11 +261,10 @@ jobs:
       - name: Put rows in it
         run: |
           PGPASSWORD=ci psql -h localhost -U shifter_user -d shifter -v ON_ERROR_STOP=1 -f .github/seed.sql
-          PGPASSWORD=ci psql -h localhost -U shifter_user -d tokens -v ON_ERROR_STOP=1 -f .github/seed-tokens.sql
 
-      # Every table of both databases, before anything moves, so that the
-      # steps below can tell a table that lost rows from one that never had
-      # any. Users alone used to be counted.
+      # Every table, before anything moves, so that the steps below can tell
+      # a table that lost rows from one that never had any. Users alone used
+      # to be counted.
       - name: Count the rows
         env:
           PGHOST: localhost
@@ -273,13 +272,11 @@ jobs:
           PGPASSWORD: ci
         run: |
           .github/seed-rows.sh count shifter ../rows-shifter-seeded
-          .github/seed-rows.sh count tokens ../rows-tokens-seeded
-          cat ../rows-shifter-seeded ../rows-tokens-seeded
+          cat ../rows-shifter-seeded
 
       - name: Migrate the rest of the way
         run: |
           dotnet ef database update --project server/Shifter.csproj --context ShifterDbContext
-          dotnet ef database update --project server/Shifter.csproj --context TokensDbContext
 
       # Every table kept its rows, except where a migration this branch adds
       # says on a line of its own that it removes some, and what has to hold
@@ -292,12 +289,9 @@ jobs:
         run: |
           allowed=$(.github/seed-rows.sh allowed server/src/Infrastructure/Persistence/Migrations ../released/server/src/Infrastructure/Persistence/Migrations)
           .github/seed-rows.sh count shifter ../rows-shifter-up
-          .github/seed-rows.sh count tokens ../rows-tokens-up
           # Word-split on purpose: one table name per argument.
           # shellcheck disable=SC2086
           .github/seed-rows.sh compare ../rows-shifter-seeded ../rows-shifter-up $allowed
-          # shellcheck disable=SC2086
-          .github/seed-rows.sh compare ../rows-tokens-seeded ../rows-tokens-up $allowed
           psql -d shifter -v ON_ERROR_STOP=1 -f .github/seed-check.sql
 
       # A rollback runs the Down of whatever the release being rolled back
@@ -313,25 +307,15 @@ jobs:
         run: |
           released=../released/server/src/Infrastructure/Persistence/Migrations
           allowed=$(.github/seed-rows.sh allowed server/src/Infrastructure/Persistence/Migrations "$released")
-          for context in ShifterDbContext TokensDbContext; do
-            last=$(grep -l "typeof($context)" "$released"/*.Designer.cs | sort | tail -n 1)
-            dotnet ef database update "$(basename "$last" .Designer.cs)" --project server/Shifter.csproj --context "$context"
-          done
+          last=$(grep -l "typeof(ShifterDbContext)" "$released"/*.Designer.cs | sort | tail -n 1)
+          dotnet ef database update "$(basename "$last" .Designer.cs)" --project server/Shifter.csproj --context ShifterDbContext
           .github/seed-rows.sh count shifter ../rows-shifter-down
-          .github/seed-rows.sh count tokens ../rows-tokens-down
           # shellcheck disable=SC2086
           .github/seed-rows.sh compare ../rows-shifter-up ../rows-shifter-down $allowed
-          # shellcheck disable=SC2086
-          .github/seed-rows.sh compare ../rows-tokens-up ../rows-tokens-down $allowed
-          for context in ShifterDbContext TokensDbContext; do
-            dotnet ef database update --project server/Shifter.csproj --context "$context"
-          done
+          dotnet ef database update --project server/Shifter.csproj --context ShifterDbContext
           .github/seed-rows.sh count shifter ../rows-shifter-again
-          .github/seed-rows.sh count tokens ../rows-tokens-again
           # shellcheck disable=SC2086
           .github/seed-rows.sh compare ../rows-shifter-up ../rows-shifter-again $allowed
-          # shellcheck disable=SC2086
-          .github/seed-rows.sh compare ../rows-tokens-up ../rows-tokens-again $allowed
           psql -d shifter -v ON_ERROR_STOP=1 -f .github/seed-check.sql
 
   api:
@@ -422,7 +406,6 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       ConnectionStrings__Shifter: "Host=localhost;Port=5432;Database=shifter;Username=shifter_user;Password=ci"
-      ConnectionStrings__Tokens: "Host=localhost;Port=5432;Database=tokens;Username=shifter_user;Password=ci"
       # Every account here was made a minute ago, and the public page of a
       # listing waits until its account is a week old. The pages are checked
       # for what they serve; the wait itself is GigModerationOverHttpTests'.
@@ -496,7 +479,6 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       ConnectionStrings__Shifter: "Host=localhost;Port=5432;Database=shifter;Username=shifter_user;Password=ci"
-      ConnectionStrings__Tokens: "Host=localhost;Port=5432;Database=tokens;Username=shifter_user;Password=ci"
     steps:
       - uses: actions/checkout@v7
         with:

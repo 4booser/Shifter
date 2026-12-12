@@ -2,7 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
 using Shifter.Application.Features.Auth.Services;
+using Shifter.Infrastructure.Persistence.DbContexts;
 
 using Xunit;
 
@@ -68,6 +72,63 @@ public sealed class SecondDoorLockOverHttpTests
             "/shifter/v1/auth/user/login/2fa", new { ticket = freshTicket, code = CodeFor(secret) });
 
         Assert.Equal(HttpStatusCode.TooManyRequests, stillShut.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_ticket_given_out_before_a_restart_is_taken_by_another_process_and_only_once()
+    {
+        var signed = await _api.SignInAsync("ticketmove");
+
+        var setup = await signed.Client.PostAsync("/shifter/v1/auth/2fa/setup", null);
+        var secret = (await setup.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("secret").GetString()!;
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await signed.Client.PostAsJsonAsync("/shifter/v1/auth/2fa/enable", new { code = CodeFor(secret) })).StatusCode);
+
+        // The password half on one process, which then goes, as in a deploy.
+        string ticket;
+
+        await using (var before = _api.WithWebHostBuilder(_ => { }))
+        {
+            var challenge = await before.CreateClient().PostAsJsonAsync(
+                "/shifter/v1/auth/user/login", new { login = signed.Login, password = Password });
+
+            ticket = (await challenge.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("ticket").GetString()!;
+        }
+
+        // Kept where the next process can read it, not in this one's memory:
+        // every host in this suite shares one process, so only the table
+        // tells a restart that kept the ticket from one that lost it.
+        Assert.Equal(1, await TicketsAsync(signed.Login));
+
+        // The code half on the process that came up after it.
+        await using var after = _api.WithWebHostBuilder(_ => { });
+
+        var passed = await after.CreateClient().PostAsJsonAsync(
+            "/shifter/v1/auth/user/login/2fa", new { ticket, code = CodeFor(secret) });
+
+        Assert.Equal(HttpStatusCode.OK, passed.StatusCode);
+
+        // And the ticket is spent everywhere: the one beside it refuses it.
+        await using var beside = _api.WithWebHostBuilder(_ => { });
+
+        var again = await beside.CreateClient().PostAsJsonAsync(
+            "/shifter/v1/auth/user/login/2fa", new { ticket, code = CodeFor(secret) });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, again.StatusCode);
+        Assert.Equal("auth.ticket", (await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        Assert.Equal(0, await TicketsAsync(signed.Login));
+    }
+
+    private async Task<int> TicketsAsync(string login)
+    {
+        using var scope = _api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+
+        return await db.SignInTickets.CountAsync(
+            ticket => db.Users.Any(user => user.Id == ticket.UserId && user.Login == login));
     }
 
     [Fact]

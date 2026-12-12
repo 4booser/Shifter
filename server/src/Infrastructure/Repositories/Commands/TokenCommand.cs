@@ -10,10 +10,10 @@ public class TokenCommand : ITokenCommand
     /// <summary>How long a spent token is kept.</summary>
     public static readonly TimeSpan RevokedRetention = TimeSpan.FromDays(30);
 
-    private readonly TokensDbContext _db;
+    private readonly ShifterDbContext _db;
     private readonly SessionGate? _gate;
 
-    public TokenCommand(TokensDbContext db, SessionGate? gate = null)
+    public TokenCommand(ShifterDbContext db, SessionGate? gate = null)
     {
         _db = db;
         _gate = gate;

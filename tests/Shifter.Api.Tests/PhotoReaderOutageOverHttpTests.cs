@@ -7,7 +7,10 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+
+using Shifter.Infrastructure.Persistence.DbContexts;
 
 using Xunit;
 
@@ -129,6 +132,65 @@ public sealed class PhotoReaderOutageOverHttpTests(Api api)
         Assert.Equal(["2026-11-02", "2026-11-03", "2026-12-02"], days.Select(day => day.GetProperty("date").GetString()));
         Assert.All(days, day => Assert.Equal(JsonValueKind.Null, day.GetProperty("start").ValueKind));
         Assert.Equal([false, false, true], days.Select(day => day.GetProperty("outside").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task The_day_s_readings_are_counted_once_for_every_process_and_outlive_a_restart()
+    {
+        var reader = new Reader();
+        string login;
+
+        // Two processes at once, and the account sends each of them two
+        // photos together: four asked, two read.
+        await using (var one = Keyed(reader, dailyLimit: 2))
+        await using (var two = Keyed(reader, dailyLimit: 2))
+        {
+            var (client, name) = await api.SignInAsync("readcount", one);
+            login = name;
+
+            await AgreeAsync(client);
+
+            var other = two.CreateClient();
+            other.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+
+            var answers = await Task.WhenAll(
+                client.PostAsync("/shifter/v1/import/receipt?today=2026-11-28", Photo()),
+                client.PostAsync("/shifter/v1/import/receipt?today=2026-11-28", Photo()),
+                other.PostAsync("/shifter/v1/import/receipt?today=2026-11-28", Photo()),
+                other.PostAsync("/shifter/v1/import/receipt?today=2026-11-28", Photo()));
+
+            Assert.Equal(2, answers.Count(answer => answer.StatusCode == HttpStatusCode.OK));
+            Assert.Equal(2, answers.Count(answer => answer.StatusCode == HttpStatusCode.BadRequest));
+        }
+
+        // Counted in the table, not in a process: every host in this suite
+        // shares one process, so only the table tells a count that outlives
+        // a restart from one that does not.
+        using (var scope = api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+
+            Assert.Equal(2, await db.PhotoReadings
+                .Where(reading => db.Users.Any(user => user.Id == reading.UserId && user.Login == login))
+                .Select(reading => reading.Count)
+                .SingleAsync());
+        }
+
+        // Both gone, a new one up: the day's two are still spent.
+        await using var after = Keyed(reader, dailyLimit: 2);
+
+        var again = after.CreateClient();
+        var signedIn = await again.PostAsJsonAsync("/shifter/v1/auth/user/login", new { login, password = "Integration1@x" });
+
+        again.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", (await signedIn.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString());
+
+        var refused = await again.PostAsync("/shifter/v1/import/receipt?today=2026-11-28", Photo());
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(
+            "Daily limit for reading photos reached. Tomorrow it resets.",
+            (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
     }
 
     // ==== The pieces ====

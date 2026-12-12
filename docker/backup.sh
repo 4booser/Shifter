@@ -1,13 +1,13 @@
 #!/bin/bash
-# Nightly dumps of both databases, run from the deploy user's crontab; the
+# The nightly dump of the database, run from the deploy user's crontab; the
 # line is written there by docker/release.sh on every release.
 #
-# Each night gets its own gzipped pair; a night older than 14 days goes.
-# The dumps are verified by gzip integrity, by pg_dump's closing line and by
+# Each night gets its own gzipped dump; a night older than 14 days goes.
+# The dump is verified by gzip integrity, by pg_dump's closing line and by
 # a non-empty table count — a backup that was never checked is a hope, not a
-# backup — and take their names only once they have passed.
+# backup — and takes its name only once it has passed.
 #
-# Then the pair is sent off the machine, when $STACK/.backup.env says where
+# Then the night is sent off the machine, when $STACK/.backup.env says where
 # to (docker/backup.env.example lists what that takes). Every run writes
 # which of the three it was: "offsite ok", "offsite FAIL" or "offsite: not
 # configured". A run that only says "backup ok" cannot be told from one whose
@@ -57,51 +57,40 @@ load_config
 mkdir -p "$DIR"
 log_to "$BACKUPS/backup.log"
 
-tables=0
+# Written beside its final name and moved there only once it has passed. A
+# dump pg_dump did not finish must never sit where the restore drill, or a
+# person in a hurry, would take it for last night's.
+part="$DIR/shifter.sql.gz.part"
 
-for db in shifter tokens; do
-  # Written beside its final name and moved there only once both dumps have
-  # passed. A dump pg_dump did not finish must never sit where the restore
-  # drill, or a person in a hurry, would take it for last night's.
-  part="$DIR/$db.sql.gz.part"
+if ! compose exec -T db pg_dump -U shifter_user --no-owner shifter </dev/null | gzip > "$part"; then
+  REASON="pg_dump of shifter did not finish"
+  exit 1
+fi
 
-  if ! compose exec -T db pg_dump -U shifter_user --no-owner "$db" </dev/null | gzip > "$part"; then
-    REASON="pg_dump of $db did not finish"
-    exit 1
-  fi
+if ! gzip -t < "$part"; then
+  REASON="the shifter dump is not a readable gzip archive"
+  exit 1
+fi
 
-  if ! gzip -t < "$part"; then
-    REASON="the $db dump is not a readable gzip archive"
-    exit 1
-  fi
+if ! dump_complete "$part"; then
+  REASON="the shifter dump is cut short: pg_dump's closing line is missing"
+  exit 1
+fi
 
-  if ! dump_complete "$part"; then
-    REASON="the $db dump is cut short: pg_dump's closing line is missing"
-    exit 1
-  fi
+# The dump must actually contain the schema it claims to. A complete dump of
+# a database that has just been created, or is half way through being
+# restored, passes everything above.
+tables=$(gzip -dc < "$part" | grep -c '^CREATE TABLE' || true)
 
-  # The dump must actually contain the schema it claims to. A complete dump
-  # of a database that has just been created, or is half way through being
-  # restored, passes everything above.
-  if [ "$db" = shifter ]; then
-    tables=$(gzip -dc < "$part" | grep -c '^CREATE TABLE' || true)
+if [ "$tables" -lt 5 ]; then
+  REASON="backup sanity failed: only $tables tables in shifter dump"
+  exit 1
+fi
 
-    if [ "$tables" -lt 5 ]; then
-      REASON="backup sanity failed: only $tables tables in shifter dump"
-      exit 1
-    fi
-  fi
-
-done
-
-# Both or neither. A second run on the same date that got shifter and then
-# failed on tokens used to leave tonight's shifter beside yesterday's tokens:
-# two valid dumps from different moments, which the drill would pass and a
-# restore would load as one population. Each dump waits under .part until the
-# other has passed too, and only then do both take their names.
-for db in shifter tokens; do
-  mv "$DIR/$db.sql.gz.part" "$DIR/$db.sql.gz"
-done
+# Refresh tokens used to be dumped from a database of their own, beside this
+# one; they live in this one now. A night of an older release may still hold
+# a tokens.sql.gz, which nothing reads any more.
+mv "$part" "$DIR/shifter.sql.gz"
 
 # Only what this and the drill made: the nights, named for their dates, and
 # a drill's working directory left by one that was killed. Anything else in

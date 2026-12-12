@@ -83,7 +83,7 @@ public static class DependencyInjection
             configuration.GetSection(Shifter.Application.Features.Import.ImportOptions.Section));
         services.AddHttpClient();
         services.AddHttpContextAccessor();
-        services.AddSingleton<Shifter.Application.Features.Import.PhotoImportService>();
+        services.AddScoped<Shifter.Application.Features.Import.PhotoImportService>();
 
         // Built by hand, so the sender always connects over its own transport
         // whatever message handlers the container comes to hold.
@@ -96,7 +96,8 @@ public static class DependencyInjection
 
         services.Configure<Shifter.Application.Features.Telegram.TelegramOptions>(
             configuration.GetSection(Shifter.Application.Features.Telegram.TelegramOptions.Section));
-        services.AddSingleton<Shifter.Application.Features.Telegram.TelegramLinkCodes>();
+        services.AddScoped<Shifter.Application.Features.Telegram.TelegramLinkCodes>();
+        services.AddSingleton<Shifter.Application.Features.Telegram.ITelegramLease, Shifter.Application.Features.Telegram.TelegramLease>();
         services.AddScoped<Shifter.Application.Features.Telegram.TelegramAccess>();
         services.AddSingleton<Shifter.Application.Features.Telegram.TelegramBotService>();
         services.AddHostedService(provider =>

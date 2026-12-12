@@ -49,7 +49,7 @@ public sealed class TelegramAccess
             // finds the code gone.
             await HoldAsync(_db, userId, ct);
 
-            _codes.Forget(userId);
+            await _codes.ForgetAsync(userId, ct);
 
             int ended = await _db.TelegramLinks
                 .Where(link => link.UserId == userId)

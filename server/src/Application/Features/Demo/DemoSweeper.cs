@@ -73,7 +73,6 @@ public sealed class DemoSweeper : BackgroundService
         var users = services.GetRequiredService<IUserCommand>();
         var tokens = services.GetRequiredService<ITokenCommand>();
         var gate = services.GetRequiredService<SessionGate>();
-        var codes = services.GetRequiredService<TelegramLinkCodes>();
 
         var stale = await db.Users
             .AsNoTracking()
@@ -89,15 +88,13 @@ public sealed class DemoSweeper : BackgroundService
             try
             {
                 // In the order an account delete takes: the sessions first,
-                // which live in a database of their own with no key back to
-                // the account, so a sweep that fails halfway leaves a
-                // demonstration nobody can reach rather than sessions reaching
-                // nothing.
+                // so a sweep that fails halfway leaves a demonstration nobody
+                // can reach. The key from the sessions to the account would
+                // take them with it anyway.
                 await tokens.DeleteAllAsync(user.Id, ct);
                 await users.DeleteAsync(user, ct);
 
                 gate.ForgetUser(user.Id);
-                codes.Forget(user.Id);
 
                 swept += 1;
             }

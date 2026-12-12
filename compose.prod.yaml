@@ -27,7 +27,6 @@ services:
       POSTGRES_DB: shifter
     volumes:
       - shifter-db:/var/lib/postgresql/data
-      - ./docker/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
     # Deliberately not published: only the app needs it, and a database on the
     # open internet is how servers get owned. Reach it over an SSH tunnel.
     healthcheck:
@@ -49,7 +48,6 @@ services:
     mem_limit: 256m
     environment:
       ConnectionStrings__Shifter: "Host=db;Port=5432;Database=shifter;Username=shifter_user;Password=${POSTGRES_PASSWORD};Maximum Pool Size=30"
-      ConnectionStrings__Tokens: "Host=db;Port=5432;Database=tokens;Username=shifter_user;Password=${POSTGRES_PASSWORD};Maximum Pool Size=30"
       SHIFTER_JWT_KEY: ${SHIFTER_JWT_KEY:?set SHIFTER_JWT_KEY in .env}
     depends_on:
       db:
@@ -64,7 +62,6 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://0.0.0.0:8080
       ConnectionStrings__Shifter: "Host=db;Port=5432;Database=shifter;Username=shifter_user;Password=${POSTGRES_PASSWORD};Maximum Pool Size=30"
-      ConnectionStrings__Tokens: "Host=db;Port=5432;Database=tokens;Username=shifter_user;Password=${POSTGRES_PASSWORD};Maximum Pool Size=30"
       SHIFTER_JWT_KEY: ${SHIFTER_JWT_KEY:?set SHIFTER_JWT_KEY in .env}
       # Empty when unset, which the app reads as "notifications off" — a
       # server without VAPID keys still starts.

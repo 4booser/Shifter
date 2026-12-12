@@ -20,7 +20,6 @@ interface Status {
 const NAMES: Record<string, string> = {
   api: 'The app',
   'calendar-database': 'Calendar database',
-  'accounts-database': 'Accounts database',
 };
 
 /** The public status page. */
@@ -155,7 +154,7 @@ export default function StatusPage() {
         )}
 
         <p className="reveal mt-8 text-center text-sm text-muted">
-          Бэкапы обеих баз снимаются каждую ночь с проверкой целостности и хранятся две недели.
+          {t('The database is backed up every night, checked for integrity and kept for two weeks.')}
         </p>
       </main>
     </div>

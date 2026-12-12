@@ -12,8 +12,7 @@ description: >-
 # What it needs from the job, since a composite action can declare neither:
 #   - a postgres:17-alpine service on localhost:5432 with user shifter_user,
 #     password ci and database shifter;
-#   - ConnectionStrings__Shifter and ConnectionStrings__Tokens in the job's
-#     env, pointing at it;
+#   - ConnectionStrings__Shifter in the job's env, pointing at it;
 #   - .NET 10 and Node 24 already set up. Those stay in the jobs because
 #     Dependabot reads action versions from the workflows only: a setup-node
 #     pinned in here would be the one copy nobody ever bumps.
@@ -40,9 +39,7 @@ runs:
       run: |
         dotnet tool install --global dotnet-ef
         dotnet restore server/Shifter.csproj
-        PGPASSWORD=ci psql -h localhost -U shifter_user -d shifter -c 'CREATE DATABASE tokens;'
         dotnet ef database update --project server/Shifter.csproj --context ShifterDbContext
-        dotnet ef database update --project server/Shifter.csproj --context TokensDbContext
 
     # With its commit, as the image is built: e2e/client-build.spec.ts reads
     # it back from the requests and the crash report the site sends.

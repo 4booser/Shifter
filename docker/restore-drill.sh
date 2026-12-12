@@ -1,16 +1,16 @@
 #!/bin/bash
-# Restores the newest dumps into scratch databases and checks that what comes
+# Restores the newest dump into a scratch database and checks that what comes
 # out is the database.
 #
-#   restore-drill.sh             the newest dumps on this disk; weekly
-#   restore-drill.sh --offsite   the newest dumps in the offsite copy; monthly
+#   restore-drill.sh             the newest dump on this disk; weekly
+#   restore-drill.sh --offsite   the newest dump in the offsite copy; monthly
 #
 # A backup that has never been restored is not a backup, it is a hope. The
 # nightly script proves the file is well-formed gzip that pg_dump finished
 # writing — which proves the file is a file. It does not prove that loading
 # it produces something with anybody's shifts in it.
 #
-# What a PASS here means, for both databases:
+# What a PASS here means:
 #   - the archive is whole and ends where pg_dump ends a dump;
 #   - every statement in it ran: the first one that fails stops the load and
 #     fails the drill, with psql's own words in the log;
@@ -79,11 +79,7 @@ sql() {
 }
 
 drop_scratch() {
-  local name
-
-  for name in "$SCRATCH" "${SCRATCH}_tokens"; do
-    sql postgres "DROP DATABASE IF EXISTS \"$name\" WITH (FORCE);" >/dev/null 2>&1 || true
-  done
+  sql postgres "DROP DATABASE IF EXISTS \"$SCRATCH\" WITH (FORCE);" >/dev/null 2>&1 || true
 }
 
 fail() {
@@ -92,7 +88,7 @@ fail() {
   exit 1
 }
 
-# However this ends, the scratch databases go: a failed drill used to leave
+# However this ends, the scratch database goes: a failed drill used to leave
 # one behind, and a drill that died without a word left both that and no line
 # in the log.
 finish() {
@@ -249,7 +245,7 @@ drill() {
   local in_copy=0 live_rows=0 copy_rows=0
   local verdict table was now ident
 
-  [ -f "$file" ] || fail "$db: there is no $db.sql.gz beside the other dump"
+  [ -f "$file" ] || fail "$db: there is no $db.sql.gz"
 
   # Before a single statement is run. A cut-off archive that is still valid
   # gzip, and a dump pg_dump never finished, both load without one error and
@@ -389,8 +385,9 @@ drill() {
   sql postgres "DROP DATABASE IF EXISTS \"$scratch\" WITH (FORCE);" >/dev/null || true
 }
 
+# Refresh tokens live in this database now. A night from an older release
+# may still hold a tokens.sql.gz beside it, which nothing restores any more.
 drill shifter "$SCRATCH"
-drill tokens "${SCRATCH}_tokens"
 
 say "PASS restore drill ($SOURCE)"
 DONE=1

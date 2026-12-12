@@ -57,7 +57,6 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment(Environments.Development);
 
         builder.UseSetting("ConnectionStrings:Shifter", Connection(Schema));
-        builder.UseSetting("ConnectionStrings:Tokens", Connection(Schema));
 
         // A signing key, so the host does not refuse to start and so tokens
         // from one run cannot be used against another.
@@ -133,7 +132,6 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
         using var scope = Services.CreateScope();
 
         await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().Database.MigrateAsync();
-        await scope.ServiceProvider.GetRequiredService<TokensDbContext>().Database.MigrateAsync();
     }
 
     public override async ValueTask DisposeAsync()

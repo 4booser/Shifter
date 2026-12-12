@@ -112,7 +112,8 @@ public class SignInService
         if (TwoFactorService.Required(user))
         {
             _logger.LogInformation("User {UserId} passed the password, awaiting the second factor.", user.Id);
-            throw new TwoFactorRequiredException(TwoFactorService.IssueTicket(user.Id));
+            throw new TwoFactorRequiredException(await TwoFactorService.IssueTicketAsync(
+                _db ?? throw new InvalidOperationException("The second factor needs the database."), user.Id, ct));
         }
 
         _logger.LogInformation("User {UserId} signed in.", user.Id);

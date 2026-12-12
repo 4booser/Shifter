@@ -2,7 +2,7 @@
 
 import type * as Wire from '@/lib/api/schema';
 import { dropDataCache, forgetPerson } from '@/lib/auth/device';
-import { AUTH_BASE, AUTH_PATHS } from '@/lib/auth/session';
+import { AUTH_BASE, AUTH_COLOURS, AUTH_PATHS } from '@/lib/auth/session';
 import { disablePush } from '@/lib/push';
 
 import { api, AuthResponse, clearSession, readSession, saveSession } from './http';
@@ -169,7 +169,7 @@ export interface CardSettings {
 export const accountApi = {
   /** The palette this person saved to reuse, kept on the account. */
   setColours: (colours: string[]) =>
-    api<Wire.PresetsDto>('/shifter/v1/auth/colours', { method: 'PUT', body: { colours } }),
+    api<Wire.PresetsDto>(AUTH_COLOURS, { method: 'PUT', body: { colours } }),
   card: () => api<CardSettings>('/shifter/v1/account/card'),
   setCard: (body: { on: boolean; show_places: boolean; show_money: boolean }) =>
     api<CardSettings>('/shifter/v1/account/card', { method: 'PUT', body }),

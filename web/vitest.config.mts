@@ -16,6 +16,10 @@ export default defineConfig({
   // tsconfig keeps JSX for Next to compile; a spec that imports a component has
   // nobody else to do it.
   oxc: { jsx: { runtime: 'automatic' } },
+  // Every file is compiled with the site's own tsconfig, also the phone's
+  // dictionary a spec reads: the nearest one to it, mobile/tsconfig.json,
+  // extends expo's, and the job that runs these specs has no mobile packages.
+  tsconfig: path.resolve(import.meta.dirname, 'tsconfig.json'),
   resolve: {
     alias: [
       { find: /^@\/lib\/mono\/mono$/, replacement: shared('mono', 'mono') },
@@ -24,6 +28,10 @@ export default defineConfig({
       { find: /^@\/lib\/mono\/mono-rules$/, replacement: shared('mono', 'mono-rules') },
       { find: /^@\/lib\/mono\/mono-shape$/, replacement: shared('mono', 'mono-shape') },
       { find: /^@\/lib\/mono\/spend-viz$/, replacement: shared('mono', 'spend-viz') },
+      { find: /^@\/lib\/mono\/mono-export$/, replacement: shared('mono', 'mono-export') },
+      { find: /^@\/lib\/mono\/demo$/, replacement: shared('mono', 'mono-demo') },
+      { find: /^@\/lib\/stats\/year-heat$/, replacement: shared('stats', 'year-heat') },
+      { find: /^@\/lib\/i18n\/uk-common$/, replacement: shared('i18n', 'uk-common') },
       { find: /^@\/lib\/import\/ics$/, replacement: shared('calendar', 'ics') },
       { find: /^@\/lib\/calendar\/earned$/, replacement: shared('calendar', 'earned') },
       { find: /^@\/lib\/roster\/rules$/, replacement: shared('roster', 'roster-rules') },

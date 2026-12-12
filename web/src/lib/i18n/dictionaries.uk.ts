@@ -1,7 +1,16 @@
+import { UK_COMMON } from '@/lib/i18n/uk-common';
+
 import type { Dictionary } from './dictionary-type';
 
 /** Ukrainian. Loaded only when it is the reader's language. */
 const UK: Dictionary = {
+  /*
+   * The words shared/ writes as Russian data — the bank's categories, the
+   * names a chart gathers under, an insight's reason — from the one table
+   * the phone reads too. Ahead of the rest, and the rest never repeats them:
+   * the test that holds both clients to one Ukrainian checks that.
+   */
+  ...UK_COMMON,
   'A link to your record': 'Посилання на вашу історію',
   'A page anybody can open without an account — for a manager who is not going to make one.': 'Сторінка, яка відкривається без входу — для керівника, який акаунт заводити не буде.',
   'Publish the link': 'Опублікувати посилання',
@@ -42,7 +51,7 @@ const UK: Dictionary = {
   'below your usual by': 'нижче за вашу звичайну на',
   'The pool': 'Спільні чайові',
   'Counted once, split by the shares you already agreed.': 'Рахується один раз і ділиться за частками, про які ви вже домовилися.',
-  'What the room took': 'Скільки зібрала зала',
+  'What the room took': 'Скільки зібрав зал',
   'That is the count': 'Стільки і є',
   'counted by': 'порахував',
   'Nobody has counted it yet. Whoever holds the tin, put it in.': 'Ніхто ще не порахував. У кого банка — впишіть.',
@@ -84,7 +93,7 @@ const UK: Dictionary = {
   'Certificate': 'Сертифікат',
   'Licence': 'Права',
   'Work permit': 'Дозвіл на роботу',
-  'Good until': 'Дійсний до',
+  'Good until': 'Діє до',
   'Where to renew it, or its number': 'Де продовжувати або номер',
   'Only the date is kept. A photograph of your medical book belongs in your pocket, not on a server.': 'Зберігаємо лише дату. Фотографія медкнижки має лежати в кишені, а не на сервері.',
   'Nothing recorded yet.': 'Поки нічого не записано.',
@@ -237,19 +246,19 @@ const UK: Dictionary = {
   'Assistant': 'Помічник',
   'Ask about your own months': 'Спитайте про свої місяці',
   'Everything it answers with was counted from your own shifts — it never invents a figure.': 'Усе, чим він відповідає, пораховано за вашими змінами — цифри він не вигадує.',
-  'Ask about a month, a day, an hour…': 'Спитайте про місяць, день, годину…',
-  'Ask': 'Спитати',
+  'Ask about a month, a day, an hour…': 'Запитайте про місяць, день, годину…',
+  'Ask': 'Запитати',
   'worded by the model': 'слова — від нейромережі',
   'counted and worded by Shifter': 'порахував і написав сам Shifter',
   'Write it out': 'Зібрати розбір',
   'Writing…': 'Пишемо…',
   'Fill in the blanks': 'Заповніть прогалини',
-  'Each answer lands straight on that day and makes every total truer.': 'Кожна відповідь лягає прямо в той день і робить усі підсумки чеснішими.',
+  'Each answer lands straight on that day and makes every total truer.': 'Кожна відповідь лягає просто в той день і робить усі підсумки чеснішими.',
   'Percentage': 'Відсоток',
   'from takings of': 'з виторгу',
   'Takings this shift': 'Виторг за зміну',
   'not counted': 'не рахуємо',
-  'Tip pool today': 'Спільний чай за день',
+  'Tip pool today': 'Спільні чайові за день',
   'Your share': 'Ваша частка',
   'Plus a share of the takings': 'Плюс відсоток від виторгу',
   'Leave empty for a rate alone. With a percentage, each day asks what the shift took.': 'Лишіть порожнім, якщо тільки ставка. З відсотком кожен день питатиме виторг зміни.',
@@ -290,7 +299,7 @@ const UK: Dictionary = {
   'You have nothing planned ahead to trade.': 'Попереду у вас нічого міняти.',
   'Nobody else has a shift ahead in this window.': 'Ні в кого попереду немає змін у цьому вікні.',
   'A word to them': 'Кілька слів',
-  'поменяемся? у меня в пятницу поезд': 'поміняємось? у мене в п’ятницю потяг',
+  'поменяемся? у меня в пятницу поезд': 'поміняємося? у мене в п’ятницю потяг',
   'When they agree, both shifts leave both calendars and each of you places the one you took — at your own rate.': 'Коли погодяться, обидві зміни підуть з обох календарів — кожен поставить собі взяту, за своєю ставкою.',
   'Send the offer': 'Надіслати пропозицію',
   'That shift has already been worked, so it cannot be swapped.': 'Цю зміну вже відпрацьовано — обміняти її не можна.',
@@ -487,7 +496,7 @@ const UK: Dictionary = {
   'In': 'Через',
   'In the year': 'У',
   'Spent': 'Витрачено',
-  'Left over': 'Залишилось',
+  'Left over': 'Залишилося',
   'Costs': 'Коштує',
   'Costs, each time': 'Коштує за раз',
   'Counted apart from what you earn — never subtracted from it.':
@@ -516,7 +525,7 @@ const UK: Dictionary = {
   'Sent, waiting': 'Надіслано, чекаємо',
   'Asked': 'Спитали',
   'Just asking': 'Поки спитаю',
-  'Ask about it': 'Спитати',
+  'Ask about it': 'Запитати',
   'Share contacts': 'Відкрити контакти',
   'They want you 🙌': 'Вас кличуть 🙌',
   'Waiting on them': 'Чекаємо на їхню відповідь',
@@ -1010,9 +1019,9 @@ const UK: Dictionary = {
   Settlement: 'Розрахунок',
   Bonus: 'Премія',
   'In cash': 'Готівкою',
-  'The period stays open until the settlement arrives, and is not counted as underpaid.': 'Період лишиться відкритим до розрахунку і не рахуватиметься недоплаченим.',
+  'The period stays open until the settlement arrives, and is not counted as underpaid.': 'Період залишиться відкритим до розрахунку і не вважатиметься недоплаченим.',
   'Advance paid': 'Аванс прийшов',
-  left: 'лишилось',
+  left: 'залишилося',
   'Till came up short': 'Нестача в касі',
   Breakage: 'Бій посуду',
   Waste: 'Списання',
@@ -1346,7 +1355,7 @@ const UK: Dictionary = {
   'It does mention tips. Ask what the split is in numbers, and who can change it.':
     'Про чайові сказано. Запитайте, який поділ у цифрах і хто може його змінити.',
   'Paste the advert and fill this in': 'Вставити оголошення і заповнити',
-  'Бармен, зміни 10:00–22:00, 250 грн/годину, 5% з бару': 'Бармен, зміни 10:00–22:00, 250 грн/годину, 5% з бару',
+  'Бармен, зміни 10:00–22:00, 250 грн/годину, 5% з бару': 'Бармен, зміни 10:00–22:00, 250 грн/год, 5% з бару',
   'Read the advert': 'Прочитати оголошення',
   'It fills in only what the advert actually says, and everything it fills in is yours to correct.':
     'Заповнюється лише те, що в оголошенні справді написано, і все заповнене можна виправити.',
@@ -1382,16 +1391,16 @@ const UK: Dictionary = {
     'Поки нічого не завантажено — натисніть «Оновити цей місяць».',
   'Came in': 'Надійшло',
   'Went out': 'Пішло',
-  'Left': 'Залишилось',
+  'Left': 'Залишилося',
   'Cashback returned': 'Кешбек повернув',
   'moved between your own accounts — neither income nor spending.':
     'пройшло переказами — вони не в цих підсумках: чий там рахунок, виписка не каже.',
   'came back — a purchase and its refund cancel out.':
-    'повернулося — покупка і повернення зведені й не рахуються двічі.',
+    'повернулось — покупка й повернення зведені й не рахуються двічі.',
   'Where the month went': 'Куди подівся місяць',
   'everything else': 'решта',
   'from the balance': 'із залишку',
-  'left over': 'залишилось',
+  'left over': 'залишилося',
   'By category': 'За категоріями',
   'To whom': 'Кому',
   'Standing': 'Регулярні',
@@ -1601,7 +1610,7 @@ const UK: Dictionary = {
   'Set a goal': 'Задати ціль',
   Change: 'Змінити',
   of: 'з',
-  'to go': 'лишилось',
+  'to go': 'залишилося',
   'Goal reached': 'Ціль досягнута',
   'Set a target and every period shows how close you are.':
     'Задайте ціль — і в кожному періоді буде видно, наскільки ви близько.',
@@ -1954,7 +1963,7 @@ const UK: Dictionary = {
   'Per hour spent standing there — the comparison the argument is about.':
     'За годину, проведену там, — те саме порівняння, про яке сперечаються.',
   'Hall':
-    'Зала',
+    'Зал',
   'Terrace':
     'Тераса',
   'Banquet': 'Банкет',
@@ -2227,7 +2236,7 @@ const UK: Dictionary = {
   'Signing in…': 'Входимо…',
   'Create account': 'Створити акаунт',
   'Set up your Shifter account.': 'Заведіть акаунт Shifter.',
-  'First name': "Ім'я",
+  'First name': 'Ім’я',
   'Last name': 'Прізвище',
   'Already registered?': 'Вже є акаунт?',
   'Creating…': 'Створюємо…',
@@ -2796,24 +2805,6 @@ const UK: Dictionary = {
   'To the rota': 'До графіка',
   'Changes save on their own': 'Зміни зберігаються самі',
 
-  /*
-   * The bank's own labels. They are written in the shared arithmetic as
-   * Russian strings — a category is a value there, not a phrase — and they
-   * were drawn straight onto the screen, so a Ukrainian interface said
-   * «Кафе и бары» in the middle of its own language.
-   */
-  'Дом': 'Дім',
-  'Другое': 'Інше',
-  'Здоровье': "Здоров'я",
-  'Кафе и бары': 'Кафе і бари',
-  'Одежда': 'Одяг',
-  'Переводы': 'Перекази',
-  'Продукты': 'Продукти',
-  'Развлечения': 'Розваги',
-  'Связь и подписки': "Зв'язок і підписки",
-  'Транспорт': 'Транспорт',
-  'остальное': 'решта',
-  'прочее': 'інше',
   'Setting the example up…': 'Готую приклад…',
   'Half a year of invented work, yours for two days. Nothing to fill in.': 'Пів року вигаданої роботи, на дві доби. Нічого заповнювати не треба.',
   'This is an example.': 'Це приклад.',
@@ -2883,7 +2874,7 @@ const UK: Dictionary = {
   'Pick the days for each set of hours, or remove the row.': 'Виберіть дні для цих годин або видаліть рядок.',
   'Fill in both times.': 'Вкажіть початок і кінець.',
   'Days in no row run the main time above.': 'Дні поза цими рядками йдуть за основним часом вище.',
-  'Open and close the shift by itself on schedule': 'Відкривати й закривати зміну самою за графіком',
+  'Open and close the shift by itself on schedule': 'Відкривати й закривати зміну самій за графіком',
   'It counts as worked once it is over, with nothing to press. Turn this off to start and finish by hand.': 'Коли зміна закінчиться, вона сама зарахується відпрацьованою, натискати нічого не треба. Вимкніть, щоб починати й завершувати вручну.',
   'Brush': 'Пензель',
   'Other hours': 'Інші години',
@@ -2924,7 +2915,7 @@ const UK: Dictionary = {
   'A person can keep at most 20 rosters.': 'Можна вести не більше 20 графіків.',
   'A roster holds at most 60 people.': 'У графіку може бути не більше 60 людей.',
   'Title is required.': 'Вкажіть назву.',
-  'Name is required.': 'Вкажіть імʼя.',
+  'Name is required.': 'Вкажіть ім’я.',
   'Title must be at most 60 characters.': 'Назва не довша за 60 знаків.',
   'Name must be at most 40 characters.': 'Імʼя не довше за 40 знаків.',
   'Position must be at most 40 characters.': 'Назва посади не довша за 40 знаків.',
@@ -3237,7 +3228,7 @@ const UK: Dictionary = {
   'route.unknown': 'Такої адреси на сервері немає. Оновіть застосунок.',
   'route.method': 'Сервер так не вміє. Оновіть застосунок.',
   'rate.limited': 'Забагато запитів. Зачекайте трохи й спробуйте знову.',
-  'server.error': 'Помилка на сервері. Спробуйте ще раз трохи згодом.',
+  'server.error': 'Помилка на сервері. Спробуйте ще раз трохи пізніше.',
   'conflict.duplicate': 'Тієї ж миті це змінили в іншому місці. Оновіть екран і спробуйте ще раз.',
   'auth.required': 'Сесія закінчилася. Увійдіть знову.',
   'auth.forbidden': 'Цей акаунт не має сюди доступу.',
@@ -3265,7 +3256,7 @@ const UK: Dictionary = {
   'auth.two_factor_on': 'Вхід із кодом уже ввімкнено.',
   'auth.two_factor_off': 'Вхід із кодом і так вимкнено.',
   'auth.two_factor_setup': 'Спершу почніть налаштування заново.',
-  'auth.reset': 'Посилання більше не діє — попросіть нове.',
+  'auth.reset': 'Посилання більше не діє — запросіть нове.',
   'auth.link_incomplete': 'Посилання неповне. Відкрийте його з листа повністю.',
   'range.order': 'Початок періоду пізніше за його кінець.',
   'range.too_long': 'Завеликий період за один раз. Візьміть менший.',
@@ -3309,7 +3300,7 @@ const UK: Dictionary = {
   'swap.past': 'Цей день уже минув — обміняти зміну не можна.',
   'swap.gone': 'Цієї зміни вже немає в календарі — обмін не відбудеться.',
   'swap.answered': 'На цей обмін уже відповіли.',
-  'swap.busy': 'Одна з цих змін уже бере участь в обміні, що чекає відповіді.',
+  'swap.busy': 'Одна з цих змін уже бере участь в обміні, який чекає відповіді.',
   'cover.gone': 'Цю зміну вже не можна віддати: її відпрацювали, зняли з календаря або віддали іншому.',
   'leave.answered': 'Щодо цієї заявки вже є рішення.',
   'leave.past': 'Ця відпустка вже минула — її не скасувати.',

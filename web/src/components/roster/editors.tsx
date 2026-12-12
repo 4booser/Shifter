@@ -20,9 +20,7 @@ import { compactHours, isBare, pairOf, sameHours, validHours } from '@/lib/roste
 import {
   HoursDraft,
   INHERIT,
-  MAX_POSITIONS,
   NO_PATTERN,
-  POSITION_LENGTH,
   ROSTER_COLOURS,
   cleanPerson,
   draftOf,
@@ -30,7 +28,7 @@ import {
   patternLabel,
   rowsReady,
 } from '@/lib/roster/people';
-import { defaultOnWeekday, isoWeekday } from '@/lib/roster/rules';
+import { NAME_MAX, POSITIONS_MAX, POSITION_MAX, TITLE_MAX, defaultOnWeekday, isoWeekday } from '@/lib/roster/rules';
 import { Segmented, SwatchRow } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
 import { HoursFields, OwnHoursFields, takeFocus } from './hours-editor';
@@ -275,7 +273,7 @@ function PositionPick({
     const name = (typing ?? '').trim();
 
     if (name === '') return setProblem(t('Position is required.'));
-    if (name.length > POSITION_LENGTH) return setProblem(t('Position must be at most 40 characters.'));
+    if (name.length > POSITION_MAX) return setProblem(t('Position must be at most 40 characters.'));
     if (positions.some((one) => one.name.trim().toLowerCase() === name.toLowerCase())) {
       return setProblem(t('A position with that name is already on this roster.'));
     }
@@ -311,7 +309,7 @@ function PositionPick({
               </button>
             );
           })}
-          {positions.length < MAX_POSITIONS && (
+          {positions.length < POSITIONS_MAX && (
             <button type="button" className="chip !text-[0.82rem] hover:bg-surface-2" onClick={() => setTyping('')}>
               <Icon name="plus" size={12} />
               {t('New position')}
@@ -325,7 +323,7 @@ function PositionPick({
               ref={box}
               className="field-input min-w-0 flex-1"
               aria-label={t('New position')}
-              maxLength={POSITION_LENGTH}
+              maxLength={POSITION_MAX}
               placeholder={t('Bartender, hookah master, admin')}
               value={typing}
               onChange={(event) => {
@@ -459,7 +457,7 @@ export function PersonForm({
             takeFocus(node);
           }}
           className="field-input"
-          maxLength={40}
+          maxLength={NAME_MAX}
           value={name}
           onChange={(event) => change({ name: event.target.value })}
         />
@@ -580,7 +578,7 @@ export function NewRosterForm({ busy, onCreate }: { busy: boolean; onCreate: (ti
         <input
           ref={takeFocus}
           className="field-input"
-          maxLength={60}
+          maxLength={TITLE_MAX}
           placeholder={t('Our bar')}
           value={title}
           onChange={(event) => setTitle(event.target.value)}

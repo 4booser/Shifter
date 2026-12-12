@@ -10,6 +10,31 @@
  * instants: a clock change would otherwise stretch a day or shrink it.
  */
 
+/*
+ * How much a roster holds, as the server refuses it (Roster.cs and
+ * RosterRules.BatchMax). Written once here for both clients, and held to the
+ * server's numbers by the `limits` section of roster-rules.cases.json: a limit
+ * changed on one side only fails a test instead of letting somebody type what
+ * the server will turn away.
+ */
+
+/** The longest a roster's title may be. */
+export const TITLE_MAX = 60;
+/** The longest a person's name on a roster may be. */
+export const NAME_MAX = 40;
+/** The longest a position's name may be. */
+export const POSITION_MAX = 40;
+/** The most rosters one account keeps. */
+export const MOST_ROSTERS = 20;
+/** The most people one roster holds. */
+export const MOST_PEOPLE = 60;
+/** The most positions one roster holds. */
+export const POSITIONS_MAX = 20;
+/** The longest run of days on, and of days off, a rhythm can have. */
+export const CYCLE_MAX = 28;
+/** The most cells one save may set and clear together. */
+export const BATCH_MAX = 500;
+
 /** One open weekday, ISO: Monday is 1, Sunday is 7. */
 export interface WeekHoursLike {
   weekday: number;

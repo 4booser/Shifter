@@ -100,6 +100,13 @@ jobs:
       - run: npm test
         working-directory: web
 
+      # The specs of shared/, once: both clients alias the same files, and a
+      # copy of each spec on either side ran the same code twice and drifted.
+      # With the web's vitest, since shared/ has no packages of its own.
+      - name: The shared rules
+        run: npm run test:shared
+        working-directory: web
+
       # And once more on a day six weeks from now. A spec that writes a date
       # down and leaves the rest on the real clock goes on passing until the
       # month turns, and then fails on a morning nobody touched it: that is
@@ -108,6 +115,12 @@ jobs:
       # red on the pull request that writes it.
       - name: The same tests, six weeks from now
         run: npm test
+        working-directory: web
+        env:
+          SHIFTER_TEST_DAYS_AHEAD: '45'
+
+      - name: The shared rules, six weeks from now
+        run: npm run test:shared
         working-directory: web
         env:
           SHIFTER_TEST_DAYS_AHEAD: '45'

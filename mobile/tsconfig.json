@@ -21,6 +21,21 @@
       "@/lib/spend-viz": [
         "../shared/mono/spend-viz"
       ],
+      "@/lib/mono-export": [
+        "../shared/mono/mono-export"
+      ],
+      "@/lib/mono-demo": [
+        "../shared/mono/mono-demo"
+      ],
+      "@/lib/mono-flow": [
+        "../shared/mono/mono-flow"
+      ],
+      "@/lib/year-heat": [
+        "../shared/stats/year-heat"
+      ],
+      "@/lib/i18n/uk-common": [
+        "../shared/i18n/uk-common"
+      ],
       "@/lib/ics": [
         "../shared/calendar/ics"
       ],
@@ -75,5 +90,9 @@
     "expo-env.d.ts",
     "nativewind-env.d.ts",
     "../shared/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "../shared/tests"
   ]
 }

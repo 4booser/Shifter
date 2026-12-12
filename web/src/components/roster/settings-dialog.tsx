@@ -14,8 +14,8 @@ import { WeekRow, flatOf, rowsOf } from '@/lib/calendar/shift-hours';
 import { useI18n } from '@/lib/i18n';
 import { useArmed } from '@/lib/live/arm';
 import { monthOfKey } from '@/lib/roster/month';
-import { HoursDraft, MAX_POSITIONS, POSITION_LENGTH, draftOf, hoursOf, rowsReady } from '@/lib/roster/people';
-import { venueLine } from '@/lib/roster/rules';
+import { HoursDraft, draftOf, hoursOf, rowsReady } from '@/lib/roster/people';
+import { POSITIONS_MAX, POSITION_MAX, venueLine } from '@/lib/roster/rules';
 import { Segmented } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
 import { CrewDays } from './crew-days';
@@ -197,7 +197,7 @@ function PositionForm({
         <span className="field-label">{t('Position')}</span>
         <input
           className="field-input"
-          maxLength={POSITION_LENGTH}
+          maxLength={POSITION_MAX}
           placeholder={t('Bartender, hookah master, admin')}
           value={name}
           onChange={(event) => {
@@ -339,7 +339,7 @@ function Positions({
           onDone={done}
         />
       ) : (
-        positions.length < MAX_POSITIONS && (
+        positions.length < POSITIONS_MAX && (
           <button type="button" className="btn btn-sm self-start" onClick={() => setEditing('new')}>
             <Icon name="plus" size={13} />
             {t('Add a position to the schedule')}

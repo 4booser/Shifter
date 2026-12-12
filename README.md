@@ -100,6 +100,9 @@ shared/                    общее для сайта, телефона и с�
   api/                     openapi.json и типы schema.ts — снимаются с сервера, руками не правятся
   roster/, money/, time/,  правила на TypeScript и общие случаи *.cases.json, которые
   goals/, forecast/, …     держат и копию на C# в сервере
+  mono/, stats/            арифметика банка и тепловая карта года, один файл на сайт и телефон
+  tests/                   vitest: спеки всего, что в shared/, по одному на модуль;
+                           и сверка файлов, которые остаются в обоих клиентах
 
 design/ui/                 макет интерфейса (Vite): только вид, без логики; см. design/ui/README.md
 docs/design-system.md      правила вида: цвета, шрифты, отступы, компоненты
@@ -223,6 +226,15 @@ CREATE DATABASE tokens  OWNER shifter_user;
   роняет сборку.
 - **Незнакомый адрес** сервер отвечает страницей 404 приложения со статусом
   404, а не лендингом.
+
+**Словари сайта и телефона.** У сайта ключ словаря — английская фраза (en, ru,
+uk), у телефона — русская (один словарь uk). Общее у них — русский текст, и
+`web/tests/uk-agreement.spec.ts` требует, чтобы фраза, которую говорят оба
+клиента, звучала по-украински одинаково; намеренные расхождения перечислены в
+самом тесте с причиной. Слова, которые пишет сам `shared/` как данные
+(категории банка, «остальное», причина инсайта), переводятся один раз в
+`shared/i18n/uk-common.ts`, и оба клиента подмешивают эту таблицу в свои
+словари.
 
 Скорость первого визита меряет `web/scripts/measure-first-paint.mjs` — руками,
 против запущенного сервера, через сжатие как у Caddy: без сжатия Kestrel
@@ -1260,7 +1272,11 @@ X-Syrve-Signature: t=1787600865,v1=c5dba20b95cf3f3e…
 день недели, если оно открыто; иначе времени нет. Правило записано дважды: в
 `RosterRules.cs` и в `shared/roster/roster-rules.ts`, один файл на сайт и телефон.
 Обе копии держит один набор случаев, `shared/roster/roster-rules.cases.json`, и его
-читают тесты сервера, сайта и телефона: поменять правило — значит поменять его там.
+читают тесты сервера и `shared/tests`: поменять правило — значит поменять его там.
+Там же секция `limits` — длины названия, имени и должности, сколько графиков,
+людей и должностей, длина ритма и размер одного сохранения. Клиенты берут эти
+числа из `shared/roster/roster-rules.ts`, сервер — из своих констант, и обе
+стороны сверяют их с секцией.
 
 **Рабочие дни** (`pattern`) — `weekdays`, дни недели, или `cycle`: `on` рабочих и
 `off` выходных, от 1 до 28, в такт с датой `from`. Ритм идёт от `from` в обе
@@ -1961,6 +1977,7 @@ IP сервера.
 | API по HTTP (`tests/Shifter.Api.Tests`, xUnit) | `dotnet test tests/Shifter.Api.Tests/Shifter.Api.Tests.csproj` | `check.sh` (если Postgres отвечает на `localhost:5432`; база из `compose.yaml` на 5433 для этого не годится), CI «The API answering over HTTP» | Postgres; см. ниже |
 | Сайт, vitest (`web/tests`) | `cd web && TZ=UTC npm test` | `check.sh`, CI «Build and test» | `npm ci` в `web/` |
 | Телефон, vitest (`mobile/tests`) | `cd mobile && TZ=UTC npm test` | `check.sh`, CI «Mobile typecheck» | `npm ci` в `mobile/` |
+| Общее, vitest (`shared/tests`) | `cd web && TZ=UTC npm run test:shared` | `check.sh`, CI «Build and test» | `npm ci` в `web/`: у `shared/` своих пакетов нет |
 | Сайт в браузере, Playwright (`web/e2e`) | `cd web && npm run e2e` | только CI: «Walk through it» в «What the deploy checks» и снимки экранов в «The screens, looked at» | запущенный сервер с собранным сайтом и базой (`E2E_BASE`, по умолчанию `http://localhost:5208`); в CI его поднимает `.github/actions/serve-site` |
 | Миграции на базе со строками и откат через `Down` | — | только CI: «Migrations on a database with rows in it» | Postgres и `.github/seed.sql` |
 | Чужие строки (`scripts/leak-check.sh`) | `./scripts/leak-check.sh http://localhost:5208` | только CI: «What the deploy checks» | запущенный сервер |
@@ -2000,6 +2017,7 @@ SHIFTER_API_SCHEMA=my_run dotnet test tests/Shifter.Api.Tests/Shifter.Api.Tests.
 | Один источник «сегодня» в сервере, юнит-тесты сервера, контракт API | да | «Build and test» |
 | API по HTTP на настоящем Postgres | да, если Postgres на `localhost` есть (иначе пропуск и итог `all clear (api skipped)`) | «The API answering over HTTP» |
 | web: типы, сборка, бюджет веса, vitest (сегодня и через 45 дней) | да | «Build and test», «What the deploy checks» |
+| shared: vitest `shared/tests` (сегодня и через 45 дней) | да | «Build and test» |
 | mobile: типы, vitest (сегодня и через 45 дней) | да | «Mobile typecheck» |
 | Макет `design/ui`: `tsc -b` и `oxlint` | да | «The mock compiles» |
 | Swift-виджет: декодер снапшота и форматтер денег на тех же снапшотах, что пишет приложение (`mobile/tools/widget-check/snapshots`, их держит `mobile/tests/widget-agreement.spec.ts`) | да, если есть `swiftc` | `widget.yml` на macOS, только при изменениях в `mobile/` |

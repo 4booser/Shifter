@@ -1,4 +1,8 @@
-/* Carried over from the phone, verbatim where possible. */
+/*
+ * Kept in each client on purpose: fetch and the token stay out of shared/.
+ * The twin is mobile/src/lib/mono-api.ts, and shared/tests/twins.spec.ts fails
+ * when the two say different things.
+ */
 import { MonoClientInfo, MonoStatementItem } from '@/lib/mono/mono';
 
 /** The only place in this app that holds a monobank token, and the only place that talks to monobank. */

@@ -15,7 +15,7 @@ public class RosterSharedCasesTests
     private const string Fixture = "shared/roster/roster-rules.cases.json";
 
     private static readonly string[] Sections =
-        ["venues", "positions", "default_hours", "works_on", "open_on", "venue_line", "order", "restamp", "fill"];
+        ["limits", "venues", "positions", "default_hours", "works_on", "open_on", "venue_line", "order", "restamp", "fill"];
 
     private static readonly Lazy<JsonElement> Cases = new(() =>
         JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), Fixture))).RootElement.Clone());
@@ -244,6 +244,30 @@ public class RosterSharedCasesTests
         Assert.Equal(expect.GetProperty("added").GetInt32(), plan.Add.Length);
         Assert.Equal(expect.GetProperty("kept").GetInt32(), plan.Kept);
         Assert.Equal(expect.GetProperty("skipped").GetInt32(), plan.Skipped);
+    }
+
+    /// <summary>The clients write these numbers once, in shared/roster/roster-rules.ts, and check it against the same section. A limit moved here alone fails this; moved there alone, theirs.</summary>
+    [Fact]
+    public void The_limits_are_the_ones_the_server_refuses_past()
+    {
+        var limits = Cases.Value.GetProperty("limits").EnumerateObject()
+            .ToDictionary(limit => limit.Name, limit => limit.Value.GetInt32());
+
+        var server = new Dictionary<string, int>
+        {
+            ["title_max"] = Roster.TitleMax,
+            ["name_max"] = RosterPerson.NameMax,
+            ["position_max"] = RosterPosition.NameMax,
+            ["most_rosters"] = Roster.MaxPerOwner,
+            ["most_people"] = Roster.MaxPeople,
+            ["positions_max"] = Roster.MaxPositions,
+            ["cycle_max"] = RosterPerson.CycleMax,
+            ["batch_max"] = RosterRules.BatchMax,
+        };
+
+        Assert.Equal(server.OrderBy(pair => pair.Key), limits.OrderBy(pair => pair.Key));
+        // The old free-text position on a person is held to the same length as a position's name.
+        Assert.Equal(RosterPosition.NameMax, RosterPerson.PositionMax);
     }
 
     [Fact]

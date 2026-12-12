@@ -4,7 +4,7 @@ import type { RosterPattern } from '@/lib/api/roster';
 import { WEEKDAY_LABELS, YearMonth, fromKey, todayKey } from '@/lib/calendar/calendar-date';
 import { useI18n } from '@/lib/i18n';
 import { monthKey, monthWeeks } from '@/lib/roster/month';
-import { worksOn } from '@/lib/roster/rules';
+import { CYCLE_MAX, worksOn } from '@/lib/roster/rules';
 import { Segmented } from '@/components/ui/bits';
 
 /** The rhythms most crews run, a tap each. */
@@ -171,7 +171,7 @@ export function PatternFields({
                 type="number"
                 inputMode="numeric"
                 min={1}
-                max={28}
+                max={CYCLE_MAX}
                 className="field-input"
                 value={pattern.on ?? ''}
                 onChange={(event) => cycle(count(event.target.value), pattern.off)}
@@ -183,7 +183,7 @@ export function PatternFields({
                 type="number"
                 inputMode="numeric"
                 min={1}
-                max={28}
+                max={CYCLE_MAX}
                 className="field-input"
                 value={pattern.off ?? ''}
                 onChange={(event) => cycle(pattern.on, count(event.target.value))}

@@ -1,5 +1,16 @@
 {
-  "about": "The roster's rules, one set of cases for the server, the web and the phone. Each reads this file and runs every case in the sections it implements: default_hours, works_on, open_on, venue_line, order and restamp run on all three (the web and the phone share one TypeScript copy, shared/roster/roster-rules.ts, and both test suites run it); fill runs on the server only. Weekdays are ISO, Monday 1 and Sunday 7. Times are HH:mm, an end at or before the start runs past midnight. null hours means no set time. A case that names no positions uses the shared ones.",
+  "about": "The roster's rules, one set of cases for the server, the web and the phone. Each reads this file and runs every case in the sections it implements: default_hours, works_on, open_on, venue_line, order and restamp run on all three (the web and the phone share one TypeScript copy, shared/roster/roster-rules.ts, and both test suites run it); fill runs on the server only. Weekdays are ISO, Monday 1 and Sunday 7. Times are HH:mm, an end at or before the start runs past midnight. null hours means no set time. A case that names no positions uses the shared ones. limits are the numbers a roster is held to, checked against the server's constants and the clients' one copy of them.",
+
+  "limits": {
+    "title_max": 60,
+    "name_max": 40,
+    "position_max": 40,
+    "most_rosters": 20,
+    "most_people": 60,
+    "positions_max": 20,
+    "cycle_max": 28,
+    "batch_max": 500
+  },
 
   "venues": {
     "none": [],

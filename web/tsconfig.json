@@ -44,6 +44,18 @@
       "@/lib/mono/spend-viz": [
         "../shared/mono/spend-viz"
       ],
+      "@/lib/mono/mono-export": [
+        "../shared/mono/mono-export"
+      ],
+      "@/lib/mono/demo": [
+        "../shared/mono/mono-demo"
+      ],
+      "@/lib/stats/year-heat": [
+        "../shared/stats/year-heat"
+      ],
+      "@/lib/i18n/uk-common": [
+        "../shared/i18n/uk-common"
+      ],
       "@/lib/import/ics": [
         "../shared/calendar/ics"
       ],

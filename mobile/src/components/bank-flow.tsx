@@ -58,14 +58,21 @@ export function BankFlow({
   const [width, setWidth] = useState(0);
   const styles = useMemo(() => sheet(palette), [palette]);
 
+  // The names the balancing invents, in this reader's language: the shared
+  // arithmetic only knows them as the words it is handed.
+  const rest = t('остальное');
+  const fromBalance = t('из остатка');
+  const leftOver = t('осталось');
+  const words = useMemo(() => ({ rest, fromBalance, leftOver }), [rest, fromBalance, leftOver]);
+
   // Both sides are made to add to the same number.
   const sides = useMemo(
-    () => balance(sources, categories, earned, spent),
-    [sources, categories, earned, spent],
+    () => balance(sources, categories, earned, spent, 5, words),
+    [sources, categories, earned, spent, words],
   );
 
   // The made-up bands are drawn in the status colours, which here mean what they mean everywhere else: money…
-  const spare = spareNames();
+  const spare = spareNames(words);
   const left = sides.left;
   const right = sides.right;
   const total = sides.total;

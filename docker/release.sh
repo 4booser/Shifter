@@ -47,6 +47,18 @@ if ! flock -w 300 9; then
   exit 75
 fi
 
+# Before anything on the box changes: not the crontab, not the images, not
+# .env.release. In a subshell, because .backup.env holds the offsite
+# credentials and is read with every name in it exported, and none of them
+# belongs in the environment docker compose is run with below.
+if ! offsite=$( . docker/lib.sh && load_config && offsite_ready ); then
+  printf '%s\n' "$offsite" >&2
+  echo "refusing to release $TAG: the release running on this box, its crontab and its images are as they were" >&2
+  exit 78
+fi
+
+printf '%s\n' "$offsite"
+
 # What the box does for itself between releases: the scripts ship with every
 # release and their crontab lines are rewritten idempotently, so changing a
 # schedule or a script is just another deploy. The deploy user's own crontab,

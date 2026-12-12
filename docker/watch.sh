@@ -27,8 +27,10 @@
 #   !  a problem: wrong now, told for as long as it stays wrong;
 #   *  an event: something that happened and is over, a restart — told once;
 #   ~  a reminder: something that is due, an operating system not upgraded
-#      for a month, dumps with nowhere to go — told once a week. Said every
-#      ten minutes it would be the noise that hides the first real problem.
+#      for a month — told once a week. Said every ten minutes it would be the
+#      noise that hides the first real problem. Dumps with nowhere to go are
+#      a reminder told once a day: every day of it is a day whose data the
+#      loss of one disk takes away, and a week is too long to hear that once.
 #
 # No `set -e`: a check that cannot run is a finding, not a reason to stop
 # looking at everything else.
@@ -46,6 +48,20 @@ HOLD_DAYS=7
 
 now=$(date -u +%s)
 week=$(date -u +%G-%V)
+
+# How often the reminders standing now are to be told: the key of this week,
+# or of this day when one of them is to be told daily. The run works it out
+# and leaves it here for the verdict, which does not run the checks. A file
+# of this name from before it existed is simply absent, and means the week.
+PERIOD=$STATUS/watch.remind-period
+
+remind_key() {
+  if [ "$(cat "$PERIOD" 2>/dev/null)" = day ]; then
+    date -u +%F
+  else
+    echo "$week"
+  fi
+}
 
 # The first line of a file when it is a whole number, and nothing otherwise.
 number_in() {
@@ -114,14 +130,18 @@ case "${1:-run}" in
         ;;
     esac
 
+    # The file keeps the name it had while every reminder was weekly; what
+    # is in it now is a week or a day, whichever the reminders called for.
     if [ "$(findings '~')" -gt 0 ]; then
-      if [ "$(cat "$STATUS/watch.told-week" 2>/dev/null)" != "$week" ]; then
+      key=$(remind_key)
+
+      if [ "$(cat "$STATUS/watch.told-week" 2>/dev/null)" != "$key" ]; then
         tell=1
       fi
 
       # Told with anything else that is told: they are all in one report.
       if [ "$tell" -eq 1 ]; then
-        echo "$week" > "$STATUS/watch.told-week"
+        echo "$key" > "$STATUS/watch.told-week"
       fi
     fi
 
@@ -167,6 +187,11 @@ fresh=0
 
 problem() { printf '! %s\n' "$*" >> "$WORK/now"; }
 reminder() { printf '~ %s\n' "$*" >> "$WORK/now"; }
+
+daily_reminder() {
+  reminder "$@"
+  : > "$WORK/daily"
+}
 
 event() {
   printf '%s|%s|%s\n' "$now" "$(date -u +%Y-%m-%dT%H:%MZ)" "$*" >> "$EVENTS"
@@ -269,7 +294,7 @@ EOF
 }
 
 check_backup() {
-  local limit newest age mode mark
+  local limit newest age mode mark reason status=0
 
   limit=$(setting WATCH_BACKUP_HOURS 26)
   newest=$(newest_dump)
@@ -307,7 +332,18 @@ check_backup() {
 
   case $mode in
     none)
-      reminder "offsite: not configured — every dump is on the disk it is a backup of (docker/backup.env.example)"
+      # A stand that says why it needs no copy is reminded weekly that it has
+      # none, like anything else that is due. A box that says nothing is
+      # reminded every day, and docker/release.sh will not release onto it.
+      reason=$(offsite_waiver) || status=$?
+
+      if [ "$status" -eq 0 ]; then
+        reminder "offsite: not configured; .backup.env says it is not needed here: $reason"
+      elif [ "$status" -eq 2 ]; then
+        daily_reminder "offsite: not configured — every dump is on the disk it is a backup of; OFFSITE_NOT_NEEDED in .backup.env is not a reason, and no release will go out until it gives one (docker/backup.env.example)"
+      else
+        daily_reminder "offsite: not configured — every dump is on the disk it is a backup of, and no release will go out until .backup.env says where they go (docker/backup.env.example)"
+      fi
       ;;
     *)
       # Held to the same age as the dump itself, and not only to its last
@@ -626,6 +662,12 @@ fi
 problems=$(grep -c '^! ' "$WORK/now" || true)
 reminders=$(grep -c '^~ ' "$WORK/now" || true)
 
+if [ -f "$WORK/daily" ]; then
+  echo day > "$PERIOD.new" && mv "$PERIOD.new" "$PERIOD"
+else
+  echo week > "$PERIOD.new" && mv "$PERIOD.new" "$PERIOD"
+fi
+
 # The log gets the findings when they change, not every ten minutes.
 if [ ! -f "$REPORT" ] || ! tail -n +2 "$REPORT" | cmp -s - <(tail -n +2 "$WORK/report"); then
   if [ "$(wc -l < "$WORK/report")" -le 1 ]; then
@@ -648,13 +690,16 @@ if [ -n "${WATCH_PING_URL:-}" ]; then
     how=fail
   fi
 
+  # Named, like the verdict's, for when every reminder was weekly.
   if [ "$reminders" -gt 0 ]; then
-    if [ "$(cat "$STATUS/watch.pinged-week" 2>/dev/null)" != "$week" ]; then
+    key=$(remind_key)
+
+    if [ "$(cat "$STATUS/watch.pinged-week" 2>/dev/null)" != "$key" ]; then
       how=fail
     fi
 
     if [ "$how" = fail ]; then
-      echo "$week" > "$STATUS/watch.pinged-week"
+      echo "$key" > "$STATUS/watch.pinged-week"
     fi
   fi
 

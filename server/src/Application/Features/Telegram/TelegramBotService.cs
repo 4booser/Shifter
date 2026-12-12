@@ -9,7 +9,7 @@ using Shifter.Application.Features.business.Services;
 using Shifter.Application.Features.business.Services.Interfaces;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 using Shifter.Application.Common.Text;
 
 namespace Shifter.Application.Features.Telegram;

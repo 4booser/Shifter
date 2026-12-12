@@ -64,7 +64,7 @@ public static class AuthenticationExtensions
                     OnTokenValidated = async context =>
                     {
                         if (context.Principal is not { } principal
-                            || !int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out int userId))
+                            || principal.FindUserId() is not int userId)
                             return;
 
                         SessionState state = await context.HttpContext.RequestServices

@@ -1,9 +1,9 @@
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using Shifter.Application.Features.Tax;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -25,7 +25,7 @@ public class TaxController : ControllerBase
         CancellationToken ct)
     {
         var reading = await _tax.ReadAsync(
-            UserId(), year, today ?? await userToday.OfAsync(UserId(), ct), ct, baseCurrency);
+            User.UserId(), year, today ?? await userToday.OfAsync(User.UserId(), ct), ct, baseCurrency);
 
         // No profile is not an empty profile. A client shown zeroes would draw
         // a tax bill of nothing for somebody who has told us nothing.
@@ -69,7 +69,7 @@ public class TaxController : ControllerBase
     public async Task<IActionResult> Save(
         [FromBody] TaxService.SaveDto request, CancellationToken ct)
     {
-        var saved = await _tax.SaveAsync(UserId(), request, ct);
+        var saved = await _tax.SaveAsync(User.UserId(), request, ct);
 
         return Ok(new { saved.Name, saved.Year });
     }
@@ -77,10 +77,8 @@ public class TaxController : ControllerBase
     [HttpDelete("{year:int}")]
     public async Task<IActionResult> Delete(int year, CancellationToken ct)
     {
-        await _tax.DeleteAsync(UserId(), year, ct);
+        await _tax.DeleteAsync(User.UserId(), year, ct);
 
         return NoContent();
     }
-
-    private int UserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }

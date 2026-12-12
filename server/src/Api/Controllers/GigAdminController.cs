@@ -1,10 +1,10 @@
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Gigs;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -20,13 +20,13 @@ public class GigAdminController : ControllerBase
     /// <summary>The newest complaints first; the open ones only unless all is asked for.</summary>
     [HttpGet("reports")]
     public async Task<IActionResult> Reports([FromQuery] bool all, CancellationToken ct)
-        => Ok(await _moderation.ReportsAsync(UserId(), all, ct));
+        => Ok(await _moderation.ReportsAsync(User.UserId(), all, ct));
 
     /// <summary>Looked at, and nothing to do.</summary>
     [HttpPost("reports/{id:int}/resolve")]
     public async Task<IActionResult> Resolve(int id, CancellationToken ct)
     {
-        await _moderation.ResolveAsync(UserId(), id, ct);
+        await _moderation.ResolveAsync(User.UserId(), id, ct);
 
         return NoContent();
     }
@@ -34,7 +34,7 @@ public class GigAdminController : ControllerBase
     [HttpPost("listings/{id:int}/hide")]
     public async Task<IActionResult> HideListing(int id, CancellationToken ct)
     {
-        await _moderation.SetListingHiddenAsync(UserId(), id, hidden: true, ct);
+        await _moderation.SetListingHiddenAsync(User.UserId(), id, hidden: true, ct);
 
         return NoContent();
     }
@@ -42,7 +42,7 @@ public class GigAdminController : ControllerBase
     [HttpPost("listings/{id:int}/restore")]
     public async Task<IActionResult> RestoreListing(int id, CancellationToken ct)
     {
-        await _moderation.SetListingHiddenAsync(UserId(), id, hidden: false, ct);
+        await _moderation.SetListingHiddenAsync(User.UserId(), id, hidden: false, ct);
 
         return NoContent();
     }
@@ -50,7 +50,7 @@ public class GigAdminController : ControllerBase
     [HttpPost("seekers/{id:int}/hide")]
     public async Task<IActionResult> HideSeeker(int id, CancellationToken ct)
     {
-        await _moderation.SetSeekerHiddenAsync(UserId(), id, hidden: true, ct);
+        await _moderation.SetSeekerHiddenAsync(User.UserId(), id, hidden: true, ct);
 
         return NoContent();
     }
@@ -58,7 +58,7 @@ public class GigAdminController : ControllerBase
     [HttpPost("seekers/{id:int}/restore")]
     public async Task<IActionResult> RestoreSeeker(int id, CancellationToken ct)
     {
-        await _moderation.SetSeekerHiddenAsync(UserId(), id, hidden: false, ct);
+        await _moderation.SetSeekerHiddenAsync(User.UserId(), id, hidden: false, ct);
 
         return NoContent();
     }
@@ -66,7 +66,7 @@ public class GigAdminController : ControllerBase
     [HttpDelete("reviews/{id:int}")]
     public async Task<IActionResult> DeleteReview(int id, CancellationToken ct)
     {
-        await _moderation.DeleteReviewAsync(UserId(), id, ct);
+        await _moderation.DeleteReviewAsync(User.UserId(), id, ct);
 
         return NoContent();
     }
@@ -75,7 +75,7 @@ public class GigAdminController : ControllerBase
     [HttpPost("users/{id:int}/ban")]
     public async Task<IActionResult> Ban(int id, CancellationToken ct)
     {
-        await _moderation.SetBannedAsync(UserId(), id, banned: true, ct);
+        await _moderation.SetBannedAsync(User.UserId(), id, banned: true, ct);
 
         return NoContent();
     }
@@ -83,18 +83,8 @@ public class GigAdminController : ControllerBase
     [HttpDelete("users/{id:int}/ban")]
     public async Task<IActionResult> Unban(int id, CancellationToken ct)
     {
-        await _moderation.SetBannedAsync(UserId(), id, banned: false, ct);
+        await _moderation.SetBannedAsync(User.UserId(), id, banned: false, ct);
 
         return NoContent();
-    }
-
-    private int UserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
     }
 }

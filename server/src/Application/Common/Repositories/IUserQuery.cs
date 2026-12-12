@@ -1,6 +1,6 @@
 using Shifter.Domain.Entities;
 
-namespace Shifter.Infrastructure.Repositories.Interfaces;
+namespace Shifter.Application.Common.Repositories;
 
 public interface IUserQuery
 {

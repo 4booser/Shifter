@@ -1,5 +1,3 @@
-using MediatR;
-
 namespace Shifter.Application.Features.Auth.DTOs;
 
 public record RegisterDto(
@@ -9,4 +7,4 @@ public record RegisterDto(
     string? last_name,
     /// <summary>Whoever's invite link brought them here; ignored when unknown.</summary>
     string? referral = null
-    ) : IRequest<AuthResponseDto>;
+    );

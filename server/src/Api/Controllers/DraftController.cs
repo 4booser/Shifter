@@ -1,9 +1,9 @@
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using Shifter.Application.Features.business.Services;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -28,7 +28,7 @@ public class DraftController : ControllerBase
             .Distinct()
             .ToArray();
 
-        var priced = await _pricer.PriceAsync(UserId(), request.shift_id, dates, ct);
+        var priced = await _pricer.PriceAsync(User.UserId(), request.shift_id, dates, ct);
 
         return Ok(new
         {
@@ -39,6 +39,4 @@ public class DraftController : ControllerBase
             total = priced.Total,
         });
     }
-
-    private int UserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }

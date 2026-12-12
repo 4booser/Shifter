@@ -2,7 +2,7 @@ using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Application.Features.Teams.Services;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 using Xunit;
 
@@ -19,7 +19,7 @@ file sealed class SilentPush : Shifter.Application.Features.Push.IPushNotifier
         string? category = null) => Task.CompletedTask;
 }
 
-public class CoverHandlerTests
+public class CoverServiceTests
 {
     private const int Owner = 1;
     private const int Claimant = 2;
@@ -29,7 +29,7 @@ public class CoverHandlerTests
 
     private readonly FakeTeamRepository _teams = new();
 
-    public CoverHandlerTests()
+    public CoverServiceTests()
     {
         _teams.Teams.Add(new Team
         {
@@ -63,16 +63,18 @@ public class CoverHandlerTests
             Worked: false));
     }
 
+    private CoverService Service => new(_teams, new SilentPush());
+
     private Task<RotaOfferDto> Offer(int userId = Claimant, int shiftId = ShiftId)
-        => new OfferCoverHandler(_teams, new SilentPush()).Handle(
+        => Service.OfferAsync(
             new OfferCoverDto(userId, TeamId, shiftId), CancellationToken.None);
 
     private Task<AcceptedCoverDto> Accept(int userId, int offerId = 1)
-        => new AcceptCoverHandler(_teams, new SilentPush()).Handle(
+        => Service.AcceptAsync(
             new AcceptCoverDto(userId, TeamId, offerId), CancellationToken.None);
 
     private Task Withdraw(int userId, int offerId = 1)
-        => new WithdrawCoverHandler(_teams).Handle(
+        => Service.WithdrawAsync(
             new WithdrawCoverDto(userId, TeamId, offerId), CancellationToken.None);
 
     // ==== Offering ====

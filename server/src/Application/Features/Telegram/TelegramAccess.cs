@@ -16,6 +16,20 @@ public sealed class TelegramAccess
         _codes = codes;
     }
 
+    /// <summary>The chat the account is bound to, and since when; nothing where it is bound to none.</summary>
+    public Task<TelegramLinkView?> LinkOfAsync(int userId, CancellationToken ct)
+        => _db.TelegramLinks
+            .AsNoTracking()
+            .Where(row => row.UserId == userId)
+            .Select(row => new TelegramLinkView(row.ChatName, row.LinkedAt))
+            .FirstOrDefaultAsync(ct);
+
+    /// <summary>Unbinds the chat at the owner's own request from the account page.</summary>
+    public Task UnlinkAsync(int userId, CancellationToken ct)
+        => _db.TelegramLinks
+            .Where(link => link.UserId == userId)
+            .ExecuteDeleteAsync(ct);
+
     /// <summary>
     /// Unbinds the account's chat and drops any code it has not used yet. A
     /// bound chat reads the schedule and the money and writes worked shifts,
@@ -52,3 +66,6 @@ public sealed class TelegramAccess
             .SqlQuery<int>($"""SELECT 1 AS "Value" FROM "Users" WHERE "Id" = {userId} FOR NO KEY UPDATE""")
             .ToListAsync(ct)).Count != 0;
 }
+
+/// <summary>Which chat an account is bound to and since when.</summary>
+public sealed record TelegramLinkView(string? ChatName, DateTime LinkedAt);

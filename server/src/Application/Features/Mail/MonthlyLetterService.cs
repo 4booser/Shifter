@@ -9,7 +9,7 @@ using Serilog;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 using Shifter.Application.Common.Time;
 using Shifter.Application.Common.Text;
 

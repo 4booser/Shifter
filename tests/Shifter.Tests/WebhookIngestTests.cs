@@ -3,7 +3,7 @@ using Shifter.Application.Features.Webhooks.DTOs;
 using Shifter.Application.Features.Webhooks.Services;
 using Shifter.Application.Features.Webhooks.Services.Interfaces;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 using Xunit;
 

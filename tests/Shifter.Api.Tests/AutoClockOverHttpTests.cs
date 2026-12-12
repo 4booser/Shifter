@@ -12,7 +12,7 @@ using Shifter.Application.Features.Telegram;
 using Shifter.Application.Features.Webhooks.Services;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 using Xunit;
 

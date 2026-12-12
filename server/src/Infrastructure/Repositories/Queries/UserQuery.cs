@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Infrastructure.Repositories.Queries;
 

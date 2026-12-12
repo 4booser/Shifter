@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 using System.Text;
 
 using Microsoft.EntityFrameworkCore;

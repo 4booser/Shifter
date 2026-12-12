@@ -38,7 +38,15 @@ const refusals = (): string[] => {
   const named = (source: string, pattern: RegExp) =>
     [...source.matchAll(pattern)].map((match) => registry.get(match[1])).filter((code) => code !== undefined);
 
-  const services = ['SwapService.cs', 'CoverHandlers.cs', 'TeamHandlers.cs', 'TeamAdminHandlers.cs', 'PlannerService.cs', 'LeaveRules.cs'];
+  const services = [
+    'SwapService.cs',
+    'CoverService.cs',
+    'TeamService.cs',
+    'RotaService.cs',
+    'TeamAdminService.cs',
+    'PlannerService.cs',
+    'LeaveRules.cs',
+  ];
   const codes = services.flatMap((file) => {
     const source = read('server', 'src', 'Application', 'Features', 'Teams', 'Services', file);
 

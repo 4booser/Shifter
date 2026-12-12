@@ -1,5 +1,3 @@
-using MediatR;
-
 namespace Shifter.Application.Features.Auth.DTOs;
 
 /// <param name="refresh_token">The refresh token to trade for a new pair.</param>
@@ -7,4 +5,4 @@ namespace Shifter.Application.Features.Auth.DTOs;
 public record RefreshDto(
     string refresh_token,
     string? attempt = null
-    ) : IRequest<AuthResponseDto>;
+    );

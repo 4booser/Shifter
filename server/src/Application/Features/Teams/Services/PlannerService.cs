@@ -4,7 +4,7 @@ using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Application.Features.business.Services;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Entities.Enums;
 using Shifter.Infrastructure.Persistence.DbContexts;
@@ -48,15 +48,13 @@ public sealed class PlannerService
         return (team, me);
     }
 
-    private static bool Plans(Team team, TeamMember member)
-        => team.OwnerUserId == member.UserId || member.IsManager;
+    private static bool Plans(Team team, TeamMember member) => TeamRoles.Leads(team, member.UserId);
 
     private async Task<(Team Team, TeamMember Me)> ManagerAsync(int teamId, int userId, CancellationToken ct)
     {
         var context = await MemberAsync(teamId, userId, ct);
 
-        if (!Plans(context.Team, context.Me))
-            throw new ForbiddenException("Only the owner or a manager may plan.");
+        TeamRoles.RequireLead(context.Team, context.Me.UserId, "Only the owner or a manager may plan.");
 
         return context;
     }
@@ -95,7 +93,7 @@ public sealed class PlannerService
             members,
             rows.Select(entry => ToDto(entry, names)).ToArray(),
             plans,
-            team.OwnerUserId == userId,
+            TeamRoles.Owns(team, userId),
             // The blocked days ride along with the board: a manager should
             // learn about a conflict while drafting, not after publishing.
             await BlocksAsync(teamId, userId, from, to, ct),
@@ -1262,8 +1260,7 @@ public sealed class PlannerService
 
         // Handing out the board is the owner's alone — a manager who could
         // mint managers effectively owns the team.
-        if (team.OwnerUserId != callerId)
-            throw new ForbiddenException("Only the owner hands out the board.");
+        TeamRoles.RequireOwner(team, callerId, "Only the owner hands out the board.");
 
         if (memberUserId == team.OwnerUserId)
             throw new ValidationException("The owner already plans.");

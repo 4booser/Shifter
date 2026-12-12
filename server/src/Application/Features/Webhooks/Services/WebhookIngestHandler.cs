@@ -3,7 +3,7 @@ using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Webhooks.DTOs;
 using Shifter.Application.Features.Webhooks.Services.Interfaces;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Webhooks.Services;
 

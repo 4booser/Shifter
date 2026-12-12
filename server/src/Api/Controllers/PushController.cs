@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +6,7 @@ using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Push;
 using Shifter.Infrastructure.Persistence.DbContexts;
 using Entity = Shifter.Domain.Entities.PushSubscription;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -81,7 +81,7 @@ public class PushController : ControllerBase
         {
             _db.DeviceTokens.Add(new Shifter.Domain.Entities.DeviceToken
             {
-                UserId = CurrentUserId(),
+                UserId = User.UserId(),
                 Token = request.token,
                 InstallSecretHash = secretHash,
                 Platform = request.platform ?? "unknown",
@@ -97,7 +97,7 @@ public class PushController : ControllerBase
         {
             bool bound = existing.InstallSecretHash is { } kept && kept != MovedWithoutSecret;
 
-            if (existing.UserId != CurrentUserId())
+            if (existing.UserId != User.UserId())
             {
                 // A phone signed into another account must not go on
                 // notifying the one before, so the row can follow the token
@@ -110,7 +110,7 @@ public class PushController : ControllerBase
                     _logger.LogWarning(
                         "Device token of user {Owner} not moved to user {Caller}: another installation",
                         existing.UserId,
-                        CurrentUserId());
+                        User.UserId());
 
                     throw new ConflictException("This phone is registered to another account.");
                 }
@@ -118,7 +118,7 @@ public class PushController : ControllerBase
                 _logger.LogInformation(
                     "Device token moved from user {From} to user {To}",
                     existing.UserId,
-                    CurrentUserId());
+                    User.UserId());
 
                 // A row from an app that never sent a secret moves as it
                 // always did, and nothing about the move says whose phone it
@@ -136,7 +136,7 @@ public class PushController : ControllerBase
                 existing.InstallSecretHash = secretHash;
             }
 
-            existing.UserId = CurrentUserId();
+            existing.UserId = User.UserId();
             existing.Platform = request.platform ?? existing.Platform;
             existing.Language = request.language ?? existing.Language;
             existing.TimeZone = request.time_zone is null ? existing.TimeZone : Zone(request.time_zone);
@@ -177,7 +177,7 @@ public class PushController : ControllerBase
     public async Task<IActionResult> ForgetDevice([FromBody] ForgetDeviceDto request, CancellationToken ct)
     {
         await _db.DeviceTokens
-            .Where(device => device.Token == request.token && device.UserId == CurrentUserId())
+            .Where(device => device.Token == request.token && device.UserId == User.UserId())
             .ExecuteDeleteAsync(ct);
 
         return NoContent();
@@ -217,7 +217,7 @@ public class PushController : ControllerBase
         string notifyAt = PushSubscriptionRules.TimeOfDay(request.NotifyAt)
             ?? throw new ValidationException("The time to send at must be a time of day.");
 
-        var userId = CurrentUserId();
+        var userId = User.UserId();
         var existing = await _db.PushSubscriptions
             .FirstOrDefaultAsync(s => s.Endpoint == request.Endpoint, ct);
 
@@ -300,7 +300,7 @@ public class PushController : ControllerBase
             throw new ValidationException("That is not a browser push address.");
 
         bool kept = await _db.PushSubscriptions
-            .AnyAsync(s => s.UserId == CurrentUserId() && s.Endpoint == request.Endpoint, ct);
+            .AnyAsync(s => s.UserId == User.UserId() && s.Endpoint == request.Endpoint, ct);
 
         return Ok(new PushCheckAnswer(kept));
     }
@@ -309,7 +309,7 @@ public class PushController : ControllerBase
     public async Task<ActionResult> Unsubscribe([FromBody] PushUnsubscribeDto request, CancellationToken ct)
     {
         await _db.PushSubscriptions
-            .Where(s => s.UserId == CurrentUserId() && s.Endpoint == request.Endpoint)
+            .Where(s => s.UserId == User.UserId() && s.Endpoint == request.Endpoint)
             .ExecuteDeleteAsync(ct);
 
         return NoContent();
@@ -322,7 +322,7 @@ public class PushController : ControllerBase
         if (!_options.Enabled) return NotFound();
 
         var subscriptions = await _db.PushSubscriptions
-            .Where(s => s.UserId == CurrentUserId())
+            .Where(s => s.UserId == User.UserId())
             .ToListAsync(ct);
 
         if (subscriptions.Count == 0) return NotFound();
@@ -343,16 +343,6 @@ public class PushController : ControllerBase
         await _db.SaveChangesAsync(ct);
 
         return NoContent();
-    }
-
-    private int CurrentUserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
     }
 }
 

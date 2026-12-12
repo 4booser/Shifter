@@ -1,4 +1,3 @@
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Application.Features.Teams.Services;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -20,27 +20,17 @@ public class SwapsController : ControllerBase
 
     [HttpGet]
     public async Task<IActionResult> Mine(int teamId, CancellationToken ct)
-        => Ok(await _swaps.MineAsync(UserId(), teamId, ct));
+        => Ok(await _swaps.MineAsync(User.UserId(), teamId, ct));
 
     [HttpPost]
     public async Task<IActionResult> Propose(int teamId, [FromBody] SwapProposeDto request, CancellationToken ct)
-        => Ok(await _swaps.ProposeAsync(UserId(), teamId, request, ct));
+        => Ok(await _swaps.ProposeAsync(User.UserId(), teamId, request, ct));
 
     [HttpPost("{id:int}/accept")]
     public async Task<IActionResult> Accept(int teamId, int id, CancellationToken ct)
-        => Ok(await _swaps.AcceptAsync(UserId(), teamId, id, ct));
+        => Ok(await _swaps.AcceptAsync(User.UserId(), teamId, id, ct));
 
     [HttpPost("{id:int}/withdraw")]
     public async Task<IActionResult> Withdraw(int teamId, int id, CancellationToken ct)
-        => Ok(await _swaps.WithdrawAsync(UserId(), teamId, id, ct));
-
-    private int UserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
-    }
+        => Ok(await _swaps.WithdrawAsync(User.UserId(), teamId, id, ct));
 }

@@ -1,4 +1,3 @@
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,7 +25,7 @@ public class AvatarController : ControllerBase
     [HttpPut]
     public async Task<IActionResult> Set([FromBody] AvatarDto request, CancellationToken ct)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == UserId(), ct)
+        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == User.UserId(), ct)
             ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         switch (request.kind)
@@ -76,7 +75,7 @@ public class AvatarController : ControllerBase
     [EnableRateLimiting(HardeningExtensions.EmailPolicy)]
     public async Task<IActionResult> Email([FromBody] EmailDto request, CancellationToken ct)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == UserId(), ct)
+        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == User.UserId(), ct)
             ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         var address = request.email?.Trim().ToLowerInvariant();
@@ -110,7 +109,7 @@ public class AvatarController : ControllerBase
     [HttpPut("letter")]
     public async Task<IActionResult> Letter([FromBody] LetterDto request, CancellationToken ct)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == UserId(), ct)
+        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == User.UserId(), ct)
             ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         if (request.on && user.Email is null)
@@ -135,7 +134,7 @@ public class AvatarController : ControllerBase
     [HttpGet("/shifter/v1/account/referral")]
     public async Task<IActionResult> Referral(CancellationToken ct)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == UserId(), ct)
+        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == User.UserId(), ct)
             ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         if (string.IsNullOrWhiteSpace(user.ReferralCode))
@@ -163,7 +162,7 @@ public class AvatarController : ControllerBase
     [HttpPut("contacts")]
     public async Task<IActionResult> Contacts([FromBody] ContactsDto request, CancellationToken ct)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == UserId(), ct)
+        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == User.UserId(), ct)
             ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         user.ContactPhone = Clean(request.phone);
@@ -181,16 +180,6 @@ public class AvatarController : ControllerBase
         if (cleaned.Length > 80) throw new ValidationException("At most 80 characters.");
 
         return cleaned;
-    }
-
-    private int UserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
     }
 }
 

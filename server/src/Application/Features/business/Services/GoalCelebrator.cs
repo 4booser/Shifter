@@ -1,6 +1,6 @@
 using Shifter.Application.Features.Push;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 using Shifter.Application.Common.Text;
 
 namespace Shifter.Application.Features.business.Services;

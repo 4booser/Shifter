@@ -1,13 +1,15 @@
-using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Auth.DTOs;
 using Shifter.Application.Features.Auth.Services.Interfaces;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Infrastructure.Persistence.DbContexts;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Auth.Services;
 
-public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
+/// <summary>A session once it is open: renewing its pair, and ending it here or everywhere.</summary>
+public class SessionService
 {
     /// <summary>How long after a rotation the spent token may still turn up without being taken for a stolen one.</summary>
     public static readonly TimeSpan ReplayGrace = TimeSpan.FromSeconds(10);
@@ -19,9 +21,10 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
     private readonly IHasher _hasher;
     private readonly RenewalAttempts _attempts;
     private readonly Telegram.TelegramAccess _telegram;
-    private readonly ILogger<RefreshHandler> _logger;
+    private readonly ShifterDbContext _db;
+    private readonly ILogger<SessionService> _logger;
 
-    public RefreshHandler(
+    public SessionService(
         IAuthTokenIssuer issuer,
         ITokenQuery tokenQuery,
         ITokenCommand tokenCommand,
@@ -29,19 +32,21 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
         IHasher hasher,
         RenewalAttempts attempts,
         Telegram.TelegramAccess telegram,
-        ILogger<RefreshHandler> logger)
+        ShifterDbContext db,
+        ILogger<SessionService> logger)
     {
-        _attempts = attempts;
-        _telegram = telegram;
         _issuer = issuer;
         _tokenQuery = tokenQuery;
         _tokenCommand = tokenCommand;
         _userQuery = userQuery;
         _hasher = hasher;
+        _attempts = attempts;
+        _telegram = telegram;
+        _db = db;
         _logger = logger;
     }
 
-    public async Task<AuthResponseDto> Handle(RefreshDto request, CancellationToken ct)
+    public async Task<AuthResponseDto> RefreshAsync(RefreshDto request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.refresh_token))
             throw new ValidationException("Refresh token is empty.", ErrorCodes.AuthRefreshEmpty);
@@ -164,5 +169,63 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
         _logger.LogInformation("User {UserId} refreshed their session.", user.Id);
 
         return renewed;
+    }
+
+    /// <summary>Signing out revokes the refresh token so it cannot be traded for a new pair.</summary>
+    public async Task<LogoutResultDto> LogoutAsync(LogoutDto request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.refresh_token))
+            return new LogoutResultDto(0);
+
+        JwtToken? stored = await _tokenQuery.GetByHashAsync(
+            _hasher.Hash(request.refresh_token), ct);
+
+        // An unknown or already-spent token is not an error: signing out twice,
+        // or after the session lapsed, should still leave the client signed out.
+        if (stored is null)
+            return new LogoutResultDto(0);
+
+        // The phone stops getting this account's reminders, the payday and its
+        // sums among them, on a lock screen that is nobody's now. Only a row of
+        // this account: the token proves who signed in, not whose phone it is.
+        // A spent refresh token still names its account, which is enough here.
+        if (!string.IsNullOrWhiteSpace(request.device_token))
+        {
+            await _db.DeviceTokens
+                .Where(device => device.Token == request.device_token && device.UserId == stored.UserId)
+                .ExecuteDeleteAsync(ct);
+        }
+
+        // The whole sign-in, whichever of its tokens was presented: a client
+        // holding a copy from before its last renewal still means this one.
+        int revoked = await _tokenCommand.RevokeSessionAsync(stored.UserId, stored.SessionId, ct);
+
+        if (revoked > 0) _logger.LogInformation("User {UserId} signed out.", stored.UserId);
+
+        return new LogoutResultDto(revoked > 0 ? 1 : 0);
+    }
+
+    public async Task<LogoutResultDto> LogoutEverywhereAsync(LogoutEverywhereDto request, CancellationToken ct)
+    {
+        int revoked = await _tokenCommand.RevokeAllAsync(request.UserId, ct);
+
+        // Everywhere includes the bot's chat, which reads the account and
+        // writes shifts into it like any signed-in device.
+        await _telegram.EndAsync(request.UserId, ct);
+
+        // And the reminders: a phone or a browser signed out is no place for
+        // this account's shifts and paydays. Whoever signs in there again and
+        // still wants them gets them back without asking: the phone registers
+        // its token on every sign-in, and the web subscribes again when the
+        // server no longer knows its address.
+        await _db.DeviceTokens.Where(device => device.UserId == request.UserId).ExecuteDeleteAsync(ct);
+        await _db.PushSubscriptions.Where(subscription => subscription.UserId == request.UserId).ExecuteDeleteAsync(ct);
+
+        _logger.LogInformation(
+            "User {UserId} signed out everywhere; {Count} sessions revoked.",
+            request.UserId,
+            revoked);
+
+        return new LogoutResultDto(revoked);
     }
 }

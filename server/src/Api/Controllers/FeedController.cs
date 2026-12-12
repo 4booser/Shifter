@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
@@ -177,7 +176,7 @@ public class FeedController : ControllerBase
     public async Task<ActionResult> Current(CancellationToken ct)
     {
         var token = await _db.Users
-            .Where(u => u.Id == CurrentUserId())
+            .Where(u => u.Id == User.UserId())
             .Select(u => u.FeedToken)
             .FirstOrDefaultAsync(ct);
 
@@ -192,7 +191,7 @@ public class FeedController : ControllerBase
         var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
 
         await _db.Users
-            .Where(u => u.Id == CurrentUserId())
+            .Where(u => u.Id == User.UserId())
             .ExecuteUpdateAsync(setters => setters.SetProperty(u => u.FeedToken, token), ct);
 
         return Ok(new { token });
@@ -203,19 +202,9 @@ public class FeedController : ControllerBase
     public async Task<ActionResult> Disable(CancellationToken ct)
     {
         await _db.Users
-            .Where(u => u.Id == CurrentUserId())
+            .Where(u => u.Id == User.UserId())
             .ExecuteUpdateAsync(setters => setters.SetProperty(u => u.FeedToken, (string?)null), ct);
 
         return NoContent();
-    }
-
-    private int CurrentUserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
     }
 }

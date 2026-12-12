@@ -5,7 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Serilog;
 
 using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Auth.Services;
 

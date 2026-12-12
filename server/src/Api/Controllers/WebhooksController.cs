@@ -1,10 +1,10 @@
-using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Webhooks.DTOs;
 using Shifter.Application.Features.Webhooks.Services.Interfaces;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -22,13 +22,13 @@ public class WebhooksController : ControllerBase
 
     [HttpGet]
     public async Task<ActionResult<WebhookDto[]>> List(CancellationToken ct)
-        => Ok(await _webhooks.ListAsync(CurrentUserId(), ct));
+        => Ok(await _webhooks.ListAsync(User.UserId(), ct));
 
     [HttpPost]
     public async Task<ActionResult<WebhookDto>> Create(
         [FromBody] WebhookSaveDto request,
         CancellationToken ct)
-        => Ok(await _webhooks.CreateAsync(request, CurrentUserId(), ct));
+        => Ok(await _webhooks.CreateAsync(request, User.UserId(), ct));
 
     [HttpPut]
     [Route("{id:int}")]
@@ -36,19 +36,19 @@ public class WebhooksController : ControllerBase
         int id,
         [FromBody] WebhookSaveDto request,
         CancellationToken ct)
-        => Ok(await _webhooks.UpdateAsync(request, CurrentUserId(), id, ct));
+        => Ok(await _webhooks.UpdateAsync(request, User.UserId(), id, ct));
 
     /// <summary>New address and new key together, for when either has been somewhere it should not have been.</summary>
     [HttpPost]
     [Route("{id:int}/token")]
     public async Task<ActionResult<WebhookDto>> Rotate(int id, CancellationToken ct)
-        => Ok(await _webhooks.RotateAsync(CurrentUserId(), id, ct));
+        => Ok(await _webhooks.RotateAsync(User.UserId(), id, ct));
 
     [HttpDelete]
     [Route("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        await _webhooks.DeleteAsync(CurrentUserId(), id, ct);
+        await _webhooks.DeleteAsync(User.UserId(), id, ct);
 
         return NoContent();
     }
@@ -57,7 +57,7 @@ public class WebhooksController : ControllerBase
     [HttpGet]
     [Route("{id:int}/deliveries")]
     public async Task<ActionResult<DeliveryDto[]>> Deliveries(int id, CancellationToken ct)
-        => Ok(await _webhooks.DeliveriesAsync(CurrentUserId(), id, ct));
+        => Ok(await _webhooks.DeliveriesAsync(User.UserId(), id, ct));
 
     /// <summary>Runs a stored body through the endpoint again, which is what makes a corrected mapping worth anything: the…</summary>
     [HttpPost]
@@ -65,7 +65,7 @@ public class WebhooksController : ControllerBase
     public async Task<ActionResult<IngestResultDto>> Replay(
         int deliveryId,
         CancellationToken ct)
-        => Ok(await _webhooks.ReplayAsync(CurrentUserId(), deliveryId, ct));
+        => Ok(await _webhooks.ReplayAsync(User.UserId(), deliveryId, ct));
 
     /// <summary>Reads a pasted payload and reports what it would write.</summary>
     [HttpPost]
@@ -74,7 +74,7 @@ public class WebhooksController : ControllerBase
         int id,
         [FromQuery] bool apply,
         CancellationToken ct)
-        => Ok(await _webhooks.TestAsync(CurrentUserId(), id, await ReadBodyAsync(ct), apply, ct));
+        => Ok(await _webhooks.TestAsync(User.UserId(), id, await ReadBodyAsync(ct), apply, ct));
 
     private async Task<string> ReadBodyAsync(CancellationToken ct)
     {
@@ -94,16 +94,5 @@ public class WebhooksController : ControllerBase
             throw new ValidationException("That payload is too large to try here.");
 
         return Encoding.UTF8.GetString(buffer, 0, filled);
-    }
-
-    /// <summary>Read from the token, never from the request — the same rule as everywhere else, and the reason an endpoint…</summary>
-    private int CurrentUserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
     }
 }

@@ -5,7 +5,7 @@ using Shifter.Application.Features.Auth.DTOs;
 using Shifter.Application.Features.Auth.Services;
 using Shifter.Application.Features.Auth.Services.Interfaces;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 using Xunit;
 
@@ -45,15 +45,20 @@ public class PasswordCheckTests
 
     private static Task RefuseAsync(User? user, IPasswordCheck check)
     {
-        var handler = new LoginHandler(
+        // Signing in with a password reads accounts and writes none, and never
+        // asks Google: those parts of the service stay unset here.
+        var service = new SignInService(
             new NoIssuer(),
             new Users(user),
+            userCommand: null!,
             new LoginThrottle(),
-            NullLogger<LoginHandler>.Instance,
+            configuration: null!,
+            google: null!,
+            NullLogger<SignInService>.Instance,
             check);
 
         return Assert.ThrowsAsync<UnauthorizedException>(
-            () => handler.Handle(new LoginDto("waiter", "Whatever1@"), CancellationToken.None));
+            () => service.LoginAsync(new LoginDto("waiter", "Whatever1@"), CancellationToken.None));
     }
 
     [Fact]

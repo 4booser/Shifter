@@ -1,9 +1,9 @@
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using Shifter.Application.Features.Weather;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -21,7 +21,7 @@ public class WeatherController : ControllerBase
         [FromQuery] DateOnly? today, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
     {
         var readings = await _weather.ReadAsync(
-            UserId(), today ?? await userToday.OfAsync(UserId(), ct), ct);
+            User.UserId(), today ?? await userToday.OfAsync(User.UserId(), ct), ct);
 
         return Ok(new
         {
@@ -41,6 +41,4 @@ public class WeatherController : ControllerBase
             }),
         });
     }
-
-    private int UserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }

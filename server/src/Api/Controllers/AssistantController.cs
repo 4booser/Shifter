@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Domain.Entities;
 using Shifter.Application.Features.business.Services.Interfaces;
@@ -38,7 +38,7 @@ public class AssistantController : ControllerBase
         [FromQuery] string? lang,
         CancellationToken ct)
     {
-        int userId = UserId();
+        int userId = User.UserId();
 
         // The person's own date, as /ask and /gaps have it: the year of record
         // ends on the day their screen says, not on the app's. Past midnight in
@@ -101,7 +101,7 @@ public class AssistantController : ControllerBase
 
     [HttpGet("messages")]
     public async Task<IActionResult> Messages(CancellationToken ct)
-        => Ok((await _assistant.ThreadAsync(UserId(), ct)).Select(Shape));
+        => Ok((await _assistant.ThreadAsync(User.UserId(), ct)).Select(Shape));
 
     [HttpPost("ask")]
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
@@ -110,12 +110,12 @@ public class AssistantController : ControllerBase
     {
         // The client sends its own dates: a month is a local idea, and asking
         // about "this month" in UTC is asking about the wrong one twice a year.
-        var today = request.today ?? await userToday.OfAsync(UserId(), ct);
+        var today = request.today ?? await userToday.OfAsync(User.UserId(), ct);
         var from = request.from ?? new DateOnly(today.Year, today.Month, 1);
         var to = request.to ?? today;
 
         return Ok(Shape(await _assistant.AskAsync(
-            UserId(),
+            User.UserId(),
             request.text ?? "",
             from,
             to,
@@ -128,7 +128,7 @@ public class AssistantController : ControllerBase
     [HttpDelete("messages")]
     public async Task<IActionResult> Clear(CancellationToken ct)
     {
-        await _assistant.ClearAsync(UserId(), ct);
+        await _assistant.ClearAsync(User.UserId(), ct);
 
         return NoContent();
     }
@@ -137,13 +137,13 @@ public class AssistantController : ControllerBase
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
     public async Task<IActionResult> Report(
         [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] MoneyQuery money, [FromQuery] string? lang, CancellationToken ct)
-        => Ok(await _assistant.ReportAsync(UserId(), from, to, ct, money.ToStyle(lang), lang));
+        => Ok(await _assistant.ReportAsync(User.UserId(), from, to, ct, money.ToStyle(lang), lang));
 
     [HttpGet("gaps")]
     public async Task<IActionResult> Gaps(
         [FromQuery] DateOnly? today, [FromQuery] string? lang, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
         => Ok(await _assistant.GapsAsync(
-            UserId(), today ?? await userToday.OfAsync(UserId(), ct), ct, lang));
+            User.UserId(), today ?? await userToday.OfAsync(User.UserId(), ct), ct, lang));
 
     [HttpPost("gaps")]
     public async Task<IActionResult> AnswerGap([FromBody] GapAnswerDto request, CancellationToken ct)
@@ -152,7 +152,7 @@ public class AssistantController : ControllerBase
             throw new ValidationException("Такой вопрос мы не задавали.");
 
         await _assistant.AnswerGapAsync(
-            UserId(), request.kind, request.date, request.shift_id, request.value, ct);
+            User.UserId(), request.kind, request.date, request.shift_id, request.value, ct);
 
         return NoContent();
     }
@@ -165,16 +165,6 @@ public class AssistantController : ControllerBase
         source = message.Source,
         created_at = message.CreatedAt,
     };
-
-    private int UserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
-    }
 }
 
 /// <param name="lang">The page's language: the answer is written in it where the app writes it (Russian or Ukrainian; anything else gets Russian), and its sums take the page's comma and spaces.</param>

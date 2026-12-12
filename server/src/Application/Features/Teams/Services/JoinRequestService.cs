@@ -1,5 +1,3 @@
-using MediatR;
-
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Exceptions;
@@ -7,7 +5,7 @@ using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Teams.Services;
 
@@ -20,8 +18,7 @@ internal static class JoinDoor
         Team team = await teams.GetForMemberAsync(teamId, userId, ct)
             ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
-        if (!TeamRules.LetsIn(team, userId))
-            throw new ForbiddenException("Only the owner or a manager can let people in.", ErrorCodes.TeamManagersOnly);
+        TeamRoles.RequireLead(team, userId, "Only the owner or a manager can let people in.", ErrorCodes.TeamManagersOnly);
 
         return team;
     }
@@ -36,25 +33,27 @@ internal static class JoinDoor
             .ToArrayAsync(ct);
 }
 
-/// <summary>Turning the door on or off. The owner's alone, like the code itself.</summary>
-public class SetJoinApprovalHandler : IRequestHandler<SetJoinApprovalDto, TeamDto>
+/// <summary>Joining a team by hand: the owner's switch, the people waiting at the door and the answer they get.</summary>
+public class JoinRequestService
 {
     private readonly ITeamRepository _teams;
     private readonly ShifterDbContext _db;
+    private readonly IPushNotifier _push;
 
-    public SetJoinApprovalHandler(ITeamRepository teams, ShifterDbContext db)
+    public JoinRequestService(ITeamRepository teams, ShifterDbContext db, IPushNotifier push)
     {
         _teams = teams;
         _db = db;
+        _push = push;
     }
 
-    public async Task<TeamDto> Handle(SetJoinApprovalDto request, CancellationToken ct)
+    /// <summary>Turning the door on or off. The owner's alone, like the code itself.</summary>
+    public async Task<TeamDto> SetApprovalAsync(SetJoinApprovalDto request, CancellationToken ct)
     {
         Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
             ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
-        if (team.OwnerUserId != request.UserId)
-            throw new ForbiddenException("Only the owner can change how people join.", ErrorCodes.TeamOwnerOnly);
+        TeamRoles.RequireOwner(team, request.UserId, "Only the owner can change how people join.", ErrorCodes.TeamOwnerOnly);
 
         // Turning it off lets nobody in by itself: whoever is already waiting
         // still waits for a yes or a no, which is what they were told.
@@ -66,42 +65,16 @@ public class SetJoinApprovalHandler : IRequestHandler<SetJoinApprovalDto, TeamDt
 
         return TeamRules.ToDto(team, request.UserId, waiting);
     }
-}
 
-public class ListJoinRequestsHandler : IRequestHandler<ListJoinRequestsDto, JoinRequestDto[]>
-{
-    private readonly ITeamRepository _teams;
-    private readonly ShifterDbContext _db;
-
-    public ListJoinRequestsHandler(ITeamRepository teams, ShifterDbContext db)
-    {
-        _teams = teams;
-        _db = db;
-    }
-
-    public async Task<JoinRequestDto[]> Handle(ListJoinRequestsDto request, CancellationToken ct)
+    public async Task<JoinRequestDto[]> ListAsync(ListJoinRequestsDto request, CancellationToken ct)
     {
         await JoinDoor.LettingAsync(_teams, request.TeamId, request.UserId, ct);
 
         return await JoinDoor.WaitingAsync(_db, request.TeamId, ct);
     }
-}
 
-/// <summary>A yes makes the person a member under the name they asked for; a no takes the request away. Either way they stop waiting.</summary>
-public class DecideJoinRequestHandler : IRequestHandler<DecideJoinRequestDto, JoinRequestDto[]>
-{
-    private readonly ITeamRepository _teams;
-    private readonly ShifterDbContext _db;
-    private readonly IPushNotifier _push;
-
-    public DecideJoinRequestHandler(ITeamRepository teams, ShifterDbContext db, IPushNotifier push)
-    {
-        _teams = teams;
-        _db = db;
-        _push = push;
-    }
-
-    public async Task<JoinRequestDto[]> Handle(DecideJoinRequestDto request, CancellationToken ct)
+    /// <summary>A yes makes the person a member under the name they asked for; a no takes the request away. Either way they stop waiting.</summary>
+    public async Task<JoinRequestDto[]> DecideAsync(DecideJoinRequestDto request, CancellationToken ct)
     {
         Team team = await JoinDoor.LettingAsync(_teams, request.TeamId, request.UserId, ct);
 
@@ -157,16 +130,9 @@ public class DecideJoinRequestHandler : IRequestHandler<DecideJoinRequestDto, Jo
 
         return await JoinDoor.WaitingAsync(_db, team.Id, ct);
     }
-}
 
-/// <summary>The teams the caller is waiting to be let into.</summary>
-public class ListWaitingHandler : IRequestHandler<ListWaitingDto, WaitingDto[]>
-{
-    private readonly ShifterDbContext _db;
-
-    public ListWaitingHandler(ShifterDbContext db) => _db = db;
-
-    public async Task<WaitingDto[]> Handle(ListWaitingDto request, CancellationToken ct)
+    /// <summary>The teams the caller is waiting to be let into.</summary>
+    public async Task<WaitingDto[]> WaitingAsync(ListWaitingDto request, CancellationToken ct)
         => await _db.TeamJoinRequests
             .AsNoTracking()
             .Where(row => row.UserId == request.UserId)

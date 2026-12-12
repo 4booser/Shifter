@@ -4,6 +4,7 @@ using System.Text;
 
 using Microsoft.EntityFrameworkCore;
 
+using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Time;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
@@ -54,17 +55,25 @@ public sealed class TelegramLinkCodes
 
         // One statement, so two pages asking at once leave one pair rather
         // than a failed insert.
-        await _db.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-            INSERT INTO "TelegramLinkCodes" ("UserId", "CodeHash", "StartHash", "ExpiresAt", "Language")
-            VALUES ({userId}, {Hash(issued.Code)}, {Hash(issued.Start)}, {now + Lifetime}, {TelegramLanguage.Of(language)})
-            ON CONFLICT ("UserId") DO UPDATE SET
-                "CodeHash" = excluded."CodeHash",
-                "StartHash" = excluded."StartHash",
-                "ExpiresAt" = excluded."ExpiresAt",
-                "Language" = excluded."Language"
-            """,
-            ct);
+        try
+        {
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO "TelegramLinkCodes" ("UserId", "CodeHash", "StartHash", "ExpiresAt", "Language")
+                VALUES ({userId}, {Hash(issued.Code)}, {Hash(issued.Start)}, {now + Lifetime}, {TelegramLanguage.Of(language)})
+                ON CONFLICT ("UserId") DO UPDATE SET
+                    "CodeHash" = excluded."CodeHash",
+                    "StartHash" = excluded."StartHash",
+                    "ExpiresAt" = excluded."ExpiresAt",
+                    "Language" = excluded."Language"
+                """,
+                ct);
+        }
+        catch (Exception refused) when (AccountGone.Is(refused))
+        {
+            // The account went after the request was let in.
+            throw AccountGone.Refusal();
+        }
 
         return issued;
     }

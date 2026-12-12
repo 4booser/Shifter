@@ -252,7 +252,8 @@ public sealed class TelegramAcrossProcessesOverDatabaseTests(Api api)
             var log = new Journal();
 
             var bot = new TelegramBotService(
-                options, telegram, scopes, log, new TelegramLinkMisses(5, 20, clock), clock, new TelegramLease(scopes, options));
+                options, telegram, scopes, log, new TelegramLinkMisses(5, 20, clock), clock,
+                new TelegramLease(scopes, options), new TelegramPositions(scopes, clock, options));
 
             return (bot, telegram, log, time);
         }
@@ -299,6 +300,167 @@ public sealed class TelegramAcrossProcessesOverDatabaseTests(Api api)
         {
             await first.Bot.StopAsync(CancellationToken.None);
         }
+    }
+
+    /// <summary>
+    /// Telegram for one process, as it stands when the process before did not
+    /// get to ask for one past an update: that update is handed out to any
+    /// poll that does not ask past it. Every other poll is held open.
+    /// </summary>
+    private sealed class Unconfirmed(long updateId, long chat) : HttpMessageHandler, IHttpClientFactory
+    {
+        private readonly List<string> _polls = [];
+        private int _sent;
+
+        public int Sent => Volatile.Read(ref _sent);
+
+        public string[] Polls
+        {
+            get
+            {
+                lock (_polls) return [.. _polls];
+            }
+        }
+
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var uri = request.RequestUri!;
+
+            if (uri.AbsolutePath.EndsWith("/sendMessage"))
+            {
+                Interlocked.Increment(ref _sent);
+
+                return Ok("""{"ok": true, "result": {}}""");
+            }
+
+            lock (_polls) _polls.Add(uri.Query);
+
+            var offset = long.Parse(System.Web.HttpUtility.ParseQueryString(uri.Query)["offset"] ?? "0");
+
+            if (offset <= updateId)
+                return Ok($$$"""{"ok": true, "result": [{"update_id": {{{updateId}}}, "message": {"chat": {"id": {{{chat}}}, "type": "private"}, "text": "сегодня"}}]}""");
+
+            await Task.Delay(Timeout.Infinite, ct);
+
+            throw new InvalidOperationException("unreachable");
+        }
+
+        private static HttpResponseMessage Ok(string body)
+            => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+    }
+
+    [Fact]
+    public async Task An_update_answered_before_a_restart_is_not_answered_again_by_the_process_after_it()
+    {
+        var options = Options.Create(new TelegramOptions { BotToken = $"0:place-{Guid.NewGuid():N}", BotName = "shifter_test_bot" });
+        var scopes = api.Services.GetRequiredService<IServiceScopeFactory>();
+        const long update = 8_100;
+        const long chat = 8_100_000_001;
+
+        (TelegramBotService Bot, Unconfirmed Telegram) Process()
+        {
+            var clock = new AppClock(time: new Hands(Noon));
+            var telegram = new Unconfirmed(update, chat);
+
+            return (
+                new TelegramBotService(
+                    options, telegram, scopes, new Journal(), new TelegramLinkMisses(5, 20, clock), clock,
+                    new TelegramLease(scopes, options), new TelegramPositions(scopes, clock, options)),
+                telegram);
+        }
+
+        // The first process answers the message, asks for what comes after
+        // it, and goes before Telegram has heard that the message was read.
+        var before = Process();
+
+        await before.Bot.StartAsync(Ct);
+
+        try
+        {
+            await Until(() => before.Telegram.Polls.Length >= 2);
+        }
+        finally
+        {
+            await before.Bot.StopAsync(CancellationToken.None);
+        }
+
+        Assert.Equal(1, before.Telegram.Sent);
+        Assert.Contains($"offset={update + 1}", before.Telegram.Polls[1]);
+
+        // The next process, on the same Telegram, asks from past it and
+        // answers nothing.
+        var after = Process();
+
+        await after.Bot.StartAsync(Ct);
+
+        try
+        {
+            await Until(() => after.Telegram.Polls.Length >= 1);
+            await Task.Delay(200, Ct);
+        }
+        finally
+        {
+            await after.Bot.StopAsync(CancellationToken.None);
+        }
+
+        Assert.Equal([$"?timeout=25&offset={update + 1}"], after.Telegram.Polls);
+        Assert.Equal(0, after.Telegram.Sent);
+    }
+
+    [Fact]
+    public async Task Of_two_processes_handed_the_same_update_one_takes_it()
+    {
+        var options = Options.Create(new TelegramOptions { BotToken = $"0:take-{Guid.NewGuid():N}", BotName = "shifter_test_bot" });
+        var scopes = api.Services.GetRequiredService<IServiceScopeFactory>();
+        var clock = new AppClock(time: new Hands(Noon));
+
+        var one = new TelegramPositions(scopes, clock, options);
+        var two = new TelegramPositions(scopes, clock, options);
+
+        Assert.Equal(0, await one.NextAsync(Ct));
+
+        var taken = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => (i % 2 == 0 ? one : two).TakeAsync(40, Ct)));
+
+        Assert.Equal(1, taken.Count(took => took));
+        Assert.Equal(41, await two.NextAsync(Ct));
+
+        // An earlier one is behind the place, a later one ahead of it.
+        Assert.False(await two.TakeAsync(39, Ct));
+        Assert.True(await one.TakeAsync(42, Ct));
+        Assert.Equal(43, await two.NextAsync(Ct));
+
+        // Another bot in the same database keeps a place of its own.
+        var other = new TelegramPositions(
+            scopes, clock, Options.Create(new TelegramOptions { BotToken = $"0:take-{Guid.NewGuid():N}", BotName = "shifter_test_bot" }));
+
+        Assert.Equal(0, await other.NextAsync(Ct));
+        Assert.True(await other.TakeAsync(5, Ct));
+    }
+
+    [Fact]
+    public async Task A_place_untouched_for_days_is_let_go_so_numbering_started_anew_is_read()
+    {
+        var options = Options.Create(new TelegramOptions { BotToken = $"0:stale-{Guid.NewGuid():N}", BotName = "shifter_test_bot" });
+        var scopes = api.Services.GetRequiredService<IServiceScopeFactory>();
+        var hands = new Hands(Noon);
+        var positions = new TelegramPositions(scopes, new AppClock(time: hands), options);
+
+        Assert.True(await positions.TakeAsync(900, Ct));
+
+        hands.Now = Noon + TelegramPositions.Remembered - TimeSpan.FromMinutes(1);
+
+        Assert.Equal(901, await positions.NextAsync(Ct));
+        Assert.False(await positions.TakeAsync(12, Ct));
+
+        // Telegram may number updates from somewhere else after a quiet
+        // week; a place kept past that would have every new one skipped.
+        hands.Now = Noon + TelegramPositions.Remembered;
+
+        Assert.Equal(0, await positions.NextAsync(Ct));
+        Assert.True(await positions.TakeAsync(12, Ct));
+        Assert.Equal(13, await positions.NextAsync(Ct));
     }
 
     /// <summary>Waits for <paramref name="done"/>, doing <paramref name="meanwhile"/> on every look; the machine's time only bounds how long a broken loop is given.</summary>

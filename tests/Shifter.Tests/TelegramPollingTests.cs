@@ -106,6 +106,26 @@ public class TelegramPollingTests
         public ValueTask LetGoAsync() => ValueTask.CompletedTask;
     }
 
+    /// <summary>The bot's place, in memory; how it is kept for the next process is TelegramAcrossProcessesOverDatabaseTests' business.</summary>
+    private sealed class Kept : ITelegramPosition
+    {
+        private long _next;
+
+        public Task<long> NextAsync(CancellationToken ct) => Task.FromResult(Interlocked.Read(ref _next));
+
+        public Task<bool> TakeAsync(long updateId, CancellationToken ct)
+        {
+            lock (this)
+            {
+                if (updateId < _next) return Task.FromResult(false);
+
+                _next = updateId + 1;
+
+                return Task.FromResult(true);
+            }
+        }
+    }
+
     private sealed class Journal : ILogger<TelegramBotService>
     {
         public List<(LogLevel Level, string Text)> Lines { get; } = [];
@@ -132,7 +152,8 @@ public class TelegramPollingTests
             log,
             new TelegramLinkMisses(5, 20, clock),
             clock,
-            new Held());
+            new Held(),
+            new Kept());
     }
 
     /// <summary>Runs the loop until <paramref name="done"/> says so, doing <paramref name="meanwhile"/> on every look.</summary>

@@ -54,8 +54,22 @@ trap finish EXIT
 # to tell.
 load_config
 
+# Every person's data is in these dumps, and psql's or restic's output in the
+# logs beside them can quote it. Readable by this user and by the group of
+# backups/, the one the second road's user reads the nights through (README,
+# «Второй путь копии»), and by nobody else on the machine: 640, 750.
+umask 027
+
 mkdir -p "$DIR"
 log_to "$BACKUPS/backup.log"
+
+# What was written before that rule was readable by every user of the box.
+# Taken back on every run, which is a handful of entries.
+# Files and directories only: a link reads as open to all, and chmod would
+# close whatever it points at, wherever that is.
+find "$BACKUPS" \( -type f -o -type d \) \
+  \( -perm -001 -o -perm -002 -o -perm -004 -o -perm -020 \) -exec chmod g-w,o-rwx {} + 2>/dev/null \
+  || say "some of $BACKUPS could not be closed to other users of this machine"
 
 # Written beside its final name and moved there only once it has passed. A
 # dump pg_dump did not finish must never sit where the restore drill, or a
@@ -91,6 +105,23 @@ fi
 # one; they live in this one now. A night of an older release may still hold
 # a tokens.sql.gz, which nothing reads any more.
 mv "$part" "$DIR/shifter.sql.gz"
+
+# The second road reads the nights as a user of its own, through the group
+# of backups/, which root gives it once. Without that group it can open
+# nothing here and fails every day; this is the log that says why.
+PULL_USER=${PULL_USER:-shifter-pull}
+
+if id -u "$PULL_USER" >/dev/null 2>&1; then
+  for place in "$BACKUPS" "$DIR"; do
+    # A place whose group cannot be read is not worth failing a made dump for.
+    group=$(stat -c %G "$place" 2>/dev/null || stat -f %Sg "$place" 2>/dev/null) || break
+
+    if ! id -Gn "$PULL_USER" | tr ' ' '\n' | grep -qxF -- "$group"; then
+      say "pull: $PULL_USER is not in the group of $place ($group) and cannot read tonight's dumps; README, «Второй путь копии», has the two lines for root"
+      break
+    fi
+  done
+fi
 
 # Only what this and the drill made: the nights, named for their dates, and
 # a drill's working directory left by one that was killed. Anything else in

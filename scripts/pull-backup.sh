@@ -17,13 +17,17 @@
 #   --port  PULL_PORT      the server's ssh port, when it is not 22
 #   --max-days PULL_MAX_DAYS  the newest night on the server may be this
 #                          many days old, and no older (2)
+#   --max-mb PULL_MAX_MB   the most a night may weigh as it comes, in MB:
+#                          a server in somebody else's hands could send
+#                          without end and fill this disk (2048)
 #   --ping  PULL_PING_URL  a dead man's switch: pinged bare on success, with
 #                          /fail and the summary on failure
 #   PULL_SSH               the ssh to use (ssh)
 #
 # One line of summary at the end, "pull-backup ok: …" or "pull-backup FAIL: …",
 # and exit 0 only for ok: a night that could not be fetched, or was not whole,
-# or a server whose newest night is too old, all fail.
+# or too large, or a server whose newest night is too old, all fail. So does
+# a run that finds another still going in the same directory, with exit 75.
 #
 # On the server the key can do one thing: ask docker/pull-serve.sh for the
 # list of nights and for one night's dumps. "grant" prints the line for its
@@ -77,6 +81,7 @@ KEEP=${PULL_KEEP:-14}
 KEY=${PULL_KEY:-}
 PORT=${PULL_PORT:-}
 MAX_DAYS=${PULL_MAX_DAYS:-2}
+MAX_MB=${PULL_MAX_MB:-2048}
 PING=${PULL_PING_URL:-}
 SSH=${PULL_SSH:-ssh}
 
@@ -90,6 +95,7 @@ while [ "$#" -gt 0 ]; do
     --key) KEY=$2 ;;
     --port) PORT=$2 ;;
     --max-days) MAX_DAYS=$2 ;;
+    --max-mb) MAX_MB=$2 ;;
     --ping) PING=$2 ;;
     *) usage ;;
   esac
@@ -99,13 +105,17 @@ done
 
 [ -n "$FROM" ] && [ -n "$TO" ] || usage
 
-for number in "$KEEP" "$MAX_DAYS" ${PORT:+"$PORT"}; do
+for number in "$KEEP" "$MAX_DAYS" "$MAX_MB" ${PORT:+"$PORT"}; do
   case $number in
     '' | *[!0-9]*) echo "pull-backup: '$number' is not a whole number" >&2; exit 64 ;;
   esac
 done
 
+# Read in base ten: 010 is ten, not eight, and 08 is not an error.
+KEEP=$(( 10#$KEEP )) MAX_DAYS=$(( 10#$MAX_DAYS )) MAX_MB=$(( 10#$MAX_MB ))
+
 [ "$KEEP" -ge 1 ] || { echo "pull-backup: --keep must be at least 1" >&2; exit 64; }
+[ "$MAX_MB" -ge 1 ] || { echo "pull-backup: --max-mb must be at least 1" >&2; exit 64; }
 
 # ==== Saying how it ended ====
 
@@ -143,7 +153,10 @@ ask() {
   [ -z "$KEY" ] || opts+=(-i "$KEY" -o IdentitiesOnly=yes)
   [ -z "$PORT" ] || opts+=(-p "$PORT")
 
-  "$SSH" "${opts[@]}" "$FROM" "$@" </dev/null
+  # What the server says on its own stderr goes to this machine's log, and a
+  # server in somebody else's hands could say it without end: the first 64 KB
+  # of it, and the connection goes when it says more.
+  "$SSH" "${opts[@]}" "$FROM" "$@" </dev/null 2> >(head -c 65536 >&2)
 }
 
 # The same checks docker/backup.sh makes before it names a dump.
@@ -177,9 +190,10 @@ TO=$(cd "$TO" && pwd)
 if ! ln -s "$$" "$TO/.pull.lock" 2>/dev/null; then
   held=$(readlink "$TO/.pull.lock" 2>/dev/null)
 
+  # Its own code, and still a summary and a ping: a run that hangs for a day
+  # holds the lock through the next one, and that one is the only word of it.
   if [ -n "$held" ] && kill -0 "$held" 2>/dev/null; then
-    echo "pull-backup: another run ($held) is still going in $TO" >&2
-    exit 75
+    finish 75 "pull-backup FAIL: another run ($held) is still going in $TO; nothing was fetched"
   fi
 
   rm -rf "$TO/.pull.lock"
@@ -190,7 +204,9 @@ LOCK=$TO/.pull.lock
 
 # ==== Which night ====
 
-if ! listing=$(ask nights); then
+# A list of nights is a few hundred bytes. One that goes on is cut off at
+# 64 KB, which fails the asking rather than filling this machine's memory.
+if ! listing=$(ask nights | head -c 65536); then
   fail "the server could not be asked for its nights ($FROM)"
 fi
 
@@ -212,7 +228,18 @@ skipped=$(printf '%s\n' "$listing" | awk -v n="$newest" '$2 != "complete" && $1 
 
 STAGE=$(mktemp -d "$TO/.pull.XXXXXX") || fail "$TO cannot be written to"
 
-if ! ask night "$newest" > "$STAGE.tar"; then
+# Taken up to one byte past the limit and no further: a stream that does not
+# end is cut off there, and the byte past says it was more than a night.
+limit=$(( MAX_MB * 1024 * 1024 ))
+ask night "$newest" | head -c "$(( limit + 1 ))" > "$STAGE.tar"
+fetched=("${PIPESTATUS[@]}")
+
+if [ "$(wc -c < "$STAGE.tar" | tr -d ' ')" -gt "$limit" ]; then
+  rm -f "$STAGE.tar"
+  fail "the night $newest is larger than $MAX_MB MB (--max-mb); nothing here was changed"
+fi
+
+if [ "${fetched[0]}" -ne 0 ] || [ "${fetched[1]}" -ne 0 ]; then
   rm -f "$STAGE.tar"
   fail "the night $newest could not be fetched from $FROM"
 fi

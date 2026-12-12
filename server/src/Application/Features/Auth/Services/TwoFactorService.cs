@@ -108,7 +108,16 @@ public sealed class TwoFactorService
         await db.SignInTickets.Where(row => row.ExpiresAt < now).ExecuteDeleteAsync(ct);
 
         db.SignInTickets.Add(new SignInTicket { TicketHash = TicketHash(ticket), UserId = userId, ExpiresAt = now + TicketLife });
-        await db.SaveChangesAsync(ct);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (Exception refused) when (AccountGone.Is(refused))
+        {
+            // The account went between the password check and its ticket.
+            throw AccountGone.Refusal();
+        }
 
         return ticket;
     }

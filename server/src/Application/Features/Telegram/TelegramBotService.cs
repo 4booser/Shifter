@@ -53,8 +53,8 @@ public sealed class TelegramBotService : BackgroundService
     private readonly ILogger<TelegramBotService> _logger;
     private readonly TelegramLinkMisses _misses;
     private readonly ITelegramLease _lease;
+    private readonly ITelegramPosition _position;
     private readonly AppClock _clock;
-    private long _offset;
 
     public TelegramBotService(
         IOptions<TelegramOptions> options,
@@ -63,7 +63,8 @@ public sealed class TelegramBotService : BackgroundService
         ILogger<TelegramBotService> logger,
         TelegramLinkMisses misses,
         AppClock clock,
-        ITelegramLease lease)
+        ITelegramLease lease,
+        ITelegramPosition position)
     {
         _options = options.Value;
         _http = http;
@@ -72,6 +73,7 @@ public sealed class TelegramBotService : BackgroundService
         _misses = misses;
         _clock = clock;
         _lease = lease;
+        _position = position;
     }
 
     public bool Enabled => _options.Enabled;
@@ -231,7 +233,11 @@ public sealed class TelegramBotService : BackgroundService
 
         client.Timeout = TimeSpan.FromSeconds(40);
 
-        var url = $"https://api.telegram.org/bot{_options.BotToken}/getUpdates?timeout=25&offset={_offset}";
+        // Read each time rather than kept here: the bot may have been with
+        // another process since this one last polled.
+        var offset = await _position.NextAsync(ct);
+
+        var url = $"https://api.telegram.org/bot{_options.BotToken}/getUpdates?timeout=25&offset={offset}";
         using var response = await client.GetAsync(url, ct);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
         var root = document.RootElement;
@@ -255,7 +261,11 @@ public sealed class TelegramBotService : BackgroundService
 
         foreach (var update in root.GetProperty("result").EnumerateArray())
         {
-            _offset = update.GetProperty("update_id").GetInt64() + 1;
+            var updateId = update.GetProperty("update_id").GetInt64();
+
+            // Taken before it is answered: one that this process or another
+            // already took is not answered again.
+            if (!await _position.TakeAsync(updateId, ct)) continue;
 
             // A group or a channel goes no further than this: nothing in it
             // is read, and nothing is said back into it.
@@ -271,7 +281,7 @@ public sealed class TelegramBotService : BackgroundService
             }
             catch (Exception exception) when (!ct.IsCancellationRequested)
             {
-                _logger.LogError(exception, "Telegram update {UpdateId} failed.", _offset - 1);
+                _logger.LogError(exception, "Telegram update {UpdateId} failed.", updateId);
                 answer = new TelegramAnswer(Broken(Say.In(message.Language)));
             }
 

@@ -64,6 +64,7 @@ public class ShifterDbContext : DbContext
     public DbSet<RosterShift> RosterShifts => Set<RosterShift>();
     public DbSet<JwtToken> Tokens => Set<JwtToken>();
     public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
+    public DbSet<TelegramPosition> TelegramPositions => Set<TelegramPosition>();
     public DbSet<SignInTicket> SignInTickets => Set<SignInTicket>();
     public DbSet<PhotoReading> PhotoReadings => Set<PhotoReading>();
 
@@ -970,6 +971,13 @@ public class ShifterDbContext : DbContext
             .WithMany()
             .HasForeignKey(reading => reading.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // One row per bot; the number is a hash of its token, not a sequence.
+        modelBuilder.Entity<TelegramPosition>()
+            .HasKey(position => position.Bot);
+        modelBuilder.Entity<TelegramPosition>()
+            .Property(position => position.Bot)
+            .ValueGeneratedNever();
 
         base.OnModelCreating(modelBuilder);
     }

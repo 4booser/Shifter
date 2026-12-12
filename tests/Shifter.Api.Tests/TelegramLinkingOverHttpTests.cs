@@ -313,6 +313,26 @@ public sealed class TelegramLinkingOverHttpTests(Api api)
         Assert.NotNull(refused.Headers.RetryAfter);
     }
 
+    [Fact]
+    public async Task A_code_asked_for_by_an_account_removed_before_it_is_written_is_refused_as_an_account_gone()
+    {
+        await using var host = Host(new Hands(Noon));
+        var (client, login) = await api.SignInAsync("tggone", host);
+        var user = await UserIdAsync(host, login);
+
+        HttpResponseMessage answer;
+
+        await using (await AccountGoneMidWriteOverHttpTests.GoesAsItWritesAsync(host, "TelegramLinkCodes", user))
+        {
+            answer = await client.PostAsJsonAsync("/shifter/v1/telegram/link-code", new { }, Ct);
+        }
+
+        var body = await answer.Content.ReadAsStringAsync(Ct);
+
+        Assert.True(answer.StatusCode == HttpStatusCode.Unauthorized, $"{(int)answer.StatusCode} {body}");
+        Assert.Equal("auth.no_account", JsonDocument.Parse(body).RootElement.GetProperty("code").GetString());
+    }
+
     // ==== Which chat ====
 
     [Fact]

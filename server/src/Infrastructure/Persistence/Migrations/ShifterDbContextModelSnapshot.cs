@@ -2491,6 +2491,22 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("TelegramLinkCodes");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.TelegramPosition", b =>
+                {
+                    b.Property<long>("Bot")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Next")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("TakenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Bot");
+
+                    b.ToTable("TelegramPositions");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.User", b =>
                 {
                     b.Property<int>("Id")

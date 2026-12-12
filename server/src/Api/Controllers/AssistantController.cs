@@ -1,12 +1,3 @@
-using System.Security.Claims;
-using Microsoft.EntityFrameworkCore;
-using Shifter.Application.Common.Repositories;
-using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Domain.Entities;
-using Shifter.Application.Features.business.Services.Interfaces;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Common.Time;
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -31,73 +22,10 @@ public class AssistantController : ControllerBase
     /// <summary>The case for a raise at one place, assembled out of the person's own record: how long the rate has stood…</summary>
     [HttpGet("raise")]
     public async Task<ActionResult<RaiseCaseDto[]>> Raise(
-        [FromServices] IShifterQuery query,
-        [FromServices] IDayHandler days,
-        [FromServices] ShifterDbContext db,
-        [FromServices] UserToday userToday,
+        [FromServices] RaiseCaseService raises,
         [FromQuery] string? lang,
         CancellationToken ct)
-    {
-        int userId = User.UserId();
-
-        // The person's own date, as /ask and /gaps have it: the year of record
-        // ends on the day their screen says, not on the app's. Past midnight in
-        // Kyiv it is still yesterday evening in New York, and the shift worked
-        // there tonight belongs in the case.
-        DateOnly today = await userToday.OfAsync(userId, ct);
-
-        // A year back: long enough for the record to mean something, short
-        // enough that a rate from another era does not muddy the comparison.
-        DaysDto year = await days.ListAsync(userId, today.AddYears(-1), today, ct);
-        Location[] places = await query.GetLocationsAsync(userId, false, ct);
-
-        // Shifts taken at short notice for somebody else. The favour nobody
-        // writes down, which is exactly why it is worth writing down.
-        int covers = await db.CoverOffers
-            .AsNoTracking()
-            .CountAsync(offer => offer.ClaimantUserId == userId && offer.AcceptedAt != null, ct);
-
-        // The first day worked at each place, read from the days rather than
-        // the projection: the day view does not carry a place per shift.
-        Day[] raw = await query.GetDaysInRangeAsync(userId, today.AddYears(-1), today, ct);
-
-        Dictionary<int, DateOnly?> firstAt = raw
-            .SelectMany(day => (day.Shifts ?? [])
-                .Where(entry => entry.Worked)
-                .Select(entry => (Place: entry.Shift?.LocationId ?? 0, day.Date)))
-            .GroupBy(pair => pair.Place)
-            .ToDictionary(group => group.Key, group => (DateOnly?)group.Min(pair => pair.Date));
-
-        List<RaiseCaseDto> cases = [];
-
-        foreach (Location place in places)
-        {
-            LocationTotalDto? here = year.by_location
-                .FirstOrDefault(entry => entry.location_id == place.Id);
-
-            if (here is null || here.hours <= 0) continue;
-
-            // How long at *this* place, not how long using the app. Counting
-            // every day would tell somebody they had been at a cafe they
-            // started last month for a year, which is the kind of wrong that
-            // makes the rest of the page untrustworthy.
-            DateOnly? started = firstAt.GetValueOrDefault(place.Id);
-
-            int monthsHere = started is not DateOnly began
-                ? 0
-                : ((today.Year - began.Year) * 12) + today.Month - began.Month;
-
-            cases.Add(RaiseCase.Build(
-                place, here, year.by_location, year.raises, monthsHere, covers, today, lang));
-        }
-
-        // The strongest case first: if somebody opens this once, it is the one
-        // they should read.
-        return Ok(cases
-            .OrderByDescending(entry => entry.worth_asking)
-            .ThenByDescending(entry => entry.points.Length)
-            .ToArray());
-    }
+        => Ok(await raises.ForAsync(User.UserId(), lang, ct));
 
     [HttpGet("messages")]
     public async Task<IActionResult> Messages(CancellationToken ct)

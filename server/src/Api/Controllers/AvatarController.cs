@@ -2,11 +2,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
 
 using Shifter.Api.Extensions;
-using Shifter.Application.Common.Exceptions;
-using Shifter.Infrastructure.Persistence.DbContexts;
+using Shifter.Application.Features.Account.Services;
 
 namespace Shifter.Api.Controllers;
 
@@ -15,171 +13,44 @@ namespace Shifter.Api.Controllers;
 [Route("shifter/v1/account/avatar")]
 public class AvatarController : ControllerBase
 {
-    /// <summary>~48KB of base64 — a 256×256 JPEG with room to spare.</summary>
-    private const int PhotoBudget = 65_000;
+    private readonly AccountProfile _profile;
 
-    private readonly ShifterDbContext _db;
-
-    public AvatarController(ShifterDbContext db) => _db = db;
+    public AvatarController(AccountProfile profile) => _profile = profile;
 
     [HttpPut]
     public async Task<IActionResult> Set([FromBody] AvatarDto request, CancellationToken ct)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == User.UserId(), ct)
-            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
+        var avatar = await _profile.SetAvatarAsync(User.UserId(), request.kind, request.data, ct);
 
-        switch (request.kind)
-        {
-            case null or "":
-                user.AvatarKind = null;
-                user.AvatarData = null;
-                break;
-
-            case "photo":
-                if (string.IsNullOrEmpty(request.data)
-                    || !request.data.StartsWith("data:image/jpeg;base64,")
-                    || request.data.Length > PhotoBudget)
-                    throw new ValidationException("A photo is a JPEG data URL, at most ~48KB.");
-                user.AvatarKind = "photo";
-                user.AvatarData = request.data;
-                break;
-
-            case "preset":
-                // "emoji|#RRGGBB" — tiny, but validated so the UI can trust it.
-                var parts = (request.data ?? "").Split('|');
-                if (parts.Length != 2 || parts[0].Length is 0 or > 8
-                    || !System.Text.RegularExpressions.Regex.IsMatch(parts[1], "^#[0-9a-fA-F]{6}$"))
-                    throw new ValidationException("A preset is emoji|#colour.");
-                user.AvatarKind = "preset";
-                user.AvatarData = request.data;
-                break;
-
-            case "weave":
-                if ((request.data ?? "").Length > 200)
-                    throw new ValidationException("A weave seed is small.");
-                user.AvatarKind = "weave";
-                user.AvatarData = request.data ?? "";
-                break;
-
-            default:
-                throw new ValidationException("kind must be photo, preset, weave or empty.");
-        }
-
-        await _db.SaveChangesAsync(ct);
-
-        return Ok(new { kind = user.AvatarKind, data = user.AvatarData });
+        return Ok(new { kind = avatar.Kind, data = avatar.Data });
     }
 
     /// <summary>The recovery address.</summary>
     [HttpPut("email")]
     [EnableRateLimiting(HardeningExtensions.EmailPolicy)]
     public async Task<IActionResult> Email([FromBody] EmailDto request, CancellationToken ct)
-    {
-        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == User.UserId(), ct)
-            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
-
-        var address = request.email?.Trim().ToLowerInvariant();
-
-        if (string.IsNullOrEmpty(address))
-        {
-            user.Email = null;
-        }
-        else
-        {
-            if (address.Length > 120 || !System.Text.RegularExpressions.Regex.IsMatch(address, @"^[^@\s]+@[^@\s.]+\.[^@\s]+$"))
-                throw new ValidationException("That does not look like an email address.");
-
-            if (await _db.Users.AnyAsync(row => row.Email == address && row.Id != user.Id, ct))
-                throw new ConflictException("Another account already uses that address.");
-
-            user.Email = address;
-        }
-
-        // Removing the address switches the letter off with it. Keeping the
-        // subscription alive against an address that no longer exists is how
-        // a product ends up writing to somebody's old work account for years.
-        if (user.Email is null) user.MonthlyLetter = false;
-
-        await _db.SaveChangesAsync(ct);
-
-        return Ok(new { email = user.Email });
-    }
+        => Ok(new { email = await _profile.SetEmailAsync(User.UserId(), request.email, ct) });
 
     /// <summary>The month's letter, on or off.</summary>
     [HttpPut("letter")]
     public async Task<IActionResult> Letter([FromBody] LetterDto request, CancellationToken ct)
-    {
-        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == User.UserId(), ct)
-            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
-
-        if (request.on && user.Email is null)
-            throw new ValidationException("Add an address first — there is nowhere to send it.");
-
-        user.MonthlyLetter = request.on;
-        user.LetterKey ??= Application.Features.Mail.MonthlyLetterService.NewKey();
-
-        // Switching on mid-month must not post last month's letter an hour
-        // later: the first one comes at the start of the next month, which is
-        // what somebody who just ticked a box expects.
-        if (request.on && user.MonthlyLetterSent is null)
-            user.MonthlyLetterSent = Application.Features.Mail.MonthlyLetterService
-                .MonthFor(DateTime.UtcNow);
-
-        await _db.SaveChangesAsync(ct);
-
-        return Ok(new { on = user.MonthlyLetter });
-    }
+        => Ok(new { on = await _profile.SetLetterAsync(User.UserId(), request.on, ct) });
 
     /// <summary>This account's invite link, minted on first ask, plus how many people have arrived through it.</summary>
     [HttpGet("/shifter/v1/account/referral")]
     public async Task<IActionResult> Referral(CancellationToken ct)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == User.UserId(), ct)
-            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
+        var referral = await _profile.ReferralAsync(User.UserId(), ct);
 
-        if (string.IsNullOrWhiteSpace(user.ReferralCode))
-        {
-            // Short enough to read out loud, long enough not to collide.
-            for (var attempt = 0; attempt < 5; attempt++)
-            {
-                var candidate = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4))
-                    .ToLowerInvariant();
-
-                if (await _db.Users.AnyAsync(row => row.ReferralCode == candidate, ct)) continue;
-
-                user.ReferralCode = candidate;
-                break;
-            }
-
-            await _db.SaveChangesAsync(ct);
-        }
-
-        var invited = await _db.Users.CountAsync(row => row.InvitedByUserId == user.Id, ct);
-
-        return Ok(new { code = user.ReferralCode, invited });
+        return Ok(new { code = referral.Code, invited = referral.Invited });
     }
 
     [HttpPut("contacts")]
     public async Task<IActionResult> Contacts([FromBody] ContactsDto request, CancellationToken ct)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == User.UserId(), ct)
-            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
+        var contacts = await _profile.SetContactsAsync(User.UserId(), request.phone, request.telegram, ct);
 
-        user.ContactPhone = Clean(request.phone);
-        user.ContactTelegram = Clean(request.telegram);
-        await _db.SaveChangesAsync(ct);
-
-        return Ok(new { phone = user.ContactPhone, telegram = user.ContactTelegram });
-    }
-
-    private static string? Clean(string? value)
-    {
-        var cleaned = value?.Trim();
-
-        if (string.IsNullOrEmpty(cleaned)) return null;
-        if (cleaned.Length > 80) throw new ValidationException("At most 80 characters.");
-
-        return cleaned;
+        return Ok(new { phone = contacts.Phone, telegram = contacts.Telegram });
     }
 }
 

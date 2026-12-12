@@ -5,7 +5,10 @@ using Microsoft.EntityFrameworkCore;
 
 using Npgsql;
 
+using Shifter.Api.Extensions;
 using Shifter.Application.Common.Exceptions;
+using Shifter.Infrastructure;
+using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Api.Middlewares;
 
@@ -67,6 +70,60 @@ public class GlobalExceptionMiddleware
         };
 
     /// <summary>
+    /// Whether a write that met another one met the removal of the very
+    /// account making it. Every row a person writes hangs off their account,
+    /// by its own key or through a place, a day or a team that goes with the
+    /// account, and the removal takes all of them away at once: the write
+    /// then finds a key to nobody, or a row of the account's that is no
+    /// longer there. A retry cannot bring the account back, so the answer is
+    /// the one any request from an account that is gone gets, not a clash to
+    /// reload and retry. The same goes for a clash a service caught and
+    /// named itself, such as a day saved over a version that has moved: the
+    /// day moved because it went with the account. Asked of the database
+    /// itself rather than of the session gate, whose answers are a few seconds
+    /// old: this is the moment they are most likely to be stale.
+    /// </summary>
+    /// <remarks>
+    /// Only where the route is the account's own: a route anybody may call
+    /// (registering, asking for a reset letter) is not answered for whatever
+    /// token happens to ride along with it.
+    /// </remarks>
+    private static async Task<bool> CallerGoneAsync(HttpContext context)
+    {
+        if (context.User.FindUserId() is not int id) return false;
+
+        if (context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>() is not null)
+            return false;
+
+        try
+        {
+            await using var scope = context.RequestServices
+                .GetRequiredService<IServiceScopeFactory>()
+                .CreateAsyncScope();
+
+            // A database too slow to say is answered as the clash, and soon:
+            // the person is already waiting on a write that failed.
+            using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+
+            bool exists = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().Users
+                .AsNoTracking()
+                .AnyAsync(user => user.Id == id, patience.Token);
+
+            // The next request from it is turned away at the door, rather
+            // than after a few seconds more of writes that cannot land.
+            if (!exists) context.RequestServices.GetService<SessionGate>()?.ForgetUser(id);
+
+            return !exists;
+        }
+        catch (Exception)
+        {
+            // Not knowing is not a reason to sign anybody out: the write is
+            // answered as the clash it looked like.
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Whether a log line is EF reporting a statement that another write
     /// beat, which it does at error level before anybody has had a chance to
     /// answer it. The answer is a 409 logged as a warning above, or a read
@@ -82,9 +139,16 @@ public class GlobalExceptionMiddleware
         HttpContext context,
         Exception exception)
     {
-        bool concurrent = MetAnotherWrite(exception);
+        // A row of the account's own written for an account that is gone, or
+        // any write that lost, or clash a service named, while the account
+        // asking was being removed.
+        bool gone = AccountGone.Is(exception)
+            || ((MetAnotherWrite(exception) || exception is ConflictException) && await CallerGoneAsync(context));
 
-        int statusCode = concurrent ? StatusCodes.Status409Conflict : exception switch
+        bool concurrent = !gone && MetAnotherWrite(exception);
+
+        int statusCode = gone ? StatusCodes.Status401Unauthorized
+            : concurrent ? StatusCodes.Status409Conflict : exception switch
         {
             ValidationException => StatusCodes.Status400BadRequest,
             UnauthorizedException => StatusCodes.Status401Unauthorized,
@@ -116,7 +180,8 @@ public class GlobalExceptionMiddleware
 
         // The code is what lets a client answer in its own language; the
         // message stays as the fallback and the log's truth.
-        string? code = concurrent ? Concurrent
+        string? code = gone ? ErrorCodes.AuthNoAccount
+            : concurrent ? Concurrent
             : statusCode == StatusCodes.Status500InternalServerError ? ServerError
             : exception switch
         {
@@ -142,11 +207,12 @@ public class GlobalExceptionMiddleware
             statusCode,
             ErrorEnvelope.Title(statusCode),
             code,
-            concurrent ? null : (exception as ConflictException)?.Count,
+            concurrent || gone ? null : (exception as ConflictException)?.Count,
             // Neither the constraint nor the table: the database's own words
             // say more about the schema than about what happened.
             statusCode == StatusCodes.Status500InternalServerError
                 ? "Internal server error."
+                : gone ? AccountGone.Message
                 : concurrent ? ConcurrentMessage : exception.Message);
 
         context.Response.ContentType = "application/json";

@@ -62,6 +62,9 @@ public interface ITeamRepository
 
     Task<CoverOffer[]> GetOffersForShiftAsync(int dayShiftId, CancellationToken ct);
 
+    /// <summary>How many shifts somebody has taken over from a teammate: the accepted offers on which they were the one stepping in.</summary>
+    Task<int> CountCoversTakenAsync(int userId, CancellationToken ct);
+
     Task<CoverOffer?> GetOfferAsync(int offerId, int teamId, CancellationToken ct);
 
     Task AddOfferAsync(CoverOffer offer, CancellationToken ct);

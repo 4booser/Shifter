@@ -73,6 +73,13 @@ public static class DependencyInjection
         services.AddScoped<SignInService>();
         services.AddScoped<SessionService>();
         services.AddScoped<Shifter.Application.Features.Account.Services.AccountService>();
+        services.AddScoped<Shifter.Application.Features.Account.Services.AccountSessions>();
+        services.AddScoped<Shifter.Application.Features.Account.Services.AccountProfile>();
+        services.AddScoped<Shifter.Application.Features.Account.Services.ConsentsService>();
+        services.AddScoped<Shifter.Application.Features.Demo.DemoService>();
+        services.AddScoped<Shifter.Application.Features.Feed.FeedService>();
+        services.AddScoped<Shifter.Application.Features.Diagnostics.StatusService>();
+        services.AddScoped<Shifter.Application.Features.Share.SharedPages>();
 
         // Web push: options may be empty, in which case the sender reports
         // itself disabled and the scheduler exits without a single pass.
@@ -92,6 +99,8 @@ public static class DependencyInjection
             provider.GetRequiredService<ILogger<PushSender>>()));
         services.AddScoped<ExpoPushSender>();
         services.AddScoped<IPushNotifier, PushNotifier>();
+        services.AddScoped<PushDevices>();
+        services.AddScoped<BrowserSubscriptions>();
         services.AddScoped<Shifter.Application.Features.Auth.Services.TwoFactorService>();
 
         services.Configure<Shifter.Application.Features.Telegram.TelegramOptions>(
@@ -125,6 +134,7 @@ public static class DependencyInjection
         services.AddHostedService<Shifter.Application.Features.Brief.BriefSweeper>();
         services.AddScoped<Shifter.Application.Features.Assistant.GeminiAssistantClient>();
         services.AddScoped<Shifter.Application.Features.Assistant.AssistantService>();
+        services.AddScoped<Shifter.Application.Features.Assistant.RaiseCaseService>();
         // One for the whole application: it remembers that the bank is not
         // answering, and a memory kept per request would wait on a hung bank
         // every time.

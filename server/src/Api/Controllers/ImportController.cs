@@ -3,9 +3,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shifter.Application.Common.Exceptions;
-using Shifter.Application.Features.Account;
+using Shifter.Application.Features.Account.Services;
 using Shifter.Application.Features.Import;
-using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Api.Controllers;
 
@@ -30,13 +29,13 @@ public class ImportController : ControllerBase
 
     private readonly PhotoImportService _service;
     private readonly CsvImportService _csv;
-    private readonly ShifterDbContext _db;
+    private readonly ConsentsService _consents;
 
-    public ImportController(PhotoImportService service, CsvImportService csv, ShifterDbContext db)
+    public ImportController(PhotoImportService service, CsvImportService csv, ConsentsService consents)
     {
         _service = service;
         _csv = csv;
-        _db = db;
+        _consents = consents;
     }
 
     /// <summary>Reads a file and writes nothing.</summary>
@@ -160,7 +159,7 @@ public class ImportController : ControllerBase
         if (photo is null || photo.Length is 0 or > MaxBytes)
             throw new ValidationException("The photo must be under 8 MB.");
 
-        await RequirePhotoConsentAsync(ct);
+        await _consents.RequirePhotoReadingAsync(User.UserId(), ct);
 
         if (!MediaTypes.ContainsKey(Path.GetExtension(photo.FileName)))
             throw new ValidationException("JPEG, PNG, WebP or GIF — HEIC needs converting first.");
@@ -219,7 +218,7 @@ public class ImportController : ControllerBase
         if (photo is null || photo.Length is 0 or > MaxBytes)
             throw new ValidationException("The photo must be under 8 MB.");
 
-        await RequirePhotoConsentAsync(ct);
+        await _consents.RequirePhotoReadingAsync(User.UserId(), ct);
 
         var extension = Path.GetExtension(photo.FileName);
 
@@ -240,20 +239,5 @@ public class ImportController : ControllerBase
             User.UserId(), stream.ToArray(), employee.Trim(), year, month, ct);
 
         return Ok(new { days });
-    }
-
-    /// <summary>
-    /// A photo is read by an outside service, so it is read only for an account
-    /// that has agreed to that. Refused here, before the service is called,
-    /// with a code the client answers by asking, in the very action that
-    /// needed the answer.
-    /// </summary>
-    private async Task RequirePhotoConsentAsync(CancellationToken ct)
-    {
-        if (await OutsideConsent.PhotoReadingAsync(_db, User.UserId(), ct)) return;
-
-        throw new ConflictException(
-            "Reading a photo sends it to an outside service, and this account has not agreed to that yet. It is switched on in the account settings, under Outside services.",
-            OutsideConsent.PhotoCode);
     }
 }

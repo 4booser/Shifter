@@ -1,12 +1,10 @@
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
-using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Features.Account.Services;
 using Shifter.Application.Features.Brief;
 using Shifter.Application.Features.Import;
-using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
@@ -21,67 +19,30 @@ namespace Shifter.Api.Controllers;
 [Route("shifter/v1/account/consents")]
 public class ConsentsController : ControllerBase
 {
-    private readonly ShifterDbContext _db;
+    private readonly ConsentsService _consents;
     private readonly GeminiBriefClient _model;
     private readonly PhotoImportService _reader;
 
-    public ConsentsController(ShifterDbContext db, GeminiBriefClient model, PhotoImportService reader)
+    public ConsentsController(ConsentsService consents, GeminiBriefClient model, PhotoImportService reader)
     {
-        _db = db;
+        _consents = consents;
         _model = model;
         _reader = reader;
     }
 
     [HttpGet]
     public async Task<ActionResult<ConsentsDto>> Get(CancellationToken ct)
-    {
-        var id = User.UserId();
-
-        var consents = await _db.Users
-            .AsNoTracking()
-            .Where(user => user.Id == id)
-            .Select(user => new { user.ModelWording, user.PhotoReading })
-            .FirstOrDefaultAsync(ct)
-            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
-
-        return Ok(Dto(consents.ModelWording, consents.PhotoReading));
-    }
+        => Ok(Dto(await _consents.GetAsync(User.UserId(), ct)));
 
     /// <summary>Gives a consent or takes it back. One left out of the request stays as it is.</summary>
     [HttpPut]
     public async Task<ActionResult<ConsentsDto>> Set([FromBody] ConsentsBody request, CancellationToken ct)
-    {
-        var id = User.UserId();
-
-        var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == id, ct)
-            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
-
-        var wordingChanged = request.model_wording is bool wording && wording != user.ModelWording;
-
-        if (request.model_wording is bool wanted) user.ModelWording = wanted;
-        if (request.photo_reading is bool photo) user.PhotoReading = photo;
-
-        await _db.SaveChangesAsync(ct);
-
-        // The briefs kept for the day were written under the other answer.
-        // Taken back, the model's words go, so they are not kept here any
-        // longer than they are shown; given, the day's brief is free to be
-        // written again and does not wait for the month's total to move.
-        if (wordingChanged)
-        {
-            await _db.DailyBriefs
-                .Where(brief => brief.UserId == id
-                    && (user.ModelWording || brief.Source == BriefService.ModelSource))
-                .ExecuteDeleteAsync(ct);
-        }
-
-        return Ok(Dto(user.ModelWording, user.PhotoReading));
-    }
+        => Ok(Dto(await _consents.SetAsync(User.UserId(), request.model_wording, request.photo_reading, ct)));
 
     // Whether this server has either service at all goes with the answers, so a
     // client does not offer a switch that would change nothing.
-    private ConsentsDto Dto(bool wording, bool reading)
-        => new(wording, reading, _model.Enabled, _reader.Enabled);
+    private ConsentsDto Dto(Consents consents)
+        => new(consents.ModelWording, consents.PhotoReading, _model.Enabled, _reader.Enabled);
 }
 
 /// <summary>Both consents as they stand, and whether this server has the services they are about.</summary>

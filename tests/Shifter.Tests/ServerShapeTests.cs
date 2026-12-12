@@ -105,24 +105,6 @@ public class ServerShapeTests
         _ => [],
     };
 
-    /// <summary>
-    /// The controllers that still reach the database themselves rather than through a service of their feature. The
-    /// list only gets shorter: a controller moved onto a service comes off it, and a new one cannot go on it.
-    /// </summary>
-    private static readonly string[] StillOnTheContext =
-    [
-        "AssistantController",
-        "AvatarController",
-        "ConsentsController",
-        "DemoController",
-        "FeedController",
-        "ImportController",
-        "PushController",
-        "SessionsController",
-        "ShareController",
-        "StatusController",
-    ];
-
     [Fact]
     public void Controllers_reach_the_database_through_services()
     {
@@ -144,7 +126,9 @@ public class ServerShapeTests
             .Order(StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(StillOnTheContext, reaching);
+        // A controller reads the caller, calls the feature's service and picks the answer; the database is the
+        // service's business, so no controller takes an EF context, in its constructor or as an action's service.
+        Assert.Empty(reaching);
     }
 
     [Fact]

@@ -406,6 +406,11 @@ public class TeamRepository : ITeamRepository
             .ToArrayAsync(ct);
     }
 
+    public Task<int> CountCoversTakenAsync(int userId, CancellationToken ct)
+        => _db.CoverOffers
+            .AsNoTracking()
+            .CountAsync(offer => offer.ClaimantUserId == userId && offer.AcceptedAt != null, ct);
+
     public async Task<CoverOffer?> GetOfferAsync(int offerId, int teamId, CancellationToken ct)
     {
         return await _db.CoverOffers

@@ -43,8 +43,8 @@ server/src/Api/Controllers/BriefController.cs|var ours = DateOnly.FromDateTime(c
 server/src/Application/Features/Teams/Services/PlannerService.cs|var today = _clock.Today;|a team's rota keeps one day for the whole crew, the app's
 server/src/Application/Features/Teams/Services/PlannerService.cs|LeaveRules.Over(request, _clock.Today)|a team's leave keeps one day for the whole crew, the app's
 server/src/Application/Features/Mail/MonthlyLetterService.cs|FactsAsync(query, user.Id, from, to, clock.Today, ct)|a letter about last month, sent once for everybody once it is over in the app's zone
-server/src/Api/Controllers/DemoController.cs|DemoWorld.SeedAsync(_db, user, _clock.Today, ct)|a demonstration account made this second has said nowhere yet, so its day is the app's
-server/src/Api/Controllers/StatusController.cs|var day = _clock.Today;|counts of screens opened across the app, one day for everybody
+server/src/Application/Features/Demo/DemoService.cs|DemoWorld.SeedAsync(_db, user, _clock.Today, ct)|a demonstration account made this second has said nowhere yet, so its day is the app's
+server/src/Application/Features/Diagnostics/StatusService.cs|var day = _clock.Today;|counts of screens opened across the app, one day for everybody
 server/src/Api/Controllers/StatusController.cs|var today = _clock.Today;|counts of screens opened across the app, one day for everybody
 EOF
 }

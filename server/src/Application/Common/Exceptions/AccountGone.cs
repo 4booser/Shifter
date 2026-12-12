@@ -11,6 +11,13 @@ namespace Shifter.Application.Common.Exceptions;
 /// that cascades, so the database turns the write down. It is the same answer
 /// as for any request from an account that is gone, not a clash to retry: no
 /// retry will bring the account back.
+///
+/// The keys named here are the ones whose writers turn the refusal down
+/// themselves: at the door, before anybody is signed in and the account is
+/// known only by the row being written, and in the photo count and the bot's
+/// link code. Any other write from a signed-in account that lost to its
+/// removal is answered the same way by the server's error handling, which
+/// asks whether the account asking is still there.
 /// </summary>
 public static class AccountGone
 {

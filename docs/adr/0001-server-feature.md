@@ -68,14 +68,12 @@
 - `ClaimTypes.NameIdentifier` в `Api` читает только `ClaimsPrincipalExtensions`;
 - `Domain` не ссылается на `Application`, `Infrastructure` и `Api` ни в исходниках, ни в типах членов;
 - в `Infrastructure` нет интерфейсов: швы объявляет Application;
-- контроллеры, которые ещё принимают контекст EF, перечислены поимённо, и список только сокращается.
+- ни один контроллер не принимает контекст EF ни в конструкторе, ни через `[FromServices]`.
 
 `tests/Shifter.Tests/TeamRolesTests.cs` — правило ролей команды.
 
 ## Что ещё не приведено к решению
 
-- Десять контроллеров ещё ходят в базу сами: `Assistant`, `Avatar`, `Consents`, `Demo`, `Feed`, `Import`, `Push`,
-  `Sessions`, `Share`, `Status` (список в `ServerShapeTests`).
 - Действий больше пятнадцати у `GigsController` (26), `PlannerController` (25), `TeamsController` (22),
   `AuthController` (20), `RosterController` (18). Делить их — так же, как `BusinessController`, без смены маршрутов.
 - Папка `Features/business` названа в нижнем регистре; переименование в `Business` — отдельной механической правкой.

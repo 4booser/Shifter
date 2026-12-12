@@ -20,6 +20,7 @@ import {
 import { Shell } from '@/components/layout/shell';
 import { FirstRun } from '@/components/dashboard/first-run';
 import { ConflictModal } from '@/components/dashboard/modals/conflict-modal';
+import { LocationDeleteQuestion } from '@/components/dashboard/modals/location-delete';
 import { DayPanel } from '@/components/dashboard/day-panel';
 import { DraftWeek } from '@/components/dashboard/draft-week';
 import { MonthGrid } from '@/components/dashboard/month-grid';
@@ -356,6 +357,7 @@ function Dashboard() {
         >
           <DayPanel />
           <ConflictModal />
+          <LocationDeleteQuestion />
         </div>
       </div>
 

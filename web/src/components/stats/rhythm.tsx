@@ -10,7 +10,7 @@ import { Panel } from './panel';
 
 /** The rota's rhythm: the sleep windows between shifts, and what long runs do to the tips. */
 export function RhythmCard() {
-  const { t, num } = useI18n();
+  const { t, num, lang } = useI18n();
   const { format } = useMoney();
 
   const [rest, setRest] = useState<RestRead | null>(null);
@@ -39,7 +39,7 @@ export function RhythmCard() {
   const said = (iso: string) => {
     const date = new Date(iso);
 
-    return `${date.toLocaleDateString('ru', { day: 'numeric', month: 'short' })}, ${date.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })}`;
+    return `${date.toLocaleDateString(lang, { day: 'numeric', month: 'short' })}, ${date.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}`;
   };
 
   return (

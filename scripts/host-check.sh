@@ -206,6 +206,11 @@ ENV
 compose up -d --wait db
 db_ready
 
+step "the database drops a connection whose peer is gone within minutes, so the bot's lock goes with it"
+# Over TCP: on the Unix socket these settings read 0, there being no TCP.
+keepalive=$(db shifter -h 127.0.0.1 -c "SELECT current_setting('tcp_keepalives_idle') || ' ' || current_setting('tcp_keepalives_interval') || ' ' || current_setting('tcp_keepalives_count')" </dev/null)
+[ "$keepalive" = "60 10 6" ] || die "tcp_keepalives idle/interval/count are $keepalive, not 60 10 6"
+
 # The shapes a dump of the real schema has: quoted mixed-case names, identity
 # columns, a unique index, foreign keys that cascade, a table with no rows in
 # it yet, and the migration history EF keeps.

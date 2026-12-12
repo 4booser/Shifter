@@ -33,6 +33,9 @@
       "@/lib/year-heat": [
         "../shared/stats/year-heat"
       ],
+      "@/lib/i18n/uk-common": [
+        "../shared/i18n/uk-common"
+      ],
       "@/lib/ics": [
         "../shared/calendar/ics"
       ],

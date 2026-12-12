@@ -26,6 +26,7 @@ export default defineConfig({
       { find: /^@\/lib\/mono-demo$/, replacement: shared('mono', 'mono-demo') },
       { find: /^@\/lib\/mono-flow$/, replacement: shared('mono', 'mono-flow') },
       { find: /^@\/lib\/year-heat$/, replacement: shared('stats', 'year-heat') },
+      { find: /^@\/lib\/i18n\/uk-common$/, replacement: shared('i18n', 'uk-common') },
       { find: /^@\/lib\/ics$/, replacement: shared('calendar', 'ics') },
       { find: /^@\/lib\/earned$/, replacement: shared('calendar', 'earned') },
       { find: /^@\/lib\/roster-rules$/, replacement: shared('roster', 'roster-rules') },

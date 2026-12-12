@@ -315,6 +315,9 @@ describe('the Ukrainian dictionary', () => {
       // Trades and a hall's corners that are the same word in Ukrainian.
       'Банкет', 'су-шеф', 'бармен', 'барбек', 'бариста', 'раннер', 'хостес', 'гриль',
       'сушист', 'кондитер', 'кейтеринг', 'промоутер',
+      // Said as the site says them, where the site's Ukrainian is the Russian
+      // word as it is (web/tests/uk-agreement.spec.ts).
+      'CSV бухгалтеру', 'На руки', 'Темп', 'не записано',
     ]);
 
     const untranslated = Object.entries(UK)

@@ -1,7 +1,16 @@
+import { RU_COMMON } from '@/lib/i18n/uk-common';
+
 import type { Dictionary } from './dictionary-type';
 
 /** Russian. Loaded only when it is the reader's language. */
 const RU: Dictionary = {
+  /*
+   * The words shared/ writes as Russian data — the bank's categories, the
+   * names a chart gathers under, an insight's reason — from the one table
+   * the phone reads too. Ahead of the rest, and the rest never repeats them:
+   * the test that holds both clients to one Ukrainian checks that.
+   */
+  ...RU_COMMON,
   'A link to your record': 'Ссылка на вашу историю',
   'A page anybody can open without an account — for a manager who is not going to make one.': 'Страница, которая открывается без входа — для управляющего, который аккаунт заводить не будет.',
   'Publish the link': 'Опубликовать ссылку',
@@ -2815,24 +2824,6 @@ const RU: Dictionary = {
   'To the rota': 'К графику',
   'Changes save on their own': 'Изменения сохраняются сами',
 
-  /*
-   * The bank's own labels. They are written in the shared arithmetic as
-   * Russian strings — a category is a value there, not a phrase — and they
-   * were drawn straight onto the screen, so a Ukrainian interface said
-   * «Кафе и бары» in the middle of its own language.
-   */
-  'Дом': 'Дом',
-  'Другое': 'Другое',
-  'Здоровье': 'Здоровье',
-  'Кафе и бары': 'Кафе и бары',
-  'Одежда': 'Одежда',
-  'Переводы': 'Переводы',
-  'Продукты': 'Продукты',
-  'Развлечения': 'Развлечения',
-  'Связь и подписки': 'Связь и подписки',
-  'Транспорт': 'Транспорт',
-  'остальное': 'остальное',
-  'прочее': 'прочее',
   'Setting the example up…': 'Готовлю пример…',
   'Half a year of invented work, yours for two days. Nothing to fill in.': 'Полгода придуманной работы, на двое суток. Ничего заполнять не надо.',
   'This is an example.': 'Это пример.',

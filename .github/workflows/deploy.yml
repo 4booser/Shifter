@@ -71,8 +71,11 @@ jobs:
           build-args: |
             BUILD_REF=${{ github.sha }}
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE }}:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # A scope each: the cache keeps one index per scope, and whichever
+          # image exported last replaced the other's, so the steps only one
+          # of them has (npm ci, the restores, the ef tool) were never found.
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,scope=app,mode=max
 
       - name: Migration image
         uses: docker/build-push-action@v7
@@ -81,8 +84,8 @@ jobs:
           target: migrate
           push: true
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE }}-migrate:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=migrate
+          cache-to: type=gha,scope=migrate,mode=max
 
   # What happens once a commit has been built and has passed its checks, and
   # only then: the images are marked as checked, :latest moves, and the deploy

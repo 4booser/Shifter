@@ -8,6 +8,12 @@
 services:
   db:
     image: postgres:17-alpine
+    # The Telegram bot is polled by whichever process holds a session advisory
+    # lock (TelegramLease), and the lock lives as long as that connection. A
+    # process that vanishes without closing it would hold the bot for the
+    # kernel's default two hours; with these the database drops the
+    # connection, and the lock with it, within two minutes (60 s + 6 × 10 s).
+    command: ["postgres", "-c", "tcp_keepalives_idle=60", "-c", "tcp_keepalives_interval=10", "-c", "tcp_keepalives_count=6"]
     environment:
       POSTGRES_USER: shifter_user
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}

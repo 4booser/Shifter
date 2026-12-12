@@ -1,10 +1,10 @@
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Brief;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -35,7 +35,7 @@ public class BriefController : ControllerBase
         // in UTC is about yesterday for half the planet. One that sends none
         // gets the date where they said they are.
         var ours = DateOnly.FromDateTime(clock.UtcNow);
-        var today = date ?? await userToday.OfAsync(UserId(), ct);
+        var today = date ?? await userToday.OfAsync(User.UserId(), ct);
 
         // Nobody's today is further than a day from ours, whatever their time
         // zone. A date beyond that is a clock set wrong or a question about
@@ -43,8 +43,8 @@ public class BriefController : ControllerBase
         // a model writes is kept per day, and a day nobody is living in is
         // not one to pay for.
         var (brief, wording) = Math.Abs(today.DayNumber - ours.DayNumber) <= 1
-            ? await _briefs.ForTodayAsync(UserId(), today, ct, lang, money.ToStyle(lang))
-            : new TodaysBrief(await _briefs.InOurWordsAsync(UserId(), today, ct, lang, money.ToStyle(lang)), false);
+            ? await _briefs.ForTodayAsync(User.UserId(), today, ct, lang, money.ToStyle(lang))
+            : new TodaysBrief(await _briefs.InOurWordsAsync(User.UserId(), today, ct, lang, money.ToStyle(lang)), false);
 
         return Ok(new
         {
@@ -78,7 +78,7 @@ public class BriefController : ControllerBase
         CancellationToken ct)
     {
         var page = await _briefs.PageAsync(
-            UserId(), date ?? await userToday.OfAsync(UserId(), ct), ct, lang, money.ToStyle(lang));
+            User.UserId(), date ?? await userToday.OfAsync(User.UserId(), ct), ct, lang, money.ToStyle(lang));
 
         return string.Equals(with, "facts", StringComparison.OrdinalIgnoreCase)
             ? Ok(new { blocks = page.Blocks, facts = page.Facts })
@@ -89,15 +89,5 @@ public class BriefController : ControllerBase
     [HttpGet("facts")]
     public async Task<IActionResult> Facts(
         [FromQuery] DateOnly? date, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
-        => Ok(await _briefs.GatherAsync(UserId(), date ?? await userToday.OfAsync(UserId(), ct), ct));
-
-    private int UserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
-    }
+        => Ok(await _briefs.GatherAsync(User.UserId(), date ?? await userToday.OfAsync(User.UserId(), ct), ct));
 }

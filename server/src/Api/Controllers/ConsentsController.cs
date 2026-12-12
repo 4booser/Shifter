@@ -1,4 +1,3 @@
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,6 +7,7 @@ using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Brief;
 using Shifter.Application.Features.Import;
 using Shifter.Infrastructure.Persistence.DbContexts;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -35,7 +35,7 @@ public class ConsentsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<ConsentsDto>> Get(CancellationToken ct)
     {
-        var id = UserId();
+        var id = User.UserId();
 
         var consents = await _db.Users
             .AsNoTracking()
@@ -51,7 +51,7 @@ public class ConsentsController : ControllerBase
     [HttpPut]
     public async Task<ActionResult<ConsentsDto>> Set([FromBody] ConsentsBody request, CancellationToken ct)
     {
-        var id = UserId();
+        var id = User.UserId();
 
         var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == id, ct)
             ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
@@ -82,16 +82,6 @@ public class ConsentsController : ControllerBase
     // client does not offer a switch that would change nothing.
     private ConsentsDto Dto(bool wording, bool reading)
         => new(wording, reading, _model.Enabled, _reader.Enabled);
-
-    private int UserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
-    }
 }
 
 /// <summary>Both consents as they stand, and whether this server has the services they are about.</summary>

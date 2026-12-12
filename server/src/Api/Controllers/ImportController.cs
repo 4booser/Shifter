@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Shifter.Api.Extensions;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
@@ -54,7 +53,7 @@ public class ImportController : ControllerBase
         CancellationToken ct)
     {
         var preview = await _csv.ReadAsync(
-            CurrentUserId(),
+            User.UserId(),
             await ReadTableAsync(file, ct),
             date,
             mapping is null ? null : Columns(mapping),
@@ -110,7 +109,7 @@ public class ImportController : ControllerBase
         var from = TimeOnly.TryParse(start, out var parsed) ? parsed : new TimeOnly(12, 0);
 
         var written = await _csv.ApplyAsync(
-            CurrentUserId(), await ReadTableAsync(file, ct), columns, from, ParseOrder(order), ct);
+            User.UserId(), await ReadTableAsync(file, ct), columns, from, ParseOrder(order), ct);
 
         return Ok(new
         {
@@ -171,11 +170,11 @@ public class ImportController : ControllerBase
         await photo.CopyToAsync(stream, ct);
 
         var read = await _service.ReadReceiptAsync(
-            CurrentUserId(),
+            User.UserId(),
             stream.ToArray(),
             // The client's own date: a receipt read at 01:00 in Kyiv is not
             // from yesterday, whatever the server's clock says.
-            today ?? await userToday.OfAsync(CurrentUserId(), ct),
+            today ?? await userToday.OfAsync(User.UserId(), ct),
             ct);
 
         return Ok(new
@@ -238,7 +237,7 @@ public class ImportController : ControllerBase
         await photo.CopyToAsync(stream, ct);
 
         var days = await _service.ReadAsync(
-            CurrentUserId(), stream.ToArray(), employee.Trim(), year, month, ct);
+            User.UserId(), stream.ToArray(), employee.Trim(), year, month, ct);
 
         return Ok(new { days });
     }
@@ -251,20 +250,10 @@ public class ImportController : ControllerBase
     /// </summary>
     private async Task RequirePhotoConsentAsync(CancellationToken ct)
     {
-        if (await OutsideConsent.PhotoReadingAsync(_db, CurrentUserId(), ct)) return;
+        if (await OutsideConsent.PhotoReadingAsync(_db, User.UserId(), ct)) return;
 
         throw new ConflictException(
             "Reading a photo sends it to an outside service, and this account has not agreed to that yet. It is switched on in the account settings, under Outside services.",
             OutsideConsent.PhotoCode);
-    }
-
-    private int CurrentUserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
     }
 }

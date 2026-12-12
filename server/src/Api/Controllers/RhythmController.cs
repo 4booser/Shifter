@@ -1,10 +1,10 @@
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Rhythm;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -21,7 +21,7 @@ public class RhythmController : ControllerBase
     public async Task<IActionResult> Rest(
         [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct)
     {
-        var read = await _rhythm.RestAsync(UserId(), from, to, ct);
+        var read = await _rhythm.RestAsync(User.UserId(), from, to, ct);
 
         return Ok(new
         {
@@ -43,7 +43,7 @@ public class RhythmController : ControllerBase
     public async Task<IActionResult> Fatigue([FromServices] Shifter.Application.Common.Time.UserToday today, CancellationToken ct)
     {
         var verdict = await _rhythm.FatigueAsync(
-            UserId(), await today.OfAsync(UserId(), ct), ct);
+            User.UserId(), await today.OfAsync(User.UserId(), ct), ct);
 
         if (verdict is null) return NoContent();
 
@@ -56,15 +56,5 @@ public class RhythmController : ControllerBase
             percent = verdict.Percent,
             noticeable = verdict.IsNoticeable,
         });
-    }
-
-    private int UserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
     }
 }

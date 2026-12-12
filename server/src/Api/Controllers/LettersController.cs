@@ -1,9 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 using Shifter.Api.Extensions;
-using Shifter.Infrastructure.Persistence.DbContexts;
+using Shifter.Application.Features.Mail;
 
 namespace Shifter.Api.Controllers;
 
@@ -13,30 +12,18 @@ namespace Shifter.Api.Controllers;
 [Route("letters")]
 public class LettersController : ControllerBase
 {
-    private readonly ShifterDbContext _db;
+    private readonly LetterSubscriptions _letters;
 
-    public LettersController(ShifterDbContext db) => _db = db;
+    public LettersController(LetterSubscriptions letters) => _letters = letters;
 
     [HttpGet("stop")]
     [HttpPost("stop")]
     public async Task<IActionResult> Stop([FromQuery] string? key, CancellationToken ct)
     {
-        var wanted = (key ?? string.Empty).Trim();
-
         // The same page either way. A link that says "no such subscription"
         // turns the unsubscribe endpoint into a way of testing whether a key
         // is real, and it worries the person who clicked twice.
-        if (wanted.Length is > 0 and <= 64)
-        {
-            var user = await _db.Users.FirstOrDefaultAsync(row => row.LetterKey == wanted, ct);
-
-            if (user is not null)
-            {
-                user.MonthlyLetter = false;
-
-                await _db.SaveChangesAsync(ct);
-            }
-        }
+        await _letters.StopAsync(key, ct);
 
         return Content(Page, "text/html; charset=utf-8");
     }

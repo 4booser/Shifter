@@ -1,9 +1,8 @@
-using MediatR;
 using Shifter.Application.Features.Push;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Teams.Services;
 
@@ -46,18 +45,19 @@ public static class CoverRules
             offer.Accepted);
 }
 
-public class OfferCoverHandler : IRequestHandler<OfferCoverDto, RotaOfferDto>
+/// <summary>Taking a shift somebody asked to have covered: offering, taking the offer back, and handing the shift over.</summary>
+public class CoverService
 {
     private readonly ITeamRepository _teams;
     private readonly IPushNotifier _push;
 
-    public OfferCoverHandler(ITeamRepository teams, IPushNotifier push)
+    public CoverService(ITeamRepository teams, IPushNotifier push)
     {
         _teams = teams;
         _push = push;
     }
 
-    public async Task<RotaOfferDto> Handle(OfferCoverDto request, CancellationToken ct)
+    public async Task<RotaOfferDto> OfferAsync(OfferCoverDto request, CancellationToken ct)
     {
         var (team, caller, userIds) =
             await CoverRules.ContextAsync(_teams, request.TeamId, request.UserId, ct);
@@ -121,15 +121,8 @@ public class OfferCoverHandler : IRequestHandler<OfferCoverDto, RotaOfferDto>
 
         return CoverRules.ToDto(offer, caller, request.UserId);
     }
-}
 
-public class WithdrawCoverHandler : IRequestHandler<WithdrawCoverDto, Unit>
-{
-    private readonly ITeamRepository _teams;
-
-    public WithdrawCoverHandler(ITeamRepository teams) => _teams = teams;
-
-    public async Task<Unit> Handle(WithdrawCoverDto request, CancellationToken ct)
+    public async Task WithdrawAsync(WithdrawCoverDto request, CancellationToken ct)
     {
         _ = await CoverRules.ContextAsync(_teams, request.TeamId, request.UserId, ct);
 
@@ -145,24 +138,9 @@ public class WithdrawCoverHandler : IRequestHandler<WithdrawCoverDto, Unit>
             throw new ValidationException("That shift has already been handed over.");
 
         await _teams.RemoveOfferAsync(offer, ct);
-
-        return Unit.Value;
-    }
-}
-
-public class AcceptCoverHandler : IRequestHandler<AcceptCoverDto, AcceptedCoverDto>
-{
-    private readonly ITeamRepository _teams;
-
-    private readonly IPushNotifier _push;
-
-    public AcceptCoverHandler(ITeamRepository teams, IPushNotifier push)
-    {
-        _teams = teams;
-        _push = push;
     }
 
-    public async Task<AcceptedCoverDto> Handle(AcceptCoverDto request, CancellationToken ct)
+    public async Task<AcceptedCoverDto> AcceptAsync(AcceptCoverDto request, CancellationToken ct)
     {
         var (team, _, _) =
             await CoverRules.ContextAsync(_teams, request.TeamId, request.UserId, ct);

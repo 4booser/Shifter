@@ -1,5 +1,3 @@
-using MediatR;
-
 namespace Shifter.Application.Features.Account.DTOs;
 
 /// <summary>What the account page shows.</summary>
@@ -32,30 +30,30 @@ public record ProfileDto(
     /// <summary>Whether a photographed rota or receipt may be sent to the outside reader. Off until agreed to.</summary>
     bool photo_reading = false);
 
-public record GetProfileDto(int UserId) : IRequest<ProfileDto>;
+public record GetProfileDto(int UserId);
 
 /// <summary>The names only; the login is the account's identity and stays put.</summary>
 public record UpdateProfileBody(string first_name, string? last_name);
 
-public record UpdateProfileDto(int UserId, string first_name, string? last_name)
-    : IRequest<ProfileDto>;
+public record UpdateProfileDto(int UserId, string first_name, string? last_name);
 
 /// <summary>current_password is null only for an account that has never had one — a Google sign-in adding a password for…</summary>
 public record ChangePasswordBody(string? current_password, string new_password);
 
-public record ChangePasswordDto(int UserId, string? current_password, string new_password, Guid? SessionId = null)
-    : IRequest<ProfileDto>;
+public record ChangePasswordDto(int UserId, string? current_password, string new_password, Guid? SessionId = null);
 
 /// <summary>Removes the account and everything hanging off it.</summary>
 public record DeleteAccountBody(string? password, string confirm_login);
 
-public record DeleteAccountDto(int UserId, string? password, string confirm_login)
-    : IRequest<Unit>;
+public record DeleteAccountDto(int UserId, string? password, string confirm_login);
 
 /// <summary>Detaches Google, which is only allowed once a password exists.</summary>
-public record UnlinkGoogleDto(int UserId) : IRequest<ProfileDto>;
+public record UnlinkGoogleDto(int UserId);
 
 /// <summary>Attaches a Google account to the one already signed in, so that afterwards either way of signing in reaches…</summary>
 public record LinkGoogleBody(string credential);
 
-public record LinkGoogleDto(int UserId, string credential) : IRequest<ProfileDto>;
+public record LinkGoogleDto(int UserId, string credential);
+
+/// <summary>What somebody chooses to show on their public card.</summary>
+public record CardSettingsDto(bool on, bool show_places, bool show_money, string? slug = null);

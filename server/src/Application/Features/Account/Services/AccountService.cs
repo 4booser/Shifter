@@ -1,10 +1,9 @@
 using Google.Apis.Auth;
-using MediatR;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Account.DTOs;
 using Shifter.Application.Features.Auth.Services;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Account.Services;
 
@@ -73,33 +72,82 @@ public static class AccountRules
             string.IsNullOrWhiteSpace(last) ? null : RequireName(last, "Last name"));
 }
 
-public class GetProfileHandler : IRequestHandler<GetProfileDto, ProfileDto>
+/// <summary>The account itself: the profile, the password, the Google link, and closing it.</summary>
+public class AccountService
 {
     private readonly IUserQuery _users;
+    private readonly IUserCommand _command;
+    private readonly ITokenCommand _tokens;
+    private readonly Auth.Services.LoginThrottle _throttle;
+    private readonly Telegram.TelegramAccess _telegram;
+    private readonly Telegram.TelegramLinkCodes _codes;
+    private readonly Shifter.Infrastructure.SessionGate _gate;
+    private readonly IConfiguration _configuration;
+    private readonly IGoogleCredentials _google;
+    private readonly ILogger<AccountService> _logger;
 
-    public GetProfileHandler(IUserQuery users) => _users = users;
+    public AccountService(
+        IUserQuery users,
+        IUserCommand command,
+        ITokenCommand tokens,
+        Auth.Services.LoginThrottle throttle,
+        Telegram.TelegramAccess telegram,
+        Telegram.TelegramLinkCodes codes,
+        Shifter.Infrastructure.SessionGate gate,
+        IConfiguration configuration,
+        IGoogleCredentials google,
+        ILogger<AccountService> logger)
+    {
+        _users = users;
+        _command = command;
+        _tokens = tokens;
+        _throttle = throttle;
+        _telegram = telegram;
+        _codes = codes;
+        _gate = gate;
+        _configuration = configuration;
+        _google = google;
+        _logger = logger;
+    }
 
-    public async Task<ProfileDto> Handle(GetProfileDto request, CancellationToken ct)
+    /// <summary>What the public card shows, and whether there is one at all.</summary>
+    public async Task<CardSettingsDto> CardAsync(int userId, CancellationToken ct)
+        => Card(await MeAsync(userId, ct));
+
+    /// <summary>Switches the card on or off and decides what it shows.</summary>
+    public async Task<CardSettingsDto> SetCardAsync(int userId, CardSettingsDto request, CancellationToken ct)
+    {
+        User user = await MeAsync(userId, ct);
+
+        if (!request.on) user.CardSlug = null;
+        else user.CardSlug ??= GigListing.NewSlug();
+
+        // Both stay off while the card is off, so switching it back on never
+        // republishes an answer somebody gave months ago and forgot about.
+        user.CardShowsPlaces = request.on && request.show_places;
+        user.CardShowsMoney = request.on && request.show_money;
+
+        await _command.SaveAsync(ct);
+
+        return Card(user);
+    }
+
+    private async Task<User> MeAsync(int userId, CancellationToken ct)
+        => await _users.GetForUpdateAsync(userId, ct)
+           ?? throw new NotFoundException("Account does not exist.");
+
+    private static CardSettingsDto Card(User user)
+        => new(user.CardSlug is not null, user.CardShowsPlaces, user.CardShowsMoney, user.CardSlug);
+
+    public async Task<ProfileDto> GetAsync(GetProfileDto request, CancellationToken ct)
     {
         User user = await _users.GetByIdAsync(request.UserId, ct)
             ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
 
         return AccountRules.ToDto(user);
     }
-}
 
-public class UpdateProfileHandler : IRequestHandler<UpdateProfileDto, ProfileDto>
-{
-    private readonly IUserQuery _users;
-    private readonly IUserCommand _command;
-
-    public UpdateProfileHandler(IUserQuery users, IUserCommand command)
-    {
-        _users = users;
-        _command = command;
-    }
-
-    public async Task<ProfileDto> Handle(UpdateProfileDto request, CancellationToken ct)
+    public async Task<ProfileDto> UpdateAsync(UpdateProfileDto request, CancellationToken ct)
     {
         User user = await _users.GetForUpdateAsync(request.UserId, ct)
             ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
@@ -113,34 +161,8 @@ public class UpdateProfileHandler : IRequestHandler<UpdateProfileDto, ProfileDto
 
         return AccountRules.ToDto(user);
     }
-}
 
-public class ChangePasswordHandler : IRequestHandler<ChangePasswordDto, ProfileDto>
-{
-    private readonly IUserQuery _users;
-    private readonly IUserCommand _command;
-    private readonly ITokenCommand _tokens;
-    private readonly Auth.Services.LoginThrottle _throttle;
-    private readonly Telegram.TelegramAccess _telegram;
-    private readonly ILogger<ChangePasswordHandler> _logger;
-
-    public ChangePasswordHandler(
-        IUserQuery users,
-        IUserCommand command,
-        ITokenCommand tokens,
-        Auth.Services.LoginThrottle throttle,
-        Telegram.TelegramAccess telegram,
-        ILogger<ChangePasswordHandler> logger)
-    {
-        _users = users;
-        _command = command;
-        _tokens = tokens;
-        _throttle = throttle;
-        _telegram = telegram;
-        _logger = logger;
-    }
-
-    public async Task<ProfileDto> Handle(ChangePasswordDto request, CancellationToken ct)
+    public async Task<ProfileDto> ChangePasswordAsync(ChangePasswordDto request, CancellationToken ct)
     {
         User user = await _users.GetForUpdateAsync(request.UserId, ct)
             ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
@@ -195,20 +217,8 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordDto, ProfileD
 
         return AccountRules.ToDto(user);
     }
-}
 
-public class UnlinkGoogleHandler : IRequestHandler<UnlinkGoogleDto, ProfileDto>
-{
-    private readonly IUserQuery _users;
-    private readonly IUserCommand _command;
-
-    public UnlinkGoogleHandler(IUserQuery users, IUserCommand command)
-    {
-        _users = users;
-        _command = command;
-    }
-
-    public async Task<ProfileDto> Handle(UnlinkGoogleDto request, CancellationToken ct)
+    public async Task<ProfileDto> UnlinkGoogleAsync(UnlinkGoogleDto request, CancellationToken ct)
     {
         User user = await _users.GetForUpdateAsync(request.UserId, ct)
             ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
@@ -226,37 +236,14 @@ public class UnlinkGoogleHandler : IRequestHandler<UnlinkGoogleDto, ProfileDto>
 
         return AccountRules.ToDto(user);
     }
-}
 
-public class LinkGoogleHandler : IRequestHandler<LinkGoogleDto, ProfileDto>
-{
-    private readonly IUserQuery _users;
-    private readonly IUserCommand _command;
-    private readonly IConfiguration _configuration;
-    private readonly IGoogleCredentials _google;
-    private readonly ILogger<LinkGoogleHandler> _logger;
-
-    public LinkGoogleHandler(
-        IUserQuery users,
-        IUserCommand command,
-        IConfiguration configuration,
-        IGoogleCredentials google,
-        ILogger<LinkGoogleHandler> logger)
-    {
-        _users = users;
-        _command = command;
-        _configuration = configuration;
-        _google = google;
-        _logger = logger;
-    }
-
-    public async Task<ProfileDto> Handle(LinkGoogleDto request, CancellationToken ct)
+    public async Task<ProfileDto> LinkGoogleAsync(LinkGoogleDto request, CancellationToken ct)
     {
         User user = await _users.GetForUpdateAsync(request.UserId, ct)
             ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
 
         GoogleJsonWebSignature.Payload payload =
-            await GoogleSignInHandler.VerifyAsync(request.credential, _configuration, _google);
+            await SignInService.VerifyGoogleAsync(request.credential, _configuration, _google);
 
         // Already linked to this very account: saying so is friendlier than an
         // error about a conflict with itself.
@@ -281,37 +268,8 @@ public class LinkGoogleHandler : IRequestHandler<LinkGoogleDto, ProfileDto>
 
         return AccountRules.ToDto(user);
     }
-}
 
-public class DeleteAccountHandler : IRequestHandler<DeleteAccountDto, Unit>
-{
-    private readonly IUserQuery _users;
-    private readonly IUserCommand _command;
-    private readonly ITokenCommand _tokens;
-    private readonly Auth.Services.LoginThrottle _throttle;
-    private readonly Shifter.Infrastructure.SessionGate _gate;
-    private readonly Telegram.TelegramLinkCodes _codes;
-    private readonly ILogger<DeleteAccountHandler> _logger;
-
-    public DeleteAccountHandler(
-        IUserQuery users,
-        IUserCommand command,
-        ITokenCommand tokens,
-        Auth.Services.LoginThrottle throttle,
-        Shifter.Infrastructure.SessionGate gate,
-        Telegram.TelegramLinkCodes codes,
-        ILogger<DeleteAccountHandler> logger)
-    {
-        _codes = codes;
-        _users = users;
-        _command = command;
-        _tokens = tokens;
-        _throttle = throttle;
-        _gate = gate;
-        _logger = logger;
-    }
-
-    public async Task<Unit> Handle(DeleteAccountDto request, CancellationToken ct)
+    public async Task DeleteAsync(DeleteAccountDto request, CancellationToken ct)
     {
         User user = await _users.GetForUpdateAsync(request.UserId, ct)
             ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
@@ -351,7 +309,5 @@ public class DeleteAccountHandler : IRequestHandler<DeleteAccountDto, Unit>
         _codes.Forget(user.Id);
 
         _logger.LogInformation("User {UserId} deleted their account.", user.Id);
-
-        return Unit.Value;
     }
 }

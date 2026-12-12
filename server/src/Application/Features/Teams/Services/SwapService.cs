@@ -6,7 +6,7 @@ using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Teams.Services;
 

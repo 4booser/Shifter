@@ -7,7 +7,7 @@ using Serilog;
 using Shifter.Application.Features.Telegram;
 using Shifter.Infrastructure;
 using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Demo;
 

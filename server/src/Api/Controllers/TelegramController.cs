@@ -1,13 +1,10 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Shifter.Api.Extensions;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Telegram;
-using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Api.Controllers;
 
@@ -16,13 +13,13 @@ namespace Shifter.Api.Controllers;
 [Route("shifter/v1/telegram")]
 public class TelegramController : ControllerBase
 {
-    private readonly ShifterDbContext _db;
+    private readonly TelegramAccess _access;
     private readonly TelegramOptions _options;
     private readonly TelegramLinkCodes _codes;
 
-    public TelegramController(ShifterDbContext db, IOptions<TelegramOptions> options, TelegramLinkCodes codes)
+    public TelegramController(TelegramAccess access, IOptions<TelegramOptions> options, TelegramLinkCodes codes)
     {
-        _db = db;
+        _access = access;
         _options = options.Value;
         _codes = codes;
     }
@@ -32,11 +29,7 @@ public class TelegramController : ControllerBase
     {
         if (!_options.Enabled) return NotFound();
 
-        var link = await _db.TelegramLinks
-            .AsNoTracking()
-            .Where(row => row.UserId == UserId())
-            .Select(row => new { row.ChatName, row.LinkedAt })
-            .FirstOrDefaultAsync(ct);
+        var link = await _access.LinkOfAsync(User.UserId(), ct);
 
         // Which chat and since when, so the owner can tell their own chat
         // from one they never bound.
@@ -56,7 +49,7 @@ public class TelegramController : ControllerBase
     {
         if (!_options.Enabled) return NotFound();
 
-        var issued = _codes.Issue(UserId(), request?.language);
+        var issued = _codes.Issue(User.UserId(), request?.language);
 
         return Ok(new { code = issued.Code, start = issued.Start, bot = _options.BotName });
     }
@@ -64,21 +57,9 @@ public class TelegramController : ControllerBase
     [HttpDelete]
     public async Task<ActionResult> Unlink(CancellationToken ct)
     {
-        await _db.TelegramLinks
-            .Where(link => link.UserId == UserId())
-            .ExecuteDeleteAsync(ct);
+        await _access.UnlinkAsync(User.UserId(), ct);
 
         return NoContent();
-    }
-
-    private int UserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
     }
 }
 

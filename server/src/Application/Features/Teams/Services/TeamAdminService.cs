@@ -1,5 +1,3 @@
-using MediatR;
-
 using Microsoft.EntityFrameworkCore;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Time;
@@ -7,7 +5,7 @@ using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Teams.Services;
 
@@ -22,13 +20,11 @@ public static class TeamAdmin
     /// </summary>
     public static bool CanRemove(Team team, int callerUserId, TeamMember target)
     {
-        if (target.UserId == team.OwnerUserId) return false;
+        if (TeamRoles.Owns(team, target.UserId)) return false;
 
-        if (callerUserId == team.OwnerUserId) return true;
+        if (TeamRoles.Owns(team, callerUserId)) return true;
 
-        bool manages = (team.Members ?? []).Any(member => member.UserId == callerUserId && member.IsManager);
-
-        return manages && !target.IsManager && target.UserId != callerUserId;
+        return TeamRoles.Manages(team, callerUserId) && !target.IsManager && target.UserId != callerUserId;
     }
 
     public static TeamMemberDto[] Members(Team team, int callerUserId)
@@ -53,37 +49,21 @@ public static class TeamAdmin
         Team team = await teams.GetForMemberAsync(teamId, userId, ct)
             ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
-        if (team.OwnerUserId != userId) throw new ForbiddenException(refusal);
+        TeamRoles.RequireOwner(team, userId, refusal);
 
         return team;
     }
 }
 
-/// <summary>Everybody in the team, for anybody in it: the names are on the rota already.</summary>
-public class ListMembersHandler : IRequestHandler<ListMembersDto, TeamMemberDto[]>
-{
-    private readonly ITeamRepository _teams;
-
-    public ListMembersHandler(ITeamRepository teams) => _teams = teams;
-
-    public async Task<TeamMemberDto[]> Handle(ListMembersDto request, CancellationToken ct)
-    {
-        Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
-            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
-
-        return TeamAdmin.Members(team, request.UserId);
-    }
-}
-
-/// <summary>Taking somebody out of the team: everything leaving takes, and a new code, so the old one does not let them straight back in.</summary>
-public class RemoveMemberHandler : IRequestHandler<RemoveMemberDto, TeamMemberDto[]>
+/// <summary>Running a team: who is in it, its name, its owner, its end, and where it sits among a member's own places.</summary>
+public class TeamAdminService
 {
     private readonly ITeamRepository _teams;
     private readonly ShifterDbContext _db;
     private readonly AppClock _clock;
     private readonly IPushNotifier _push;
 
-    public RemoveMemberHandler(ITeamRepository teams, ShifterDbContext db, AppClock clock, IPushNotifier push)
+    public TeamAdminService(ITeamRepository teams, ShifterDbContext db, AppClock clock, IPushNotifier push)
     {
         _teams = teams;
         _db = db;
@@ -91,7 +71,17 @@ public class RemoveMemberHandler : IRequestHandler<RemoveMemberDto, TeamMemberDt
         _push = push;
     }
 
-    public async Task<TeamMemberDto[]> Handle(RemoveMemberDto request, CancellationToken ct)
+    /// <summary>Everybody in the team, for anybody in it: the names are on the rota already.</summary>
+    public async Task<TeamMemberDto[]> MembersAsync(ListMembersDto request, CancellationToken ct)
+    {
+        Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
+
+        return TeamAdmin.Members(team, request.UserId);
+    }
+
+    /// <summary>Taking somebody out of the team: everything leaving takes, and a new code, so the old one does not let them straight back in.</summary>
+    public async Task<TeamMemberDto[]> RemoveAsync(RemoveMemberDto request, CancellationToken ct)
     {
         Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
             ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
@@ -109,7 +99,7 @@ public class RemoveMemberHandler : IRequestHandler<RemoveMemberDto, TeamMemberDt
         // A new code before anything else: whoever was taken out may well
         // still have the old one in a chat, and the point of taking them out
         // is that they are out.
-        team.InviteCode = await CreateTeamHandler.UniqueCodeAsync(_teams, ct);
+        team.InviteCode = await TeamService.UniqueCodeAsync(_teams, ct);
         team.InviteCodeIssuedAt = _clock.UtcNow;
 
         await _teams.SaveAsync(ct);
@@ -134,16 +124,9 @@ public class RemoveMemberHandler : IRequestHandler<RemoveMemberDto, TeamMemberDt
 
         return TeamAdmin.Members(left, request.UserId);
     }
-}
 
-/// <summary>Renaming the team. The owner's alone.</summary>
-public class RenameTeamHandler : IRequestHandler<RenameTeamDto, TeamDto>
-{
-    private readonly ITeamRepository _teams;
-
-    public RenameTeamHandler(ITeamRepository teams) => _teams = teams;
-
-    public async Task<TeamDto> Handle(RenameTeamDto request, CancellationToken ct)
+    /// <summary>Renaming the team. The owner's alone.</summary>
+    public async Task<TeamDto> RenameAsync(RenameTeamDto request, CancellationToken ct)
     {
         Team team = await TeamAdmin.OwnedAsync(_teams, request.TeamId, request.UserId, "Only the owner renames the team.", ct);
 
@@ -153,21 +136,9 @@ public class RenameTeamHandler : IRequestHandler<RenameTeamDto, TeamDto>
 
         return TeamRules.ToDto(team, request.UserId);
     }
-}
 
-/// <summary>Handing the team to somebody in it. They take over the code, the door and the board; the person handing it on stays as one of the crew.</summary>
-public class TransferOwnershipHandler : IRequestHandler<TransferOwnershipDto, TeamDto>
-{
-    private readonly ITeamRepository _teams;
-    private readonly IPushNotifier _push;
-
-    public TransferOwnershipHandler(ITeamRepository teams, IPushNotifier push)
-    {
-        _teams = teams;
-        _push = push;
-    }
-
-    public async Task<TeamDto> Handle(TransferOwnershipDto request, CancellationToken ct)
+    /// <summary>Handing the team to somebody in it. They take over the code, the door and the board; the person handing it on stays as one of the crew.</summary>
+    public async Task<TeamDto> HandOverAsync(TransferOwnershipDto request, CancellationToken ct)
     {
         Team team = await TeamAdmin.OwnedAsync(_teams, request.TeamId, request.UserId, "Only the owner hands the team on.", ct);
 
@@ -206,42 +177,17 @@ public class TransferOwnershipHandler : IRequestHandler<TransferOwnershipDto, Te
 
         return TeamRules.ToDto(team, request.UserId);
     }
-}
 
-/// <summary>Ending the team for everybody: the rota, the board, the pools and everything else of it. The owner's alone, and never a side effect of leaving.</summary>
-public class DeleteTeamHandler : IRequestHandler<DeleteTeamDto, Unit>
-{
-    private readonly ITeamRepository _teams;
-
-    public DeleteTeamHandler(ITeamRepository teams) => _teams = teams;
-
-    public async Task<Unit> Handle(DeleteTeamDto request, CancellationToken ct)
+    /// <summary>Ending the team for everybody: the rota, the board, the pools and everything else of it. The owner's alone, and never a side effect of leaving.</summary>
+    public async Task DeleteAsync(DeleteTeamDto request, CancellationToken ct)
     {
         Team team = await TeamAdmin.OwnedAsync(_teams, request.TeamId, request.UserId, "Only the owner deletes the team.", ct);
 
         await _teams.RemoveTeamAsync(team, ct);
-
-        return Unit.Value;
-    }
-}
-
-/// <summary>Binding the team to one of your own places, or letting it go: with a place set, only your shifts there reach the team.</summary>
-public class SetPlaceHandler : IRequestHandler<SetPlaceDto, MembershipDto>
-{
-    private readonly ITeamRepository _teams;
-    private readonly ShifterDbContext _db;
-    private readonly AppClock _clock;
-    private readonly IPushNotifier _push;
-
-    public SetPlaceHandler(ITeamRepository teams, ShifterDbContext db, AppClock clock, IPushNotifier push)
-    {
-        _teams = teams;
-        _db = db;
-        _clock = clock;
-        _push = push;
     }
 
-    public async Task<MembershipDto> Handle(SetPlaceDto request, CancellationToken ct)
+    /// <summary>Binding the team to one of your own places, or letting it go: with a place set, only your shifts there reach the team.</summary>
+    public async Task<MembershipDto> SetPlaceAsync(SetPlaceDto request, CancellationToken ct)
     {
         Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
             ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);

@@ -1,9 +1,9 @@
-using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using Shifter.Application.Features.Papers;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -24,7 +24,7 @@ public class PapersController : ControllerBase
     /// <summary>The private chronicle — the reader's own eyes only, by construction.</summary>
     [HttpGet("chronicle")]
     public async Task<IActionResult> Chronicle(CancellationToken ct)
-        => Ok((await _chronicle.ReadAsync(UserId(), ct)).Select(chapter => new
+        => Ok((await _chronicle.ReadAsync(User.UserId(), ct)).Select(chapter => new
         {
             location_id = chapter.LocationId,
             name = chapter.Name,
@@ -46,7 +46,7 @@ public class PapersController : ControllerBase
     public async Task<IActionResult> Note(
         int locationId, [FromBody] NoteDto request, CancellationToken ct)
     {
-        await _chronicle.NoteAsync(UserId(), locationId, request.note, ct);
+        await _chronicle.NoteAsync(User.UserId(), locationId, request.note, ct);
 
         return NoContent();
     }
@@ -59,7 +59,7 @@ public class PapersController : ControllerBase
         CancellationToken ct)
     {
         var pdf = await _papers.IncomeStatementAsync(
-            UserId(), from, to, Shifter.Application.Common.Text.Say.Known(lang), ct);
+            User.UserId(), from, to, Shifter.Application.Common.Text.Say.Known(lang), ct);
 
         return File(pdf, "application/pdf", $"shifter-income-{from:yyyy-MM}-{to:yyyy-MM}.pdf");
     }
@@ -72,12 +72,11 @@ public class PapersController : ControllerBase
         CancellationToken ct)
     {
         var csv = await _papers.AccountantCsvAsync(
-            UserId(), from, to, Shifter.Application.Common.Text.Say.Known(lang), ct);
+            User.UserId(), from, to, Shifter.Application.Common.Text.Say.Known(lang), ct);
 
         return File(
             System.Text.Encoding.UTF8.GetBytes(csv),
             "text/csv; charset=utf-8",
             $"shifter-accountant-{from:yyyy-MM}-{to:yyyy-MM}.csv");
     }
-    private int UserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }

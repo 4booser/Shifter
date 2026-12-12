@@ -8,7 +8,7 @@ namespace Shifter.Application.Features.Auth.Services;
 /// A client that got no answer to a renewal offers the same token again, and
 /// names both offers with one attempt of its own making. The second offer can
 /// reach the server well after the first one spent the token, later than
-/// <see cref="RefreshHandler.ReplayGrace"/>, and then it would read as a stolen
+/// <see cref="SessionService.ReplayGrace"/>, and then it would read as a stolen
 /// token. With the attempt that spent the token on record, the same attempt
 /// turning up again is the client asking twice, however late; any other
 /// offer of a spent token is judged as before.

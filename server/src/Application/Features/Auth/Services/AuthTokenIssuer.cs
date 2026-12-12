@@ -6,7 +6,7 @@ using Shifter.Application.Features.Auth.DTOs;
 using Shifter.Application.Features.Auth.Services.Interfaces;
 using Shifter.Domain.Entities;
 using Microsoft.AspNetCore.Http;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Auth.Services;
 

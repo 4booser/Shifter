@@ -465,7 +465,7 @@ public static class HardeningExtensions
     private static string ClientKey(HttpContext context)
     {
         string? user = context.User.Identity?.IsAuthenticated == true
-            ? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ? context.User.FindUserId()?.ToString(CultureInfo.InvariantCulture)
             : null;
 
         return user ?? Address(context);

@@ -167,7 +167,7 @@ public class ShareController : ControllerBase
     /// <summary>Somebody's work history, at a link they chose to hand out.</summary>
     [HttpGet("~/c/{slug:length(12)}")]
     public async Task<IActionResult> Card(
-        [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IShifterQuery query,
+        [FromServices] Shifter.Application.Common.Repositories.IShifterQuery query,
         [FromServices] Shifter.Application.Common.Time.UserToday userToday,
         string slug,
         CancellationToken ct)

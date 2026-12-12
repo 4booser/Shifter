@@ -4,7 +4,7 @@ import { signUpNameProblem } from '@/lib/auth/signup-names';
 
 /*
  * What the sign-up form says about each of its fields before anything is
- * sent: the checks RegisterHandler makes, one complaint per field, so each
+ * sent: the checks SignInService.RegisterAsync makes, one complaint per field, so each
  * can stand under the field it is about.
  *
  * The complaints are dictionary keys, handed to t() by the page.

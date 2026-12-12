@@ -7,7 +7,7 @@ using Shifter.Application.Features.business.Services;
 using Shifter.Application.Features.business.Services.Interfaces;
 using Shifter.Application.Features.Push;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 using Xunit;
 

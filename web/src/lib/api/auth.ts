@@ -46,7 +46,7 @@ export interface Profile {
   is_demo: boolean;
 }
 
-/** Constraints enforced by RegisterHandler, mirrored so the form can reject bad input before a round trip; the… */
+/** Constraints enforced by SignInService.RegisterAsync, mirrored so the form can reject bad input before a round trip; the… */
 export const LOGIN_MIN_LENGTH = 4;
 export const LOGIN_MAX_LENGTH = 20;
 export const ALLOWED_CHARS = /^[a-zA-Z0-9@._-]+$/;

@@ -1,6 +1,8 @@
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 using Xunit;
@@ -36,7 +38,8 @@ public sealed class OpenApiOverHttpTests(Api api)
 
         var controllers = typeof(Program).Assembly.GetTypes()
             .Where(type => type is { IsAbstract: false, IsPublic: true } && typeof(ControllerBase).IsAssignableFrom(type))
-            .Select(type => type.Name[..^"Controller".Length])
+            // A resource cut out of a larger controller keeps the tag the clients were generated under.
+            .SelectMany(type => type.GetCustomAttribute<TagsAttribute>()?.Tags ?? [type.Name[..^"Controller".Length]])
             .ToList();
 
         Assert.NotEmpty(controllers);

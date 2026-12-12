@@ -1,10 +1,10 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Infrastructure.Persistence.DbContexts;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
+using Shifter.Api.Extensions;
 
 namespace Shifter.Api.Controllers;
 
@@ -29,7 +29,7 @@ public class SessionsController : ControllerBase
 
         var rows = await _tokens.Tokens
             .AsNoTracking()
-            .Where(token => token.UserId == UserId() && token.RevokedAt == null && token.ExpiresAt > now)
+            .Where(token => token.UserId == User.UserId() && token.RevokedAt == null && token.ExpiresAt > now)
             .OrderByDescending(token => token.CreatedAt)
             .Select(token => new
             {
@@ -47,7 +47,7 @@ public class SessionsController : ControllerBase
     public async Task<ActionResult> Revoke(int id, CancellationToken ct)
     {
         var sessionId = await _tokens.Tokens
-            .Where(entry => entry.Id == id && entry.UserId == UserId())
+            .Where(entry => entry.Id == id && entry.UserId == User.UserId())
             .Select(entry => (Guid?)entry.SessionId)
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Session does not exist.");
@@ -56,18 +56,8 @@ public class SessionsController : ControllerBase
         // since the list was read, and the row the list showed is then
         // already spent while its successor carries on. Its access tokens
         // stop with it.
-        await _command.RevokeSessionAsync(UserId(), sessionId, ct);
+        await _command.RevokeSessionAsync(User.UserId(), sessionId, ct);
 
         return NoContent();
-    }
-
-    private int UserId()
-    {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
     }
 }

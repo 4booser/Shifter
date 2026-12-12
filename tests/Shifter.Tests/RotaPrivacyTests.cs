@@ -1,7 +1,7 @@
 using System.Reflection;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Application.Features.Teams.Services;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 using Xunit;
 

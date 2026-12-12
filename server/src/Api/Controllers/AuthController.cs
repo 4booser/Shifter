@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -25,16 +24,19 @@ public class AuthController : Controller
     // whole crew behind one router would share ten a minute between them, and
     // the one refused would be signed out for it. That and the settings this
     // controller also happens to carry answer to the general limit.
-    private readonly IMediator _mediator;
+    private readonly SignInService _signIn;
+    private readonly SessionService _sessions;
     private readonly Shifter.Application.Features.Auth.Services.PasswordResetService _resets;
     private readonly IWebHostEnvironment _environment;
 
     public AuthController(
-        IMediator mediator,
+        SignInService signIn,
+        SessionService sessions,
         Shifter.Application.Features.Auth.Services.PasswordResetService resets,
         IWebHostEnvironment environment)
     {
-        _mediator = mediator;
+        _signIn = signIn;
+        _sessions = sessions;
         _resets = resets;
         _environment = environment;
     }
@@ -72,7 +74,7 @@ public class AuthController : Controller
         [FromBody] RegisterDto request,
         CancellationToken ct)
     {
-        var result = await _mediator.Send(request, ct);
+        var result = await _signIn.RegisterAsync(request, ct);
 
         return Ok(result);
     }
@@ -87,7 +89,7 @@ public class AuthController : Controller
     {
         try
         {
-            return Ok(await _mediator.Send(request, ct));
+            return Ok(await _signIn.LoginAsync(request, ct));
         }
         catch (TwoFactorRequiredException challenge)
         {
@@ -130,7 +132,7 @@ public class AuthController : Controller
         [FromServices] TwoFactorService twoFactor,
         CancellationToken ct)
     {
-        var (secret, url) = await twoFactor.BeginAsync(AuthenticatedUserId(), ct);
+        var (secret, url) = await twoFactor.BeginAsync(User.UserId(), ct);
 
         return Ok(new TwoFactorSetupDto(secret, url));
     }
@@ -147,7 +149,7 @@ public class AuthController : Controller
         [FromBody] CodeBody request,
         [FromServices] TwoFactorService twoFactor,
         CancellationToken ct)
-        => Ok(new BackupCodesDto(await twoFactor.EnableAsync(AuthenticatedUserId(), request.code.Trim(), ct)));
+        => Ok(new BackupCodesDto(await twoFactor.EnableAsync(User.UserId(), request.code.Trim(), ct)));
 
     [HttpPost]
     [Microsoft.AspNetCore.Authorization.Authorize]
@@ -158,19 +160,9 @@ public class AuthController : Controller
         [FromServices] TwoFactorService twoFactor,
         CancellationToken ct)
     {
-        await twoFactor.DisableAsync(AuthenticatedUserId(), request.code.Trim(), ct);
+        await twoFactor.DisableAsync(User.UserId(), request.code.Trim(), ct);
 
         return NoContent();
-    }
-
-    private int AuthenticatedUserId()
-    {
-        var id = User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier);
-
-        if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return userId;
     }
 
     /// <summary>Trades a refresh token for a new pair.</summary>
@@ -181,7 +173,7 @@ public class AuthController : Controller
         [FromBody] RefreshDto request,
         CancellationToken ct)
     {
-        var result = await _mediator.Send(request, ct);
+        var result = await _sessions.RefreshAsync(request, ct);
 
         return Ok(result);
     }
@@ -195,7 +187,7 @@ public class AuthController : Controller
         [FromBody] GoogleSignInDto request,
         CancellationToken ct)
     {
-        var result = await _mediator.Send(request, ct);
+        var result = await _signIn.GoogleAsync(request, ct);
 
         return Ok(result);
     }
@@ -208,7 +200,7 @@ public class AuthController : Controller
         [FromBody] LogoutDto request,
         CancellationToken ct)
     {
-        var result = await _mediator.Send(request, ct);
+        var result = await _sessions.LogoutAsync(request, ct);
 
         return Ok(result);
     }
@@ -218,7 +210,7 @@ public class AuthController : Controller
     [Route("logout/all")]
     public async Task<ActionResult<LogoutResultDto>> LogoutEverywhere(CancellationToken ct)
     {
-        var result = await _mediator.Send(new LogoutEverywhereDto(CurrentUserId()), ct);
+        var result = await _sessions.LogoutEverywhereAsync(new LogoutEverywhereDto(User.UserId()), ct);
 
         return Ok(result);
     }
@@ -246,10 +238,10 @@ public class AuthController : Controller
     [HttpGet]
     [Route("goal")]
     public async Task<ActionResult<GoalDto>> GetGoal(
-        [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserQuery users,
+        [FromServices] Shifter.Application.Common.Repositories.IUserQuery users,
         CancellationToken ct)
     {
-        var user = await users.GetByIdAsync(CurrentUserId(), ct)
+        var user = await users.GetByIdAsync(User.UserId(), ct)
             ?? throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
         return Ok(new GoalDto(user.MonthlyGoal));
@@ -261,15 +253,15 @@ public class AuthController : Controller
     [Route("goal")]
     public async Task<ActionResult<GoalDto>> SetGoal(
         [FromBody] GoalDto request,
-        [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserCommand users,
-        [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserQuery query,
+        [FromServices] Shifter.Application.Common.Repositories.IUserCommand users,
+        [FromServices] Shifter.Application.Common.Repositories.IUserQuery query,
         CancellationToken ct)
     {
         if (request.monthly_goal < 0)
             throw new Shifter.Application.Common.Exceptions.ValidationException(
                 "Goal cannot be negative.");
 
-        await users.SetMonthlyGoalAsync(CurrentUserId(), request.monthly_goal, ct);
+        await users.SetMonthlyGoalAsync(User.UserId(), request.monthly_goal, ct);
 
         return Ok(new GoalDto(request.monthly_goal));
     }
@@ -281,7 +273,7 @@ public class AuthController : Controller
     [Route("tip-jar")]
     public async Task<ActionResult<TipJarDto>> SetTipJar(
         [FromBody] TipJarDto request,
-        [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserCommand users,
+        [FromServices] Shifter.Application.Common.Repositories.IUserCommand users,
         [FromServices] Shifter.Application.Common.Time.UserToday today,
         CancellationToken ct)
     {
@@ -294,7 +286,7 @@ public class AuthController : Controller
                 "A goal cannot be negative.");
 
         await users.SetTipJarAsync(
-            CurrentUserId(), request.percent, request.goal, await today.OfAsync(CurrentUserId(), ct), ct);
+            User.UserId(), request.percent, request.goal, await today.OfAsync(User.UserId(), ct), ct);
 
         return Ok(new TipJarDto(request.percent, request.goal));
     }
@@ -315,22 +307,22 @@ public class AuthController : Controller
     [HttpGet]
     [Route("tip-jar")]
     public async Task<ActionResult<TipJarStateDto>> GetTipJar(
-        [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserQuery users,
+        [FromServices] Shifter.Application.Common.Repositories.IUserQuery users,
         [FromServices] Shifter.Application.Features.business.Services.Interfaces.IDayHandler days,
         [FromServices] Shifter.Application.Common.Time.UserToday userToday,
         CancellationToken ct)
     {
-        var user = await users.GetByIdAsync(CurrentUserId(), ct)
+        var user = await users.GetByIdAsync(User.UserId(), ct)
             ?? throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
-        var today = await userToday.OfAsync(CurrentUserId(), ct);
+        var today = await userToday.OfAsync(User.UserId(), ct);
 
         if (user.TipSavePercent <= 0 || user.TipSaveFrom is not DateOnly from)
         {
             return Ok(new TipJarStateDto(0m, user.TipSaveGoal, 0m, 0m, 0, null, null));
         }
 
-        var range = await days.ListAsync(CurrentUserId(), from, today, ct);
+        var range = await days.ListAsync(User.UserId(), from, today, ct);
         var tips = range.days.Sum(day => day.tips ?? 0m);
 
         var state = Shifter.Domain.Entities.TipJar.Since(
@@ -351,7 +343,7 @@ public class AuthController : Controller
     [Route("colours")]
     public async Task<ActionResult<PresetsDto>> SetColours(
         [FromBody] PresetsDto request,
-        [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserCommand users,
+        [FromServices] Shifter.Application.Common.Repositories.IUserCommand users,
         CancellationToken ct)
     {
         var colours = (request.colours ?? [])
@@ -362,7 +354,7 @@ public class AuthController : Controller
             .ToArray();
 
         await users.SetColourPresetsAsync(
-            CurrentUserId(), System.Text.Json.JsonSerializer.Serialize(colours), ct);
+            User.UserId(), System.Text.Json.JsonSerializer.Serialize(colours), ct);
 
         return Ok(new PresetsDto(colours));
     }
@@ -376,25 +368,16 @@ public class AuthController : Controller
     [Route("rest")]
     public async Task<ActionResult<RestDto>> SetRest(
         [FromBody] RestDto request,
-        [FromServices] Shifter.Infrastructure.Repositories.Interfaces.IUserCommand users,
+        [FromServices] Shifter.Application.Common.Repositories.IUserCommand users,
         CancellationToken ct)
     {
         if (request.rest_hours is < 1 or > 24)
             throw new Shifter.Application.Common.Exceptions.ValidationException(
                 "Rest must be between 1 and 24 hours.");
 
-        await users.SetRestHoursAsync(CurrentUserId(), request.rest_hours, ct);
+        await users.SetRestHoursAsync(User.UserId(), request.rest_hours, ct);
 
         return Ok(new RestDto(request.rest_hours));
-    }
-
-    /// <summary>The caller's id, straight from the token.</summary>
-    private int CurrentUserId()
-    {
-        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int id))
-            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
-
-        return id;
     }
 
     /// <summary>Returns the identity carried by the bearer token.</summary>
@@ -402,13 +385,13 @@ public class AuthController : Controller
     [Route("me")]
     public ActionResult<MeDto> Me()
     {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var userId = User.FindUserId();
         var login = User.FindFirstValue(ClaimTypes.Name);
 
-        if (!int.TryParse(id, out var userId) || string.IsNullOrWhiteSpace(login))
+        if (userId is null || string.IsNullOrWhiteSpace(login))
             throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
-        return Ok(new MeDto(userId, login));
+        return Ok(new MeDto(userId.Value, login));
     }
 
     public record MeDto(int id, string login);

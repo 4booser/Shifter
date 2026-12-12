@@ -1,7 +1,7 @@
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Application.Features.Teams.Services;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 using Xunit;
 
@@ -49,7 +49,7 @@ public class RotaSharingTests
         });
     }
 
-    private async Task Load() => await new GetRotaHandler(_teams).Handle(
+    private async Task Load() => await new RotaService(_teams).GetAsync(
         new GetRotaDto(Caller, TeamId, new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)),
         CancellationToken.None);
 
@@ -117,7 +117,7 @@ public class RotaSharingTests
             Row(5, Caller, teamVisible: false),
         ]);
 
-        RotaDto rota = await new GetRotaHandler(_teams).Handle(
+        RotaDto rota = await new RotaService(_teams).GetAsync(
             new GetRotaDto(Caller, TeamId, new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)),
             CancellationToken.None);
 

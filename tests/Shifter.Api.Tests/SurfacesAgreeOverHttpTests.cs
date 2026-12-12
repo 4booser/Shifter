@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Mail;
-using Shifter.Infrastructure.Repositories.Interfaces;
+using Shifter.Application.Common.Repositories;
 
 using Xunit;
 

@@ -1,5 +1,3 @@
-using MediatR;
-
 namespace Shifter.Application.Features.Teams.DTOs;
 
 /// <summary>A team as it appears in the list of the ones you belong to.</summary>
@@ -126,13 +124,13 @@ public record RotaDto(
     bool needs_second_factor = false);
 
 /// <summary>Offering to take somebody else's shift.</summary>
-public record OfferCoverDto(int UserId, int TeamId, int DayShiftId) : IRequest<RotaOfferDto>;
+public record OfferCoverDto(int UserId, int TeamId, int DayShiftId);
 
 /// <summary>Taking the offer back, which only the person who made it may do.</summary>
-public record WithdrawCoverDto(int UserId, int TeamId, int OfferId) : IRequest<Unit>;
+public record WithdrawCoverDto(int UserId, int TeamId, int OfferId);
 
 /// <summary>Handing the shift over, which only its owner may do.</summary>
-public record AcceptCoverDto(int UserId, int TeamId, int OfferId) : IRequest<AcceptedCoverDto>;
+public record AcceptCoverDto(int UserId, int TeamId, int OfferId);
 
 /// <summary>What was handed over, so the client can say so plainly.</summary>
 public record AcceptedCoverDto(
@@ -142,29 +140,27 @@ public record AcceptedCoverDto(
     string end_time,
     string taken_by);
 
-public record CreateTeamDto(int UserId, string name) : IRequest<TeamDto>;
+public record CreateTeamDto(int UserId, string name);
 
-public record JoinTeamDto(int UserId, string invite_code, string? display_name)
-    : IRequest<TeamDto>;
+public record JoinTeamDto(int UserId, string invite_code, string? display_name);
 
-public record ListTeamsDto(int UserId) : IRequest<TeamDto[]>;
+public record ListTeamsDto(int UserId);
 
-public record LeaveTeamDto(int UserId, int TeamId) : IRequest<Unit>;
+public record LeaveTeamDto(int UserId, int TeamId);
 
-public record RotateCodeDto(int UserId, int TeamId) : IRequest<TeamDto>;
+public record RotateCodeDto(int UserId, int TeamId);
 
 /// <summary>Whether newcomers wait to be let in. The owner's to set.</summary>
-public record SetJoinApprovalDto(int UserId, int TeamId, bool required) : IRequest<TeamDto>;
+public record SetJoinApprovalDto(int UserId, int TeamId, bool required);
 
-public record ListJoinRequestsDto(int UserId, int TeamId) : IRequest<JoinRequestDto[]>;
+public record ListJoinRequestsDto(int UserId, int TeamId);
 
 /// <summary>Letting somebody in, or turning them away. Answers with whoever is still waiting.</summary>
-public record DecideJoinRequestDto(int UserId, int TeamId, int RequestId, bool Approve) : IRequest<JoinRequestDto[]>;
+public record DecideJoinRequestDto(int UserId, int TeamId, int RequestId, bool Approve);
 
-public record ListWaitingDto(int UserId) : IRequest<WaitingDto[]>;
+public record ListWaitingDto(int UserId);
 
-public record GetRotaDto(int UserId, int TeamId, DateOnly From, DateOnly To)
-    : IRequest<RotaDto>;
+public record GetRotaDto(int UserId, int TeamId, DateOnly From, DateOnly To);
 
 /// <summary>How you appear to your crew and how much of yourself you show them.</summary>
 public record UpdateMembershipDto(
@@ -176,7 +172,7 @@ public record UpdateMembershipDto(
     bool? private_by_default,
     bool? trainee = null,
     DateOnly? trial_ends_on = null,
-    bool? share_gigs = null) : IRequest<MembershipDto>;
+    bool? share_gigs = null);
 
 /// <summary>Your own membership, which is the only one you may read in full.</summary>
 public record MembershipDto(
@@ -195,8 +191,7 @@ public record MembershipDto(
     int? location_id = null);
 
 /// <summary>Marking one shift shown or hidden on the rota.</summary>
-public record SetShiftVisibilityDto(int UserId, int DayShiftId, bool? visible)
-    : IRequest<Unit>;
+public record SetShiftVisibilityDto(int UserId, int DayShiftId, bool? visible);
 
 /// <summary>Body shapes; the user id never travels in one.</summary>
 public record CreateTeamBody(string name);
@@ -236,19 +231,19 @@ public record TeamMemberDto(
     /// <summary>Which of your own places this team is. Only ever set on your own row.</summary>
     int? location_id = null);
 
-public record RenameTeamDto(int UserId, int TeamId, string? name) : IRequest<TeamDto>;
+public record RenameTeamDto(int UserId, int TeamId, string? name);
 
-public record ListMembersDto(int UserId, int TeamId) : IRequest<TeamMemberDto[]>;
+public record ListMembersDto(int UserId, int TeamId);
 
 /// <summary>Taking somebody out of a team. Answers with who is left.</summary>
-public record RemoveMemberDto(int UserId, int TeamId, int MemberUserId) : IRequest<TeamMemberDto[]>;
+public record RemoveMemberDto(int UserId, int TeamId, int MemberUserId);
 
-public record TransferOwnershipDto(int UserId, int TeamId, int NewOwnerUserId) : IRequest<TeamDto>;
+public record TransferOwnershipDto(int UserId, int TeamId, int NewOwnerUserId);
 
 /// <summary>The owner ending the team for everybody in it.</summary>
-public record DeleteTeamDto(int UserId, int TeamId) : IRequest<Unit>;
+public record DeleteTeamDto(int UserId, int TeamId);
 
-public record SetPlaceDto(int UserId, int TeamId, int? LocationId) : IRequest<MembershipDto>;
+public record SetPlaceDto(int UserId, int TeamId, int? LocationId);
 
 public record VisibilityBody(bool? visible);
 

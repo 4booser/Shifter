@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text;
 using Shifter.Application.Common.Options;
 using Shifter.Application.Features.Auth.Services;
@@ -25,9 +24,6 @@ public static class DependencyInjection
         IConfiguration configuration,
         bool allowLocalKey = false)
     {
-        services.AddMediatR(cfg =>
-            cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
-
         // The signing key is never committed. SHIFTER_JWT_KEY wins where it is
         // set; otherwise the value comes from configuration, which in practice
         // means appsettings.Development.json for a local run and user-secrets
@@ -74,6 +70,9 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddScoped<IJwtService, JwtService>();
+        services.AddScoped<SignInService>();
+        services.AddScoped<SessionService>();
+        services.AddScoped<Shifter.Application.Features.Account.Services.AccountService>();
 
         // Web push: options may be empty, in which case the sender reports
         // itself disabled and the scheduler exits without a single pass.
@@ -102,6 +101,11 @@ public static class DependencyInjection
         services.AddSingleton<Shifter.Application.Features.Telegram.TelegramBotService>();
         services.AddHostedService(provider =>
             provider.GetRequiredService<Shifter.Application.Features.Telegram.TelegramBotService>());
+        services.AddScoped<Shifter.Application.Features.Teams.Services.TeamService>();
+        services.AddScoped<Shifter.Application.Features.Teams.Services.TeamAdminService>();
+        services.AddScoped<Shifter.Application.Features.Teams.Services.JoinRequestService>();
+        services.AddScoped<Shifter.Application.Features.Teams.Services.RotaService>();
+        services.AddScoped<Shifter.Application.Features.Teams.Services.CoverService>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.PlannerService>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.SwapService>();
         services.AddScoped<Shifter.Application.Features.Rosters.RosterService>();
@@ -193,6 +197,9 @@ public static class DependencyInjection
         services.AddScoped<IPayoutHandler, PayoutHandler>();
         services.AddScoped<IExpenseHandler, ExpenseHandler>();
         services.AddScoped<DocumentHandler>();
+        services.AddScoped<GoalCheerHistory>();
+        services.AddScoped<DayHistory>();
+        services.AddScoped<Shifter.Application.Features.Mail.LetterSubscriptions>();
         services.AddScoped<Shifter.Application.Features.Gigs.UrgentAlerts>();
         services.AddScoped<IGoalHandler, GoalHandler>();
         services.AddScoped<ILocationHandler, LocationHandler>();

@@ -16,6 +16,10 @@ export default defineConfig({
   // tsconfig keeps JSX for Next to compile; a spec that imports a component has
   // nobody else to do it.
   oxc: { jsx: { runtime: 'automatic' } },
+  // Every file is compiled with the site's own tsconfig, also the phone's
+  // dictionary a spec reads: the nearest one to it, mobile/tsconfig.json,
+  // extends expo's, and the job that runs these specs has no mobile packages.
+  tsconfig: path.resolve(import.meta.dirname, 'tsconfig.json'),
   resolve: {
     alias: [
       { find: /^@\/lib\/mono\/mono$/, replacement: shared('mono', 'mono') },

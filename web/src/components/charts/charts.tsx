@@ -103,7 +103,7 @@ export function AreaChart({
 
   if (!anything || (!hasLine && !hasComparison)) {
     return (
-      <p className="grid min-h-32 place-items-center text-center text-[0.85rem] text-faint">
+      <p className="grid min-h-32 place-items-center text-center text-sm text-faint">
         {emptyNote}
       </p>
     );
@@ -232,7 +232,7 @@ export function AreaChart({
 
       {hovered && (
         <div
-          className="card pointer-events-none absolute top-1 z-10 -translate-x-1/2 px-2.5 py-1.5 text-[0.78rem] shadow-(--shadow-lg)"
+          className="card pointer-events-none absolute top-1 z-10 -translate-x-1/2 px-2.5 py-1.5 text-xs shadow-(--shadow-lg)"
           style={{ left: `${(hovered.x / CHART_W) * 100}%` }}
         >
           <span className="field-hint block">{hovered.label}</span>
@@ -290,7 +290,7 @@ export function ColumnChart({
   // nothing worked drew a full grid labelled in money nobody made.
   if (!columns.some((entry) => entry.earned !== 0 || (entry.planned ?? 0) !== 0)) {
     return (
-      <p className="grid min-h-32 place-items-center text-center text-[0.85rem] text-faint">
+      <p className="grid min-h-32 place-items-center text-center text-sm text-faint">
         {emptyNote}
       </p>
     );
@@ -373,7 +373,7 @@ export function ColumnChart({
 
       {hovered && (
         <div
-          className="card pointer-events-none absolute top-1 z-10 -translate-x-1/2 px-2.5 py-1.5 text-[0.78rem] shadow-(--shadow-lg)"
+          className="card pointer-events-none absolute top-1 z-10 -translate-x-1/2 px-2.5 py-1.5 text-xs shadow-(--shadow-lg)"
           style={{ left: `${(hovered.centre / CHART_W) * 100}%` }}
         >
           <span className="field-hint block">{hovered.label}</span>
@@ -511,7 +511,7 @@ export function Heatmap({
     <div className="relative">
       <div className="flex gap-2" onPointerLeave={() => setHover(null)}>
         {labels && (
-          <div className="flex flex-none flex-col text-[0.62rem] font-semibold leading-none text-faint">
+          <div className="flex flex-none flex-col text-micro font-semibold leading-none text-faint">
             <span aria-hidden style={{ height: gutter }} />
             <div className="grid flex-1 gap-[4px]" style={{ gridTemplateRows: 'repeat(7, 1fr)' }}>
               {[0, 1, 2, 3, 4, 5, 6].map((day) => (
@@ -530,7 +530,7 @@ export function Heatmap({
           {labels && months.length > 0 && (
             <div
               aria-hidden
-              className="grid gap-[4px] text-[0.62rem] font-semibold leading-none text-faint"
+              className="grid gap-[4px] text-micro font-semibold leading-none text-faint"
               style={{ gridTemplateColumns: template, height: gutter }}
             >
               {months.map((month, index) => (
@@ -588,7 +588,7 @@ export function Heatmap({
         </div>
       </div>
       {hover && (
-        <div className="card absolute -top-9 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 text-[0.78rem] shadow-(--shadow-lg)">
+        <div className="card absolute -top-9 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 text-xs shadow-(--shadow-lg)">
           <span className="field-hint">{hover.key}</span> <strong className="tabular">{format(hover.value)}</strong>
         </div>
       )}
@@ -629,7 +629,7 @@ export function Plot({
     <div className="grid grid-cols-[3.2rem_1fr] gap-2">
       <div className="relative" style={{ height }} aria-hidden="true">
         {ticks.map((tick) => (
-          <span key={tick.value} className="absolute right-0 translate-y-1/2 text-[0.66rem] text-faint tabular" style={{ bottom: `${tick.at}%` }}>
+          <span key={tick.value} className="absolute right-0 translate-y-1/2 text-micro text-faint tabular" style={{ bottom: `${tick.at}%` }}>
             {tick.label}
           </span>
         ))}

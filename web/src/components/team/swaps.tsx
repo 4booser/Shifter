@@ -56,7 +56,7 @@ export function SwapsPanel({ teamId, rota, onChanged }: { teamId: number; rota: 
   return (
     <section className="card reveal p-3">
       <header className="mb-2 flex items-center gap-2">
-        <h2 className="text-[0.95rem] font-bold">{t('Swaps')}</h2>
+        <h2 className="text-md font-bold">{t('Swaps')}</h2>
         {pending.length > 0 && <span className="chip">{pending.length}</span>}
         <button type="button" className="btn btn-sm ml-auto" onClick={() => setProposing(true)}>
           {t('Offer a swap')}
@@ -70,7 +70,7 @@ export function SwapsPanel({ teamId, rota, onChanged }: { teamId: number; rota: 
       ) : (
         <ul className="flex flex-col gap-1.5">
           {pending.map((swap) => (
-            <li key={swap.id} className="flex flex-wrap items-center gap-2 rounded-(--radius) border border-border p-2 text-[0.85rem]">
+            <li key={swap.id} className="flex flex-wrap items-center gap-2 rounded-(--radius) border border-border p-2 text-sm">
               <span className="min-w-0 flex-1">
                 <b>{swap.mine ? t('You') : swap.proposer_name}</b>: {day(swap.proposer_date)} «{swap.proposer_shift}»
                 {' ⇄ '}

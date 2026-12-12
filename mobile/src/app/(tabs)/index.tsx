@@ -30,7 +30,7 @@ import { MonthGrid, PAGE_HEIGHT } from '@/components/month-grid';
 import { MonthJump } from '@/components/month-jump';
 import { Appear, Press } from '@/components/motion';
 import { Brush, brushColour, brushName, brushSymbol, PaintPicker } from '@/components/paint-picker';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { todayIn, useWidget } from '@/lib/use-widget';
 import { DemoStrip } from '@/components/demo-strip';
 import { api } from '@/lib/api';
@@ -1146,7 +1146,7 @@ export default function CalendarScreen() {
               router.push('/live');
             }}
           >
-            <Ionicons name="play" size={16} color="#fff" />
+            <Ionicons name="play" size={16} color={palette.accentInk} />
             <Text style={styles.startText}>
               {t('Начать смену')} · {startable.symbol ?? ''} {startable.name}
             </Text>
@@ -1197,7 +1197,7 @@ export default function CalendarScreen() {
             onPress={() => void takeBack()}
           >
             {undoing
-              ? <ActivityIndicator color="#fff" size="small" />
+              ? <ActivityIndicator color={palette.accentInk} size="small" />
               : <Text style={styles.barDoneText}>{t('Отменить')}</Text>}
           </Press>
         </Floating>
@@ -1213,7 +1213,7 @@ export default function CalendarScreen() {
           }}
           accessibilityLabel={t("Закрасить дни сменой или событием")}
         >
-          <Ionicons name="pencil" size={22} color="#fff" />
+          <Ionicons name="pencil" size={22} color={palette.accentInk} />
         </Press>
       ) : (
         <Floating palette={palette} style={[styles.bar, { bottom: insets.bottom + 14 }]}>
@@ -1238,7 +1238,7 @@ export default function CalendarScreen() {
             onPress={() => void apply()}
           >
             {applying
-              ? <ActivityIndicator color="#fff" size="small" />
+              ? <ActivityIndicator color={palette.accentInk} size="small" />
               : <Text style={styles.barDoneText}>{t('Готово')}</Text>}
           </Press>
         </Floating>
@@ -1440,8 +1440,8 @@ const makeStyles = (palette: Palette) =>
     content: { paddingHorizontal: 14, paddingBottom: 96, gap: 12 },
     headerRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
     headerText: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 7 },
-    month: { fontSize: 27, fontWeight: '800', color: palette.text, letterSpacing: -0.7 },
-    year: { fontSize: 16, fontWeight: '600', color: palette.textSecondary },
+    month: { fontSize: FontSize['4xl'], fontWeight: '800', color: palette.text, letterSpacing: -0.7 },
+    year: { fontSize: FontSize.lg, fontWeight: '600', color: palette.textSecondary },
     todayChip: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1451,7 +1451,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 10,
       paddingVertical: 5,
     },
-    todayChipText: { color: palette.accent, fontWeight: '700', fontSize: 12.5 },
+    todayChipText: { color: palette.accent, fontWeight: '700', fontSize: FontSize.sm },
 
     begin: {
       flexDirection: 'row',
@@ -1464,10 +1464,10 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 14,
     },
-    beginMark: { fontSize: 26 },
+    beginMark: { fontSize: FontSize['3xl'] },
     beginText: { flex: 1, gap: 3 },
-    beginTitle: { color: palette.text, fontSize: 16, fontWeight: '800', letterSpacing: -0.3 },
-    beginBody: { color: palette.textSecondary, fontSize: 13, lineHeight: 18 },
+    beginTitle: { color: palette.text, fontSize: FontSize.lg, fontWeight: '800', letterSpacing: -0.3 },
+    beginBody: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18 },
 
     stats: {
       flexDirection: 'row',
@@ -1480,19 +1480,19 @@ const makeStyles = (palette: Palette) =>
     stat: { flex: 1, alignItems: 'center', gap: 1, paddingHorizontal: 4 },
     statValue: {
       color: palette.text,
-      fontSize: 19,
+      fontSize: FontSize['2xl'],
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
       letterSpacing: -0.4,
     },
     statLabel: {
       color: palette.textSecondary,
-      fontSize: 10.5,
+      fontSize: FontSize['2xs'],
       fontWeight: '600',
       textTransform: 'uppercase',
       letterSpacing: 0.5,
     },
-    statExtra: { color: palette.accent, fontSize: 11, fontWeight: '600', marginTop: 1 },
+    statExtra: { color: palette.accent, fontSize: FontSize['2xs'], fontWeight: '600', marginTop: 1 },
 
     error: { color: palette.danger },
 
@@ -1507,8 +1507,8 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 10,
     },
-    heldText: { flex: 1, color: palette.textSecondary, fontSize: 12.5 },
-    heldAction: { color: palette.accent, fontWeight: '700', fontSize: 12.5 },
+    heldText: { flex: 1, color: palette.textSecondary, fontSize: FontSize.sm },
+    heldAction: { color: palette.accent, fontWeight: '700', fontSize: FontSize.sm },
     refusedBar: {
       gap: 8,
       borderWidth: 1,
@@ -1526,11 +1526,11 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 10,
       paddingVertical: 4,
     },
-    refusedDayText: { color: palette.text, fontSize: 12.5, fontVariant: ['tabular-nums'] },
-    refusedLabel: { color: palette.textSecondary, fontSize: 12.5, paddingVertical: 4 },
+    refusedDayText: { color: palette.text, fontSize: FontSize.sm, fontVariant: ['tabular-nums'] },
+    refusedLabel: { color: palette.textSecondary, fontSize: FontSize.sm, paddingVertical: 4 },
     refusedActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 18 },
-    refusedDismiss: { color: palette.textSecondary, fontWeight: '600', fontSize: 12.5 },
-    refusedText: { flex: 1, color: palette.danger, fontSize: 12.5 },
+    refusedDismiss: { color: palette.textSecondary, fontWeight: '600', fontSize: FontSize.sm },
+    refusedText: { flex: 1, color: palette.danger, fontSize: FontSize.sm },
 
     quickRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, flexWrap: 'wrap' },
     quick: {
@@ -1539,7 +1539,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 8,
     },
-    quickText: { color: palette.accent, fontWeight: '700', fontSize: 13 },
+    quickText: { color: palette.accent, fontWeight: '700', fontSize: FontSize.sm },
 
     preview: {
       flexDirection: 'row',
@@ -1557,28 +1557,28 @@ const makeStyles = (palette: Palette) =>
     previewRule: { width: 1, alignSelf: 'stretch', backgroundColor: palette.border },
     previewValue: {
       color: palette.text,
-      fontSize: 22,
+      fontSize: FontSize['3xl'],
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
       letterSpacing: -0.4,
     },
     previewLabel: {
       color: palette.textSecondary,
-      fontSize: 10.5,
+      fontSize: FontSize['2xs'],
       fontWeight: '600',
       textTransform: 'uppercase',
       letterSpacing: 0.5,
     },
     previewNote: {
       color: palette.textSecondary,
-      fontSize: 12.5,
+      fontSize: FontSize.sm,
       textAlign: 'center',
       paddingHorizontal: 24,
       lineHeight: 17,
     },
     hint: {
       color: palette.textSecondary,
-      fontSize: 12.5,
+      fontSize: FontSize.sm,
       textAlign: 'center',
       lineHeight: 17,
       paddingHorizontal: 10,
@@ -1596,7 +1596,7 @@ const makeStyles = (palette: Palette) =>
     },
     weekNear: { borderColor: palette.accent },
     weekOver: { borderColor: palette.danger, backgroundColor: `${palette.danger}12` },
-    weekText: { flex: 1, color: palette.text, fontSize: 13, fontVariant: ['tabular-nums'] },
+    weekText: { flex: 1, color: palette.text, fontSize: FontSize.sm, fontVariant: ['tabular-nums'] },
 
     liveCard: {
       flexDirection: 'row',
@@ -1611,7 +1611,7 @@ const makeStyles = (palette: Palette) =>
     },
     liveCardOverdue: { borderColor: palette.danger },
     liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.accent },
-    liveText: { color: palette.text, fontWeight: '600', flex: 1, fontSize: 13.5 },
+    liveText: { color: palette.text, fontWeight: '600', flex: 1, fontSize: FontSize.md },
     startButton: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1621,7 +1621,7 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 16,
       paddingVertical: 14,
     },
-    startText: { color: '#fff', fontWeight: '700', fontSize: 14.5 },
+    startText: { color: palette.accentInk, fontWeight: '700', fontSize: FontSize.base },
 
     pencil: {
       position: 'absolute',
@@ -1649,10 +1649,10 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 9,
     },
     barChip: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-    barChipMark: { fontSize: 17, color: '#fff' },
+    barChipMark: { fontSize: FontSize.xl, color: '#fff' },
     barText: { flex: 1, gap: 1 },
-    barName: { flex: 1, color: palette.text, fontSize: 14.5, fontWeight: '700' },
-    barMeta: { color: palette.textSecondary, fontSize: 12 },
+    barName: { flex: 1, color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    barMeta: { color: palette.textSecondary, fontSize: FontSize.xs },
     barGhost: { padding: 6 },
     barDone: {
       backgroundColor: palette.accent,
@@ -1664,6 +1664,6 @@ const makeStyles = (palette: Palette) =>
     },
     barDoneOff: { opacity: 0.4 },
     closedNote: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 4 },
-    closedText: { flex: 1, color: palette.textSecondary, fontSize: 13, lineHeight: 17 },
-    barDoneText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+    closedText: { flex: 1, color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 17 },
+    barDoneText: { color: palette.accentInk, fontWeight: '800', fontSize: FontSize.md },
   });

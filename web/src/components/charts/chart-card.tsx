@@ -39,20 +39,20 @@ export function ChartCard({
     <section className="panel flex flex-col p-4">
       <header className="mb-1 flex items-baseline justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-[0.95rem] font-bold">{title}</h2>
-          {hint !== undefined && <p className="mt-0.5 text-[0.75rem] text-muted">{hint}</p>}
+          <h2 className="text-md font-bold">{title}</h2>
+          {hint !== undefined && <p className="mt-0.5 text-2xs text-muted">{hint}</p>}
         </div>
-        {right !== undefined && <div className="shrink-0 tabular text-[0.9rem] font-semibold">{right}</div>}
+        {right !== undefined && <div className="shrink-0 tabular text-md font-semibold">{right}</div>}
       </header>
 
       {empty !== null ? (
-        <p className="mt-1 rounded-lg border border-dashed border-border px-3 py-2 text-[0.8rem] text-muted">
+        <p className="mt-1 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted">
           {empty}
         </p>
       ) : (
         <>
           <div className={`chart-grow relative w-full ${ASPECT[aspect]}`}>{children}</div>
-          {footer !== undefined && <div className="mt-2 text-[0.72rem] text-muted">{footer}</div>}
+          {footer !== undefined && <div className="mt-2 text-2xs text-muted">{footer}</div>}
         </>
       )}
     </section>

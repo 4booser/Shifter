@@ -27,7 +27,7 @@ export function WeatherEffectCard() {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Rain, in your own record')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Rain, in your own record')}</h2>
       <p className="field-hint mb-3">
         {t('Your days, your place, and a public weather archive. A coincidence, not a cause.')}
       </p>
@@ -36,9 +36,9 @@ export function WeatherEffectCard() {
         {worth.map((place) => (
           <div key={place.location_id} className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[0.9rem] font-semibold">{place.place}</span>
+              <span className="text-md font-semibold">{place.place}</span>
               <span
-                className={`tabular text-[1.05rem] font-bold ${
+                className={`tabular text-lg font-bold ${
                   place.percent < 0 ? 'text-danger-read' : 'text-good-read'
                 }`}
               >
@@ -48,7 +48,7 @@ export function WeatherEffectCard() {
             </div>
 
             {/* Two rates side by side rather than one percentage on its own: the percentage is the headline, the rates are… */}
-            <div className="flex gap-4 text-[0.82rem] text-muted">
+            <div className="flex gap-4 text-xs text-muted">
               <span>
                 🌧 <Money value={place.wet_per_hour} />/{t('h')} · {n(place.wet_days, 'days')}
               </span>

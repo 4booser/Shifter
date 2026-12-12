@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { t, useLang } from '@/lib/i18n';
 import { DeviceSettings, deviceSettings, PushState, registerForPush, usePush } from '@/lib/notifications';
@@ -226,7 +226,7 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 20, paddingBottom: 48, gap: 10 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 26, fontWeight: '800' },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
     grow: { flex: 1 },
 
     card: {
@@ -237,11 +237,11 @@ const makeStyles = (palette: Palette) =>
       padding: 16,
       gap: 14,
     },
-    section: { color: palette.text, fontSize: 16, fontWeight: '700', marginTop: 10 },
+    section: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700', marginTop: 10 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    rowTitle: { color: palette.text, fontSize: 15, fontWeight: '600' },
-    rowHint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 18, marginTop: 3 },
-    lead: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 18 },
+    rowTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
+    rowHint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18, marginTop: 3 },
+    lead: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18 },
 
     linkRow: {
       flexDirection: 'row',
@@ -254,5 +254,5 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 13,
     },
-    linkText: { color: palette.text, fontSize: 14, flex: 1 },
+    linkText: { color: palette.text, fontSize: FontSize.md, flex: 1 },
   });

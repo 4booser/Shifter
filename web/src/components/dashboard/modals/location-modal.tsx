@@ -215,7 +215,7 @@ export function LocationModal({
               <li key={location.id} className="flex items-center gap-2 rounded-(--radius) border border-border px-2.5 py-1.5">
                 <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: location.colour }} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[0.88rem] font-medium" title={location.name}>{location.name}</span>
+                  <span className="block truncate text-sm font-medium" title={location.name}>{location.name}</span>
                   {/* «2026-09-01 – 2026-09-15» is how a database says it. */}
                   <span className="field-hint tabular">
                     {formatPeriod(location.current_period_from, location.current_period_to, lang)}
@@ -426,7 +426,7 @@ export function LocationModal({
                 checked={premiumsStack}
                 onChange={(event) => setPremiumsStack(event.target.checked)}
               />
-              <span className="text-[0.86rem]">{t('On a holiday night, pay the night premium on top of the holiday one')}</span>
+              <span className="text-sm">{t('On a holiday night, pay the night premium on top of the holiday one')}</span>
             </label>
           )}
           <p className="field-hint mt-1.5">
@@ -439,7 +439,7 @@ export function LocationModal({
           {/* Said wherever a place still counts the old way, because
               switching reprices its past holiday nights as well. */}
           {editing !== null && editing.premiums_stack === false && nightMultiplier > 1 && holidayMultiplier > 1 && (
-            <p className="mt-1.5 text-[0.82rem] text-warn-read" role="note">
+            <p className="mt-1.5 text-xs text-warn-read" role="note">
               {premiumsStack
                 ? t('Saving recounts the holiday nights already worked here: they gain the night premium.')
                 : t('This place still counts the old way: on a holiday the night premium is not paid. Under the Labour Code it is owed on top of the holiday rate.')}
@@ -531,7 +531,7 @@ export function LocationModal({
           </label>
         </div>
 
-        <label className="flex items-center gap-2 text-[0.88rem]">
+        <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={taxTips} onChange={(event) => setTaxTips(event.target.checked)} />
           {t('Tips are taxed here too')}
         </label>
@@ -551,7 +551,7 @@ export function LocationModal({
             <ul className="flex flex-col gap-1">
               {archived.map((location) => (
                 <li key={location.id} className="flex items-center gap-2 rounded-(--radius) border border-border px-2.5 py-1.5 opacity-70">
-                  <span className="min-w-0 flex-1 truncate text-[0.85rem]" title={location.name}>{location.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm" title={location.name}>{location.name}</span>
                   <button
                     type="button"
                     className="btn btn-quiet btn-sm"

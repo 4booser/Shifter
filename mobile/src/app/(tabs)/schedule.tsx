@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DateField } from '@/components/date-field';
 import { Loading, Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import type * as Wire from '@/lib/api-schema';
 import { dayLabel, pad, todayKey } from '@/lib/calendar';
@@ -1503,7 +1503,7 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 14, paddingBottom: 48, gap: 10 },
     titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 30, fontWeight: '800' },
+    title: { color: palette.text, fontSize: FontSize['4xl'], fontWeight: '800' },
     boardButton: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1515,7 +1515,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 13,
       paddingVertical: 7,
     },
-    boardButtonText: { color: palette.accent, fontSize: 13, fontWeight: '700' },
+    boardButtonText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '700' },
     rosterEntry: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1526,11 +1526,11 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 18,
       padding: 14,
     },
-    rosterEntryTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    rosterEntryHint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 17, marginTop: 2 },
+    rosterEntryTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    rosterEntryHint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 17, marginTop: 2 },
     grow: { flex: 1 },
-    error: { color: palette.danger, fontSize: 13 },
-    lead: { color: palette.textSecondary, fontSize: 14, lineHeight: 20 },
+    error: { color: palette.danger, fontSize: FontSize.sm },
+    lead: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 20 },
 
     card: {
       backgroundColor: palette.backgroundElement,
@@ -1540,7 +1540,7 @@ const makeStyles = (palette: Palette) =>
       padding: 16,
       gap: 8,
     },
-    cardTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
+    cardTitle: { color: palette.text, fontSize: FontSize.xl, fontWeight: '700' },
 
     teamRow: { gap: 8, paddingVertical: 2 },
     teamChip: {
@@ -1551,8 +1551,8 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 8,
     },
     teamChipOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    teamChipText: { color: palette.text, fontSize: 13, fontWeight: '600' },
-    teamChipTextOn: { color: '#fff' },
+    teamChipText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600' },
+    teamChipTextOn: { color: palette.accentInk },
 
     offerBox: {
       backgroundColor: palette.accentSoft,
@@ -1562,21 +1562,21 @@ const makeStyles = (palette: Palette) =>
       padding: 14,
       gap: 10,
     },
-    offerTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
+    offerTitle: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700' },
     offerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    offerWhen: { color: palette.text, fontSize: 14, fontWeight: '700' },
-    offerWhat: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
+    offerWhen: { color: palette.text, fontSize: FontSize.md, fontWeight: '700' },
+    offerWhat: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
     yes: {
       backgroundColor: palette.accent,
       borderRadius: 999,
       paddingHorizontal: 14,
       paddingVertical: 8,
     },
-    yesText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+    yesText: { color: palette.accentInk, fontSize: FontSize.sm, fontWeight: '700' },
     no: { borderColor: palette.border, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
-    noText: { color: palette.textSecondary, fontSize: 13 },
+    noText: { color: palette.textSecondary, fontSize: FontSize.sm },
 
-    sectionTitle: { color: palette.text, fontSize: 17, fontWeight: '700', marginTop: 8 },
+    sectionTitle: { color: palette.text, fontSize: FontSize.xl, fontWeight: '700', marginTop: 8 },
     coverItem: {
       borderTopColor: palette.border,
       borderTopWidth: StyleSheet.hairlineWidth,
@@ -1595,7 +1595,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 13,
       paddingVertical: 8,
     },
-    moveButtonText: { color: palette.accent, fontSize: 13, fontWeight: '600' },
+    moveButtonText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '600' },
     pickOn: { borderColor: palette.accent, backgroundColor: palette.accentSoft },
     swapBox: {
       backgroundColor: palette.backgroundElement,
@@ -1611,10 +1611,10 @@ const makeStyles = (palette: Palette) =>
       paddingTop: 10,
       gap: 3,
     },
-    swapWho: { color: palette.text, fontSize: 14, fontWeight: '700' },
-    swapWhat: { color: palette.textSecondary, fontSize: 13 },
-    swapArrow: { color: palette.accent, fontSize: 13, fontWeight: '700' },
-    swapNote: { color: palette.textSecondary, fontSize: 12, fontStyle: 'italic', marginTop: 2 },
+    swapWho: { color: palette.text, fontSize: FontSize.md, fontWeight: '700' },
+    swapWhat: { color: palette.textSecondary, fontSize: FontSize.sm },
+    swapArrow: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '700' },
+    swapNote: { color: palette.textSecondary, fontSize: FontSize.xs, fontStyle: 'italic', marginTop: 2 },
     // A column parent would stretch these to the full width otherwise.
     swapButton: { alignSelf: 'flex-start', marginTop: 8 },
     dayCard: {
@@ -1627,17 +1627,17 @@ const makeStyles = (palette: Palette) =>
       gap: 6,
     },
     dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    dayName: { color: palette.text, fontSize: 14, fontWeight: '700' },
+    dayName: { color: palette.text, fontSize: FontSize.md, fontWeight: '700' },
     dayNameToday: { color: palette.accent },
-    block: { color: palette.textSecondary, fontSize: 12 },
+    block: { color: palette.textSecondary, fontSize: FontSize.xs },
     blockOn: { color: palette.danger, fontWeight: '700' },
-    dayEmpty: { color: palette.textSecondary, fontSize: 12 },
+    dayEmpty: { color: palette.textSecondary, fontSize: FontSize.xs },
     personRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     dot: { width: 8, height: 8, borderRadius: 4 },
-    cover: { color: palette.danger, fontSize: 11 },
+    cover: { color: palette.danger, fontSize: FontSize['2xs'] },
     outing: {
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       borderColor: palette.border,
       borderWidth: 1,
       borderRadius: 999,
@@ -1645,10 +1645,10 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 1,
       overflow: 'hidden',
     },
-    personName: { color: palette.text, fontSize: 14, flex: 1 },
+    personName: { color: palette.text, fontSize: FontSize.md, flex: 1 },
     onlyYou: { opacity: 0.55 },
     switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    personWhen: { color: palette.textSecondary, fontSize: 12 },
+    personWhen: { color: palette.textSecondary, fontSize: FontSize.xs },
 
     backdrop: {
       position: 'absolute',
@@ -1670,7 +1670,7 @@ const makeStyles = (palette: Palette) =>
       paddingBottom: 36,
       gap: 10,
     },
-    sheetTitle: { color: palette.text, fontSize: 20, fontWeight: '800' },
+    sheetTitle: { color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800' },
     input: {
       backgroundColor: palette.backgroundElement,
       borderColor: palette.border,
@@ -1679,7 +1679,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
       color: palette.text,
-      fontSize: 16,
+      fontSize: FontSize.lg,
     },
     tallSheet: {
       position: 'absolute',
@@ -1692,8 +1692,8 @@ const makeStyles = (palette: Palette) =>
       borderTopRightRadius: 24,
     },
     tallSheetInner: { padding: 20, paddingBottom: 40, gap: 10 },
-    hint: { color: palette.textSecondary, fontSize: 12, lineHeight: 17 },
-    fieldLabel: { color: palette.textSecondary, fontSize: 13, marginTop: 8 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 17 },
+    fieldLabel: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 8 },
     segmentRow: { flexDirection: 'row', gap: 8 },
     segment: {
       flex: 1,
@@ -1704,8 +1704,8 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 9,
     },
     segmentOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    segmentText: { color: palette.text, fontSize: 13, fontWeight: '600' },
-    segmentTextOn: { color: '#fff' },
+    segmentText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600' },
+    segmentTextOn: { color: palette.accentInk },
     ghostRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1717,7 +1717,7 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 13,
       marginTop: 6,
     },
-    ghostRowText: { color: palette.accent, fontSize: 14, fontWeight: '600' },
+    ghostRowText: { color: palette.accent, fontSize: FontSize.md, fontWeight: '600' },
     templateRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1729,8 +1729,8 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
     },
-    templateName: { color: palette.text, fontSize: 15, fontWeight: '600' },
-    templateTime: { color: palette.textSecondary, fontSize: 13 },
+    templateName: { color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
+    templateTime: { color: palette.textSecondary, fontSize: FontSize.sm },
 
     primary: {
       backgroundColor: palette.accent,
@@ -1739,5 +1739,5 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       marginTop: 6,
     },
-    primaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    primaryText: { color: palette.accentInk, fontSize: FontSize.base, fontWeight: '700' },
   });

@@ -126,7 +126,7 @@ function Compare() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-[1.3rem] font-bold tracking-tight">{t('Compare periods')}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t('Compare periods')}</h1>
 
         <Segmented
           className="ml-auto"
@@ -149,7 +149,7 @@ function Compare() {
             ]
           ).map((side) => (
             <div key={side.key} className="flex items-end gap-1.5">
-              <span className="pb-2 text-[0.9rem] font-bold uppercase text-muted">{side.key}</span>
+              <span className="pb-2 text-md font-bold uppercase text-muted">{side.key}</span>
               <label>
                 <span className="field-hint">{t('From')}</span>
                 <input
@@ -177,7 +177,7 @@ function Compare() {
 
       {/* ==== The verdict ==== */}
       <section className="card reveal glow p-4">
-        <p className="text-[1.05rem]">
+        <p className="text-lg">
           <strong>{ranges.b.label}</strong>{' '}
           {b.total_earned >= a.total_earned ? (
             <>
@@ -201,7 +201,7 @@ function Compare() {
       {/* ==== Shape ==== */}
       {(seriesA.length > 1 || seriesB.length > 1) && (
         <section className="card reveal p-4">
-          <h2 className="mb-1 text-[0.98rem] font-bold">{t('Cumulative, day by working day')}</h2>
+          <h2 className="mb-1 text-base font-bold">{t('Cumulative, day by working day')}</h2>
           <AreaChart points={seriesB} comparison={seriesA} emptyNote={t('Neither stretch has anything in it yet.')} />
           <p className="field-hint mt-1 flex gap-3">
             <span className="flex items-center gap-1.5">
@@ -216,9 +216,9 @@ function Compare() {
 
       {/* ==== Facts ==== */}
       <section className="card reveal overflow-x-auto p-4">
-        <table className="w-full min-w-[30rem] border-collapse text-[0.88rem]">
+        <table className="w-full min-w-[30rem] border-collapse text-sm">
           <thead>
-            <tr className="border-b border-border text-left text-[0.72rem] uppercase tracking-wide text-muted">
+            <tr className="border-b border-border text-left text-2xs uppercase tracking-wide text-muted">
               <th className="py-1.5 pr-2 font-semibold" />
               <th className="py-1.5 pr-2 text-right font-semibold">{ranges.a.label}</th>
               <th className="py-1.5 pr-2 text-right font-semibold">{ranges.b.label}</th>

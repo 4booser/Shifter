@@ -66,11 +66,11 @@ const NIGHT = {
 function Hour({ time, children }: { time: string; children: React.ReactNode }) {
   return (
     <div className="reveal mb-5 flex items-center gap-3">
-      <span className="rounded-full border border-border bg-surface px-3 py-1 font-mono text-[0.82rem] font-bold tabular text-(--accent-read)">
+      <span className="rounded-full border border-border bg-surface px-3 py-1 font-mono text-xs font-bold tabular text-(--accent-read)">
         {time}
       </span>
       <span className="h-px flex-1 bg-border" aria-hidden />
-      <h2 className="text-right text-[1.5rem] font-extrabold tracking-tight md:text-[1.8rem]">{children}</h2>
+      <h2 className="text-right text-3xl font-extrabold tracking-tight md:text-4xl">{children}</h2>
     </div>
   );
 }
@@ -238,7 +238,7 @@ function LandingPage({ lang }: { lang: LandingLang }) {
       {/* ==== Top bar ==== */}
       <header className="app-chrome sticky top-0 z-40 border-b border-border bg-(--bg)/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
-          <span className="flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
+          <span className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
             <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
             Shifter
           </span>
@@ -281,7 +281,7 @@ function LandingPage({ lang }: { lang: LandingLang }) {
             loaded, and forever without JavaScript. */}
         <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-16 md:pt-24">
           <p
-            className="rise mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[0.78rem] font-bold tabular"
+            className="rise mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-xs font-bold tabular"
             style={{ borderColor: NIGHT.line, color: NIGHT.muted }}
           >
             <span className="h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: NIGHT.good }} />
@@ -295,23 +295,23 @@ function LandingPage({ lang }: { lang: LandingLang }) {
                 <br />
                 <span style={{ color: NIGHT.accent }}>{say('It counts the money.')}</span>
               </h1>
-              <p className="rise mt-5 max-w-xl text-balance text-[1.08rem]" style={{ color: NIGHT.muted }}>
+              <p className="rise mt-5 max-w-xl text-balance text-lg" style={{ color: NIGHT.muted }}>
                 {say(
                   'Shifter is a calendar for people who live by shifts: bar, kitchen, floor, delivery. Hours, rates, tips, nights and overtime count themselves while you work. Then it checks that you were paid what you are owed.',
                 )}
               </p>
 
               <div className="rise mt-8 flex flex-wrap items-center gap-3">
-                <Link href="/register" className="btn btn-primary !px-6 !py-3 !text-[1rem]">
+                <Link href="/register" className="btn btn-primary !px-6 !py-3 !text-base">
                   {say('Open in the browser — free')}
                 </Link>
-                <a href="#shift" className="btn !border-0 !px-5 !py-3 !text-[0.95rem]" style={{ background: 'rgb(240 239 247 / 9%)', color: NIGHT.ink }}>
+                <a href="#shift" className="btn !border-0 !px-5 !py-3 !text-md" style={{ background: 'rgb(240 239 247 / 9%)', color: NIGHT.ink }}>
                   {say('Live a shift in a minute ↓')}
                 </a>
                 {/* Half a year of somebody else's work, one press away. */}
                 <button
                   type="button"
-                  className="btn !border-0 !px-5 !py-3 !text-[0.95rem]"
+                  className="btn !border-0 !px-5 !py-3 !text-md"
                   style={{ background: 'rgb(240 239 247 / 9%)', color: NIGHT.ink }}
                   onClick={() => void example()}
                   disabled={showing}
@@ -320,7 +320,7 @@ function LandingPage({ lang }: { lang: LandingLang }) {
                 </button>
               </div>
               {exampleError !== null && (
-                <p role="alert" className="mt-3 max-w-xl text-[0.9rem] font-semibold" style={{ color: NIGHT.ink }}>
+                <p role="alert" className="mt-3 max-w-xl text-md font-semibold" style={{ color: NIGHT.ink }}>
                   {exampleError}{' '}
                   <Link href="/register" className="underline" style={{ color: NIGHT.accent }}>
                     {say('Create an account')}
@@ -328,14 +328,14 @@ function LandingPage({ lang }: { lang: LandingLang }) {
                 </p>
               )}
 
-              <p className="rise mt-6 font-mono text-[0.78rem]" style={{ color: NIGHT.faint }}>
+              <p className="rise mt-6 font-mono text-xs" style={{ color: NIGHT.faint }}>
                 {say('free · no card · the web already works · iOS and Android in development')}
               </p>
             </div>
 
             <div className="rise">
               <LiveShiftDemo />
-              <p className="mt-2 text-center font-mono text-[0.72rem]" style={{ color: NIGHT.faint }}>
+              <p className="mt-2 text-center font-mono text-2xs" style={{ color: NIGHT.faint }}>
                 {say('this is not a video — the timer is real, press it')}
               </p>
             </div>
@@ -350,7 +350,7 @@ function LandingPage({ lang }: { lang: LandingLang }) {
       <section className="reveal -mt-6 mb-14 overflow-hidden border-y border-border bg-surface py-3">
         <div className="landing-marquee flex w-max gap-2 whitespace-nowrap">
           {[...GIG_CATEGORIES, ...GIG_CATEGORIES].map((trade, index) => (
-            <span key={`${trade.id}-${index}`} className="chip !border-transparent !bg-transparent !text-[0.85rem] text-muted">
+            <span key={`${trade.id}-${index}`} className="chip !border-transparent !bg-transparent !text-sm text-muted">
               {trade.emoji} {say(trade.label)}
             </span>
           ))}
@@ -382,10 +382,10 @@ function LandingPage({ lang }: { lang: LandingLang }) {
                   <span className="grid h-9 w-9 place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent-read)">
                     <Icon name={cell.icon} size={18} />
                   </span>
-                  {cell.soon === true && <span className="chip text-[0.72rem] text-muted">{say('soon in the app')}</span>}
+                  {cell.soon === true && <span className="chip text-2xs text-muted">{say('soon in the app')}</span>}
                 </span>
-                <h3 className="mb-1 text-[1rem] font-bold">{cell.title}</h3>
-                <p className="text-[0.9rem] text-muted">{cell.text}</p>
+                <h3 className="mb-1 text-base font-bold">{cell.title}</h3>
+                <p className="text-md text-muted">{cell.text}</p>
               </article>
             ))}
           </div>
@@ -431,8 +431,8 @@ function LandingPage({ lang }: { lang: LandingLang }) {
                 <span className="mb-2 grid h-9 w-9 place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent-read)">
                   <Icon name={cell.icon} size={18} />
                 </span>
-                <h3 className="mb-1 text-[1rem] font-bold">{cell.title}</h3>
-                <p className="text-[0.9rem] text-muted">{cell.text}</p>
+                <h3 className="mb-1 text-base font-bold">{cell.title}</h3>
+                <p className="text-md text-muted">{cell.text}</p>
               </article>
             ))}
           </div>
@@ -453,8 +453,8 @@ function LandingPage({ lang }: { lang: LandingLang }) {
                 <span className="mb-2 grid h-9 w-9 place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent-read)">
                   <Icon name={cell.icon} size={18} />
                 </span>
-                <h3 className="mb-1 text-[1rem] font-bold">{cell.title}</h3>
-                <p className="text-[0.9rem] text-muted">{cell.text}</p>
+                <h3 className="mb-1 text-base font-bold">{cell.title}</h3>
+                <p className="text-md text-muted">{cell.text}</p>
               </article>
             ))}
           </div>
@@ -474,8 +474,8 @@ function LandingPage({ lang }: { lang: LandingLang }) {
                 <span className="mb-2 grid h-9 w-9 place-items-center rounded-(--radius) bg-(--accent-soft) text-(--accent-read)">
                   <Icon name={cell.icon} size={18} />
                 </span>
-                <h3 className="mb-1 text-[0.98rem] font-bold">{cell.title}</h3>
-                <p className="text-[0.88rem] text-muted">{cell.text}</p>
+                <h3 className="mb-1 text-base font-bold">{cell.title}</h3>
+                <p className="text-sm text-muted">{cell.text}</p>
               </article>
             ))}
           </div>
@@ -485,8 +485,8 @@ function LandingPage({ lang }: { lang: LandingLang }) {
         <section className="reveal mx-auto mb-16 max-w-2xl">
           <div className="card !p-0 shadow-(--shadow-lg)">
             <div className="border-b border-border px-5 py-4">
-              <p className="font-mono text-[0.72rem] font-bold uppercase tracking-[0.14em] text-faint">{say('Shift rules · built into the code')}</p>
-              <h2 className="text-[1.3rem] font-extrabold tracking-tight">{say('Why the figures can be trusted')}</h2>
+              <p className="font-mono text-2xs font-bold uppercase tracking-[0.14em] text-faint">{say('Shift rules · built into the code')}</p>
+              <h2 className="text-2xl font-extrabold tracking-tight">{say('Why the figures can be trusted')}</h2>
             </div>
             <ol className="px-5 py-4 [counter-reset:rule]">
               {[
@@ -498,8 +498,8 @@ function LandingPage({ lang }: { lang: LandingLang }) {
                 [say('Everything can be taken away'), say('a full export in one click: JSON, CSV, zip. What you cannot take away, you do not own.')],
               ].map(([title, text]) => (
                 <li key={title} className="flex gap-3 border-b border-border py-3 last:border-0 [counter-increment:rule]">
-                  <span className="font-mono text-[0.85rem] font-bold tabular text-(--accent-read) before:content-[counter(rule,decimal-leading-zero)]" />
-                  <p className="text-[0.92rem]">
+                  <span className="font-mono text-sm font-bold tabular text-(--accent-read) before:content-[counter(rule,decimal-leading-zero)]" />
+                  <p className="text-md">
                     <b>{title}</b> <span className="text-muted">— {text}</span>
                   </p>
                 </li>
@@ -517,14 +517,14 @@ function LandingPage({ lang }: { lang: LandingLang }) {
             { value: '3', label: say('languages: Russian, Ukrainian, English') },
           ].map((stat) => (
             <div key={stat.label} className="card !p-4">
-              <p className="text-[1.7rem] font-extrabold tabular text-(--accent-read)">{stat.value}</p>
-              <p className="text-[0.82rem] text-muted">{stat.label}</p>
+              <p className="text-3xl font-extrabold tabular text-(--accent-read)">{stat.value}</p>
+              <p className="text-xs text-muted">{stat.label}</p>
             </div>
           ))}
         </section>
 
         <p className="reveal -mt-10 mb-16 text-center">
-          <Link href="/roadmap" className="text-[0.88rem] font-semibold text-(--accent-read)">
+          <Link href="/roadmap" className="text-sm font-semibold text-(--accent-read)">
             {say('Open development: follow the progress by task →')}
           </Link>
         </p>
@@ -558,8 +558,8 @@ function LandingPage({ lang }: { lang: LandingLang }) {
                 />
               </div>
               <figcaption className="mt-2 px-1">
-                <b className="text-[0.95rem]">{shot.title}</b>
-                <p className="text-[0.85rem] text-muted">{shot.text}</p>
+                <b className="text-md">{shot.title}</b>
+                <p className="text-sm text-muted">{shot.text}</p>
               </figcaption>
             </figure>
           ))}
@@ -569,8 +569,8 @@ function LandingPage({ lang }: { lang: LandingLang }) {
         <section className="reveal mb-16 overflow-hidden rounded-[calc(var(--radius)*1.6)] border border-border bg-surface">
           <div className="grid items-center gap-6 p-6 md:grid-cols-[1fr_auto] md:p-10">
             <div>
-              <p className="mb-1 text-[0.78rem] font-bold uppercase tracking-wide text-(--accent-read)">{say('iOS and Android')}</p>
-              <h2 className="mb-2 text-balance text-[1.6rem] font-extrabold leading-tight">
+              <p className="mb-1 text-xs font-bold uppercase tracking-wide text-(--accent-read)">{say('iOS and Android')}</p>
+              <h2 className="mb-2 text-balance text-3xl font-extrabold leading-tight">
                 {say('The app is already in development — your shifts, money and team, in Russian and Ukrainian')}
               </h2>
               <p className="mb-4 max-w-md text-muted">
@@ -607,8 +607,8 @@ function LandingPage({ lang }: { lang: LandingLang }) {
         {/* ==== What's new ==== */}
         <section className="reveal mb-16">
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-[1.4rem] font-extrabold tracking-tight">{say('What is new')}</h2>
-            <Link href="/whats-new" className="text-[0.85rem] font-semibold text-(--accent-read)">
+            <h2 className="text-2xl font-extrabold tracking-tight">{say('What is new')}</h2>
+            <Link href="/whats-new" className="text-sm font-semibold text-(--accent-read)">
               {say('the whole history →')}
             </Link>
           </div>
@@ -620,12 +620,12 @@ function LandingPage({ lang }: { lang: LandingLang }) {
               { icon: '⏰', date: say('November 2026'), title: say('Shift hours by weekday'), text: say('A template keeps other hours on Fridays, and the shift opens and closes itself on schedule.') },
             ].map((item) => (
               <article key={item.title} className="card lift p-4">
-                <p className="mb-1 flex items-center justify-between text-[0.72rem] font-bold uppercase tracking-wide text-faint">
-                  <span className="text-[1.1rem]">{item.icon}</span>
+                <p className="mb-1 flex items-center justify-between text-2xs font-bold uppercase tracking-wide text-faint">
+                  <span className="text-lg">{item.icon}</span>
                   {item.date}
                 </p>
-                <h3 className="mb-1 text-[0.95rem] font-bold">{item.title}</h3>
-                <p className="text-[0.85rem] text-muted">{item.text}</p>
+                <h3 className="mb-1 text-md font-bold">{item.title}</h3>
+                <p className="text-sm text-muted">{item.text}</p>
               </article>
             ))}
           </div>
@@ -633,7 +633,7 @@ function LandingPage({ lang }: { lang: LandingLang }) {
 
         {/* ==== FAQ ==== */}
         <section className="reveal mx-auto mb-16 max-w-2xl">
-          <h2 className="mb-3 text-center text-[1.4rem] font-extrabold tracking-tight">{say('The short of it')}</h2>
+          <h2 className="mb-3 text-center text-2xl font-extrabold tracking-tight">{say('The short of it')}</h2>
           {[
             { q: say('Is it free?'), a: say('Yes. Sign-up in a minute, no card needed, every feature open.') },
             { q: say('Will the team see my money?'), a: say('No. In the shared rota colleagues see only who works and when. Earnings are visible only to those who switched on «share» themselves.') },
@@ -646,17 +646,17 @@ function LandingPage({ lang }: { lang: LandingLang }) {
             { q: say('Does it work on a phone?'), a: say('The web lives well on a phone already (you can «Add to Home Screen»), and a native app for iOS and Android is in development.') },
           ].map((item) => (
             <details key={item.q} className="card mb-2 !p-0">
-              <summary className="cursor-pointer list-none px-4 py-3 text-[0.95rem] font-bold marker:hidden">
+              <summary className="cursor-pointer list-none px-4 py-3 text-md font-bold marker:hidden">
                 {item.q}
               </summary>
-              <p className="px-4 pb-3 text-[0.9rem] text-muted">{item.a}</p>
+              <p className="px-4 pb-3 text-md text-muted">{item.a}</p>
             </details>
           ))}
         </section>
 
         {/* ==== Final CTA ==== */}
         <section className="reveal mb-6 rounded-[calc(var(--radius)*1.6)] bg-(--accent) p-8 text-center text-(--accent-ink) md:p-12">
-          <h2 className="mx-auto max-w-xl text-balance text-[1.7rem] font-extrabold leading-tight">
+          <h2 className="mx-auto max-w-xl text-balance text-3xl font-extrabold leading-tight">
             {say('The first shift in the calendar — in a minute')}
           </h2>
           <p className="mx-auto mt-2 max-w-md text-(--accent-ink)/85">
@@ -676,11 +676,11 @@ function LandingPage({ lang }: { lang: LandingLang }) {
             className="overflow-hidden rounded-[calc(var(--radius)*1.6)] p-6 md:p-10"
             style={{ background: NIGHT.bg, color: NIGHT.ink }}
           >
-            <p className="font-mono text-[0.72rem] font-bold uppercase tracking-[0.14em]" style={{ color: NIGHT.faint }}>
+            <p className="font-mono text-2xs font-bold uppercase tracking-[0.14em]" style={{ color: NIGHT.faint }}>
               {say('After the shift · get in touch')}
             </p>
-            <h2 className="mt-1 text-[1.5rem] font-extrabold tracking-tight">{say('We are around, like a bar after closing')}</h2>
-            <p className="mt-1 max-w-lg text-[0.92rem]" style={{ color: NIGHT.muted }}>
+            <h2 className="mt-1 text-3xl font-extrabold tracking-tight">{say('We are around, like a bar after closing')}</h2>
+            <p className="mt-1 max-w-lg text-md" style={{ color: NIGHT.muted }}>
               {say('A question, a bug, an idea or «make it for our kitchen» — write any way you like, a person answers.')}
             </p>
 
@@ -693,7 +693,7 @@ function LandingPage({ lang }: { lang: LandingLang }) {
         </section>
       </main>
 
-      <footer className="border-t border-border py-8 text-center text-[0.8rem] text-muted">
+      <footer className="border-t border-border py-8 text-center text-xs text-muted">
         <p className="mb-2 flex flex-wrap items-center justify-center gap-4">
           <Link href="/login" className="font-semibold text-(--accent-read)">{say('Sign in')}</Link>
           <Link href="/whats-new" className="font-semibold text-(--accent-read)">{say('What is new')}</Link>
@@ -720,16 +720,16 @@ function ContactCard({ entry }: { entry: (typeof CONTACTS)[number] }) {
   const { say } = useSay();
   const body = (
     <>
-      <span className="text-[1.4rem]" aria-hidden>{entry.icon}</span>
+      <span className="text-2xl" aria-hidden>{entry.icon}</span>
       <span className="min-w-0">
-        <span className="block text-[0.95rem] font-bold">{say(entry.label)}</span>
-        <span className="block truncate text-[0.8rem]" style={{ color: NIGHT.muted }}>
+        <span className="block text-md font-bold">{say(entry.label)}</span>
+        <span className="block truncate text-xs" style={{ color: NIGHT.muted }}>
           {entry.value ?? say(entry.hint)}
         </span>
       </span>
       {entry.value === null && (
         <span
-          className="ml-auto rounded-full px-2 py-0.5 font-mono text-[0.68rem] font-bold uppercase"
+          className="ml-auto rounded-full px-2 py-0.5 font-mono text-micro font-bold uppercase"
           style={{ background: 'rgb(240 239 247 / 10%)', color: NIGHT.muted }}
         >
           {say('soon')}
@@ -774,8 +774,8 @@ function StoreBadge({ kind }: { kind: 'apple' | 'play' }) {
         </svg>
       )}
       <span className="leading-tight">
-        <span className="block text-[0.62rem] uppercase tracking-wide opacity-75">{say('Coming to')}</span>
-        <span className="block text-[0.98rem] font-bold">{kind === 'apple' ? 'App Store' : 'Google Play'}</span>
+        <span className="block text-micro uppercase tracking-wide opacity-75">{say('Coming to')}</span>
+        <span className="block text-base font-bold">{kind === 'apple' ? 'App Store' : 'Google Play'}</span>
       </span>
     </span>
   );
@@ -789,7 +789,7 @@ function LanguageSwitch({ lang, className }: { lang: LandingLang; className: str
   const { say } = useSay();
 
   return (
-    <span role="group" aria-label={say('Language')} className={`items-center gap-0.5 text-[0.85rem] ${className}`}>
+    <span role="group" aria-label={say('Language')} className={`items-center gap-0.5 text-sm ${className}`}>
       {(['ru', 'uk'] as const).map((each) => (
         <a
           key={each}

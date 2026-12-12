@@ -41,7 +41,7 @@ export function MonthPick({
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="grid grid-cols-7 gap-1 text-center text-[0.68rem] font-medium text-faint" aria-hidden>
+      <div className="grid grid-cols-7 gap-1 text-center text-micro font-medium text-faint" aria-hidden>
         {WEEKDAY_LABELS.map((label) => (
           <span key={label}>{t(label)}</span>
         ))}
@@ -154,7 +154,7 @@ export function PatternFields({
                 <button
                   key={`${on}/${off}`}
                   type="button"
-                  className={`chip tabular !text-[0.82rem] ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
+                  className={`chip tabular !text-xs ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
                   aria-pressed={chosen}
                   onClick={() => cycle(on, off)}
                 >

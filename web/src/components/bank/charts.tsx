@@ -40,7 +40,7 @@ export function ColumnAxis({ peak, headroom = 92 }: { peak: number; headroom?: n
           className="absolute inset-x-0 border-t border-dashed border-border"
           style={{ top: at(share) }}
         >
-          <span className="absolute -top-2 right-0 bg-surface pl-1 text-[0.66rem] text-faint tabular">
+          <span className="absolute -top-2 right-0 bg-surface pl-1 text-micro text-faint tabular">
             {compact(Math.round(peak * share))}
           </span>
         </div>
@@ -54,7 +54,7 @@ export function ChartLegend({ of }: { of: { colour: string; name: string }[] }) 
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-1">
       {of.map((entry) => (
-        <span key={entry.name} className="flex items-center gap-1.5 text-[0.72rem] font-semibold text-muted">
+        <span key={entry.name} className="flex items-center gap-1.5 text-2xs font-semibold text-muted">
           <i className="h-2 w-2 flex-none rounded-full" style={{ background: entry.colour }} />
           {entry.name}
         </span>
@@ -198,7 +198,7 @@ export function MonthlyFlowsCard({ items }: { items: MonoStatementItem[] }) {
                     />
                     {/* Округление до тысяч в первые дни месяца превращает подпись в «+0K», и столбик выглядит сломанным, а не… */}
                     {latest && (
-                      <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 -translate-y-full text-[0.68rem] font-semibold text-good-read tabular">
+                      <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 -translate-y-full text-micro font-semibold text-good-read tabular">
                         {row.earned >= 1000 ? `+${Math.round(row.earned / 1000)}K` : <>+<Money value={row.earned} /></>}
                       </span>
                     )}
@@ -209,7 +209,7 @@ export function MonthlyFlowsCard({ items }: { items: MonoStatementItem[] }) {
                       style={{ height: `${Math.max(2, (row.spent / peak) * 92)}%`, opacity: latest ? 0.95 : 0.7 }}
                     />
                     {latest && (
-                      <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 -translate-y-full text-[0.68rem] font-semibold text-danger-read tabular">
+                      <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 -translate-y-full text-micro font-semibold text-danger-read tabular">
                         {row.spent >= 1000 ? `−${Math.round(row.spent / 1000)}K` : <>−<Money value={row.spent} /></>}
                       </span>
                     )}
@@ -222,7 +222,7 @@ export function MonthlyFlowsCard({ items }: { items: MonoStatementItem[] }) {
 
         <div className="flex justify-center border-t border-border pt-1 pr-14">
           {shown.map((row) => (
-            <span key={row.month} className="text-center text-[0.72rem] text-muted" style={{ width: `${width}%` }}>
+            <span key={row.month} className="text-center text-2xs text-muted" style={{ width: `${width}%` }}>
               {monthName(row.month, lang)}
             </span>
           ))}
@@ -331,7 +331,7 @@ export function CategoryMonthsCard({
 
         <div className="flex border-t border-border pt-1 pr-14">
           {shown.map((row) => (
-            <span key={row.month} className="text-center text-[0.72rem] text-muted" style={{ width: `${width}%` }}>
+            <span key={row.month} className="text-center text-2xs text-muted" style={{ width: `${width}%` }}>
               {monthName(row.month, lang)}
             </span>
           ))}
@@ -442,7 +442,7 @@ export function SpendPaceCard({
                 // The same mapping the line uses: y = H − value/peak·(H−14) − 6, said as a percentage of the box.
                 style={{ top: `${96 - 90.67 * share}%` }}
               >
-                <span className="absolute -top-2 right-0 bg-surface pl-1 text-[0.66rem] text-faint tabular">
+                <span className="absolute -top-2 right-0 bg-surface pl-1 text-micro text-faint tabular">
                   {compact(Math.round(peak * share))}
                 </span>
               </div>
@@ -495,7 +495,7 @@ export function SpendPaceCard({
           </svg>
         </div>
 
-        <div className="flex justify-between border-t border-border pr-14 pt-1 text-[0.72rem] text-muted tabular">
+        <div className="flex justify-between border-t border-border pr-14 pt-1 text-2xs text-muted tabular">
           <span>{t('Day')} 1</span>
           <span>{t('Day')} {days}</span>
         </div>

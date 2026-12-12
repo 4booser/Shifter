@@ -38,6 +38,7 @@ export default defineConfig({
       { find: /^@\/lib\/goal-target$/, replacement: shared('goals', 'goal-target') },
       { find: /^@\/lib\/shift-window-rule$/, replacement: shared('time', 'shift-window') },
       { find: /^@\/lib\/api-schema$/, replacement: shared('api', 'schema') },
+      { find: /^@\/lib\/tokens$/, replacement: shared('tokens', 'tokens') },
       // The language is read out of the keychain at module load; in node that
       // would pull React Native's Flow source into a parser that cannot read it.
       {

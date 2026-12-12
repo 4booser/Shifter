@@ -72,7 +72,7 @@ function Cv() {
       <header className="card reveal p-4 print:border-0 print:p-0">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h1 className="text-[1.35rem] font-extrabold tracking-tight">
+            <h1 className="text-2xl font-extrabold tracking-tight">
               {who === '' ? t('Your record') : who}
             </h1>
             {who !== '' && <p className="field-hint">{t('Your record')}</p>}
@@ -139,20 +139,20 @@ function Cv() {
           </section>
 
           <section className="card reveal p-4">
-            <h2 className="mb-2 text-[0.98rem] font-bold">{t('Where')}</h2>
+            <h2 className="mb-2 text-base font-bold">{t('Where')}</h2>
             <ul className="flex flex-col gap-2">
               {history.places.map((place) => (
                 <li
                   key={`${place.name}-${place.from}`}
                   className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-border pb-2 last:border-0"
                 >
-                  <span className={`text-[1rem] font-bold ${place.name === '' ? 'text-muted' : ''}`}>
+                  <span className={`text-base font-bold ${place.name === '' ? 'text-muted' : ''}`}>
                     {place.name === '' ? t('No place set') : place.name}
                   </span>
                   <span className="field-hint tabular">
                     {said(place.from)} — {said(place.to)}
                   </span>
-                  <span className="ml-auto tabular text-[0.88rem]">
+                  <span className="ml-auto tabular text-sm">
                     {n(place.shifts, 'shifts')} · {n(Math.round(place.hours), 'hours')}
                     {place.per_hour !== null && (
                       <>
@@ -170,15 +170,15 @@ function Cv() {
           {/* ==== Помесячно: то, ради чего этот лист и распечатывают ==== Четыре круглых числа за три года никто не провери */}
           {history.by_month.length > 0 && (
             <section className="card reveal p-4">
-              <h2 className="mb-1 text-[0.98rem] font-bold">{t('Month by month')}</h2>
+              <h2 className="mb-1 text-base font-bold">{t('Month by month')}</h2>
               <p className="field-hint mb-2.5">
                 {t('Days actually stood, the hours they came to, and what an hour was worth.')}
               </p>
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[34rem] border-collapse text-[0.88rem]">
+                <table className="w-full min-w-[34rem] border-collapse text-sm">
                   <thead>
-                    <tr className="text-[0.72rem] tracking-wide text-faint uppercase">
+                    <tr className="text-2xs tracking-wide text-faint uppercase">
                       <th className="py-1.5 text-left font-medium">{t('Month')}</th>
                       <th className="py-1.5 text-right font-medium">{t('Days worked')}</th>
                       <th className="py-1.5 text-right font-medium">{t('Shifts')}</th>
@@ -237,7 +237,7 @@ function Cv() {
 
           {history.roles.length > 0 && (
             <section className="card reveal p-4">
-              <h2 className="mb-2 text-[0.98rem] font-bold">{t('What you were on')}</h2>
+              <h2 className="mb-2 text-base font-bold">{t('What you were on')}</h2>
               <div className="flex flex-wrap gap-1.5">
                 {history.roles.map((role) => (
                   <span key={role} className="chip">
@@ -262,7 +262,7 @@ function Cv() {
 function Figure({ value, label }: { value: string; label: string }) {
   return (
     <div>
-      <div className="text-[1.7rem] font-extrabold tracking-tight tabular">{value}</div>
+      <div className="text-3xl font-extrabold tracking-tight tabular">{value}</div>
       <div className="field-hint">{label}</div>
     </div>
   );

@@ -109,7 +109,7 @@ export function DraftWeek() {
                   key={key}
                   type="button"
                   disabled={templateId === null}
-                  className={`flex flex-col items-center rounded-(--radius) border px-1 py-1.5 text-[0.72rem] transition-colors ${
+                  className={`flex flex-col items-center rounded-(--radius) border px-1 py-1.5 text-2xs transition-colors ${
                     ghost
                       ? 'border-(--accent) bg-(--accent-soft) text-(--accent-read)'
                       : 'border-border text-muted hover:border-border-strong'
@@ -127,7 +127,7 @@ export function DraftWeek() {
                   <span>{weekday(key)}</span>
                   <span className="tabular font-semibold">{key.slice(8)}</span>
                   {own !== null && (
-                    <span className="tabular text-[0.6rem] leading-tight">
+                    <span className="tabular text-micro leading-tight">
                       {own.start_time}–{own.end_time}
                     </span>
                   )}
@@ -145,10 +145,10 @@ export function DraftWeek() {
                 className="overflow-hidden"
               >
                 <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1">
-                  <span className="tabular text-[1.4rem] font-bold">
+                  <span className="tabular text-2xl font-bold">
                     +<CountUp value={priced.total} format={money.format} />
                   </span>
-                  <span className="text-[0.86rem] text-muted tabular">
+                  <span className="text-sm text-muted tabular">
                     {n(picked.size, 'shifts')} · {Math.round(priced.hours)} {t('h')}
                   </span>
                 </div>
@@ -156,7 +156,7 @@ export function DraftWeek() {
                 {/* The whole reason this card exists: the hours past the line
                     are named, with the premium they carry. */}
                 {priced.overtime_extra > 0 && (
-                  <p className="mt-1 text-[0.86rem] text-warn-read">
+                  <p className="mt-1 text-sm text-warn-read">
                     {Math.round(priced.overtime_hours)} {t('h')}{' '}
                     {t('of this crosses the overtime line')} — +
                     <Money value={priced.overtime_extra} /> {t('on top of the base.')}
@@ -203,7 +203,7 @@ export function DraftWeek() {
           </AnimatePresence>
 
           {placed && (
-            <p className="mt-2 text-[0.86rem] text-good-read">
+            <p className="mt-2 text-sm text-good-read">
               {t('Placed as planned shifts — the calendar has them now.')}
             </p>
           )}

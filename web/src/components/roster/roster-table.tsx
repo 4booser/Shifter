@@ -34,7 +34,7 @@ export function ToolRow({
       <button
         key={one.kind === 'hours' ? `${one.brush.start}-${one.brush.end}` : one.kind}
         type="button"
-        className={`chip !text-[0.82rem] ${tabular ? 'tabular' : ''} ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
+        className={`chip !text-xs ${tabular ? 'tabular' : ''} ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
         aria-pressed={chosen}
         onClick={() => onTool(toggleTool(tool, one))}
       >
@@ -60,7 +60,7 @@ export function ToolRow({
       {chip(BARE, t('No set time'))}
       {brushes.map((brush) => chip({ kind: 'hours', brush }, compactHours(brush.start, brush.end), true))}
 
-      <button type="button" className="chip !text-[0.82rem] hover:bg-surface-2" onClick={onMake}>
+      <button type="button" className="chip !text-xs hover:bg-surface-2" onClick={onMake}>
         <Icon name="plus" size={12} />
         {t('Other hours')}
       </button>
@@ -106,7 +106,7 @@ export function RosterTable({
       <table className="w-full border-separate border-spacing-0">
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 border-r border-border bg-surface py-1 pl-3 pr-2 text-left text-[0.78rem] font-semibold text-muted">
+            <th className="sticky left-0 z-10 border-r border-border bg-surface py-1 pl-3 pr-2 text-left text-xs font-semibold text-muted">
               <span className="sr-only">{t('Who')}</span>
             </th>
             {days.map((day) => (
@@ -114,13 +114,13 @@ export function RosterTable({
                 key={day.key}
                 scope="col"
                 title={day.closed ? t('the venue is closed') : undefined}
-                className={`px-0.5 py-1 text-center text-[0.68rem] font-medium last:pr-3 ${
+                className={`px-0.5 py-1 text-center text-micro font-medium last:pr-3 ${
                   day.weekend ? 'bg-surface-2 text-warn-read' : 'text-faint'
                 } ${day.weekday === 0 ? 'border-l border-border' : ''} ${day.closed ? 'opacity-45' : ''}`}
               >
                 <span className="block">{t(WEEKDAY_LABELS[day.weekday])}</span>
                 <span
-                  className={`mx-auto mt-0.5 grid size-6 place-items-center rounded-full text-[0.74rem] font-semibold tabular ${
+                  className={`mx-auto mt-0.5 grid size-6 place-items-center rounded-full text-2xs font-semibold tabular ${
                     day.isToday ? 'bg-(--accent) text-(--accent-ink)' : ''
                   }`}
                   aria-current={day.isToday ? 'date' : undefined}
@@ -137,7 +137,7 @@ export function RosterTable({
               <tr>
                 <th
                   scope="rowgroup"
-                  className="sticky left-0 z-10 max-w-44 truncate border-r border-t border-border bg-surface py-0.5 pl-3 pr-1 text-left text-[0.7rem] font-semibold text-muted"
+                  className="sticky left-0 z-10 max-w-44 truncate border-r border-t border-border bg-surface py-0.5 pl-3 pr-1 text-left text-2xs font-semibold text-muted"
                 >
                   {position?.name ?? t('No position')}
                 </th>
@@ -157,7 +157,7 @@ export function RosterTable({
                     onClick={() => onPerson(person)}
                   >
                     <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: person.colour }} />
-                    <span className="block min-w-0 truncate text-[0.84rem] font-medium">{person.name}</span>
+                    <span className="block min-w-0 truncate text-sm font-medium">{person.name}</span>
                   </button>
                 </th>
                 {days.map((day, index) => {
@@ -175,7 +175,7 @@ export function RosterTable({
                       <button
                         type="button"
                         aria-label={`${person.name}, ${dates[index]}: ${said}`}
-                        className="block h-9 w-full min-w-8 touch-manipulation select-none whitespace-nowrap rounded text-[0.7rem] font-semibold outline-offset-1 [-webkit-touch-callout:none] hover:outline hover:outline-1 hover:outline-(--accent)"
+                        className="block h-9 w-full min-w-8 touch-manipulation select-none whitespace-nowrap rounded text-2xs font-semibold outline-offset-1 [-webkit-touch-callout:none] hover:outline hover:outline-1 hover:outline-(--accent)"
                         style={
                           shift === undefined
                             ? undefined

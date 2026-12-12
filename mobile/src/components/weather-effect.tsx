@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { todayKey } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
@@ -72,12 +72,12 @@ const makeStyles = (palette: Palette) =>
       padding: 16,
       marginTop: 12,
     },
-    title: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    hint: { color: palette.textSecondary, fontSize: 12, marginTop: 3, marginBottom: 10, lineHeight: 16 },
+    title: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 3, marginBottom: 10, lineHeight: 16 },
     row: { marginBottom: 10 },
     head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-    place: { color: palette.text, fontSize: 14, fontWeight: '600' },
-    percent: { fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
-    rates: { color: palette.textSecondary, fontSize: 12.5, marginTop: 2 },
-    footer: { color: palette.textSecondary, fontSize: 11.5, lineHeight: 15, marginTop: 4 },
+    place: { color: palette.text, fontSize: FontSize.md, fontWeight: '600' },
+    percent: { fontSize: FontSize.lg, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    rates: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 2 },
+    footer: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 15, marginTop: 4 },
   });

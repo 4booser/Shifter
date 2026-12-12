@@ -121,7 +121,7 @@ export function SeekerCard({ seeker, onHidden }: { seeker: Seeker; onHidden?: ()
       <header className="flex items-center gap-2.5">
         <Avatar kind={seeker.avatar_kind} data={seeker.avatar_data} name={seeker.name} size={38} />
         <span className="min-w-0">
-          <b className="block truncate text-[0.95rem] leading-tight">
+          <b className="block truncate text-md leading-tight">
             {seeker.name || t('Somebody')}
             {seeker.is_me && <span className="text-muted"> · {t('you')}</span>}
           </b>
@@ -145,7 +145,7 @@ export function SeekerCard({ seeker, onHidden }: { seeker: Seeker; onHidden?: ()
           );
         })}
       </p>
-      {seeker.about !== null && <p className="line-clamp-2 text-[0.85rem] text-muted">{seeker.about}</p>}
+      {seeker.about !== null && <p className="line-clamp-2 text-sm text-muted">{seeker.about}</p>}
       <p className="field-hint">
         {seeker.availability !== null && <span>{seeker.availability}</span>}
         {seeker.pay_amount !== null && (
@@ -156,7 +156,7 @@ export function SeekerCard({ seeker, onHidden }: { seeker: Seeker; onHidden?: ()
           </span>
         )}
       </p>
-      <footer className="mt-auto flex flex-wrap items-center gap-2 pt-1 text-[0.85rem] tabular">
+      <footer className="mt-auto flex flex-wrap items-center gap-2 pt-1 text-sm tabular">
         {contact === null && (
           <button type="button" className="btn btn-quiet btn-sm" disabled={asking} onClick={ask}>
             {t('Show contact')}
@@ -286,7 +286,7 @@ function SeekerModal({ mine, onClose, onDone }: { mine: Seeker | null; onClose: 
           </label>
         </div>
 
-        <label className="flex items-center gap-2 text-[0.9rem]">
+        <label className="flex items-center gap-2 text-md">
           <input type="checkbox" checked={form.is_active} onChange={(event) => setForm((current) => ({ ...current, is_active: event.target.checked }))} />
           {t('Show my card to venues')}
         </label>

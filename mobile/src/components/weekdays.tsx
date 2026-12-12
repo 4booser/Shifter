@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { WEEKDAYS } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { bestWeekday, WeekdayRate } from '@/lib/rhythm';
@@ -65,12 +65,12 @@ export function Weekdays({ rows, palette }: { rows: WeekdayRate[]; palette: Pale
 const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     wrap: { gap: 10 },
-    empty: { color: palette.textSecondary, fontSize: 13, paddingVertical: 8 },
+    empty: { color: palette.textSecondary, fontSize: FontSize.sm, paddingVertical: 8 },
     bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 116 },
     column: { flex: 1, alignItems: 'center', gap: 4, height: '100%' },
     value: {
       color: palette.textSecondary,
-      fontSize: 10.5,
+      fontSize: FontSize['2xs'],
       fontWeight: '700',
       fontVariant: ['tabular-nums'],
     },
@@ -79,10 +79,10 @@ const makeStyles = (palette: Palette) =>
     fill: { width: '100%', borderRadius: 6, backgroundColor: palette.accent },
     day: {
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       fontWeight: '700',
       textTransform: 'uppercase',
     },
     dayBest: { color: palette.good },
-    verdict: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 17 },
+    verdict: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 17 },
   });

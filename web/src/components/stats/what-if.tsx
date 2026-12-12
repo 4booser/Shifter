@@ -133,23 +133,23 @@ export function WhatIfCard({ suggestedTarget }: { suggestedTarget: number | null
         </div>
 
         <div className="grid content-center gap-1 rounded-(--radius) bg-surface-2/60 p-3 text-center">
-          <p className="text-[1.45rem] font-bold tabular">
+          <p className="text-2xl font-bold tabular">
             <Money value={Math.round(result.monthly)} />
-            <span className="text-[0.8rem] font-semibold text-muted"> / {t('month')}</span>
+            <span className="text-xs font-semibold text-muted"> / {t('month')}</span>
           </p>
           <p className="field-hint">
             <Money value={Math.round(result.weekly)} /> {t('a week at this pace')}
           </p>
 
           {touched && paceNow !== null && Math.abs(monthlyDelta) >= 1 && (
-            <p className={`text-[0.85rem] font-semibold ${monthlyDelta > 0 ? 'text-good-read' : 'text-danger-read'}`}>
+            <p className={`text-sm font-semibold ${monthlyDelta > 0 ? 'text-good-read' : 'text-danger-read'}`}>
               {monthlyDelta > 0 ? '+' : '−'}
               {formatMoney(settings, Math.round(Math.abs(monthlyDelta)))} {t('vs your real pace')}
             </p>
           )}
 
           {target > 0 && result.etaKey !== null && !result.reached && (
-            <p className="mt-1 border-t border-line pt-2 text-[0.85rem]">
+            <p className="mt-1 border-t border-line pt-2 text-sm">
               <Money value={target} className="font-semibold" />
               {' — '}
               {t('in about')}{' '}
@@ -158,7 +158,7 @@ export function WhatIfCard({ suggestedTarget }: { suggestedTarget: number | null
             </p>
           )}
           {target > 0 && result.reached && (
-            <p className="mt-1 border-t border-line pt-2 text-[0.85rem] font-semibold text-good-read">
+            <p className="mt-1 border-t border-line pt-2 text-sm font-semibold text-good-read">
               {t('Reached')} 🎉
             </p>
           )}

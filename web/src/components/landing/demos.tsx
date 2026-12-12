@@ -55,16 +55,16 @@ export function LiveShiftDemo() {
 
   return (
     <div className="card mx-auto w-full max-w-sm !p-5 text-left text-ink shadow-(--shadow-lg)">
-      <p className="mb-1 flex items-center gap-2 text-[0.8rem] font-semibold text-muted">
+      <p className="mb-1 flex items-center gap-2 text-xs font-semibold text-muted">
         <span className={`h-2 w-2 rounded-full ${startedAt !== null ? 'animate-pulse bg-good' : 'bg-faint'}`} />
         {startedAt !== null ? say('Shift running · demo time ×60') : done !== null ? say('Shift closed') : say('Try it right here')}
       </p>
       <p className="text-[2.6rem] font-extrabold leading-none tabular tracking-tight">
         {pad(Math.floor(demoSeconds / 3600))}:{pad(Math.floor((demoSeconds % 3600) / 60))}
-        <span className="text-[1.4rem] text-faint">:{pad(demoSeconds % 60)}</span>
+        <span className="text-2xl text-faint">:{pad(demoSeconds % 60)}</span>
       </p>
-      <p className="mt-1 text-[1.05rem] font-bold text-good-read tabular">
-        {UAH(done?.earned ?? earned)} <span className="text-[0.8rem] font-semibold text-muted">{say('already yours')} · {UAH(rate)}{say('/h')}</span>
+      <p className="mt-1 text-lg font-bold text-good-read tabular">
+        {UAH(done?.earned ?? earned)} <span className="text-xs font-semibold text-muted">{say('already yours')} · {UAH(rate)}{say('/h')}</span>
       </p>
       {startedAt === null ? (
         <button
@@ -133,7 +133,7 @@ export function CalendarDemo() {
   return (
     <div className="card reveal flex h-full min-w-0 flex-col !p-4">
       <header className="mb-2 flex items-baseline justify-between">
-        <b className="text-[0.95rem]">{say('A shift is described once')}</b>
+        <b className="text-md">{say('A shift is described once')}</b>
         <button
           type="button"
           className="btn btn-quiet btn-sm"
@@ -173,7 +173,7 @@ export function CalendarDemo() {
             <button
               key={day}
               type="button"
-              className="grid aspect-square place-items-center rounded-[8px] text-[0.7rem] font-semibold tabular transition-all hover:scale-[1.08]"
+              className="grid aspect-square place-items-center rounded-[8px] text-2xs font-semibold tabular transition-all hover:scale-[1.08]"
               style={
                 shift !== null
                   ? { background: PRESETS[shift].colour, color: '#fff' }
@@ -196,8 +196,8 @@ export function CalendarDemo() {
         })}
       </div>
 
-      <p className="mt-3 text-[0.92rem]">
-        <b className="text-[1.15rem] tabular">{UAH(total)}</b>{' '}
+      <p className="mt-3 text-md">
+        <b className="text-xl tabular">{UAH(total)}</b>{' '}
         <span className="text-muted">
           · {worked.length} {word(worked.length, 'shifts')} · {worked.length * 8} {word(worked.length * 8, 'hours')}
         </span>
@@ -217,7 +217,7 @@ export function WhatIfDemo() {
 
   return (
     <div className="card reveal flex h-full min-w-0 flex-col gap-3 !p-4">
-      <b className="text-[0.95rem]">{say('«What if I take more shifts?»')}</b>
+      <b className="text-md">{say('«What if I take more shifts?»')}</b>
       <label className="block">
         <span className="field-hint flex justify-between">
           <span>{say('Shifts a week')}</span>
@@ -249,9 +249,9 @@ export function WhatIfDemo() {
         />
       </label>
       <div className="rounded-(--radius) bg-surface-2/70 p-3 text-center">
-        <p className="text-[1.5rem] font-extrabold tabular leading-tight">
+        <p className="text-3xl font-extrabold tabular leading-tight">
           {UAH(result.monthly)}
-          <span className="text-[0.8rem] font-semibold text-muted"> {say('/ month')}</span>
+          <span className="text-xs font-semibold text-muted"> {say('/ month')}</span>
         </p>
         {result.extraShifts !== null && (
           <p className="field-hint">
@@ -277,7 +277,7 @@ export function GigsDemo() {
 
   return (
     <div className="card reveal flex h-full min-w-0 flex-col gap-2 !p-4">
-      <b className="text-[0.95rem]">{say("Gig board: «I'll come» in one tap")}</b>
+      <b className="text-md">{say("Gig board: «I'll come» in one tap")}</b>
       {DEMO_GIGS.map((gig, index) => {
         const trade = GIG_CATEGORIES.find((entry) => entry.id === gig.category);
         const isSent = sent.has(index);
@@ -286,15 +286,15 @@ export function GigsDemo() {
           // The price and the button take a line of their own when the title
           // would otherwise be squeezed to «B…» on a 320px phone.
           <div key={gig.title} className="flex flex-wrap items-center gap-2.5 rounded-(--radius) border border-border bg-surface p-2.5">
-            <span className="text-[1.3rem]">{trade?.emoji}</span>
+            <span className="text-2xl">{trade?.emoji}</span>
             <span className="min-w-[9rem] flex-1">
-              <b className="block truncate text-[0.88rem] leading-tight">{say(gig.title)}</b>
+              <b className="block truncate text-sm leading-tight">{say(gig.title)}</b>
               <span className="field-hint block truncate">
                 {say(gig.venue)} · {say(gig.day)} · {gig.hours}
               </span>
             </span>
             <span className="ml-auto flex items-center gap-2.5">
-              <b className="whitespace-nowrap text-[0.85rem] tabular text-(--accent-read)">
+              <b className="whitespace-nowrap text-sm tabular text-(--accent-read)">
                 {UAH(gig.pay)}
                 {say(gig.per)}
               </b>
@@ -351,12 +351,12 @@ export function StretchWeekDemo() {
       onPointerUp={() => (drag.current = null)}
       onPointerLeave={() => (drag.current = null)}
     >
-      <b className="mb-1 text-[0.95rem]">{say('A week you stretch')}</b>
+      <b className="mb-1 text-md">{say('A week you stretch')}</b>
       <p className="field-hint mb-2">{say('Pull a bar up or down — the hours and the money follow your hand.')}</p>
       <div className="flex flex-1 items-end justify-between gap-1.5 pt-2" style={{ minHeight: '9rem' }}>
         {hours.map((value, day) => (
           <div key={day} className="flex flex-1 flex-col items-center gap-1">
-            <span className="text-[0.68rem] font-bold tabular text-muted">{value > 0 ? `${value}${say('h')}` : '·'}</span>
+            <span className="text-micro font-bold tabular text-muted">{value > 0 ? `${value}${say('h')}` : '·'}</span>
             <div
               className="w-full cursor-ns-resize touch-none rounded-t-[8px] transition-[height] duration-75"
               style={{
@@ -369,12 +369,12 @@ export function StretchWeekDemo() {
                 drag.current = { day, startY: event.clientY, startHours: hours[day] };
               }}
             />
-            <span className="text-[0.7rem] font-semibold uppercase text-faint">{say(STRETCH_DAYS[day])}</span>
+            <span className="text-2xs font-semibold uppercase text-faint">{say(STRETCH_DAYS[day])}</span>
           </div>
         ))}
       </div>
-      <p className="mt-3 text-[0.92rem]">
-        <b className="text-[1.15rem] tabular">{UAH(total * rate)}</b>{' '}
+      <p className="mt-3 text-md">
+        <b className="text-xl tabular">{UAH(total * rate)}</b>{' '}
         <span className="text-muted">
           · {total} {word(total, 'hours')} · {UAH(rate)}
           {say('/h')}

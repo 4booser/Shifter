@@ -94,11 +94,11 @@ export function SignOutQuestion() {
 
   return (
     <Modal open title={t('Sign out')} onClose={close}>
-      <p className="text-[0.92rem]">
+      <p className="text-md">
         {t('Days not yet saved on the server:')} {n(pending, 'days')}.{' '}
         {t('Signing out without them removes them from this device.')}
       </p>
-      {error !== null && <p className="mt-2 text-[0.85rem] text-danger">{error}</p>}
+      {error !== null && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <button type="button" className="btn" disabled={busy} onClick={() => void go(false)}>
           {t('Sign out without them')}

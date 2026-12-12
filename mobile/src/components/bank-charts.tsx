@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { SkiaClimb } from '@/components/skia-climb';
 import { MonoStatementItem } from '@/lib/mono';
 import { CategoryRule } from '@/lib/mono-rules';
@@ -302,28 +302,28 @@ export function ReserveTile({
 const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     card: { backgroundColor: palette.backgroundElement, borderRadius: 16, padding: 14, gap: 8 },
-    cardTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    hint: { color: palette.textSecondary, fontSize: 12, lineHeight: 16 },
+    cardTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 16 },
     columnsRow: { flexDirection: 'row', height: 110, alignItems: 'flex-end', gap: 4 },
     columnCell: { flex: 1, height: '100%', justifyContent: 'flex-end', borderRadius: 8, paddingBottom: 2 },
     columnCellOn: { backgroundColor: palette.backgroundSelected },
     pairRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 2, flex: 1 },
     pairBar: { width: '26%', borderTopLeftRadius: 3, borderTopRightRadius: 3, opacity: 0.85 },
-    pairTag: { fontSize: 10, fontWeight: '700', marginBottom: 2 },
+    pairTag: { fontSize: FontSize.micro, fontWeight: '700', marginBottom: 2 },
     legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    legendName: { color: palette.textSecondary, fontSize: 11 },
-    monthLabel: { color: palette.textSecondary, fontSize: 10.5, textAlign: 'center', marginTop: 3 },
+    legendName: { color: palette.textSecondary, fontSize: FontSize['2xs'] },
+    monthLabel: { color: palette.textSecondary, fontSize: FontSize['2xs'], textAlign: 'center', marginTop: 3 },
     stackHolder: { width: '58%', alignSelf: 'center', flexDirection: 'column-reverse', borderRadius: 4, overflow: 'hidden' },
-    answer: { color: palette.text, fontSize: 13, fontVariant: ['tabular-nums'] },
+    answer: { color: palette.text, fontSize: FontSize.sm, fontVariant: ['tabular-nums'] },
     partRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     partDot: { width: 8, height: 8, borderRadius: 4 },
-    partName: { color: palette.text, fontSize: 12.5, flex: 1 },
-    partValue: { color: palette.text, fontSize: 12.5, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    partName: { color: palette.text, fontSize: FontSize.sm, flex: 1 },
+    partValue: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600', fontVariant: ['tabular-nums'] },
     paceRow: { flexDirection: 'row', height: 90, alignItems: 'flex-end', gap: 1 },
     paceCell: { flex: 1, height: '100%', justifyContent: 'flex-end' },
     paceBars: { flex: 1, justifyContent: 'flex-end' },
     paceGhost: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: palette.border, borderTopLeftRadius: 2, borderTopRightRadius: 2 },
     paceFact: { borderTopLeftRadius: 2, borderTopRightRadius: 2, opacity: 0.85 },
-    reserveValue: { color: palette.text, fontSize: 26, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    reserveValue: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800', fontVariant: ['tabular-nums'] },
   });

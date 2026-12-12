@@ -364,7 +364,7 @@ function Dashboard() {
         <div className="fixed bottom-16 left-1/2 z-50 -translate-x-1/2 md:bottom-6">
           <div className="card flex items-center gap-3 px-4 py-2.5 shadow-(--shadow-lg)">
             <Icon name="repeat" size={15} className="text-muted" />
-            <span className="text-[0.88rem]">
+            <span className="text-sm">
               {t(state.undoStack.at(-1)?.label ?? state.redoStack.at(-1)?.label ?? '')}
               {state.undoStack.length > 1 && (
                 <span className="text-faint tabular"> · {state.undoStack.length}</span>

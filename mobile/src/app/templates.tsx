@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
 import { useAutoStart } from '@/store/autostart';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { WEEK_NAMES } from '@/lib/calendar';
 import { EventKind, EventTemplate, money, rateLine, ShiftTemplate } from '@/lib/types';
@@ -1102,13 +1102,13 @@ const makeStyles = (palette: Palette) =>
     content: { padding: 18, paddingBottom: 44, gap: 10 },
     editor: { padding: 20, paddingTop: 56, paddingBottom: 48, gap: 8 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 26, fontWeight: '800' },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
     grow: { flex: 1 },
     row: { flexDirection: 'row', gap: 10 },
-    lead: { color: palette.textSecondary, fontSize: 14, lineHeight: 20, marginBottom: 4 },
-    hint: { color: palette.textSecondary, fontSize: 12, lineHeight: 17, textAlign: 'center' },
-    error: { color: palette.danger, fontSize: 13 },
-    section: { color: palette.text, fontSize: 16, fontWeight: '700', marginTop: 12 },
+    lead: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 20, marginBottom: 4 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 17, textAlign: 'center' },
+    error: { color: palette.danger, fontSize: FontSize.sm },
+    section: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700', marginTop: 12 },
 
     cardStack: { gap: 0 },
     advertBox: { gap: 6, marginBottom: 4 },
@@ -1120,7 +1120,7 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 9,
       alignItems: 'center',
     },
-    advertReadText: { color: palette.accent, fontSize: 13, fontWeight: '600' },
+    advertReadText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '600' },
     autoRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1130,10 +1130,10 @@ const makeStyles = (palette: Palette) =>
       marginTop: -6,
     },
     autoToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
-    autoText: { color: palette.textSecondary, fontSize: 12.5 },
+    autoText: { color: palette.textSecondary, fontSize: FontSize.sm },
     autoHint: {
       color: palette.textSecondary,
-      fontSize: 11.5,
+      fontSize: FontSize.xs,
       paddingHorizontal: 6,
       paddingBottom: 10,
       marginTop: -8,
@@ -1146,7 +1146,7 @@ const makeStyles = (palette: Palette) =>
       borderWidth: 1,
       borderColor: palette.border,
     },
-    autoNudgeText: { color: palette.textSecondary, fontSize: 11.5 },
+    autoNudgeText: { color: palette.textSecondary, fontSize: FontSize.xs },
 
     card: {
       flexDirection: 'row',
@@ -1160,10 +1160,10 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 12,
     },
     cardDim: { opacity: 0.6 },
-    cardEmoji: { fontSize: 22 },
-    cardName: { color: palette.text, fontSize: 15.5, fontWeight: '700' },
-    cardMeta: { color: palette.textSecondary, fontSize: 12.5, marginTop: 2 },
-    restore: { color: palette.accent, fontSize: 13, fontWeight: '600' },
+    cardEmoji: { fontSize: FontSize['3xl'] },
+    cardName: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700' },
+    cardMeta: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 2 },
+    restore: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '600' },
 
     addRow: {
       flexDirection: 'row',
@@ -1177,9 +1177,9 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 13,
       marginTop: 4,
     },
-    addText: { color: palette.accent, fontSize: 15, fontWeight: '700' },
+    addText: { color: palette.accent, fontSize: FontSize.base, fontWeight: '700' },
 
-    fieldLabel: { color: palette.textSecondary, fontSize: 13, marginTop: 8 },
+    fieldLabel: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 8 },
     input: {
       backgroundColor: palette.backgroundElement,
       borderColor: palette.border,
@@ -1188,7 +1188,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
       color: palette.text,
-      fontSize: 16,
+      fontSize: FontSize.lg,
     },
 
     segmentRow: { flexDirection: 'row', gap: 8 },
@@ -1204,8 +1204,8 @@ const makeStyles = (palette: Palette) =>
     },
     swatchOn: { borderColor: palette.text },
     toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
-    toggleText: { color: palette.text, fontSize: 14 },
-    toggleHint: { color: palette.textSecondary, fontSize: 12, lineHeight: 16, marginTop: 2 },
+    toggleText: { color: palette.text, fontSize: FontSize.md },
+    toggleHint: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 16, marginTop: 2 },
     weekRow: {
       gap: 8,
       backgroundColor: palette.backgroundElement,
@@ -1224,11 +1224,11 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 9,
     },
     weekDayOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    weekDayText: { color: palette.text, fontSize: 12.5, fontWeight: '600' },
-    weekDayTextOn: { color: '#fff' },
+    weekDayText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600' },
+    weekDayTextOn: { color: palette.accentInk },
     weekTimes: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     weekAdd: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
-    weekAddText: { color: palette.accent, fontSize: 13, fontWeight: '600' },
+    weekAddText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '600' },
     segment: {
       flex: 1,
       alignItems: 'center',
@@ -1238,8 +1238,8 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 9,
     },
     segmentOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    segmentText: { color: palette.text, fontSize: 13, fontWeight: '600' },
-    segmentTextOn: { color: '#fff' },
+    segmentText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600' },
+    segmentTextOn: { color: palette.accentInk },
 
     placeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     place: {
@@ -1250,8 +1250,8 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 8,
     },
     placeOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    placeText: { color: palette.text, fontSize: 13 },
-    placeTextOn: { color: '#fff' },
+    placeText: { color: palette.text, fontSize: FontSize.sm },
+    placeTextOn: { color: palette.accentInk },
 
     primary: {
       backgroundColor: palette.accent,
@@ -1260,7 +1260,7 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       marginTop: 18,
     },
-    primaryText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+    primaryText: { color: palette.accentInk, fontSize: FontSize.lg, fontWeight: '700' },
     ghost: {
       borderColor: palette.border,
       borderWidth: 1,
@@ -1269,5 +1269,5 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       marginTop: 12,
     },
-    ghostText: { color: palette.danger, fontSize: 14, fontWeight: '600' },
+    ghostText: { color: palette.danger, fontSize: FontSize.md, fontWeight: '600' },
   });

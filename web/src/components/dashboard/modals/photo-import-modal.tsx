@@ -247,7 +247,7 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
           }}
         >
           {preview === null ? (
-            <span className="flex flex-col items-center gap-1.5 text-[0.88rem]">
+            <span className="flex flex-col items-center gap-1.5 text-sm">
               <Icon name="download" size={20} className="rotate-180" />
               {t('Drop the rota photo here, or tap to choose')}
             </span>
@@ -259,7 +259,7 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
           )}
         </button>
 
-        {error !== null && <p className="text-[0.85rem] text-danger-read">{error}</p>}
+        {error !== null && <p className="text-sm text-danger-read">{error}</p>}
 
         {drafts === null && asking ? (
           <PhotoConsent
@@ -286,7 +286,7 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
               {drafts.map((row, index) => (
                 <li
                   key={row.date}
-                  className={`flex items-center gap-2 rounded-(--radius) border px-2 py-1.5 text-[0.85rem] ${
+                  className={`flex items-center gap-2 rounded-(--radius) border px-2 py-1.5 text-sm ${
                     row.conflict || row.outside === true
                       ? 'border-warn/40 bg-(--warn-soft)'
                       : row.templateId === null
@@ -304,22 +304,22 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
                     {row.name === '' ? '' : ' · '}
                     {row.start === null ? t('time ?') : `${row.start}–${row.end}`}
                     {row.outside === true && (
-                      <span className="block truncate text-[0.72rem] text-warn-read">
+                      <span className="block truncate text-2xs text-warn-read">
                         {t('Not in the month you chose — check the date before placing it.')}
                       </span>
                     )}
                     {row.kept && (
-                      <span className="block truncate text-[0.72rem] text-warn-read">
+                      <span className="block truncate text-2xs text-warn-read">
                         {t('Has tips, sales or a note — they stay.')}
                       </span>
                     )}
                   </span>
                   {row.conflict ? (
-                    <span className="text-[0.72rem] font-semibold text-warn-read">{t('day is taken')}</span>
+                    <span className="text-2xs font-semibold text-warn-read">{t('day is taken')}</span>
                   ) : (
                     <select
                       aria-label={t('Which shift')}
-                      className="field-input !w-32 !px-1.5 !py-0.5 !text-[0.8rem]"
+                      className="field-input !w-32 !px-1.5 !py-0.5 !text-xs"
                       value={row.templateId ?? ''}
                       onChange={(event) =>
                         setDrafts((current) =>
@@ -353,7 +353,7 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
               </button>
             ) : (
               <>
-                <p className="text-[0.85rem] text-danger-read">
+                <p className="text-sm text-danger-read">
                   {t('Could not check which of these days already have shifts. Nothing is placed until that is known.')}
                 </p>
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void recheck()}>

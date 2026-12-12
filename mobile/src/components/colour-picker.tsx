@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Press } from '@/components/motion';
 import { buzz } from '@/lib/haptics';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 import { usePalette } from '@/store/palette';
 
@@ -113,7 +113,7 @@ const makeStyles = (palette: Palette) =>
     wrap: { gap: 6 },
     mineLabel: {
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       textTransform: 'uppercase',
       letterSpacing: 0.6,
     },

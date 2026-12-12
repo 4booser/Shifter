@@ -483,7 +483,7 @@ export function MonthGrid({
       {/* ==== Toolbar ==== */}
       <header className="mb-3 flex flex-wrap items-center gap-2">
         {/* The page's one h1: the calendar is the dashboard, and its month is what the page is about. */}
-        <h1 className="mr-1 text-[1.15rem] font-bold tracking-tight">
+        <h1 className="mr-1 text-xl font-bold tracking-tight">
           {monthLabel(state.month, lang)}
         </h1>
 
@@ -607,7 +607,7 @@ export function MonthGrid({
       )}
 
       {(state.brush !== null || state.patternBrush) && (
-        <p className="rise mb-3 flex flex-wrap items-center gap-2 rounded-(--radius) border border-(--accent)/40 bg-(--accent-soft) px-3 py-2 text-[0.85rem]">
+        <p className="rise mb-3 flex flex-wrap items-center gap-2 rounded-(--radius) border border-(--accent)/40 bg-(--accent-soft) px-3 py-2 text-sm">
           <Icon name="brush" size={14} />
           {state.brush !== null ? (
             <>
@@ -631,7 +631,7 @@ export function MonthGrid({
             <div key={month.month} className="card p-3 text-left">
               <button
                 type="button"
-                className="mb-2 block w-full text-left text-[0.85rem] font-semibold"
+                className="mb-2 block w-full text-left text-sm font-semibold"
                 onClick={() => {
                   update('view', 'month');
                   calendarActions.goToMonth(month.month);
@@ -685,7 +685,7 @@ export function MonthGrid({
           {weekdays.map((name) => (
             <div
               key={name}
-              className={`px-1 pb-1 text-center text-[0.7rem] font-semibold uppercase tracking-wide ${
+              className={`px-1 pb-1 text-center text-2xs font-semibold uppercase tracking-wide ${
                 settings.highlightWeekends && (name === 'Sat' || name === 'Sun') ? 'text-warn-read' : 'text-faint'
               }`}
             >
@@ -787,7 +787,7 @@ export function MonthGrid({
 
                 <span className="flex items-center gap-1">
                   <span
-                    className={`grid h-5 w-5 flex-none place-items-center rounded-full text-[0.78rem] font-semibold tabular ${
+                    className={`grid h-5 w-5 flex-none place-items-center rounded-full text-xs font-semibold tabular ${
                       day.isToday ? 'text-(--accent-ink)' : ''
                     }`}
                     style={day.isToday ? { background: 'var(--accent)' } : undefined}
@@ -796,10 +796,10 @@ export function MonthGrid({
                   </span>
 
                   {holiday && <Icon name="spark" size={10} className="flex-none text-warn-read" />}
-                  {extras(day.key) && <span className="text-[0.6rem] tracking-tighter text-faint">•••</span>}
+                  {extras(day.key) && <span className="text-micro tracking-tighter text-faint">•••</span>}
 
                   {hours > 0 && (
-                    <span className="ml-auto hidden text-[0.66rem] font-medium text-muted tabular @[5rem]:inline">
+                    <span className="ml-auto hidden text-micro font-medium text-muted tabular @[5rem]:inline">
                       {/* «9.5ч»: a machine's decimal point and no space before the unit, in the grid this app is most looked at… */}
                       {round1(hours).toLocaleString(lang, { maximumFractionDigits: 1 })}
                       {'\u2009'}
@@ -825,9 +825,9 @@ export function MonthGrid({
                       <CellMark entry={entry} look={settings.shiftLook} showName={settings.showShiftNamesInCells} />
                     </span>
                   ))}
-                  {hidden > 0 && <span className="text-[0.64rem] font-medium text-faint">+{hidden}</span>}
+                  {hidden > 0 && <span className="text-micro font-medium text-faint">+{hidden}</span>}
                   {patternHint && (
-                    <span className="rounded border border-dashed border-border-strong px-1 text-[0.66rem] text-faint">
+                    <span className="rounded border border-dashed border-border-strong px-1 text-micro text-faint">
                       {patternHint}
                     </span>
                   )}
@@ -835,7 +835,7 @@ export function MonthGrid({
 
                 {paymentDays.has(day.key) && (
                   <span
-                    className="text-[0.6rem] leading-none text-warn-read"
+                    className="text-micro leading-none text-warn-read"
                     title={paymentDays
                       .get(day.key)!
                       .map((charge) => `${charge.name} · ${Math.round(charge.amount)}`)
@@ -847,7 +847,7 @@ export function MonthGrid({
                   </span>
                 )}
                 {settings.showEarningsInCells && (state.days.get(day.key)?.earned ?? 0) > 0 && (
-                  <span className="text-[0.66rem] font-semibold text-good-read tabular">
+                  <span className="text-micro font-semibold text-good-read tabular">
                     {format(state.days.get(day.key)!.earned)}
                   </span>
                 )}
@@ -861,18 +861,18 @@ export function MonthGrid({
       {carry !== null && (
         <div
           ref={carryGhost}
-          className="pointer-events-none fixed left-0 top-0 z-50 rounded-full border border-(--accent) bg-(--surface) px-2.5 py-1 text-[0.78rem] font-semibold shadow-(--shadow-lg)"
+          className="pointer-events-none fixed left-0 top-0 z-50 rounded-full border border-(--accent) bg-(--surface) px-2.5 py-1 text-xs font-semibold shadow-(--shadow-lg)"
           style={{ transform: 'translate(-200px, -200px)' }}
         >
           {carry.name}
-          <span className="ml-1.5 text-[0.66rem] font-normal text-muted">
+          <span className="ml-1.5 text-micro font-normal text-muted">
             {carryOver !== null && carryOver !== carry.from ? `→ ${carryOver.slice(8)}` : t('drop on a day')}
           </span>
         </div>
       )}
 
       {state.multiSelected.size > 1 && (
-        <p className="rise mt-2 flex items-center gap-2 rounded-(--radius) border border-(--accent)/40 bg-(--accent-soft) px-3 py-1.5 text-[0.82rem]">
+        <p className="rise mt-2 flex items-center gap-2 rounded-(--radius) border border-(--accent)/40 bg-(--accent-soft) px-3 py-1.5 text-xs">
           <Icon name="check" size={13} />
           {n(state.multiSelected.size, 'days')} {t('selected')} — {t('actions moved to the panel on the right')}
           <button type="button" className="btn btn-quiet btn-sm ml-auto" onClick={calendarActions.clearMultiSelect}>
@@ -902,7 +902,7 @@ function CellMark({
 
     return (
       <span
-        className={`flex min-w-0 items-center gap-1 rounded px-1 py-px text-[0.68rem] font-medium leading-4 ${planned}`}
+        className={`flex min-w-0 items-center gap-1 rounded px-1 py-px text-micro font-medium leading-4 ${planned}`}
         style={{ background: colour, color: ink, borderLeft: entry.kind === 'event' ? '2px dotted rgb(255 255 255/.6)' : undefined }}
       >
         <span>{entry.symbol}</span>
@@ -917,7 +917,7 @@ function CellMark({
   if (look === 'chip') {
     return (
       <span
-        className={`flex min-w-0 items-center gap-1 rounded-full border px-1.5 py-px text-[0.66rem] leading-4 ${planned}`}
+        className={`flex min-w-0 items-center gap-1 rounded-full border px-1.5 py-px text-micro leading-4 ${planned}`}
         style={{ borderColor: colour, color: 'var(--text)' }}
       >
         <span className="h-1.5 w-1.5 flex-none rounded-full" style={{ background: colour }} />
@@ -931,7 +931,7 @@ function CellMark({
 
   if (look === 'dot') {
     return (
-      <span className={`flex min-w-0 items-center gap-1 text-[0.68rem] leading-4 ${planned}`}>
+      <span className={`flex min-w-0 items-center gap-1 text-micro leading-4 ${planned}`}>
         <span className="h-2 w-2 flex-none rounded-full" style={{ background: colour }} />
         {showName && <span className="truncate text-muted" title={entry.name}>{entry.name}</span>}
       </span>
@@ -940,9 +940,9 @@ function CellMark({
 
   // 'mark' — the emoji badge.
   return (
-    <span className={`flex min-w-0 items-center gap-1 text-[0.68rem] leading-4 ${planned}`}>
+    <span className={`flex min-w-0 items-center gap-1 text-micro leading-4 ${planned}`}>
       <span
-        className="grid h-4 w-4 flex-none place-items-center rounded text-[0.62rem]"
+        className="grid h-4 w-4 flex-none place-items-center rounded text-micro"
         style={{ background: `color-mix(in srgb, ${colour} 22%, transparent)` }}
       >
         {entry.symbol}

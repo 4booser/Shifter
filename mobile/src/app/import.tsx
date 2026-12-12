@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError, upload } from '@/lib/api';
 import { askPhotoConsent, needsPhotoConsent } from '@/lib/consents';
 import { currentMonth, monthLabel } from '@/lib/calendar';
@@ -282,7 +282,7 @@ export default function ImportScreen() {
           onPress={() => void recognise()}
         >
           {busy ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={palette.accentInk} />
           ) : (
             <Text style={styles.primaryText}>{t('Прочитать график')}</Text>
           )}
@@ -346,7 +346,7 @@ export default function ImportScreen() {
               onPress={() => void apply()}
             >
               {busy ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={palette.accentInk} />
               ) : (
                 <Text style={styles.primaryText}>
                   {t('Записать в календарь')} · {chosen.length}
@@ -374,11 +374,11 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 20, paddingBottom: 48, gap: 10 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 24, fontWeight: '800' },
-    lead: { color: palette.textSecondary, fontSize: 14, lineHeight: 20, marginBottom: 4 },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
+    lead: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 20, marginBottom: 4 },
     grow: { flex: 1 },
 
-    fieldLabel: { color: palette.textSecondary, fontSize: 13, marginTop: 6 },
+    fieldLabel: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 6 },
     input: {
       backgroundColor: palette.backgroundElement,
       borderColor: palette.border,
@@ -387,7 +387,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
       color: palette.text,
-      fontSize: 16,
+      fontSize: FontSize.lg,
     },
 
     preview: {
@@ -412,12 +412,12 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 12,
       backgroundColor: palette.accentSoft,
     },
-    pickText: { color: palette.accent, fontSize: 15, fontWeight: '700' },
+    pickText: { color: palette.accent, fontSize: FontSize.base, fontWeight: '700' },
 
-    error: { color: palette.danger, fontSize: 13 },
-    done: { color: palette.good, fontSize: 13, fontWeight: '700' },
+    error: { color: palette.danger, fontSize: FontSize.sm },
+    done: { color: palette.good, fontSize: FontSize.sm, fontWeight: '700' },
 
-    sectionTitle: { color: palette.text, fontSize: 17, fontWeight: '700', marginTop: 10 },
+    sectionTitle: { color: palette.text, fontSize: FontSize.xl, fontWeight: '700', marginTop: 10 },
     row: {
       gap: 8,
       backgroundColor: palette.backgroundElement,
@@ -429,15 +429,15 @@ const makeStyles = (palette: Palette) =>
     },
     rowHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     rowWarn: { borderColor: palette.danger },
-    rowDate: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    rowMeta: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
-    rowWarnText: { color: palette.danger, fontSize: 12, marginTop: 2 },
-    rowSkip: { color: palette.textSecondary, fontSize: 12 },
+    rowDate: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    rowMeta: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
+    rowWarnText: { color: palette.danger, fontSize: FontSize.xs, marginTop: 2 },
+    rowSkip: { color: palette.textSecondary, fontSize: FontSize.xs },
     fates: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     fate: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: palette.background },
     fateOn: { backgroundColor: palette.accent },
-    fateText: { color: palette.textSecondary, fontSize: 12.5 },
-    fateTextOn: { color: '#fff', fontWeight: '700' },
+    fateText: { color: palette.textSecondary, fontSize: FontSize.sm },
+    fateTextOn: { color: palette.accentInk, fontWeight: '700' },
 
     primary: {
       backgroundColor: palette.accent,
@@ -447,5 +447,5 @@ const makeStyles = (palette: Palette) =>
       marginTop: 14,
     },
     primaryOff: { opacity: 0.45 },
-    primaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    primaryText: { color: palette.accentInk, fontSize: FontSize.base, fontWeight: '700' },
   });

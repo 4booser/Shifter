@@ -51,7 +51,7 @@ export function AvailabilityStrip({
   return (
     <section className="card reveal p-3">
       <header className="flex flex-wrap items-center gap-2">
-        <h2 className="text-[0.95rem] font-bold">{t('Days I cannot work')}</h2>
+        <h2 className="text-md font-bold">{t('Days I cannot work')}</h2>
         {mine.size > 0 && (
           <span className="chip">
             {mine.size} {pluralWord(lang, 'days', mine.size)}
@@ -75,7 +75,7 @@ export function AvailabilityStrip({
                 <button
                   key={key}
                   type="button"
-                  className={`rounded-(--radius) border px-2 py-1 text-[0.78rem] tabular transition-colors ${
+                  className={`rounded-(--radius) border px-2 py-1 text-xs tabular transition-colors ${
                     off
                       ? 'border-danger/50 bg-(--danger-soft) text-danger-read'
                       : 'border-border hover:border-(--accent) hover:text-(--accent-read)'

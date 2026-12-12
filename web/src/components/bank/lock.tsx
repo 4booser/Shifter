@@ -58,7 +58,7 @@ export function BankLock({ children }: { children: React.ReactNode }) {
   return (
     <section className="card reveal mx-auto max-w-md p-4">
       {/* The page's own heading is behind the lock, so this one is the page's. */}
-      <h1 className="mb-1 text-[1.05rem] font-bold">{t('The bank tab is locked')}</h1>
+      <h1 className="mb-1 text-lg font-bold">{t('The bank tab is locked')}</h1>
       <p className="field-hint mb-3">
         {t('Where you were and what you bought is a different order of private than a rota. The account password opens it for this session.')}
       </p>

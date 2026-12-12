@@ -106,7 +106,7 @@ export function PayslipCheckModal({
             </p>
 
             <div className="table-scroll overflow-x-auto">
-              <table className="w-full text-[0.86rem]">
+              <table className="w-full text-sm">
                 <thead className="text-left text-muted">
                   <tr>
                     <th className="px-2 py-1.5 font-medium">{t('Line')}</th>
@@ -161,10 +161,10 @@ export function PayslipCheckModal({
 
             {gaps.length > 0 && (
               <div className="rounded-(--radius) border border-danger/40 bg-(--danger-soft) p-3">
-                <p className="mb-1.5 text-[0.9rem] font-bold text-danger-read">
+                <p className="mb-1.5 text-md font-bold text-danger-read">
                   {t('What does not match')}
                 </p>
-                <ul className="flex flex-col gap-1 text-[0.85rem]">
+                <ul className="flex flex-col gap-1 text-sm">
                   {gaps.map((gap, index) => (
                     <li key={index}>
                       <b>{t(LABEL[gap.line.kind])}</b> — {gap.line.formula} ={' '}

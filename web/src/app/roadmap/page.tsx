@@ -64,7 +64,7 @@ export default function RoadmapPage() {
           {/* Plain links home, here and in the footer: a whole page load, so
               the landing's own script sends a reader on to their language or
               to their calendar, which a step within the app would skip. */}
-          <a href="/" className="flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
+          <a href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
             <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
             Shifter
           </a>
@@ -87,7 +87,7 @@ export default function RoadmapPage() {
           </p>
 
           <div className="mx-auto mt-6 max-w-md">
-            <div className="mb-1.5 flex items-baseline justify-between text-[0.85rem] font-semibold">
+            <div className="mb-1.5 flex items-baseline justify-between text-sm font-semibold">
               <span>{SHIPPED.length} из {total} задач на проде</span>
               <span className="tabular text-(--accent-read)">{percent}%</span>
             </div>
@@ -104,15 +104,15 @@ export default function RoadmapPage() {
         </section>
 
         <section className="reveal mb-10">
-          <h2 className="mb-3 text-[1.2rem] font-extrabold tracking-tight">
+          <h2 className="mb-3 text-xl font-extrabold tracking-tight">
             <span className="mr-1.5 text-good-read">✓</span>На проде
           </h2>
           <div className="grid gap-2 sm:grid-cols-2">
             {SHIPPED.map((item) => (
               <article key={item.title} className="card lift flex items-start gap-2.5 p-3">
-                <span className="text-[1.2rem]" aria-hidden>{item.icon}</span>
+                <span className="text-xl" aria-hidden>{item.icon}</span>
                 <span className="min-w-0">
-                  <b className="block text-[0.92rem] leading-tight">{item.title}</b>
+                  <b className="block text-md leading-tight">{item.title}</b>
                   <span className="field-hint">{item.note}</span>
                 </span>
                 <span className="chip ml-auto flex-none chip-good">✓</span>
@@ -122,15 +122,15 @@ export default function RoadmapPage() {
         </section>
 
         <section className="reveal mb-10">
-          <h2 className="mb-3 text-[1.2rem] font-extrabold tracking-tight">
+          <h2 className="mb-3 text-xl font-extrabold tracking-tight">
             <span className="mr-1.5 text-(--accent-read)">◐</span>Собирается сейчас
           </h2>
           <div className="grid gap-2 sm:grid-cols-2">
             {BUILDING.map((item) => (
               <article key={item.title} className="card flex items-start gap-2.5 !border-(--accent)/40 p-3">
-                <span className="text-[1.2rem]" aria-hidden>{item.icon}</span>
+                <span className="text-xl" aria-hidden>{item.icon}</span>
                 <span className="min-w-0">
-                  <b className="block text-[0.92rem] leading-tight">{item.title}</b>
+                  <b className="block text-md leading-tight">{item.title}</b>
                   <span className="field-hint">{item.note}</span>
                 </span>
                 <span className="chip ml-auto flex-none animate-pulse chip-accent">•••</span>
@@ -140,7 +140,7 @@ export default function RoadmapPage() {
         </section>
 
         <section className="reveal mb-12">
-          <h2 className="mb-3 text-[1.2rem] font-extrabold tracking-tight">
+          <h2 className="mb-3 text-xl font-extrabold tracking-tight">
             <span className="mr-1.5 text-faint">○</span>В очереди
           </h2>
           <div className="flex flex-wrap gap-1.5">
@@ -151,7 +151,7 @@ export default function RoadmapPage() {
         </section>
 
         <section className="reveal rounded-[calc(var(--radius)*1.6)] bg-(--accent) p-7 text-center text-(--accent-ink)">
-          <h2 className="text-[1.3rem] font-extrabold">Чего-то не хватает?</h2>
+          <h2 className="text-2xl font-extrabold">Чего-то не хватает?</h2>
           <p className="mx-auto mt-1 max-w-sm text-(--accent-ink)/85">
             План растёт из настоящих болей смены. Напишите нам — и пункт появится здесь.
           </p>
@@ -161,7 +161,7 @@ export default function RoadmapPage() {
         </section>
       </main>
 
-      <footer className="border-t border-border py-6 text-center text-[0.8rem] text-muted">
+      <footer className="border-t border-border py-6 text-center text-xs text-muted">
         <a href="/" className="font-semibold text-(--accent-read)">← на главную</a>
         {BUILT_ON !== null && <> · обновлено {BUILT_ON}</>}
       </footer>

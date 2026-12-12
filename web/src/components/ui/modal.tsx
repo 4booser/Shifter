@@ -62,7 +62,7 @@ export function Modal({
     >
       <div className="card flex max-h-[88vh] flex-col overflow-hidden shadow-(--shadow-lg)">
         <header className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
-          <h2 id={titleId} className="min-w-0 text-[1.02rem] font-semibold [overflow-wrap:anywhere]">{title}</h2>
+          <h2 id={titleId} className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{title}</h2>
           <button type="button" className="btn btn-quiet btn-sm -mr-1.5 flex-none" onClick={onClose} aria-label={t('Close')}>
             <Icon name="close" size={16} />
           </button>

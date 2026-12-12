@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { currentMonth, YearMonth } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 
@@ -141,7 +141,7 @@ const makeStyles = (palette: Palette) =>
     yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22 },
     arrow: { padding: 6 },
     year: {
-      fontSize: 22,
+      fontSize: FontSize['3xl'],
       fontWeight: '800',
       color: palette.text,
       fontVariant: ['tabular-nums'],
@@ -160,8 +160,8 @@ const makeStyles = (palette: Palette) =>
     },
     monthHere: { backgroundColor: palette.accent, borderColor: palette.accent },
     monthNow: { borderColor: palette.accent, borderWidth: 2 },
-    monthText: { color: palette.text, fontSize: 14.5, fontWeight: '700' },
-    monthTextHere: { color: '#fff' },
+    monthText: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    monthTextHere: { color: palette.accentInk },
     monthTextOff: { color: palette.border },
     today: {
       flexDirection: 'row',
@@ -170,5 +170,5 @@ const makeStyles = (palette: Palette) =>
       gap: 7,
       paddingVertical: 12,
     },
-    todayText: { color: palette.accent, fontWeight: '700', fontSize: 14.5 },
+    todayText: { color: palette.accent, fontWeight: '700', fontSize: FontSize.base },
   });

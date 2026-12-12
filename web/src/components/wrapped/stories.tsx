@@ -151,13 +151,13 @@ export function Stories({
         aria-label={t('Next')}
         onClick={() => step(1)}
       >
-        <span className="text-[0.8rem] font-bold uppercase tracking-[0.14em] text-(--accent-read)">
+        <span className="text-xs font-bold uppercase tracking-[0.14em] text-(--accent-read)">
           {story.label}
         </span>
         <span className="text-[clamp(2.6rem,14vw,5.5rem)] font-extrabold leading-none tracking-tight tabular">
           {value}
         </span>
-        <span className="max-w-prose text-[1.05rem] text-muted">{story.meta}</span>
+        <span className="max-w-prose text-lg text-muted">{story.meta}</span>
       </button>
 
       <div className="flex justify-between p-3">

@@ -287,7 +287,7 @@ function Report() {
     <div className="flex flex-col gap-4 print-report">
       {/* ==== Header: the month, and the ways out ==== */}
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-[1.3rem] font-bold tracking-tight">
+        <h1 className="text-2xl font-bold tracking-tight">
           {t(mode === 'month' ? 'Monthly report' : 'Yearly report')}
         </h1>
 
@@ -315,7 +315,7 @@ function Report() {
           >
             <Icon name="chevron-left" size={15} />
           </button>
-          <strong className="w-36 text-center text-[0.95rem]">
+          <strong className="w-36 text-center text-md">
             {mode === 'month' ? monthLabel(month, lang) : month.year}
           </strong>
           <button
@@ -346,7 +346,7 @@ function Report() {
             {t('Statistics')}
           </Link>
         </div>
-        <strong className="hidden text-[0.95rem] print-only">{mode === 'month' ? monthLabel(month, lang) : month.year}</strong>
+        <strong className="hidden text-md print-only">{mode === 'month' ? monthLabel(month, lang) : month.year}</strong>
       </div>
 
       {error !== null && <Alert onDismiss={() => setError(null)}>{error}</Alert>}
@@ -356,14 +356,14 @@ function Report() {
         <Hero label={t('Earned')} change={running ? null : delta(summary.total_earned, previous.total_earned)}>
           <CountUp
             value={summary.total_earned}
-            className={`text-[1.25rem] font-bold ${earnedTone(summary.total_earned)}`}
+            className={`text-xl font-bold ${earnedTone(summary.total_earned)}`}
           />
         </Hero>
         <Hero label={t('Hours worked')} change={running ? null : delta(summary.hours, previous.hours)}>
-          <CountUp value={summary.hours} format={(value) => num(Math.round(value))} className="text-[1.25rem] font-bold" />
+          <CountUp value={summary.hours} format={(value) => num(Math.round(value))} className="text-xl font-bold" />
         </Hero>
         <Hero label={t('Days worked')} change={running ? null : delta(summary.days_worked, previous.days_worked)}>
-          <span className="text-[1.25rem] font-bold tabular">{num(summary.days_worked)}</span>
+          <span className="text-xl font-bold tabular">{num(summary.days_worked)}</span>
         </Hero>
         <Hero
           label={t('Per hour')}
@@ -374,16 +374,16 @@ function Report() {
           }
         >
           {averages.perHour === null ? (
-            <span className="text-[1.25rem] font-bold tabular">—</span>
+            <span className="text-xl font-bold tabular">—</span>
           ) : (
-            <Money value={averages.perHour} className="text-[1.25rem] font-bold" />
+            <Money value={averages.perHour} className="text-xl font-bold" />
           )}
         </Hero>
         <Hero label={t('Tips')} change={running ? null : delta(summary.tips_earned, previous.tips_earned)}>
-          <Money value={summary.tips_earned} className="text-[1.25rem] font-bold" />
+          <Money value={summary.tips_earned} className="text-xl font-bold" />
         </Hero>
         <Hero label={t('Take-home')} change={running ? null : delta(summary.net_earned, previous.net_earned)}>
-          <Money value={summary.net_earned} className="text-[1.25rem] font-bold" />
+          <Money value={summary.net_earned} className="text-xl font-bold" />
         </Hero>
       </div>
 
@@ -403,13 +403,13 @@ function Report() {
           <div className="grid gap-3 lg:grid-cols-2">
             {steps.length > 0 && (
               <section className="card reveal p-4">
-                <h2 className="mb-2 text-[0.98rem] font-bold">{t('How the money assembled')}</h2>
+                <h2 className="mb-2 text-base font-bold">{t('How the money assembled')}</h2>
                 <MoneyFlow steps={steps} />
               </section>
             )}
             {bands.length > 0 && (
               <section className="card reveal p-4">
-                <h2 className="mb-2 text-[0.98rem] font-bold">{t('The shape of your week')}</h2>
+                <h2 className="mb-2 text-base font-bold">{t('The shape of your week')}</h2>
                 <WeekBandsChart bands={bands} />
               </section>
             )}
@@ -427,14 +427,14 @@ function Report() {
           {/* ==== By zone ==== */}
           {summary.by_zone.filter((row) => row.zone !== 'unset').length > 0 && (
             <section className="card reveal p-4">
-              <h2 className="mb-1 text-[0.98rem] font-bold">{t('Tips by zone')}</h2>
+              <h2 className="mb-1 text-base font-bold">{t('Tips by zone')}</h2>
               <p className="field-hint mb-2">
                 {t('Split by hours where a night covered two zones — the only division the data supports.')}
               </p>
 
               <ul className="flex flex-col gap-1.5">
                 {summary.by_zone.map((row) => (
-                  <li key={row.zone} className="flex flex-wrap items-baseline gap-x-2.5 text-[0.88rem]">
+                  <li key={row.zone} className="flex flex-wrap items-baseline gap-x-2.5 text-sm">
                     <strong className="min-w-20">{t(ZONE_NAMES[row.zone] ?? row.zone)}</strong>
                     <span className="field-hint tabular">
                       {num(row.hours)} {t('h')} · {num(row.shifts)} {t('sh.')}
@@ -454,7 +454,7 @@ function Report() {
           {/* ==== By place ==== */}
           {summary.by_location.length > 1 && (
             <section className="card reveal p-4">
-              <h2 className="mb-2 text-[0.98rem] font-bold">{t('By place')}</h2>
+              <h2 className="mb-2 text-base font-bold">{t('By place')}</h2>
               <div className="grid items-center gap-3 lg:grid-cols-2">
                 {/* Bars, not a donut. */}
                 <Bars
@@ -467,9 +467,9 @@ function Report() {
                   labelWidth="7rem"
                   scale
                 />
-                <table className="w-full border-collapse text-[0.85rem]">
+                <table className="w-full border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-border text-left text-[0.72rem] uppercase tracking-wide text-muted">
+                    <tr className="border-b border-border text-left text-2xs uppercase tracking-wide text-muted">
                       <th className="py-1.5 pr-2 font-semibold">{t('Place')}</th>
                       <th className="py-1.5 pr-2 text-right font-semibold">{t('Hours')}</th>
                       <th className="py-1.5 pr-2 text-right font-semibold">{t('Per hour')}</th>
@@ -497,11 +497,11 @@ function Report() {
 
           {/* ==== The ledger ==== */}
           <section className="card reveal overflow-x-auto p-4">
-            <h2 className="mb-2 text-[0.98rem] font-bold">{t(mode === 'month' ? 'Day by day' : 'Month by month')}</h2>
+            <h2 className="mb-2 text-base font-bold">{t(mode === 'month' ? 'Day by day' : 'Month by month')}</h2>
             {mode === 'year' && (
-              <table className="w-full min-w-[34rem] border-collapse text-[0.85rem]">
+              <table className="w-full min-w-[34rem] border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-border text-left text-[0.72rem] uppercase tracking-wide text-muted">
+                  <tr className="border-b border-border text-left text-2xs uppercase tracking-wide text-muted">
                     <th className="py-1.5 pr-2 font-semibold">{t('Month')}</th>
                     <th className="py-1.5 pr-2 text-right font-semibold">{t('Days worked')}</th>
                     <th className="py-1.5 pr-2 text-right font-semibold">{t('Hours')}</th>
@@ -534,9 +534,9 @@ function Report() {
               </table>
             )}
             {mode === 'month' && (
-            <table className="w-full min-w-[38rem] border-collapse text-[0.85rem]">
+            <table className="w-full min-w-[38rem] border-collapse text-sm">
               <thead>
-                <tr className="border-b border-border text-left text-[0.72rem] uppercase tracking-wide text-muted">
+                <tr className="border-b border-border text-left text-2xs uppercase tracking-wide text-muted">
                   <th className="py-1.5 pr-2 font-semibold">{t('Date')}</th>
                   <th className="py-1.5 pr-2 font-semibold">{t('Shifts')}</th>
                   <th className="py-1.5 pr-2 text-right font-semibold">{t('Hours')}</th>
@@ -582,7 +582,7 @@ function Report() {
                 ))}
               </tbody>
               <tfoot>
-                <tr className="text-[0.9rem] font-bold">
+                <tr className="text-md font-bold">
                   <td className="py-2 pr-2">{t('Total')}</td>
                   <td />
                   <td className="py-2 pr-2 text-right tabular">{num(Math.round(summary.hours * 10) / 10)}</td>

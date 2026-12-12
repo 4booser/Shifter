@@ -150,7 +150,7 @@ export function ShiftDoneOverlay() {
     <div ref={root} className="done-scene" role="dialog" aria-modal="true" aria-label={t('Shift finished')}>
       <div className="done-card">
         <span className="text-[2.6rem] leading-none">🎉</span>
-        <h2 className="mt-2 text-[1.25rem] font-bold">{t('Shift finished')}</h2>
+        <h2 className="mt-2 text-xl font-bold">{t('Shift finished')}</h2>
         <p className="field-hint">
           {done.name} · {formatElapsed(done.elapsed)}
         </p>
@@ -159,7 +159,7 @@ export function ShiftDoneOverlay() {
           <CountUp value={done.earned} />
         </div>
 
-        <div className="flex justify-center gap-5 text-center text-[0.85rem]">
+        <div className="flex justify-center gap-5 text-center text-sm">
           {done.hours > 0 && (
             <span>
               <strong className="block tabular">{format(perHour)}</strong>
@@ -181,7 +181,7 @@ export function ShiftDoneOverlay() {
         {/* Tips, while they are still in the pocket and the number is known. */}
         <div className="mt-5 border-t border-border pt-4">
           {tipsSaved ? (
-            <p className="text-[0.9rem] font-semibold text-good-read">
+            <p className="text-md font-semibold text-good-read">
               <Icon name="check" size={13} />{' '}
               {t('Tips added')}: <Money value={Number(tips.replace(',', '.'))} />
             </p>

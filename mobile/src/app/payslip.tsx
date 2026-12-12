@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { shortDate } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
@@ -136,9 +136,9 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 20, paddingBottom: 48, gap: 12 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 22, fontWeight: '800' },
-    lead: { color: palette.textSecondary, fontSize: 13 },
-    error: { color: palette.danger, fontSize: 13.5 },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
+    lead: { color: palette.textSecondary, fontSize: FontSize.sm },
+    error: { color: palette.danger, fontSize: FontSize.md },
     card: {
       backgroundColor: palette.backgroundElement,
       borderRadius: 16,
@@ -147,9 +147,9 @@ const makeStyles = (palette: Palette) =>
     line: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 },
     lineBorder: { borderTopWidth: 1, borderTopColor: palette.border },
     grow: { flex: 1, minWidth: 0 },
-    lineName: { color: palette.text, fontSize: 14.5, fontWeight: '600' },
-    lineFormula: { color: palette.textSecondary, fontSize: 11.5, marginTop: 1 },
-    lineAmount: { color: palette.text, fontSize: 15, fontWeight: '700' },
+    lineName: { color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
+    lineFormula: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 1 },
+    lineAmount: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
     totals: {
       backgroundColor: palette.backgroundElement,
       borderRadius: 16,
@@ -157,8 +157,8 @@ const makeStyles = (palette: Palette) =>
       gap: 6,
     },
     totalRow: { flexDirection: 'row', justifyContent: 'space-between' },
-    totalLabel: { color: palette.textSecondary, fontSize: 13.5 },
-    totalValue: { color: palette.text, fontSize: 15, fontWeight: '700' },
+    totalLabel: { color: palette.textSecondary, fontSize: FontSize.md },
+    totalValue: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
     net: { color: palette.good },
-    hint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 18 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18 },
   });

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Appear, Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { dayLabel } from '@/lib/calendar';
 import { byDay, categoryOf, fromMinor, MonoStatementItem, payerName } from '@/lib/mono';
 import { CalendarDayData, money, tint } from '@/lib/types';
@@ -204,15 +204,15 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       marginBottom: 8,
     },
-    search: { flex: 1, color: palette.text, fontSize: 14, paddingVertical: 10 },
+    search: { flex: 1, color: palette.text, fontSize: FontSize.md, paddingVertical: 10 },
     least: {
       width: 68,
       color: palette.text,
-      fontSize: 14,
+      fontSize: FontSize.md,
       paddingVertical: 10,
       textAlign: 'right',
     },
-    foundText: { color: palette.textSecondary, fontSize: 13, marginBottom: 8 },
+    foundText: { color: palette.textSecondary, fontSize: FontSize.sm, marginBottom: 8 },
     filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 2 },
     filter: {
       borderWidth: 1,
@@ -223,10 +223,10 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 7,
     },
     filterOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    filterText: { color: palette.text, fontSize: 12.5, fontWeight: '700' },
-    filterTextOn: { color: '#fff' },
+    filterText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '700' },
+    filterTextOn: { color: palette.accentInk },
 
-    empty: { color: palette.textSecondary, fontSize: 13.5, lineHeight: 19, paddingVertical: 12 },
+    empty: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 19, paddingVertical: 12 },
     day: {
       backgroundColor: palette.backgroundElement,
       borderWidth: 1,
@@ -237,20 +237,20 @@ const makeStyles = (palette: Palette) =>
       gap: 7,
     },
     dayHead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-    dayName: { color: palette.text, fontSize: 14, fontWeight: '800' },
+    dayName: { color: palette.text, fontSize: FontSize.md, fontWeight: '800' },
     shifts: { flexDirection: 'row', gap: 5, flexShrink: 1 },
     shift: { borderRadius: 9, paddingHorizontal: 7, paddingVertical: 3 },
-    shiftText: { color: palette.text, fontSize: 11.5, fontWeight: '600' },
+    shiftText: { color: palette.text, fontSize: FontSize.xs, fontWeight: '600' },
     dayTotals: { marginLeft: 'auto', alignItems: 'flex-end' },
-    dayIn: { color: palette.good, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
-    dayOut: { color: palette.textSecondary, fontSize: 12.5, fontVariant: ['tabular-nums'] },
+    dayIn: { color: palette.good, fontSize: FontSize.sm, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    dayOut: { color: palette.textSecondary, fontSize: FontSize.sm, fontVariant: ['tabular-nums'] },
 
     line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    lineWho: { flex: 1, color: palette.text, fontSize: 13.5 },
-    lineWhat: { color: palette.textSecondary, fontSize: 11, maxWidth: 124 },
+    lineWho: { flex: 1, color: palette.text, fontSize: FontSize.md },
+    lineWhat: { color: palette.textSecondary, fontSize: FontSize['2xs'], maxWidth: 124 },
     lineSum: {
       color: palette.text,
-      fontSize: 13.5,
+      fontSize: FontSize.md,
       fontWeight: '700',
       fontVariant: ['tabular-nums'],
       minWidth: 72,

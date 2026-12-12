@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { useSession } from '@/store/session';
@@ -60,7 +60,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 10,
     },
-    text: { color: palette.text, fontSize: 13, lineHeight: 18 },
+    text: { color: palette.text, fontSize: FontSize.sm, lineHeight: 18 },
     strong: { fontWeight: '700' },
-    leave: { color: palette.accent, fontSize: 13, fontWeight: '700' },
+    leave: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '700' },
   });

@@ -145,7 +145,7 @@ export default function RegisterPage() {
 
         <GoogleButton onCredential={google} />
 
-        <p className="text-center text-[0.85rem] text-muted">
+        <p className="text-center text-sm text-muted">
           {t('Already have an account?')}{' '}
           <Link href="/login" className="font-semibold text-(--accent-read) hover:underline">
             {t('Sign in')}

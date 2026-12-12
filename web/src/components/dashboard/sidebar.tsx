@@ -114,7 +114,7 @@ export function Sidebar() {
               <li key={location.id} className="group flex items-center gap-2 rounded-(--radius) px-1.5 py-1 hover:bg-surface-2">
                 <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: location.colour }} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[0.86rem] font-medium" title={location.name}>{location.name}</span>
+                  <span className="block truncate text-sm font-medium" title={location.name}>{location.name}</span>
                   <span className="field-hint">{t(location.pay_period)}</span>
                 </span>
                 <span className="row-actions gap-0.5">
@@ -188,7 +188,7 @@ export function Sidebar() {
                     onClick={() => calendarActions.toggleBrush(template)}
                   >
                     <span
-                      className="grid h-7 w-7 flex-none place-items-center rounded-lg text-[0.9rem]"
+                      className="grid h-7 w-7 flex-none place-items-center rounded-lg text-md"
                       style={{
                         background: template.effective_colour
                           ? `color-mix(in srgb, ${template.effective_colour} 25%, transparent)`
@@ -198,7 +198,7 @@ export function Sidebar() {
                       {template.symbol ?? template.name.charAt(0)}
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[0.86rem] font-medium" title={template.name}>{template.name}</span>
+                      <span className="block truncate text-sm font-medium" title={template.name}>{template.name}</span>
                       {/* Each dot rides with the figure before it, so a
                           wrapped line never opens on a separator. */}
                       <span className="field-hint tabular">
@@ -301,13 +301,13 @@ export function Sidebar() {
                     onClick={() => calendarActions.toggleEventBrush(item)}
                   >
                     <span
-                      className="grid h-7 w-7 flex-none place-items-center rounded-lg text-[0.9rem]"
+                      className="grid h-7 w-7 flex-none place-items-center rounded-lg text-md"
                       style={{ background: `color-mix(in srgb, ${item.colour} 25%, transparent)` }}
                     >
                       {item.symbol ?? item.name.charAt(0)}
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[0.86rem] font-medium" title={item.name}>{item.name}</span>
+                      <span className="block truncate text-sm font-medium" title={item.name}>{item.name}</span>
                       <span className="field-hint tabular">
                         {item.start_time === null
                           ? t('all day')
@@ -377,7 +377,7 @@ export function Sidebar() {
             {positions.map((position) => (
               <li key={position.id} className="group flex items-center gap-2 rounded-(--radius) px-1.5 py-1 hover:bg-surface-2">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[0.86rem] font-medium" title={position.name}>{position.name}</span>
+                  <span className="block truncate text-sm font-medium" title={position.name}>{position.name}</span>
                   <span className="field-hint tabular">
                     {position.price} · {position.percentage ?? 0}%
                   </span>
@@ -420,7 +420,7 @@ export function Sidebar() {
             <ul className="mt-1.5 flex flex-col gap-0.5">
               {archivedTemplates.map((template) => (
                 <li key={`shift-${template.id}`} className="flex items-center gap-2 px-1.5 py-1 opacity-70">
-                  <span className="min-w-0 flex-1 truncate text-[0.85rem]" title={template.name}>{template.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm" title={template.name}>{template.name}</span>
                   <button type="button" className="btn btn-quiet btn-sm" onClick={() => void catalogueActions.archiveShift(template.id, false)}>
                     {t('Restore')}
                   </button>
@@ -428,7 +428,7 @@ export function Sidebar() {
               ))}
               {archivedPositions.map((position) => (
                 <li key={`sale-${position.id}`} className="flex items-center gap-2 px-1.5 py-1 opacity-70">
-                  <span className="min-w-0 flex-1 truncate text-[0.85rem]" title={position.name}>{position.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm" title={position.name}>{position.name}</span>
                   <button type="button" className="btn btn-quiet btn-sm" onClick={() => void catalogueActions.archivePosition(position.id, false)}>
                     {t('Restore')}
                   </button>
@@ -453,18 +453,18 @@ export function Sidebar() {
 
       {/* ==== Earnings ==== */}
       <section className="card p-3.5">
-        <h2 className="mb-2 text-[0.95rem] font-bold">{t('Earnings')}</h2>
+        <h2 className="mb-2 text-md font-bold">{t('Earnings')}</h2>
 
         <Segmented
           className="mb-3 !grid w-full grid-cols-2 !gap-1 !p-1"
-          buttonClassName="justify-center text-center !text-[0.76rem]"
+          buttonClassName="justify-center text-center !text-2xs"
           label={t('Period')}
           value={state.summaryPeriod}
           options={SUMMARY_PERIODS.map((period) => ({ value: period.value, label: t(period.label) }))}
           onChange={calendarActions.setSummaryPeriod}
         />
 
-        <dl className="flex flex-col gap-1 text-[0.85rem]">
+        <dl className="flex flex-col gap-1 text-sm">
           <Row label={t('Days worked')}>{summary.days_worked}</Row>
           <Row label={t('Hours')}>
             <span className="tabular">{num(Math.round(summary.hours * 100) / 100)}</span>{' '}
@@ -489,7 +489,7 @@ export function Sidebar() {
           <Row label={t('Tips')}>
             <Money value={summary.tips_earned} /> <Delta percent={change(summary.tips_earned, baseline.tips_earned)} />
           </Row>
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[0.95rem] font-bold">
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-md font-bold">
             <dt>{t('Earned')}</dt>
             <dd className="text-good-read">
               <span data-testid="summary-earned"><Money value={summary.total_earned} /></span>{' '}
@@ -534,12 +534,12 @@ export function Sidebar() {
         <div className="mt-3 grid grid-cols-2 gap-1.5">
           <div className="rounded-(--radius) bg-surface-2 p-2">
             <span className="field-hint block">{t('Per working day')}</span>
-            <Money value={averages.perDay} className="text-[0.92rem] font-bold" />{' '}
+            <Money value={averages.perDay} className="text-md font-bold" />{' '}
             <Delta percent={change(averages.perDay, before.perDay)} />
           </div>
           <div className="rounded-(--radius) bg-surface-2 p-2">
             <span className="field-hint block">{t('Per hour')}</span>
-            <Money value={averages.perHour} className="text-[0.92rem] font-bold" />{' '}
+            <Money value={averages.perHour} className="text-md font-bold" />{' '}
             <Delta
               percent={
                 averages.perHour === null || before.perHour === null
@@ -551,7 +551,7 @@ export function Sidebar() {
         </div>
 
         {summary.by_location.length > 1 && (
-          <dl className="mt-3 flex flex-col gap-1 border-t border-border pt-2 text-[0.82rem]">
+          <dl className="mt-3 flex flex-col gap-1 border-t border-border pt-2 text-xs">
             {summary.by_location.map((place) => (
               <div key={place.location_id} className="flex items-center justify-between gap-2">
                 <dt className="flex min-w-0 items-center gap-1.5 text-muted">
@@ -629,7 +629,7 @@ export function Sidebar() {
 function SectionHead({ title, onAdd }: { title: string; onAdd: () => void }) {
   return (
     <div className="mb-1.5 flex items-center justify-between">
-      <h2 className="text-[0.95rem] font-bold">{title}</h2>
+      <h2 className="text-md font-bold">{title}</h2>
       <button type="button" className="btn btn-quiet btn-sm -my-1" aria-label={`+ ${title}`} onClick={onAdd}>
         <Icon name="plus" size={14} />
       </button>
@@ -674,7 +674,7 @@ function TeamCard() {
 
   return (
     <section className="card p-3.5">
-      <h3 className="mb-1.5 flex items-center gap-1.5 text-[0.95rem] font-bold">
+      <h3 className="mb-1.5 flex items-center gap-1.5 text-md font-bold">
         <Icon name="users" size={14} />
         {t('Team')}
       </h3>
@@ -692,17 +692,17 @@ function TeamCard() {
         <>
           <div className="mb-2 grid grid-cols-2 gap-1.5">
             <div className="rounded-(--radius) bg-surface-2 p-2 text-center">
-              <span className="block text-[1.1rem] font-bold tabular">{day?.on_shift ?? 0}</span>
+              <span className="block text-lg font-bold tabular">{day?.on_shift ?? 0}</span>
               <span className="field-hint">{t('on shift today')}</span>
             </div>
             <div className="rounded-(--radius) bg-surface-2 p-2 text-center">
-              <span className="block text-[1.1rem] font-bold tabular">{day?.free.length ?? 0}</span>
+              <span className="block text-lg font-bold tabular">{day?.free.length ?? 0}</span>
               <span className="field-hint">{t('free')}</span>
             </div>
           </div>
 
           {(day?.cover_requests ?? 0) > 0 && (
-            <Link href="/schedule" className="mb-2 flex items-center gap-1.5 text-[0.82rem] font-medium text-warn-read">
+            <Link href="/schedule" className="mb-2 flex items-center gap-1.5 text-xs font-medium text-warn-read">
               <Icon name="swap" size={13} />
               {day!.cover_requests} {t('looking for cover')}
             </Link>

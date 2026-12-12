@@ -31,10 +31,10 @@ export function ConflictModal() {
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-lg border border-border p-3">
-            <p className="mb-1 text-[0.78rem] font-bold uppercase tracking-wide text-faint">
+            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-faint">
               {t('On the other device')}
             </p>
-            <p className="text-[0.9rem]">
+            <p className="text-md">
               {theirs === undefined
                 ? t('An empty day')
                 : `${n(theirs.shifts.length, 'shifts')} · ${t('tips')} ${
@@ -43,10 +43,10 @@ export function ConflictModal() {
             </p>
           </div>
           <div className="rounded-lg border border-(--accent) p-3">
-            <p className="mb-1 text-[0.78rem] font-bold uppercase tracking-wide text-(--accent-read)">
+            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-(--accent-read)">
               {t('Typed here')}
             </p>
-            <p className="text-[0.9rem]">
+            <p className="text-md">
               {`${n(mineSummary.shifts, 'shifts')} · ${t('tips')} ${
                 mineSummary.tips === null ? t('unsaid') : format(mineSummary.tips)
               }${mineSummary.note !== null ? ` · «${mineSummary.note}»` : ''}`}

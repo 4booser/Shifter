@@ -63,14 +63,14 @@ export function CardSection() {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('A link to your record')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('A link to your record')}</h2>
       <p className="field-hint mb-3">
         {t('A page anybody can open without an account — for a manager who is not going to make one.')}
       </p>
 
       {error !== null && <Alert onDismiss={() => setError(null)}>{error}</Alert>}
 
-      <label className="flex items-center gap-2 text-[0.95rem] font-semibold">
+      <label className="flex items-center gap-2 text-md font-semibold">
         <input
           type="checkbox"
           checked={state.on}
@@ -89,7 +89,7 @@ export function CardSection() {
       {state.on && (
         <>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <code className="field-input min-w-0 flex-1 truncate !py-2 !text-[0.85rem]">{link}</code>
+            <code className="field-input min-w-0 flex-1 truncate !py-2 !text-sm">{link}</code>
             <button type="button" className="btn btn-primary" onClick={() => void share()}>
               {copied ? `✓ ${t('copied')}` : t('Share')}
             </button>
@@ -104,7 +104,7 @@ export function CardSection() {
             {t('It shows months, shifts and hours. These two add more:')}
           </p>
 
-          <label className="flex items-center gap-2 py-0.5 text-[0.95rem]">
+          <label className="flex items-center gap-2 py-0.5 text-md">
             <input
               type="checkbox"
               checked={state.show_places}
@@ -116,7 +116,7 @@ export function CardSection() {
             {t('Name the places')}
           </label>
 
-          <label className="flex items-center gap-2 py-0.5 text-[0.95rem]">
+          <label className="flex items-center gap-2 py-0.5 text-md">
             <input
               type="checkbox"
               checked={state.show_money}

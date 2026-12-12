@@ -28,10 +28,10 @@ export function WeekCostPanel({ rota }: { rota: Rota }) {
       </div>
 
       <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        <span className="tabular text-[1.35rem] font-bold">
+        <span className="tabular text-2xl font-bold">
           <Money value={cost.covered} />
         </span>
-        <span className="text-[0.84rem] text-muted">
+        <span className="text-sm text-muted">
           {/* «124.5 ч» here, «124,5» in the crew's own hours column two rows
               down: the same figure spelled two ways on one screen. */}
           {num(cost.coveredHours)} {t('h')}
@@ -54,7 +54,7 @@ export function WeekCostPanel({ rota }: { rota: Rota }) {
       )}
 
       {dearest !== undefined && dearest.covered > 0 && (
-        <p className="mt-2 text-[0.86rem] text-muted">
+        <p className="mt-2 text-sm text-muted">
           {t('Dearest day')}: {weekday.format(new Date(`${dearest.date}T12:00:00`))} ·{' '}
           <Money value={dearest.covered} />
         </p>

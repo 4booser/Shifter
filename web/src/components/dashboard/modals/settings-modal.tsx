@@ -83,7 +83,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
               <button
                 key={theme.value}
                 type="button"
-                className={`rounded-(--radius) border p-1.5 text-[0.72rem] font-medium capitalize transition-colors ${
+                className={`rounded-(--radius) border p-1.5 text-2xs font-medium capitalize transition-colors ${
                   settings.theme === theme.value ? 'border-(--accent) ring-1 ring-(--ring)' : 'border-border hover:border-border-strong'
                 }`}
                 onClick={() => update('theme', theme.value)}

@@ -53,7 +53,7 @@ export function OnShiftNow({ rota }: { rota: Rota | null }) {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-2 text-[0.98rem] font-bold">{t('On the floor now')}</h2>
+      <h2 className="mb-2 text-base font-bold">{t('On the floor now')}</h2>
 
       {state.on.length === 0 ? (
         <p className="field-hint">
@@ -64,7 +64,7 @@ export function OnShiftNow({ rota }: { rota: Rota | null }) {
       ) : (
         <ul className="flex flex-col gap-1.5">
           {state.on.map((row) => (
-            <li key={row.entry.day_shift_id} className="flex items-center gap-2 text-[0.9rem]">
+            <li key={row.entry.day_shift_id} className="flex items-center gap-2 text-md">
               <span
                 className="h-2.5 w-2.5 flex-none rounded-full"
                 style={{ background: colour(row.entry.member_id) }}

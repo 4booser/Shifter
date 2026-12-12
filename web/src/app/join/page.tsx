@@ -61,7 +61,7 @@ function Join() {
       <div className="auth-scene grid min-h-dvh place-items-center px-4 py-10">
         <div className="card rise glow w-full max-w-sm p-7 text-center">
           <span className="text-[2.4rem]">🤝</span>
-          <h1 className="mt-2 text-[1.3rem] font-bold tracking-tight">{t('This invite has no code')}</h1>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight">{t('This invite has no code')}</h1>
           <p className="field-hint mb-4 mt-1">
             {t('The link is cut short. Ask for it again, or type the code on the rota page.')}
           </p>
@@ -82,7 +82,7 @@ function Join() {
     <div className="auth-scene grid min-h-dvh place-items-center px-4 py-10">
       <div className="card rise glow w-full max-w-sm p-7 text-center">
         <span className="text-[2.4rem]">🤝</span>
-        <h1 className="mt-2 text-[1.3rem] font-bold tracking-tight">{t('You are invited to a crew')}</h1>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight">{t('You are invited to a crew')}</h1>
         <p className="field-hint mb-4 mt-1">
           {t('Code')}: <strong className="tabular tracking-widest">{code}</strong>
         </p>
@@ -97,7 +97,7 @@ function Join() {
           />
         </label>
 
-        {error !== null && <p className="mb-2 text-[0.85rem] text-danger-read">{error}</p>}
+        {error !== null && <p className="mb-2 text-sm text-danger-read">{error}</p>}
 
         <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={join}>
           {busy ? '…' : t('Join the crew')}

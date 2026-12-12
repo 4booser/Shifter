@@ -118,7 +118,7 @@ export function EventTemplateModal({
                     <button
                       key={emoji}
                       type="button"
-                      className={`grid h-7 w-7 place-items-center rounded text-[0.95rem] hover:bg-surface-2 ${
+                      className={`grid h-7 w-7 place-items-center rounded text-md hover:bg-surface-2 ${
                         badge === emoji ? 'bg-(--accent-soft) ring-1 ring-(--accent)' : ''
                       }`}
                       onClick={() => setBadge((current) => (current === emoji ? null : emoji))}
@@ -134,7 +134,7 @@ export function EventTemplateModal({
 
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={timed} onChange={(event) => setTimed(event.target.checked)} />
-          <span className="text-[0.88rem]">{t('It happens at a set time')}</span>
+          <span className="text-sm">{t('It happens at a set time')}</span>
         </label>
 
         {timed && (
@@ -162,7 +162,7 @@ export function EventTemplateModal({
 
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={priced} onChange={(event) => setPriced(event.target.checked)} />
-          <span className="text-[0.88rem]">{t('It costs money')}</span>
+          <span className="text-sm">{t('It costs money')}</span>
         </label>
 
         {priced && (

@@ -46,9 +46,9 @@ export function Toasts() {
     <div className="toast-stack" role="status">
       {toasts.map((toast) => (
         <div key={toast.id} className="toast" data-leaving={toast.leaving === true}>
-          <span className="text-[1.4rem] leading-none">{toast.icon}</span>
+          <span className="text-2xl leading-none">{toast.icon}</span>
           <span className="min-w-0">
-            <strong className="block text-[0.88rem]">{toast.title}</strong>
+            <strong className="block text-sm">{toast.title}</strong>
             {toast.text !== undefined && <span className="field-hint">{toast.text}</span>}
           </span>
         </div>

@@ -30,7 +30,7 @@ function DayCard({
 
   return (
     <li className={`card p-3 ${day.isToday ? '!border-(--accent)' : ''} ${day.closed ? 'opacity-70' : ''}`}>
-      <h2 className="mb-1.5 flex flex-wrap items-center gap-2 text-[0.9rem] font-bold">
+      <h2 className="mb-1.5 flex flex-wrap items-center gap-2 text-md font-bold">
         <span className={day.weekend ? 'text-warn-read' : ''}>{formatDayLabel(day.key, lang)}</span>
         {day.isToday && <span className="chip chip-accent">{t('Today')}</span>}
         {day.closed && <span className="chip font-medium">{t('the venue is closed')}</span>}
@@ -39,7 +39,7 @@ function DayCard({
       {groups.map(({ position, on }) => (
         <div key={position?.id ?? 'none'} className="mb-1.5">
           {labelled && (
-            <p className="px-1 pt-0.5 text-[0.7rem] font-semibold text-muted">{position?.name ?? t('No position')}</p>
+            <p className="px-1 pt-0.5 text-2xs font-semibold text-muted">{position?.name ?? t('No position')}</p>
           )}
           <ul className="flex flex-col">
             {on.map(({ person, shift }) => {
@@ -53,8 +53,8 @@ function DayCard({
                     onClick={() => onCell(person.id, day.key)}
                   >
                     <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: person.colour }} />
-                    <span className="min-w-0 flex-1 truncate text-[0.92rem] font-medium">{person.name}</span>
-                    <span className="flex-none text-[0.92rem] font-semibold tabular">
+                    <span className="min-w-0 flex-1 truncate text-md font-medium">{person.name}</span>
+                    <span className="flex-none text-md font-semibold tabular">
                       {/* The dot already says they work; a day with no set time has nothing more to say. */}
                       {hours ?? <span className="sr-only">{t('no set time')}</span>}
                     </span>
@@ -73,7 +73,7 @@ function DayCard({
               key={person.id}
               type="button"
               aria-label={`${t('Put on')} ${person.name}`}
-              className="chip min-h-8 max-w-full touch-manipulation select-none !text-[0.8rem] [-webkit-touch-callout:none]"
+              className="chip min-h-8 max-w-full touch-manipulation select-none !text-xs [-webkit-touch-callout:none]"
               {...hold(
                 () => onFree(person.id, day.key),
                 () => onFreeMenu(person.id, day.key),

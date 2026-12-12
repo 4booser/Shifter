@@ -117,7 +117,7 @@ function Payslip() {
         <article className="card p-6">
           <header className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
             <div>
-              <h1 className="text-[1.2rem] font-extrabold tracking-tight">{t('Payslip')}</h1>
+              <h1 className="text-xl font-extrabold tracking-tight">{t('Payslip')}</h1>
               {who !== '' && <p className="field-hint">{who}</p>}
             </div>
             <p className="field-hint tabular">{formatPeriod(from, to, lang)}</p>
@@ -170,8 +170,8 @@ function Payslip() {
           )}
 
           <div className="mt-4 flex items-baseline justify-between gap-3 border-t-2 border-ink pt-3">
-            <span className="text-[1.05rem] font-extrabold">{t('Take-home')}</span>
-            <span className="text-[1.35rem] font-extrabold tracking-tight tabular">
+            <span className="text-lg font-extrabold">{t('Take-home')}</span>
+            <span className="text-2xl font-extrabold tracking-tight tabular">
               <Money value={range.net_earned} />
             </span>
           </div>
@@ -226,7 +226,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Row({ label, value, money }: { label: string; value?: string; money?: number }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 text-[0.9rem]">
+    <div className="flex items-baseline justify-between gap-3 text-md">
       <dt className="min-w-0 truncate text-muted">{label}</dt>
       <dd className="flex-none tabular">
         {money !== undefined ? (

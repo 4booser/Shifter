@@ -43,13 +43,13 @@ export function Seasonality() {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Your year has a shape')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Your year has a shape')}</h2>
       <p className="field-hint mb-3">
         {t('Your own months, not the trade’s. Only the ones with two years behind them.')}
       </p>
 
       {index !== null && (
-        <p className="mb-3 text-[0.92rem]">
+        <p className="mb-3 text-md">
           {index >= 1.1 && (
             <>
               {t('This month is usually')}{' '}
@@ -71,7 +71,7 @@ export function Seasonality() {
       {/* The row must stay stretched: items-end on it once stopped the columns inheriting a height, and every bar… */}
       {/* Two things were wrong with this row and both were about what a bar means. */}
       {shape.length > 0 && (
-        <div className="mb-1 flex items-baseline justify-between text-[0.62rem] text-faint">
+        <div className="mb-1 flex items-baseline justify-between text-micro text-faint">
           <span>{t('Average per month')}</span>
           <span className="tabular"><Money value={peak} /></span>
         </div>
@@ -103,7 +103,7 @@ export function Seasonality() {
                     />
                   )}
                 </div>
-                <span className={`text-[0.6rem] ${known ? 'text-muted' : 'text-faint opacity-60'}`}>
+                <span className={`text-micro ${known ? 'text-muted' : 'text-faint opacity-60'}`}>
                   {monthShort(month, lang)}
                 </span>
               </div>
@@ -127,7 +127,7 @@ export function Seasonality() {
           rows.map((row) => monthShort(row.month, lang)).join(', ');
 
         return (
-          <p className="mt-3 rounded-(--radius) bg-(--accent-soft) px-3 py-2 text-[0.86rem]">
+          <p className="mt-3 rounded-(--radius) bg-(--accent-soft) px-3 py-2 text-sm">
             {t('Set aside about')}{' '}
             <strong className="tabular">{Math.round(cushion.saveShare * 100)}%</strong>{' '}
             {t('of')} {spellMonths(cushion.fat)} —{' '}
@@ -138,7 +138,7 @@ export function Seasonality() {
       })()}
 
       {lastYear !== null && (
-        <dl className="mt-3 flex flex-col gap-1 text-[0.86rem]">
+        <dl className="mt-3 flex flex-col gap-1 text-sm">
           <div className="flex justify-between gap-2">
             <dt className="text-muted">{t('The same month a year ago')}</dt>
             <dd className="tabular"><Money value={lastYear.earned} /></dd>

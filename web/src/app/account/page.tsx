@@ -91,7 +91,7 @@ function Account() {
   return (
     /* Четырнадцать карточек в колонке 576 px давали три тысячи пикселей прокрутки, пока по бокам простаивало по… */
     <div ref={revealHost} className="mx-auto flex max-w-[1100px] flex-col gap-4">
-      <h1 className="text-[1.3rem] font-bold tracking-tight">{t('Account')}</h1>
+      <h1 className="text-2xl font-bold tracking-tight">{t('Account')}</h1>
 
       {error && <Alert onDismiss={() => setError(null)}>{error}</Alert>}
       {saved && <Alert kind="good" onDismiss={() => setSaved(null)}>{saved}</Alert>}
@@ -100,7 +100,7 @@ function Account() {
         <div className="deck">
           {/* ==== Who you are ==== */}
           <section className="card reveal p-4">
-            <h2 className="mb-1 text-[0.98rem] font-bold">{t('Who you are')}</h2>
+            <h2 className="mb-1 text-base font-bold">{t('Who you are')}</h2>
             <p className="field-hint mb-3">
               {t('Signing in as')} <strong>{profile.login}</strong> · {t('Member since')} {memberSince}
             </p>
@@ -139,7 +139,7 @@ function Account() {
 
           {/* ==== Password ==== */}
           <section className="card reveal p-4">
-            <h2 className="mb-2 text-[0.98rem] font-bold">{t(needsPassword ? 'Set a password' : 'Change password')}</h2>
+            <h2 className="mb-2 text-base font-bold">{t(needsPassword ? 'Set a password' : 'Change password')}</h2>
 
             {needsPassword ? (
               <p className="field-hint mb-2">{t('You sign in with Google. Add a password to get in without it.')}</p>
@@ -181,7 +181,7 @@ function Account() {
             <p className="field-hint mt-1">{t(PASSWORD_HINT)}</p>
             {/* Too short reads off the hint; too long would otherwise be a button that will not press and does not say why. */}
             {passwordProblemNow === 'long' && (
-              <p className="mt-1 text-[0.85rem] text-danger-read">{t(PASSWORD_TOO_LONG)}</p>
+              <p className="mt-1 text-sm text-danger-read">{t(PASSWORD_TOO_LONG)}</p>
             )}
 
             <div className="mt-3 flex justify-end">
@@ -210,9 +210,9 @@ function Account() {
 
           {/* ==== Sessions and Google ==== */}
           <section className="card reveal p-4">
-            <h2 className="mb-2 text-[0.98rem] font-bold">{t('Sessions and sign-in')}</h2>
+            <h2 className="mb-2 text-base font-bold">{t('Sessions and sign-in')}</h2>
 
-            <div className="mb-3 flex items-center gap-2 text-[0.9rem]">
+            <div className="mb-3 flex items-center gap-2 text-md">
               <span className="text-muted">Google:</span>
               {profile.google_linked ? (
                 <>
@@ -286,7 +286,7 @@ function Account() {
 
           {/* ==== Danger ==== */}
           <section className="card reveal !border-danger/40 p-4">
-            <h2 className="mb-1 text-[0.98rem] font-bold text-danger-read">{t('Delete the account')}</h2>
+            <h2 className="mb-1 text-base font-bold text-danger-read">{t('Delete the account')}</h2>
             <p className="field-hint mb-3">{t('Everything goes: days, shifts, places, history. There is no way back.')}</p>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -367,7 +367,7 @@ function FeedSection() {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Calendar subscription')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Calendar subscription')}</h2>
       <p className="field-hint mb-3">
         {t('Your shifts appear in Google or Apple Calendar by themselves. Times and names travel; money never does.')}
       </p>
@@ -381,7 +381,7 @@ function FeedSection() {
           <div className="flex items-center gap-1.5">
             <input
               readOnly
-              className="field-input flex-1 !text-[0.78rem] tabular"
+              className="field-input flex-1 !text-xs tabular"
               aria-label={t('Your link')}
               value={url}
               onFocus={(e) => e.target.select()}
@@ -457,7 +457,7 @@ function ExportSection() {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Your data')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Your data')}</h2>
       <p className="field-hint mb-3">
         {t('One archive with everything: every day as JSON, the ledger as CSV. Yours to keep, any day.')}
       </p>
@@ -478,7 +478,7 @@ function LetterSection({ email, on }: { email: string | null; on: boolean }) {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('The month in a letter')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('The month in a letter')}</h2>
       <p className="field-hint mb-3">
         {t('Once a month, after the month has ended, when its figures are final. Nothing in it you cannot see in the app.')}
       </p>
@@ -502,7 +502,7 @@ function LetterSection({ email, on }: { email: string | null; on: boolean }) {
               });
             }}
           />
-          <span className="text-[0.9rem]">
+          <span className="text-md">
             {t('Send it to')} {email}
           </span>
         </label>
@@ -588,12 +588,12 @@ function TwoFactorSection({ hasPassword, on }: { hasPassword: boolean; on: boole
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Two-factor sign-in')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Two-factor sign-in')}</h2>
       <p className="field-hint mb-3">
         {t('A rotating code from your phone on top of the password. Backup codes cover a lost phone.')}
       </p>
 
-      {error !== null && <p className="mb-2 text-[0.85rem] text-danger-read">{error}</p>}
+      {error !== null && <p className="mb-2 text-sm text-danger-read">{error}</p>}
 
       {stage === 'idle' && enabled !== true && (
         <button type="button" className="btn" disabled={busy} onClick={() => void begin()}>
@@ -629,12 +629,12 @@ function TwoFactorSection({ hasPassword, on }: { hasPassword: boolean; on: boole
           )}
           <div className="min-w-0 flex-1">
             <p className="field-hint mb-1">{t('Scan with any authenticator, or paste the secret:')}</p>
-            <code className="mb-3 block break-all rounded-(--radius) border border-border bg-surface-2 px-2 py-1 text-[0.75rem] tabular">
+            <code className="mb-3 block break-all rounded-(--radius) border border-border bg-surface-2 px-2 py-1 text-2xs tabular">
               {secret}
             </code>
             <div className="flex items-center gap-1.5">
               <input
-                className="field-input !w-36 text-center !text-[1.05rem] tracking-[0.3em] tabular"
+                className="field-input !w-36 text-center !text-lg tracking-[0.3em] tabular"
                 inputMode="numeric"
                 placeholder="000000"
                 aria-label={t('Two-factor code')}
@@ -652,10 +652,10 @@ function TwoFactorSection({ hasPassword, on }: { hasPassword: boolean; on: boole
 
       {stage === 'backup' && (
         <div>
-          <p className="mb-2 flex items-center gap-1.5 text-[0.9rem] font-semibold text-good-read"><Icon name="check" size={14} />{t('Two-factor is on. Keep these backup codes somewhere safe:')}</p>
+          <p className="mb-2 flex items-center gap-1.5 text-md font-semibold text-good-read"><Icon name="check" size={14} />{t('Two-factor is on. Keep these backup codes somewhere safe:')}</p>
           <div className="mb-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {backups.map((backup) => (
-              <code key={backup} className="rounded-(--radius) border border-border bg-surface-2 px-2 py-1 text-center text-[0.85rem] tabular">
+              <code key={backup} className="rounded-(--radius) border border-border bg-surface-2 px-2 py-1 text-center text-sm tabular">
                 {backup}
               </code>
             ))}
@@ -747,7 +747,7 @@ function TelegramSection() {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">Telegram</h2>
+      <h2 className="mb-1 text-base font-bold">Telegram</h2>
       <p className="field-hint mb-3">
         {t('«сегодня», «завтра», «неделя», «месяц», «зарплата», «начал», «закончил», «/tz <зона>» — the calendar answers in the chat.')}
       </p>
@@ -777,7 +777,7 @@ function TelegramSection() {
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <span className="field-hint">{t('Send this code to the bot within five minutes:')}</span>
-          <code className="rounded-(--radius) border border-border bg-surface-2 px-2.5 py-1 text-[1.1rem] font-bold tracking-[0.25em] tabular">
+          <code className="rounded-(--radius) border border-border bg-surface-2 px-2.5 py-1 text-lg font-bold tracking-[0.25em] tabular">
             {code.code}
           </code>
           {state.bot !== '' && (
@@ -878,15 +878,15 @@ function SessionsSection() {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Devices holding a key')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Devices holding a key')}</h2>
       <p className="field-hint mb-3">{t('Every signed-in session. Throw one out and it is signed out on its next breath.')}</p>
       <ul className="flex flex-col gap-1.5">
         {shown.map((group) => (
-          <li key={group.name} className="flex flex-wrap items-center gap-2 rounded-(--radius) border border-border px-2.5 py-1.5 text-[0.85rem]">
+          <li key={group.name} className="flex flex-wrap items-center gap-2 rounded-(--radius) border border-border px-2.5 py-1.5 text-sm">
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">
                 {group.name}
-                {group.ids.length > 1 && <span className="ml-1.5 text-[0.75rem] font-normal text-faint tabular">×{group.ids.length}</span>}
+                {group.ids.length > 1 && <span className="ml-1.5 text-2xs font-normal text-faint tabular">×{group.ids.length}</span>}
               </span>
               <span className="field-hint tabular">
                 {t('last')}{' '}
@@ -938,7 +938,7 @@ function RestSection({ hours }: { hours: number }) {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Rest between shifts')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Rest between shifts')}</h2>
       <p className="field-hint mb-3">
         {t('Closing at two and opening at eight. The brief counts them and says how short the shortest was.')}
       </p>

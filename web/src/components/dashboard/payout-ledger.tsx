@@ -73,8 +73,8 @@ export function PayoutLedger({
         onClick={() => setOpen((was) => !was)}
       >
         <span>
-          <span className="text-[0.98rem] font-bold">{t('Recorded payments')}</span>
-          <span className="ml-2 text-[0.82rem] text-muted">{n(rows.length, 'entries')}</span>
+          <span className="text-base font-bold">{t('Recorded payments')}</span>
+          <span className="ml-2 text-xs text-muted">{n(rows.length, 'entries')}</span>
         </span>
         <Icon name={open ? 'chevron-left' : 'chevron-right'} size={16} className='rotate-90' />
       </button>
@@ -95,14 +95,14 @@ export function PayoutLedger({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className="font-semibold tabular">{format(payout.amount)}</span>
-                    <span className="text-[0.8rem] text-muted">
+                    <span className="text-xs text-muted">
                       {payout.location_name ?? t('No place given')}
                     </span>
                     {payout.kind !== 'settlement' && (
-                      <span className="chip !text-[0.72rem]">{t(payout.kind)}</span>
+                      <span className="chip !text-2xs">{t(payout.kind)}</span>
                     )}
                   </div>
-                  <div className="text-[0.78rem] text-muted">
+                  <div className="text-xs text-muted">
                     {formatPeriod(payout.period_from, payout.period_to, lang)} · {t('received')}{' '}
             {formatDate(payout.received_on, lang)}
                     {payout.note !== null && ` · ${payout.note}`}
@@ -129,7 +129,7 @@ export function PayoutLedger({
 
           {rows.length > 0 && (
             <div className="rounded-lg border border-danger/40 p-3">
-              <p className="text-[0.85rem] font-semibold text-danger-read">{t('Start the ledger over')}</p>
+              <p className="text-sm font-semibold text-danger-read">{t('Start the ledger over')}</p>
               <p className="field-hint mt-0.5">
                 {t('Removes every recorded payment and every period verdict, everywhere — not just this stretch. Shifts and earnings stay. There is no undo.')}
               </p>

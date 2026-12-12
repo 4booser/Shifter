@@ -55,7 +55,7 @@ export function TipsTicker() {
     <section className="reveal relative max-sm:order-1 overflow-hidden rounded-(--radius) border border-border bg-surface py-2 [mask-image:linear-gradient(90deg,transparent,black_6%,black_94%,transparent)]" aria-label={t('Tips')}>
       <div className="landing-marquee flex w-max gap-6 whitespace-nowrap px-4">
         {[...tips, ...tips].map(([icon, text], index) => (
-          <span key={index} className="flex items-center gap-2 text-[0.82rem] text-muted">
+          <span key={index} className="flex items-center gap-2 text-xs text-muted">
             <span aria-hidden>{icon}</span>
             {t(text)}
           </span>

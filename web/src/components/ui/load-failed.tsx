@@ -19,7 +19,7 @@ export function LoadFailed({ message, onRetry }: { message: string | null; onRet
     >
       <Icon name="warn" size={20} className="flex-none text-danger-read" />
       <div className="min-w-0 flex-1">
-        <h2 className="text-[1rem] font-bold">{t('Could not load your data. Your records are safe.')}</h2>
+        <h2 className="text-base font-bold">{t('Could not load your data. Your records are safe.')}</h2>
         {message !== null && <p className="field-hint [overflow-wrap:anywhere]">{message}</p>}
       </div>
       <button type="button" className="btn btn-primary btn-sm flex-none self-start sm:self-center" onClick={onRetry}>

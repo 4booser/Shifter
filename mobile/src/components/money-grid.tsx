@@ -3,7 +3,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { FlatList, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 
 import { Appear, Press, Roll } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { addMonths, monthBounds, monthGrid, monthOnly, todayKey, WEEKDAYS, YearMonth } from '@/lib/calendar';
 import { byDay, MonoStatementItem, periodTotals } from '@/lib/mono';
 import { CalendarDayData, moneyShort, tint } from '@/lib/types';
@@ -153,17 +153,17 @@ const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     wrap: { gap: 6 },
     head: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-    month: { flex: 1, color: palette.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
+    month: { flex: 1, color: palette.text, fontSize: FontSize.xl, fontWeight: '800', letterSpacing: -0.3 },
     totals: { alignItems: 'flex-end' },
-    in: { color: palette.good, fontSize: 14.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
-    out: { color: palette.textSecondary, fontSize: 12.5, fontVariant: ['tabular-nums'] },
+    in: { color: palette.good, fontSize: FontSize.base, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    out: { color: palette.textSecondary, fontSize: FontSize.sm, fontVariant: ['tabular-nums'] },
 
     weekHead: { flexDirection: 'row' },
     weekDay: {
       flex: 1,
       textAlign: 'center',
       color: palette.textSecondary,
-      fontSize: 10.5,
+      fontSize: FontSize['2xs'],
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.5,
@@ -184,9 +184,9 @@ const makeStyles = (palette: Palette) =>
     },
     cellIn: { backgroundColor: `${palette.good}22`, borderColor: `${palette.good}55` },
     cellOut: { backgroundColor: palette.backgroundSelected },
-    number: { color: palette.textSecondary, fontSize: 12, fontWeight: '600' },
+    number: { color: palette.textSecondary, fontSize: FontSize.xs, fontWeight: '600' },
     numberToday: {
-      color: '#fff',
+      color: palette.accentInk,
       backgroundColor: palette.accent,
       overflow: 'hidden',
       borderRadius: 9,
@@ -195,7 +195,7 @@ const makeStyles = (palette: Palette) =>
       textAlign: 'center',
       fontWeight: '800',
     },
-    sum: { fontSize: 9.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    sum: { fontSize: FontSize.micro, fontWeight: '800', fontVariant: ['tabular-nums'] },
     sumIn: { color: palette.good },
     sumOut: { color: palette.textSecondary },
     dot: { width: 5, height: 5, borderRadius: 3, marginTop: 1 },

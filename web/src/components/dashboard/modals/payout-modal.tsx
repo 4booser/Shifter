@@ -196,7 +196,7 @@ export function PayoutModal({
               onChange={(event) => setAmount(event.target.value === '' ? null : Number(event.target.value))}
             />
             {amountWrong !== null && (
-              <span className="mt-1 block text-[0.8rem] text-danger-read" role="alert">
+              <span className="mt-1 block text-xs text-danger-read" role="alert">
                 {t(amountWrong)}
               </span>
             )}
@@ -256,7 +256,7 @@ export function PayoutModal({
             <span className="field-label">{t('Recorded for this period')}</span>
             <ul className="flex flex-col gap-1">
               {payouts.map((payout) => (
-                <li key={payout.id} className="flex items-center gap-2 rounded-(--radius) border border-border px-2.5 py-1.5 text-[0.85rem]">
+                <li key={payout.id} className="flex items-center gap-2 rounded-(--radius) border border-border px-2.5 py-1.5 text-sm">
                   <Money value={payout.amount} className="font-semibold" />
                   <span className="field-hint">{formatDate(payout.received_on, lang)}</span>
                   {payout.kind !== 'settlement' && (

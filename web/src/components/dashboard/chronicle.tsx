@@ -53,7 +53,7 @@ export function Chronicle() {
 
   return (
     <section className="card reveal p-4 print:hidden">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Your chronicle')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Your chronicle')}</h2>
       <p className="field-hint mb-3">
         {t('Only for you: this section never prints and never reaches the shared card. The place to write down what actually happened.')}
       </p>
@@ -65,10 +65,10 @@ export function Chronicle() {
           <div key={chapter.location_id} className="rounded-lg border border-line p-3">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
               <span className="font-bold">{chapter.name}</span>
-              <span className="text-[0.8rem] text-muted">
+              <span className="text-xs text-muted">
                 {said(chapter.first_day)} — {chapter.current ? t('now') : said(chapter.last_day)}
               </span>
-              <span className="ml-auto text-[0.8rem] text-muted tabular">
+              <span className="ml-auto text-xs text-muted tabular">
                 {n(chapter.days, 'days')} · {formatIn(chapter.currency, chapter.earned)}
               </span>
             </div>
@@ -76,7 +76,7 @@ export function Chronicle() {
             {chapter.rate_first !== null &&
               chapter.rate_last !== null &&
               chapter.rate_last !== chapter.rate_first && (
-                <p className="mt-1 text-[0.8rem] text-muted">
+                <p className="mt-1 text-xs text-muted">
                   {t('Rate went from')} {formatIn(chapter.currency, chapter.rate_first)}/{t('h')} {t('to')}{' '}
                   {formatIn(chapter.currency, chapter.rate_last)}/{t('h')}
                 </p>
@@ -110,7 +110,7 @@ export function Chronicle() {
             ) : (
               <button
                 type="button"
-                className="mt-2 block text-left text-[0.85rem] text-muted hover:text-ink"
+                className="mt-2 block text-left text-sm text-muted hover:text-ink"
                 onClick={() => {
                   setEditing(chapter.location_id);
                   setDraft(chapter.note ?? '');

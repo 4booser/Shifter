@@ -180,13 +180,13 @@ export function LiveBar() {
                 />
               </svg>
               <div className="min-w-0">
-                <strong className="block truncate text-[0.95rem]" title={template.name}>{template.name}</strong>
+                <strong className="block truncate text-md" title={template.name}>{template.name}</strong>
                 <span className="field-hint block tabular">{formatElapsed(tick.elapsed)}</span>
                 {/* Said for what it is. */}
                 {tick.earned !== null && (
-                  <span className="block text-[1.15rem] font-bold text-good-read tabular">
+                  <span className="block text-xl font-bold text-good-read tabular">
                     <Money value={tick.earned} />{' '}
-                    <span className="text-[0.72rem] font-normal text-muted">{t('at the rate')}</span>
+                    <span className="text-2xs font-normal text-muted">{t('at the rate')}</span>
                   </span>
                 )}
               </div>
@@ -204,7 +204,7 @@ export function LiveBar() {
             {/* A break of a stated length, counted down. */}
             {left !== null && (
               <p
-                className={`mt-1.5 text-[0.92rem] font-semibold tabular ${
+                className={`mt-1.5 text-md font-semibold tabular ${
                   left <= 0 ? 'text-warn-read' : ''
                 }`}
               >

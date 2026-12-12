@@ -34,7 +34,7 @@ export function SaveLine({
     <>
       <div className="pointer-events-none sticky top-16 z-20 -mb-3 h-0 self-end pr-2 pt-2">
         {state === 'failed' && (
-          <span role="alert" className="card inline-flex items-center gap-1.5 px-2.5 py-1 text-[0.8rem] text-danger-read">
+          <span role="alert" className="card inline-flex items-center gap-1.5 px-2.5 py-1 text-xs text-danger-read">
             {t('Not saved')}
             <button type="button" title={failure ?? undefined} className="pointer-events-auto underline underline-offset-2" onClick={onRetry}>
               {t('Try again')}
@@ -45,7 +45,7 @@ export function SaveLine({
         {(state === 'saving' || state === 'saved') && (
           <span
             role="status"
-            className={`card inline-flex items-center gap-1 px-2.5 py-1 text-[0.8rem] text-muted ${state === 'saved' ? 'fade-away' : ''}`}
+            className={`card inline-flex items-center gap-1 px-2.5 py-1 text-xs text-muted ${state === 'saved' ? 'fade-away' : ''}`}
             title={t('Changes save on their own')}
           >
             <Icon name="check" size={12} className={state === 'saved' ? 'text-good-read' : ''} />

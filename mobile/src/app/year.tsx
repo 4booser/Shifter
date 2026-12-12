@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MonthBars } from '@/components/charts';
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { currentMonth, monthBounds, monthShort } from '@/lib/calendar';
 import { DaysResponse, money, plural } from '@/lib/types';
@@ -426,10 +426,10 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 18, paddingBottom: 44, gap: 12 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 26, fontWeight: '800' },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
     grow: { flex: 1 },
-    error: { color: palette.danger, fontSize: 13 },
-    lead: { color: palette.textSecondary, fontSize: 14, lineHeight: 20, marginTop: 12 },
+    error: { color: palette.danger, fontSize: FontSize.sm },
+    lead: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 20, marginTop: 12 },
 
     yearNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 },
     navButton: {
@@ -439,7 +439,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 7,
     },
-    yearLabel: { color: palette.text, fontSize: 20, fontWeight: '800', minWidth: 72, textAlign: 'center' },
+    yearLabel: { color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800', minWidth: 72, textAlign: 'center' },
 
     tier: {
       backgroundColor: palette.accentSoft,
@@ -450,9 +450,9 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       gap: 4,
     },
-    tierEmoji: { fontSize: 44 },
-    tierName: { color: palette.text, fontSize: 22, fontWeight: '800', textAlign: 'center' },
-    tierMeta: { color: palette.textSecondary, fontSize: 13, textAlign: 'center' },
+    tierEmoji: { fontSize: FontSize.display },
+    tierName: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800', textAlign: 'center' },
+    tierMeta: { color: palette.textSecondary, fontSize: FontSize.sm, textAlign: 'center' },
 
     bigGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     big: {
@@ -464,12 +464,12 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 16,
       padding: 14,
     },
-    bigLabel: { color: palette.textSecondary, fontSize: 12 },
-    bigValue: { color: palette.text, fontSize: 22, fontWeight: '800', marginTop: 3 },
-    bigHint: { color: palette.textSecondary, fontSize: 11, marginTop: 2 },
+    bigLabel: { color: palette.textSecondary, fontSize: FontSize.xs },
+    bigValue: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800', marginTop: 3 },
+    bigHint: { color: palette.textSecondary, fontSize: FontSize['2xs'], marginTop: 2 },
 
     section: { gap: 10, marginTop: 6 },
-    sectionTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
+    sectionTitle: { color: palette.text, fontSize: FontSize.xl, fontWeight: '700' },
 
     fact: {
       flexDirection: 'row',
@@ -482,7 +482,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 11,
     },
-    factEmoji: { fontSize: 22 },
-    factTitle: { color: palette.textSecondary, fontSize: 12 },
-    factBody: { color: palette.text, fontSize: 14.5, fontWeight: '600', marginTop: 2 },
+    factEmoji: { fontSize: FontSize['3xl'] },
+    factTitle: { color: palette.textSecondary, fontSize: FontSize.xs },
+    factBody: { color: palette.text, fontSize: FontSize.base, fontWeight: '600', marginTop: 2 },
   });

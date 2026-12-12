@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { MonoStatementItem, dayOf, fromMinor } from '@/lib/mono';
 import { CategoryRule, categorise } from '@/lib/mono-rules';
 import { categoryStyle } from '@/lib/spend-viz';
@@ -151,31 +151,31 @@ export function BankStatement({
 const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     card: { backgroundColor: palette.backgroundElement, borderRadius: 16, padding: 14, gap: 8 },
-    cardTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    hint: { color: palette.textSecondary, fontSize: 12 },
+    cardTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs },
     filters: { flexDirection: 'row', gap: 6 },
     filter: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: palette.background },
     filterOn: { backgroundColor: palette.accent },
-    filterText: { color: palette.textSecondary, fontSize: 12.5 },
-    filterTextOn: { color: '#fff', fontWeight: '700' },
+    filterText: { color: palette.textSecondary, fontSize: FontSize.sm },
+    filterTextOn: { color: palette.accentInk, fontWeight: '700' },
     search: {
       color: palette.text,
       backgroundColor: palette.background,
       borderRadius: 10,
       paddingHorizontal: 12,
       paddingVertical: 8,
-      fontSize: 13.5,
+      fontSize: FontSize.md,
     },
     group: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border, paddingTop: 6, gap: 3 },
     groupHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-    groupDay: { color: palette.textSecondary, fontSize: 11.5, fontWeight: '700', textTransform: 'uppercase' },
-    groupTotal: { color: palette.textSecondary, fontSize: 11.5, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    groupDay: { color: palette.textSecondary, fontSize: FontSize.xs, fontWeight: '700', textTransform: 'uppercase' },
+    groupTotal: { color: palette.textSecondary, fontSize: FontSize.xs, fontWeight: '600', fontVariant: ['tabular-nums'] },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     dot: { width: 9, height: 9, borderRadius: 5 },
-    rowName: { color: palette.text, fontSize: 13.5, flex: 1 },
-    rowTime: { color: palette.textSecondary, fontSize: 11, fontVariant: ['tabular-nums'] },
-    rowBack: { color: palette.good, fontSize: 11, fontVariant: ['tabular-nums'] },
-    rowAmount: { color: palette.text, fontSize: 13.5, fontWeight: '600', width: 86, textAlign: 'right', fontVariant: ['tabular-nums'] },
+    rowName: { color: palette.text, fontSize: FontSize.md, flex: 1 },
+    rowTime: { color: palette.textSecondary, fontSize: FontSize['2xs'], fontVariant: ['tabular-nums'] },
+    rowBack: { color: palette.good, fontSize: FontSize['2xs'], fontVariant: ['tabular-nums'] },
+    rowAmount: { color: palette.text, fontSize: FontSize.md, fontWeight: '600', width: 86, textAlign: 'right', fontVariant: ['tabular-nums'] },
     more: { alignItems: 'center', paddingVertical: 8 },
-    moreText: { color: palette.accent, fontSize: 13, fontWeight: '600' },
+    moreText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '600' },
   });

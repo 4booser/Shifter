@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { Brief, BriefBlock, assistant } from '@/lib/assistant';
 import { todayKey } from '@/lib/calendar';
 import { useEye } from '@/lib/eye';
@@ -128,10 +128,10 @@ const makeStyles = (palette: Palette) =>
       marginTop: 4,
     },
     head: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-    mood: { fontSize: 22 },
-    headline: { flex: 1, color: palette.text, fontSize: 16, fontWeight: '700', lineHeight: 22 },
-    body: { color: palette.text, fontSize: 14, lineHeight: 20 },
-    tip: { color: palette.accent, fontSize: 13.5, lineHeight: 19 },
+    mood: { fontSize: FontSize['3xl'] },
+    headline: { flex: 1, color: palette.text, fontSize: FontSize.lg, fontWeight: '700', lineHeight: 22 },
+    body: { color: palette.text, fontSize: FontSize.md, lineHeight: 20 },
+    tip: { color: palette.accent, fontSize: FontSize.md, lineHeight: 19 },
     block: {
       backgroundColor: palette.backgroundSelected,
       borderRadius: 14,
@@ -140,12 +140,12 @@ const makeStyles = (palette: Palette) =>
       gap: 5,
       marginTop: 2,
     },
-    blockTitle: { color: palette.text, fontSize: 13.5, fontWeight: '700' },
+    blockTitle: { color: palette.text, fontSize: FontSize.md, fontWeight: '700' },
     line: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-    lineText: { flex: 1, color: palette.textSecondary, fontSize: 13, lineHeight: 18 },
-    lineValue: { color: palette.text, fontSize: 13, fontWeight: '700' },
+    lineText: { flex: 1, color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18 },
+    lineValue: { color: palette.text, fontSize: FontSize.sm, fontWeight: '700' },
     foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
-    stamp: { color: palette.textSecondary, fontSize: 11 },
+    stamp: { color: palette.textSecondary, fontSize: FontSize['2xs'] },
     ask: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    askText: { color: palette.accent, fontSize: 13, fontWeight: '700' },
+    askText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '700' },
   });

@@ -19,7 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Appear, Press, Roll } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { clockOf, dayLabel, fullDayTitle } from '@/lib/calendar';
 import {
@@ -951,8 +951,8 @@ const makeStyles = (palette: Palette) =>
     zoneOn: { borderColor: palette.accent, backgroundColor: palette.accentSoft },
     saleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
     saleGrow: { flex: 1 },
-    saleName: { color: palette.text, fontSize: 14, fontWeight: '600' },
-    saleMeta: { color: palette.textSecondary, fontSize: 12, marginTop: 1 },
+    saleName: { color: palette.text, fontSize: FontSize.md, fontWeight: '600' },
+    saleMeta: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 1 },
     saleStep: {
       width: 32,
       height: 32,
@@ -965,18 +965,18 @@ const makeStyles = (palette: Palette) =>
     },
     saleCount: {
       color: palette.text,
-      fontSize: 15,
+      fontSize: FontSize.base,
       fontWeight: '700',
       minWidth: 22,
       textAlign: 'center',
       fontVariant: ['tabular-nums'],
     },
-    zoneText: { color: palette.textSecondary, fontSize: 13 },
+    zoneText: { color: palette.textSecondary, fontSize: FontSize.sm },
     zoneTextOn: { color: palette.accent, fontWeight: '700' },
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 18, gap: 10 },
     headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    title: { fontSize: 21, fontWeight: '800', color: palette.text },
+    title: { fontSize: FontSize['2xl'], fontWeight: '800', color: palette.text },
     error: { color: palette.danger },
 
     worth: {
@@ -993,7 +993,7 @@ const makeStyles = (palette: Palette) =>
     worthRule: { width: 1, alignSelf: 'stretch', backgroundColor: palette.border },
     worthValue: {
       color: palette.text,
-      fontSize: 19,
+      fontSize: FontSize['2xl'],
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
       textAlign: 'center',
@@ -1002,7 +1002,7 @@ const makeStyles = (palette: Palette) =>
     worthPlanned: { color: palette.textSecondary },
     worthLabel: {
       color: palette.textSecondary,
-      fontSize: 10,
+      fontSize: FontSize.micro,
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.5,
@@ -1022,14 +1022,14 @@ const makeStyles = (palette: Palette) =>
       marginTop: 4,
     },
     coverOn: { backgroundColor: palette.danger, borderColor: palette.danger },
-    coverText: { color: palette.textSecondary, fontSize: 13, fontWeight: '700' },
-    coverTextOn: { color: '#fff' },
-    section: { fontSize: 15, fontWeight: '800', color: palette.text, marginTop: 6 },
+    coverText: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '700' },
+    coverTextOn: { color: palette.accentInk },
+    section: { fontSize: FontSize.base, fontWeight: '800', color: palette.text, marginTop: 6 },
     sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
     saveMark: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-    saveWord: { color: palette.textSecondary, fontSize: 12.5 },
+    saveWord: { color: palette.textSecondary, fontSize: FontSize.sm },
     saveWordFailed: { color: palette.danger, fontWeight: '600' },
-    closedHint: { color: palette.textSecondary, fontSize: 12, lineHeight: 16 },
+    closedHint: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 16 },
     hintText: { color: palette.textSecondary },
     makeFirst: {
       flexDirection: 'row',
@@ -1042,7 +1042,7 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 999,
       paddingVertical: 12,
     },
-    makeFirstText: { color: palette.accent, fontSize: 14, fontWeight: '700' },
+    makeFirstText: { color: palette.accent, fontSize: FontSize.md, fontWeight: '700' },
     templateWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     template: {
       flexDirection: 'row',
@@ -1056,10 +1056,10 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 8,
     },
     templateOn: { borderColor: palette.accent, backgroundColor: palette.accentSoft },
-    templateEmoji: { fontSize: 18 },
-    templateName: { color: palette.text, fontWeight: '700', fontSize: 14 },
+    templateEmoji: { fontSize: FontSize.xl },
+    templateName: { color: palette.text, fontWeight: '700', fontSize: FontSize.md },
     templateNameOn: { color: palette.accent },
-    templateTime: { color: palette.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] },
+    templateTime: { color: palette.textSecondary, fontSize: FontSize.xs, fontVariant: ['tabular-nums'] },
     card: {
       backgroundColor: palette.backgroundElement,
       borderWidth: 1,
@@ -1070,9 +1070,9 @@ const makeStyles = (palette: Palette) =>
     },
     workedBlock: { gap: 6, borderLeftWidth: 3, paddingLeft: 10, paddingVertical: 2 },
     workedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-    workedLabel: { color: palette.text, flexShrink: 1, fontSize: 13.5 },
+    workedLabel: { color: palette.text, flexShrink: 1, fontSize: FontSize.md },
     workedSwitch: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    workedHint: { color: palette.textSecondary, fontSize: 12 },
+    workedHint: { color: palette.textSecondary, fontSize: FontSize.xs },
     moneyRow: { flexDirection: 'row', gap: 8 },
     moneyField: { flex: 1, gap: 4 },
     reasonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
@@ -1084,9 +1084,9 @@ const makeStyles = (palette: Palette) =>
       borderColor: palette.border,
     },
     reasonChipOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    reasonText: { color: palette.textSecondary, fontSize: 13, fontWeight: '600' },
-    reasonTextOn: { color: '#fff' },
-    fieldLabel: { color: palette.textSecondary, fontSize: 12.5, fontWeight: '600' },
+    reasonText: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
+    reasonTextOn: { color: palette.accentInk },
+    fieldLabel: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
     input: {
       borderWidth: 1,
       borderColor: palette.border,
@@ -1095,7 +1095,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 10,
       color: palette.text,
-      fontSize: 16,
+      fontSize: FontSize.lg,
     },
     noteInput: { minHeight: 70, textAlignVertical: 'top' },
     saveButton: {
@@ -1107,9 +1107,9 @@ const makeStyles = (palette: Palette) =>
     },
     savedNote: {
       color: palette.textSecondary,
-      fontSize: 13,
+      fontSize: FontSize.sm,
       textAlign: 'center',
       marginTop: 14,
     },
-    saveText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+    saveText: { color: palette.accentInk, fontWeight: '700', fontSize: FontSize.lg },
   });

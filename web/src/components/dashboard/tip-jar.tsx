@@ -51,7 +51,7 @@ export function TipJar() {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Tips put aside')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Tips put aside')}</h2>
       <p className="field-hint mb-3">
         {t('Nothing is moved. The app only counts what the rule says should be there by now.')}
       </p>
@@ -84,7 +84,7 @@ export function TipJar() {
       {on && (
         <>
           <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-[1.5rem] font-extrabold tracking-tight text-good-read">
+            <span className="text-3xl font-extrabold tracking-tight text-good-read">
               <Money value={state.saved} />
             </span>
             <span className="field-hint">

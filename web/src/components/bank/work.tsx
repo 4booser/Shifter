@@ -54,10 +54,10 @@ export function BankWork({
           </div>
 
           <div className="card-body flex flex-wrap items-baseline gap-x-5 gap-y-1">
-            <span className="tabular text-[1.35rem] font-bold">
+            <span className="tabular text-2xl font-bold">
               <Money value={Math.round(rate.real)} />/{t('h')}
             </span>
-            <span className="text-[0.86rem] text-muted">
+            <span className="text-sm text-muted">
               {t('on paper')} <Money value={Math.round(rate.headline)} />/{t('h')}
               {' · '}
               {t('work days cost')} <Money value={rate.costs} />
@@ -77,7 +77,7 @@ export function BankWork({
           </div>
 
           {/* The venue pays the night premium and the person pays the fare, and nobody had ever put the two numbers side… */}
-          <p className="card-body text-[0.92rem]">
+          <p className="card-body text-md">
             {closing.closings} {t('closes ended in')}{' '}
             <strong className="tabular"><Money value={closing.ride} /></strong>{' '}
             {t('of rides home — about')}{' '}
@@ -103,7 +103,7 @@ export function BankWork({
                 <span className="field-hint">
                   {t('a worked day costs')} · {n(byKind.onShiftDays, 'days')}
                 </span>
-                <div className="tabular text-[1.1rem] font-bold">
+                <div className="tabular text-lg font-bold">
                   <Money value={Math.round(byKind.onShift)} />
                 </div>
               </div>
@@ -111,7 +111,7 @@ export function BankWork({
                 <span className="field-hint">
                   {t('a day off costs')} · {n(byKind.offDays, 'days')}
                 </span>
-                <div className="tabular text-[1.1rem] font-bold">
+                <div className="tabular text-lg font-bold">
                   <Money value={Math.round(byKind.off)} />
                 </div>
               </div>
@@ -122,7 +122,7 @@ export function BankWork({
             {byKind.differences.length > 0 && (
               <div className="mt-2 flex flex-col gap-0.5">
                 {byKind.differences.slice(0, 3).map((row) => (
-                  <div key={row.kind} className="flex justify-between gap-2 text-[0.82rem] text-muted">
+                  <div key={row.kind} className="flex justify-between gap-2 text-xs text-muted">
                     {/* Вид расхода приходит из общей арифметики машинным словом — 'transport', 'food', 'other'. */}
                     <span>{t(WORK_EXPENSE[row.kind] ?? row.kind)}</span>
                     <span className="tabular">

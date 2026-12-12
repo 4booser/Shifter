@@ -1,6 +1,12 @@
-import { Platform } from 'react-native';
+import { fontSize, palette as base, type BasePalette } from '@/lib/tokens';
 
-/** Shifter's own palette — the same tokens the web client draws with, so the app is recognisably the same… */
+/**
+ * Shifter's own palette: the web client's base colours, read from the one
+ * copy in shared/tokens, under the names the screens here already use.
+ *
+ * Nothing here imports React Native, so the specs can read this file as the
+ * screens do.
+ */
 export interface Palette {
   text: string;
   textSecondary: string;
@@ -9,41 +15,41 @@ export interface Palette {
   backgroundSelected: string;
   border: string;
   accent: string;
+  /**
+   * Text and icons on a solid fill of this palette: the accent, and the
+   * danger, good and muted fills beside it. White in the light scheme;
+   * near-black in the dark one, where white on the lighter accent and red
+   * reads under 3 to 1.
+   */
+  accentInk: string;
   accentSoft: string;
   good: string;
   danger: string;
 }
 
+const named = (tokens: BasePalette): Palette => ({
+  text: tokens.text,
+  textSecondary: tokens.muted,
+  background: tokens.bg,
+  backgroundElement: tokens.surface,
+  backgroundSelected: tokens.surface2,
+  border: tokens.border,
+  accent: tokens.accent,
+  accentInk: tokens.accentInk,
+  accentSoft: tokens.accentSoft,
+  good: tokens.good,
+  danger: tokens.danger,
+});
+
 export const Colors: Record<'light' | 'dark', Palette> = {
-  light: {
-    text: '#26221a',
-    textSecondary: '#6f6a5e',
-    background: '#f6f1e7',
-    backgroundElement: '#fdfaf3',
-    backgroundSelected: '#efe8d8',
-    border: '#e4dcc9',
-    accent: '#4f46e5',
-    accentSoft: 'rgba(79, 70, 229, 0.10)',
-    good: '#177a4b',
-    danger: '#b3372f',
-  },
-  dark: {
-    text: '#ece9e2',
-    textSecondary: '#a09b8f',
-    background: '#16140f',
-    backgroundElement: '#1f1c15',
-    backgroundSelected: '#2a2619',
-    border: '#332f22',
-    accent: '#7b7ef5',
-    accentSoft: 'rgba(123, 126, 245, 0.14)',
-    good: '#4fc98d',
-    danger: '#e06a63',
-  },
+  light: named(base.light),
+  dark: named(base.dark),
 };
 
 export type ThemeColor = keyof Palette;
 
-export const Fonts = Platform.select({
-  ios: { sans: 'system-ui', mono: 'ui-monospace' },
-  default: { sans: 'normal', mono: 'monospace' },
-});
+/**
+ * The type scale, the same steps the web sets in rem. A size between two
+ * steps is a third size nobody chose; a tests/type-scale spec counts them.
+ */
+export const FontSize = fontSize;

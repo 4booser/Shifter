@@ -184,7 +184,7 @@ export function EventModal({
                     <button
                       key={emoji}
                       type="button"
-                      className={`grid h-7 w-7 place-items-center rounded text-[0.95rem] hover:bg-surface-2 ${
+                      className={`grid h-7 w-7 place-items-center rounded text-md hover:bg-surface-2 ${
                         symbol === emoji ? 'bg-(--accent-soft) ring-1 ring-(--accent)' : ''
                       }`}
                       onClick={() => setSymbol((current) => (current === emoji ? null : emoji))}
@@ -228,7 +228,7 @@ export function EventModal({
               <button
                 key={label}
                 type="button"
-                className={`h-8 flex-1 rounded-(--radius) border text-[0.72rem] font-semibold transition-colors ${
+                className={`h-8 flex-1 rounded-(--radius) border text-2xs font-semibold transition-colors ${
                   repeatDays.includes(weekday)
                     ? 'border-(--accent) bg-(--accent) text-(--accent-ink)'
                     : 'border-border text-muted hover:border-border-strong'
@@ -258,7 +258,7 @@ export function EventModal({
         </div>
         </div>
 
-        <label className="flex items-center gap-2 text-[0.88rem]">
+        <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={allDay} onChange={(event) => setAllDay(event.target.checked)} />
           {t('All day')}
         </label>

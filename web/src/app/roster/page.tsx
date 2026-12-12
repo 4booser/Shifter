@@ -98,7 +98,7 @@ function TitleField({ value, onChange }: { value: string; onChange: (title: stri
 
   return (
     <input
-      className="field-input min-w-40 flex-1 !text-[1.05rem] font-bold"
+      className="field-input min-w-40 flex-1 !text-lg font-bold"
       aria-label={t('Title')}
       maxLength={TITLE_MAX}
       value={draft}
@@ -792,7 +792,7 @@ function RosterDesk() {
             <button type="button" className="btn btn-sm !px-2" aria-label={t('Previous')} onClick={() => step(-1)}>
               <Icon name="chevron-left" size={16} />
             </button>
-            <h1 className="min-w-36 text-center text-[1.05rem] font-bold tracking-tight">{label}</h1>
+            <h1 className="min-w-36 text-center text-lg font-bold tracking-tight">{label}</h1>
             <button type="button" className="btn btn-sm !px-2" aria-label={t('Next')} onClick={() => step(1)}>
               <Icon name="chevron-right" size={16} />
             </button>

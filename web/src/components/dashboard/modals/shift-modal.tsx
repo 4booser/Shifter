@@ -142,11 +142,11 @@ export function ShiftModal({
         {/* The terms are already written down in the advert. */}
         {editing === null && (
           <details className="rounded-(--radius) border border-border p-2.5">
-            <summary className="cursor-pointer text-[0.86rem] font-semibold">
+            <summary className="cursor-pointer text-sm font-semibold">
               {t('Paste the advert and fill this in')}
             </summary>
             <textarea
-              className="field-input mt-2 min-h-[5rem] !text-[0.82rem]"
+              className="field-input mt-2 min-h-[5rem] !text-xs"
               placeholder={t('Бармен, зміни 10:00–22:00, 250 грн/годину, 5% з бару')}
               value={advert}
               onChange={(event) => setAdvert(event.target.value)}
@@ -207,7 +207,7 @@ export function ShiftModal({
                   <button
                     key={emoji}
                     type="button"
-                    className={`grid h-7 w-7 place-items-center rounded text-[0.95rem] hover:bg-surface-2 ${
+                    className={`grid h-7 w-7 place-items-center rounded text-md hover:bg-surface-2 ${
                       symbol === emoji ? 'bg-(--accent-soft) ring-1 ring-(--accent)' : ''
                     }`}
                     onClick={() => setSymbol(emoji)}
@@ -269,7 +269,7 @@ export function ShiftModal({
               onChange={(event) => setPaintsDay(event.target.checked)}
             />
             <span>
-              <span className="block text-[0.88rem] font-medium">{t('Paint the day in this colour')}</span>
+              <span className="block text-sm font-medium">{t('Paint the day in this colour')}</span>
               <span className="field-hint">
                 {t('Every day this shift lands on takes it. A day you coloured by hand keeps yours.')}
               </span>
@@ -296,7 +296,7 @@ export function ShiftModal({
           open={weekOpen}
           onToggle={(event) => setWeekOpen(event.currentTarget.open)}
         >
-          <summary className="cursor-pointer text-[0.86rem] font-semibold">
+          <summary className="cursor-pointer text-sm font-semibold">
             {t('Other hours on some days')}
           </summary>
 
@@ -365,7 +365,7 @@ export function ShiftModal({
             onChange={(event) => setAutoClock(event.target.checked)}
           />
           <span>
-            <span className="block text-[0.88rem] font-medium">
+            <span className="block text-sm font-medium">
               {t('Open and close the shift by itself on schedule')}
             </span>
             <span className="field-hint">
@@ -428,7 +428,7 @@ export function ShiftModal({
                 setPercent(event.target.value === '' ? null : Number(event.target.value))
               }
             />
-            <span className="text-[0.95rem] font-semibold text-muted">%</span>
+            <span className="text-md font-semibold text-muted">%</span>
           </div>
           <span className="field-hint mt-1 block">
             {percent === null
@@ -466,7 +466,7 @@ export function ShiftModal({
                     setPoolShare(event.target.value === '' ? null : Number(event.target.value))
                   }
                 />
-                <span className="text-[0.95rem] font-semibold text-muted">%</span>
+                <span className="text-md font-semibold text-muted">%</span>
               </div>
               <span className="field-hint mt-1 block">
                 {t('Each day you enter what the room took; your cut is worked out from it.')}

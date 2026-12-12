@@ -39,7 +39,7 @@ export function MadeOf({ summary }: { summary: DaysResponse }) {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-2 text-[0.98rem] font-bold">{t('What the year was made of')}</h2>
+      <h2 className="mb-2 text-base font-bold">{t('What the year was made of')}</h2>
 
       <div className="flex h-5 gap-[2px] overflow-hidden rounded-full">
         {parts.map((part) => (
@@ -54,7 +54,7 @@ export function MadeOf({ summary }: { summary: DaysResponse }) {
 
       <ul className="mt-2.5 flex flex-col gap-1">
         {parts.map((part) => (
-          <li key={part.name} className="flex items-baseline justify-between gap-2 text-[0.86rem]">
+          <li key={part.name} className="flex items-baseline justify-between gap-2 text-sm">
             <span className="flex min-w-0 items-center gap-1.5">
               <i className="size-2 flex-none rounded-full" style={{ background: part.hue }} />
               <span className="truncate" title={part.name}>{part.name}</span>
@@ -68,7 +68,7 @@ export function MadeOf({ summary }: { summary: DaysResponse }) {
       </ul>
 
       {taken > 0 && (
-        <dl className="mt-2.5 flex flex-col gap-1 border-t border-border pt-2.5 text-[0.86rem]">
+        <dl className="mt-2.5 flex flex-col gap-1 border-t border-border pt-2.5 text-sm">
           <div className="flex items-baseline justify-between gap-2">
             <dt className="text-muted">{t('Withheld')}</dt>
             <dd className="tabular text-danger-read">−<Money value={taken} /></dd>
@@ -105,7 +105,7 @@ export function ZoneTips({ zones }: { zones: ZoneTotal[] }) {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('Where the tips happened')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('Where the tips happened')}</h2>
       <p className="field-hint mb-2">{t('Per hour spent standing there — the comparison the argument is about.')}</p>
 
       <Bars
@@ -130,7 +130,7 @@ export function RaiseTrail({ summary }: { summary: DaysResponse }) {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-2 text-[0.98rem] font-bold">{t('What your rate did')}</h2>
+      <h2 className="mb-2 text-base font-bold">{t('What your rate did')}</h2>
 
       <ul className="flex flex-col gap-2">
         {summary.raises.slice(0, 6).map((raise) => {
@@ -139,7 +139,7 @@ export function RaiseTrail({ summary }: { summary: DaysResponse }) {
             raise.before > 0 ? Math.round((raise.after / raise.before - 1) * 100) : null;
 
           return (
-            <li key={`${raise.shift_id}-${raise.on}`} className="flex flex-wrap items-baseline gap-x-2 text-[0.88rem]">
+            <li key={`${raise.shift_id}-${raise.on}`} className="flex flex-wrap items-baseline gap-x-2 text-sm">
               <span className="tabular text-faint">
                 {new Date(`${raise.on}T12:00:00`).toLocaleDateString(lang, { day: 'numeric', month: 'short' })}
               </span>
@@ -217,7 +217,7 @@ export function CostOfWork({
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1 text-[0.98rem] font-bold">{t('What the work cost')}</h2>
+      <h2 className="mb-1 text-base font-bold">{t('What the work cost')}</h2>
       <p className="field-hint mb-3">
         {t('Never subtracted from anything above: take-home is what arrived, and these happened around it.')}
       </p>
@@ -276,23 +276,23 @@ export function RoomCounted({ summary }: { summary: DaysResponse }) {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-2 text-[0.98rem] font-bold">{t('The room, counted')}</h2>
+      <h2 className="mb-2 text-base font-bold">{t('The room, counted')}</h2>
 
       <div className="grid grid-cols-3 gap-3 text-center">
         <div>
-          <span className="block text-[1.35rem] font-bold tabular">
+          <span className="block text-2xl font-bold tabular">
             {summary.guests_counted.toLocaleString()}
           </span>
           <span className="field-hint">{t('guests served')}</span>
         </div>
         <div>
-          <span className="block text-[1.35rem] font-bold tabular text-good-read">
+          <span className="block text-2xl font-bold tabular text-good-read">
             <Money value={Math.round(perGuest * 100) / 100} />
           </span>
           <span className="field-hint">{t('a guest in tips')}</span>
         </div>
         <div>
-          <span className="block text-[1.35rem] font-bold tabular">
+          <span className="block text-2xl font-bold tabular">
             {summary.average_cheque === null ? '·' : <Money value={Math.round(summary.average_cheque)} />}
           </span>
           <span className="field-hint">{t('average cheque')}</span>
@@ -310,7 +310,7 @@ export function OwedLater({ summary }: { summary: DaysResponse }) {
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-2 text-[0.98rem] font-bold">{t('Counted, but not in your hand')}</h2>
+      <h2 className="mb-2 text-base font-bold">{t('Counted, but not in your hand')}</h2>
 
       <dl className="grid gap-2 sm:grid-cols-2">
         {summary.tax > 0 && (

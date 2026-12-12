@@ -111,8 +111,8 @@ export function YearStory({
 
   return (
     <section className="card reveal p-4">
-      <h2 className="mb-1.5 text-[0.98rem] font-bold">{t('Your year, written out')}</h2>
-      <p className="text-[0.95rem] leading-relaxed text-muted">{lines.join(' ')}</p>
+      <h2 className="mb-1.5 text-base font-bold">{t('Your year, written out')}</h2>
+      <p className="text-md leading-relaxed text-muted">{lines.join(' ')}</p>
       <p className="field-hint mt-2">
         {t('Every figure here is your own record. Nothing is an estimate and nothing is advice.')}
       </p>

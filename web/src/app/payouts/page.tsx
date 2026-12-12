@@ -238,7 +238,7 @@ function Payouts() {
   return (
     <div ref={revealHost} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-[1.3rem] font-bold tracking-tight">{t('Payouts')}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t('Payouts')}</h1>
         <button
           type="button"
           className="btn btn-primary btn-sm ml-auto"
@@ -260,9 +260,9 @@ function Payouts() {
         <section className="card reveal flex flex-wrap items-center gap-x-6 gap-y-1 p-4">
           <div>
             <span className="field-hint block">{t('Next money in')}</span>
-            <FlowMoney value={nextDue.amount} className="text-[1.6rem] font-bold text-good-read" />
+            <FlowMoney value={nextDue.amount} className="text-3xl font-bold text-good-read" />
           </div>
-          <p className="text-[0.9rem] text-muted">
+          <p className="text-md text-muted">
             {nextDue.days === 0 ? t('today') : nextDue.days === 1 ? t('tomorrow') : `${t('in')} ${n(nextDue.days, 'days')}`} ·{' '}
             {label(nextDue.due)}
             {nextDue.where > 1 && <> · {nextDue.where} {t('payments')}</>}
@@ -277,13 +277,13 @@ function Payouts() {
             <Icon name="flame" size={16} />
             {shortfall.kind === 'unpaid' ? t('Payments have stopped') : t('Underpaid repeatedly')}
           </h2>
-          <p className="text-[0.9rem]">
+          <p className="text-md">
             <strong>{shortfall.location_name}</strong>
             {streamChip(shortfall) && <span className="chip mx-1.5">{streamChip(shortfall)}</span>}{' '}
             {shortfall.kind === 'unpaid' ? t('has paid nothing for') : t('has paid short')}{' '}
             <strong>{n(shortfall.periods, 'periods')}</strong> {t('in a row')}, {t('since')} {sentenceEnd(label(shortfall.since))}
           </p>
-          <p className="mt-1 text-[1.2rem] font-bold text-danger-read">
+          <p className="mt-1 text-xl font-bold text-danger-read">
             {t('You are owed')} <Money value={shortfall.total_short} />
           </p>
           <p className="field-hint">{t('Broken down by period below. Take the dates and amounts to whoever does the payroll.')}</p>
@@ -297,7 +297,7 @@ function Payouts() {
             <Icon name="wallet" size={16} />
             {t('No payments recorded yet')}
           </h2>
-          <p className="text-[0.9rem]">
+          <p className="text-md">
             {t('Payments from')} <strong>{place.location_name}</strong>
             {streamChip(place) && <span className="chip mx-1.5">{streamChip(place)}</span>}{' '}
             {t('are not recorded yet — record them and we will check them.')}
@@ -315,7 +315,7 @@ function Payouts() {
           </span>
           <FlowMoney
             value={data?.awaited ?? 0}
-            className={`text-[1.25rem] font-bold ${
+            className={`text-xl font-bold ${
               (data?.overdue ?? 0) === (data?.awaited ?? 0) && (data?.awaited ?? 0) > 0 ? 'text-danger-read' : ''
             }`}
           />
@@ -324,7 +324,7 @@ function Payouts() {
         {(data?.overdue ?? 0) !== (data?.awaited ?? 0) && (
           <div className="card reveal p-3">
             <span className="field-hint block">{t('Of that, late')}</span>
-            <FlowMoney value={data?.overdue ?? 0} className={`text-[1.25rem] font-bold ${(data?.overdue ?? 0) > 0 ? 'text-danger-read' : ''}`} />
+            <FlowMoney value={data?.overdue ?? 0} className={`text-xl font-bold ${(data?.overdue ?? 0) > 0 ? 'text-danger-read' : ''}`} />
           </div>
         )}
         <div className="card reveal p-3">
@@ -335,7 +335,7 @@ function Payouts() {
             value={periods
               .filter((row) => row.settled === null && row.status === 'short')
               .reduce((total, row) => total + (row.expected - row.paid), 0)}
-            className="text-[1.25rem] font-bold"
+            className="text-xl font-bold"
           />
         </div>
       </div>
@@ -343,11 +343,11 @@ function Payouts() {
       {/* ==== Reliability strips ==== */}
       {reliability.length > 0 && (
         <section className="card reveal p-4">
-          <h2 className="mb-2 text-[0.98rem] font-bold">{t('How each place has paid')}</h2>
+          <h2 className="mb-2 text-base font-bold">{t('How each place has paid')}</h2>
           <div className="flex flex-col gap-2.5">
             {reliability.map((group) => (
               <div key={`${group.name}-${group.stream}`}>
-                <p className="mb-1 flex items-center gap-2 text-[0.85rem]">
+                <p className="mb-1 flex items-center gap-2 text-sm">
                   <strong>{group.name}</strong>
                   {streamChip(group) && <span className="chip">{streamChip(group)}</span>}
                   <span className="field-hint">{group.onTime}% {t('on time')}</span>
@@ -368,7 +368,7 @@ function Payouts() {
             ))}
           </div>
 
-          <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-2.5 text-[0.76rem] text-muted">
+          <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-2.5 text-2xs text-muted">
             {STRIP_TONES.filter((tone) => shownTones.has(tone.key)).map((tone) => (
               <span key={tone.key} className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 flex-none rounded" style={{ background: tone.colour }} />
@@ -381,7 +381,7 @@ function Payouts() {
 
       {/* ==== Upcoming ==== */}
       <section className="card reveal p-4">
-        <h2 className="mb-2 text-[0.98rem] font-bold">{t('Expected')}</h2>
+        <h2 className="mb-2 text-base font-bold">{t('Expected')}</h2>
         {loading ? (
           <SkeletonRows rows={3} height="2.75rem" />
         ) : upcoming.length === 0 ? (
@@ -404,7 +404,7 @@ function Payouts() {
       {/* ==== Settled ==== */}
       {settled.length > 0 && (
         <section className="card reveal p-4">
-          <h2 className="mb-2 text-[0.98rem] font-bold">{t('Settled')}</h2>
+          <h2 className="mb-2 text-base font-bold">{t('Settled')}</h2>
           <ul className="flex flex-col gap-1.5">
             {settled.map((row) => (
               <PeriodRow key={`${row.location_id}-${row.period_from}-${row.stream}`} row={row} onRecord={record} onSettle={settle} onCheck={(row) => setChecking({ locationId: row.location_id, on: row.period_from, stream: row.stream })} relative={relative} streamChip={streamChip} />
@@ -555,7 +555,7 @@ function PeriodRow({
           word to a line, and an overdue row on a phone was 276px tall. Now on a
           narrow row the figure and the buttons give way to a line of their own. */}
       <span className="min-w-[min(12.5rem,100%)] flex-1" data-testid="period-text">
-        <span className="flex flex-wrap items-center gap-1.5 text-[0.88rem] font-medium">
+        <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
           {row.location_name}
           {streamChip(row) && <span className="chip">{streamChip(row)}</span>}
           <span
@@ -588,7 +588,7 @@ function PeriodRow({
       </span>
 
       <span className="text-right">
-        <Money value={row.expected} className="block text-[0.95rem] font-bold" />
+        <Money value={row.expected} className="block text-md font-bold" />
         {row.status === 'partial' ? (
           <span className="field-hint tabular block">
             {t('Advance')} <Money value={row.paid_advance} /> · {t('left')}{' '}
@@ -597,7 +597,7 @@ function PeriodRow({
         ) : (
           row.paid > 0 &&
           row.difference !== 0 && (
-            <span className={`text-[0.78rem] tabular ${row.difference < 0 ? 'text-danger-read' : 'text-good-read'}`}>
+            <span className={`text-xs tabular ${row.difference < 0 ? 'text-danger-read' : 'text-good-read'}`}>
               {row.difference < 0 ? '−' : '+'}
               <Money value={Math.abs(row.difference)} />
             </span>

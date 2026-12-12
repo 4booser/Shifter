@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarFeedCard } from '@/components/calendar-feed';
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 import { paperRanges, shareAccountantCsv, shareIncomePdf, shareTakeout, PaperRange } from '@/lib/papers-share';
 
@@ -105,9 +105,9 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 20, paddingBottom: 48, gap: 10 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 26, fontWeight: '800' },
-    section: { color: palette.text, fontSize: 16, fontWeight: '700', marginTop: 10 },
-    hint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 17 },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
+    section: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700', marginTop: 10 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 17 },
 
     linkRow: {
       flexDirection: 'row',
@@ -120,5 +120,5 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 13,
     },
-    linkText: { color: palette.text, fontSize: 14, flex: 1 },
+    linkText: { color: palette.text, fontSize: FontSize.md, flex: 1 },
   });

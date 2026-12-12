@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Linking, Platform, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { Colors, FontSize } from '@/constants/theme';
 import { API_BASE } from '@/lib/api';
 import { t } from '@/lib/i18n';
 
@@ -61,9 +61,9 @@ const makeStyles = (palette: (typeof Colors)['light']) =>
       gap: 12,
       padding: 32,
     },
-    title: { color: palette.text, fontSize: 24, fontWeight: '800', textAlign: 'center' },
-    lead: { color: palette.textSecondary, fontSize: 15, lineHeight: 21, textAlign: 'center' },
-    detail: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800', textAlign: 'center' },
+    lead: { color: palette.textSecondary, fontSize: FontSize.base, lineHeight: 21, textAlign: 'center' },
+    detail: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18, textAlign: 'center' },
     button: {
       backgroundColor: palette.accent,
       borderRadius: 999,
@@ -71,5 +71,5 @@ const makeStyles = (palette: (typeof Colors)['light']) =>
       paddingVertical: 14,
       marginTop: 10,
     },
-    buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+    buttonText: { color: palette.accentInk, fontSize: FontSize.lg, fontWeight: '700' },
   });

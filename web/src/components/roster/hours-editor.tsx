@@ -174,7 +174,7 @@ export function OwnHoursFields<Mode extends string>({
         open={open}
         onToggle={(event) => setOpen(event.currentTarget.open)}
       >
-        <summary className="cursor-pointer text-[0.86rem] font-semibold">{t('Other hours on some days')}</summary>
+        <summary className="cursor-pointer text-sm font-semibold">{t('Other hours on some days')}</summary>
         <div className="mt-2">
           <WeekRowsEditor
             rows={hours.rows}

@@ -69,6 +69,9 @@
       "@/lib/api-schema": [
         "../shared/api/schema"
       ],
+      "@/lib/tokens": [
+        "../shared/tokens/tokens"
+      ],
       "@/*": [
         "./src/*"
       ],

@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Loading, Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { dayLabel, todayKey } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
@@ -157,14 +157,14 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 14,
       paddingHorizontal: 12,
     },
-    input: { flex: 1, color: palette.text, fontSize: 15.5, paddingVertical: 11 },
-    cancel: { color: palette.accent, fontWeight: '700', fontSize: 14.5 },
+    input: { flex: 1, color: palette.text, fontSize: FontSize.lg, paddingVertical: 11 },
+    cancel: { color: palette.accent, fontWeight: '700', fontSize: FontSize.base },
 
     content: { paddingHorizontal: 14, paddingBottom: 40, gap: 7 },
-    hint: { color: palette.textSecondary, fontSize: 13.5, lineHeight: 19, paddingVertical: 10 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 19, paddingVertical: 10 },
     section: {
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       fontWeight: '800',
       textTransform: 'uppercase',
       letterSpacing: 0.8,
@@ -182,11 +182,11 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 11,
     },
     rowText: { flex: 1, gap: 2 },
-    rowTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    rowMeta: { color: palette.textSecondary, fontSize: 12.5 },
+    rowTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    rowMeta: { color: palette.textSecondary, fontSize: FontSize.sm },
     rowSum: {
       color: palette.text,
-      fontSize: 14,
+      fontSize: FontSize.md,
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
     },

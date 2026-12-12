@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { REPORT_REASONS, ReportReason, hiddenAnyway, reportRequest } from '@/lib/gigs';
 import { t } from '@/lib/i18n';
@@ -139,8 +139,8 @@ export function GigReport({
 const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     opener: { alignSelf: 'center', paddingVertical: 10, marginTop: 18 },
-    openerText: { color: palette.textSecondary, fontSize: 13, textDecorationLine: 'underline' },
-    done: { color: palette.textSecondary, fontSize: 13, textAlign: 'center', marginTop: 18 },
+    openerText: { color: palette.textSecondary, fontSize: FontSize.sm, textDecorationLine: 'underline' },
+    done: { color: palette.textSecondary, fontSize: FontSize.sm, textAlign: 'center', marginTop: 18 },
     box: {
       marginTop: 18,
       gap: 8,
@@ -148,7 +148,7 @@ const makeStyles = (palette: Palette) =>
       borderTopWidth: 1,
       paddingTop: 14,
     },
-    heading: { color: palette.text, fontSize: 15, fontWeight: '700' },
+    heading: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
     reason: {
       borderWidth: 1,
       borderColor: palette.border,
@@ -157,7 +157,7 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 10,
     },
     reasonOn: { borderColor: palette.danger },
-    reasonText: { color: palette.text, fontSize: 14 },
+    reasonText: { color: palette.text, fontSize: FontSize.md },
     reasonTextOn: { color: palette.danger, fontWeight: '700' },
     input: {
       backgroundColor: palette.backgroundElement,
@@ -167,14 +167,14 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
       color: palette.text,
-      fontSize: 15,
+      fontSize: FontSize.base,
       minHeight: 70,
       textAlignVertical: 'top',
     },
     blockRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
-    blockText: { flex: 1, color: palette.text, fontSize: 13.5, lineHeight: 19 },
-    hint: { color: palette.textSecondary, fontSize: 12 },
-    error: { color: palette.danger, fontSize: 13 },
+    blockText: { flex: 1, color: palette.text, fontSize: FontSize.md, lineHeight: 19 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs },
+    error: { color: palette.danger, fontSize: FontSize.sm },
     send: {
       borderColor: palette.danger,
       borderWidth: 1,
@@ -183,5 +183,5 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       marginTop: 6,
     },
-    sendText: { color: palette.danger, fontSize: 15, fontWeight: '700' },
+    sendText: { color: palette.danger, fontSize: FontSize.base, fontWeight: '700' },
   });

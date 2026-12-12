@@ -28,7 +28,7 @@ export function Teach({
             key={index}
             className={
               index === example.length - 1
-                ? 'text-[0.84rem] font-semibold tabular'
+                ? 'text-sm font-semibold tabular'
                 : 'field-hint tabular'
             }
           >

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, AppStateStatus, StyleSheet, Text, View } from 'react-native';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 import { LockKind, bankLock, lockKind, lockNameBy, unlock } from '@/lib/lock';
 
@@ -99,10 +99,10 @@ const makeStyles = (palette: Palette) =>
       gap: 10,
       padding: 32,
     },
-    title: { color: palette.text, fontSize: 20, fontWeight: '800' },
+    title: { color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800' },
     note: {
       color: palette.textSecondary,
-      fontSize: 14,
+      fontSize: FontSize.md,
       lineHeight: 20,
       textAlign: 'center',
     },
@@ -113,5 +113,5 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 14,
       paddingHorizontal: 28,
     },
-    buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+    buttonText: { color: palette.accentInk, fontSize: FontSize.lg, fontWeight: '700' },
   });

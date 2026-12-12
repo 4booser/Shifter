@@ -15,12 +15,12 @@ export default function NotFound() {
       <main className="w-full max-w-md text-center">
         {/* A whole page load: the landing's own script, which sends a reader
             on to their language or to their calendar, runs only then. */}
-        <a href="/" className="mb-8 inline-flex items-center gap-2 text-[1.05rem] font-extrabold tracking-tight">
+        <a href="/" className="mb-8 inline-flex items-center gap-2 text-lg font-extrabold tracking-tight">
           <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-(--accent) text-(--accent-ink)">S</span>
           Shifter
         </a>
 
-        <p className="text-6xl font-black tabular text-muted-foreground">404</p>
+        <p className="text-display leading-none font-black tabular text-muted-foreground">404</p>
 
         <h1 className="mt-3 text-xl font-bold">{t('There is no such page')}</h1>
         <p className="field-hint mt-1.5">

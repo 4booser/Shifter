@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import {
   CalendarEvent,
   EVENT_PRESETS,
@@ -275,12 +275,12 @@ const makeStyles = (palette: Palette) =>
       marginBottom: 10,
     },
     head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 6 },
-    title: { flex: 1, fontSize: 19, fontWeight: '800', color: palette.text, letterSpacing: -0.3 },
+    title: { flex: 1, fontSize: FontSize['2xl'], fontWeight: '800', color: palette.text, letterSpacing: -0.3 },
     list: { flexGrow: 0 },
     listBody: { paddingBottom: 8, gap: 5 },
     heading: {
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       fontWeight: '800',
       textTransform: 'uppercase',
       letterSpacing: 0.8,
@@ -299,10 +299,10 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 8,
     },
     chip: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-    chipMark: { fontSize: 17 },
+    chipMark: { fontSize: FontSize.xl },
     rowText: { flex: 1, gap: 2 },
-    rowName: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    rowMeta: { color: palette.textSecondary, fontSize: 12 },
+    rowName: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    rowMeta: { color: palette.textSecondary, fontSize: FontSize.xs },
     dot: { width: 10, height: 10, borderRadius: 5 },
     empty: {
       flexDirection: 'row',
@@ -314,5 +314,5 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 16,
       padding: 13,
     },
-    emptyText: { color: palette.textSecondary, fontSize: 13.5, flex: 1 },
+    emptyText: { color: palette.textSecondary, fontSize: FontSize.md, flex: 1 },
   });

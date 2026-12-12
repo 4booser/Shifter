@@ -56,7 +56,7 @@ export function PageCrashed() {
       <div className="flex items-start gap-3">
         <Icon name="warn" size={20} className="mt-0.5 flex-none text-danger-read" />
         <div className="min-w-0">
-          <h1 className="text-[1.05rem] font-bold">{t('This page could not be shown.')}</h1>
+          <h1 className="text-lg font-bold">{t('This page could not be shown.')}</h1>
           <p className="field-hint mt-1">{t('The error has been reported. Your records are safe.')}</p>
         </div>
       </div>

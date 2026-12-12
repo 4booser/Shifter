@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { covers, GridCell, monthGrid, WEEKDAYS, YearMonth } from '@/lib/calendar';
 import { CalendarDayData, CalendarEvent, moneyShort, tint } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -257,7 +257,7 @@ const makeStyles = (palette: Palette) =>
       flex: 1,
       textAlign: 'center',
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.6,
@@ -281,11 +281,11 @@ const makeStyles = (palette: Palette) =>
     cardCover: { borderStyle: 'dashed', borderColor: palette.danger },
     stripe: { position: 'absolute', top: 0, left: 0, right: 0, height: 3, flexDirection: 'row' },
     stripePart: { flex: 1, height: 3 },
-    number: { color: palette.textSecondary, fontSize: 13, fontWeight: '600' },
+    number: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
     numberRest: { color: palette.accent, opacity: 0.7 },
     numberBusy: { color: palette.text, fontWeight: '700' },
     numberToday: {
-      color: '#fff',
+      color: palette.accentInk,
       backgroundColor: palette.accent,
       overflow: 'hidden',
       borderRadius: 9,
@@ -294,9 +294,9 @@ const makeStyles = (palette: Palette) =>
       textAlign: 'center',
       fontWeight: '800',
     },
-    payDot: { color: palette.danger, fontSize: 8 },
-    marks: { fontSize: 11, height: 14, lineHeight: 14 },
-    money: { fontSize: 10, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    payDot: { color: palette.danger, fontSize: FontSize.micro },
+    marks: { fontSize: FontSize['2xs'], height: 14, lineHeight: 14 },
+    money: { fontSize: FontSize.micro, fontWeight: '800', fontVariant: ['tabular-nums'] },
     moneyGap: { height: 12 },
     tick: {
       position: 'absolute',
@@ -308,7 +308,7 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    tickMark: { color: '#fff', fontSize: 10, fontWeight: '900', lineHeight: 12 },
+    tickMark: { color: '#fff', fontSize: FontSize.micro, fontWeight: '900', lineHeight: 12 },
     // Hollow on purpose: the day is on its way, not recorded. A filled mark
     // would say the server has it.
     held: {

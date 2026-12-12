@@ -39,6 +39,12 @@ set +f
 
 [ -d "$BACKUPS" ] || refuse "there is no $BACKUPS on this box"
 
+# Said here rather than read as an empty list: the machine outside would
+# take that for a server that stopped making dumps. backups/ is opened to
+# this user by its group, once, by root (README, «Второй путь копии»).
+[ -r "$BACKUPS" ] && [ -x "$BACKUPS" ] \
+  || refuse "$(id -un) cannot read $BACKUPS: it is not in the group of backups/ (README, «Второй путь копии»)"
+
 case "$#:${1:-}" in
   1:nights)
     find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d \

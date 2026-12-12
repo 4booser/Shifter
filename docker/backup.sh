@@ -65,7 +65,10 @@ log_to "$BACKUPS/backup.log"
 
 # What was written before that rule was readable by every user of the box.
 # Taken back on every run, which is a handful of entries.
-find "$BACKUPS" -perm -004 -exec chmod g-w,o-rwx {} + 2>/dev/null \
+# Files and directories only: a link reads as open to all, and chmod would
+# close whatever it points at, wherever that is.
+find "$BACKUPS" \( -type f -o -type d \) \
+  \( -perm -001 -o -perm -002 -o -perm -004 -o -perm -020 \) -exec chmod g-w,o-rwx {} + 2>/dev/null \
   || say "some of $BACKUPS could not be closed to other users of this machine"
 
 # Written beside its final name and moved there only once it has passed. A
@@ -110,7 +113,8 @@ PULL_USER=${PULL_USER:-shifter-pull}
 
 if id -u "$PULL_USER" >/dev/null 2>&1; then
   for place in "$BACKUPS" "$DIR"; do
-    group=$(stat -c %G "$place" 2>/dev/null || stat -f %Sg "$place")
+    # A place whose group cannot be read is not worth failing a made dump for.
+    group=$(stat -c %G "$place" 2>/dev/null || stat -f %Sg "$place" 2>/dev/null) || break
 
     if ! id -Gn "$PULL_USER" | tr ' ' '\n' | grep -qxF -- "$group"; then
       say "pull: $PULL_USER is not in the group of $place ($group) and cannot read tonight's dumps; README, «Второй путь копии», has the two lines for root"

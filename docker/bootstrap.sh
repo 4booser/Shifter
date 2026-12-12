@@ -139,6 +139,9 @@ fi
 added=0
 
 while IFS= read -r key || [ -n "$key" ]; do
+    # A file saved on Windows ends its lines in CR, which is not the key.
+    key=${key%$'\r'}
+
     case $key in
         '' | '#'*) continue ;;
     esac

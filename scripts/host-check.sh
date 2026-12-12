@@ -361,6 +361,17 @@ no_wider "$(night)/shifter.sql.gz" 640
 [ -f "$STACK/backups/mine/copy.sql" ] || die "somebody's own copy was removed"
 rm -rf "$STACK/backups/mine"
 
+step "a link in backups/ is left alone, and so is what it points at"
+
+echo 'somebody else'"'"'s' > "$TMP/outside.txt"
+chmod 644 "$TMP/outside.txt"
+ln -s "$TMP/outside.txt" "$STACK/backups/a-link"
+backup
+passed
+[ "$(mode_of "$TMP/outside.txt")" = 644 ] || die "the file a link points at was changed: $(mode_of "$TMP/outside.txt")"
+not_said 'could not be closed'
+rm -f "$STACK/backups/a-link"
+
 step "a user for the second road outside the group of backups/ is told of in the log; one inside it is not"
 
 as_cron "$STACK/backups/backup.log" PULL_USER=nobody "$STACK/docker/backup.sh"
@@ -992,6 +1003,37 @@ said "^pull-backup FAIL: the night $TODAY is larger than 1 MB \\(--max-mb\\); no
 [ ! -e "$PULLED/$TODAY" ] || die "the night that was too large was kept"
 [ -z "$(find "$PULLED" -mindepth 1 -maxdepth 1 -name '.pull.*')" ] || die "the cut-off fetch left its leftovers: $(ls -a "$PULLED")"
 cmp -s "$PULLED/$YESTERDAY/shifter.sql.gz" "$GOOD/shifter.sql.gz" || die "the night already here was touched"
+
+step "a list of nights, or a stderr, that goes on without end is cut off, and the run fails with its summary"
+
+cat > "$TMP/evil/docker/chatty.sh" <<EOF2
+#!/bin/sh
+tr '\\000' x < /dev/zero >&2 &
+case "\$SSH_ORIGINAL_COMMAND" in
+  nights) yes "$TODAY complete" ;;
+  *) cat /dev/zero ;;
+esac
+EOF2
+echo "restrict,command=\"sh $TMP/evil/docker/chatty.sh\" $(cat "$TMP/pull-key.pub")" > "$TMP/chatty-keys"
+PULL_KEYS=$TMP/chatty-keys pull
+failed
+# Not at the start of a line: what the server said has no newline of its own.
+said 'pull-backup FAIL: the server could not be asked for its nights'
+[ "$(wc -c < "$LOG" | tr -d ' ')" -lt 200000 ] || die "the log took in $(wc -c < "$LOG") bytes of what the server said"
+[ ! -e "$PULLED/$TODAY" ] || die "something of it was kept"
+
+step "a server whose backups/ this user cannot open says so, rather than that it has no nights"
+
+chmod 000 "$SERVE/backups"
+pull
+chmod 755 "$SERVE/backups"
+failed
+said "pull-serve: .* cannot read .*backups"
+
+step "numbers with a leading zero are read in base ten"
+
+pull --keep 08 --max-mb 010
+passed
 
 step "the key can read the nights and nothing else: no command of its own, no path out, no write, no delete"
 

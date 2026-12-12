@@ -111,6 +111,9 @@ for number in "$KEEP" "$MAX_DAYS" "$MAX_MB" ${PORT:+"$PORT"}; do
   esac
 done
 
+# Read in base ten: 010 is ten, not eight, and 08 is not an error.
+KEEP=$(( 10#$KEEP )) MAX_DAYS=$(( 10#$MAX_DAYS )) MAX_MB=$(( 10#$MAX_MB ))
+
 [ "$KEEP" -ge 1 ] || { echo "pull-backup: --keep must be at least 1" >&2; exit 64; }
 [ "$MAX_MB" -ge 1 ] || { echo "pull-backup: --max-mb must be at least 1" >&2; exit 64; }
 
@@ -150,7 +153,10 @@ ask() {
   [ -z "$KEY" ] || opts+=(-i "$KEY" -o IdentitiesOnly=yes)
   [ -z "$PORT" ] || opts+=(-p "$PORT")
 
-  "$SSH" "${opts[@]}" "$FROM" "$@" </dev/null
+  # What the server says on its own stderr goes to this machine's log, and a
+  # server in somebody else's hands could say it without end: the first 64 KB
+  # of it, and the connection goes when it says more.
+  "$SSH" "${opts[@]}" "$FROM" "$@" </dev/null 2> >(head -c 65536 >&2)
 }
 
 # The same checks docker/backup.sh makes before it names a dump.
@@ -198,7 +204,9 @@ LOCK=$TO/.pull.lock
 
 # ==== Which night ====
 
-if ! listing=$(ask nights); then
+# A list of nights is a few hundred bytes. One that goes on is cut off at
+# 64 KB, which fails the asking rather than filling this machine's memory.
+if ! listing=$(ask nights | head -c 65536); then
   fail "the server could not be asked for its nights ($FROM)"
 fi
 

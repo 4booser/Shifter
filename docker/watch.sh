@@ -153,7 +153,8 @@ case "${1:-run}" in
     esac
 
     # The file keeps the name it had while every reminder was weekly; what
-    # is in it now is a week or a day, whichever the reminders called for.
+    # is in it now is the week they were told in, and the day too when they
+    # are told daily (remind_stamp).
     if [ "$(findings '~')" -gt 0 ]; then
       if ! reminded "$STATUS/watch.told-week"; then
         tell=1

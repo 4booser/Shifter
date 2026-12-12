@@ -161,6 +161,17 @@ days_ago() {
   python3 -c 'import datetime, sys; print(datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=int(sys.argv[1])))' "$1"
 }
 
+# mode_of <path> — its permission bits in octal, on Linux and on a Mac.
+mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+
+# no_wider <path> <mode> — dies when the path grants anything that mode does not.
+no_wider() {
+  local mode
+
+  mode=$(mode_of "$1")
+  [ $(( 8#$mode & ~8#$2 & 8#777 )) -eq 0 ] || die "$1 is $mode, wider than $2"
+}
+
 # ==== The settings ====
 
 # What every run of the watch here is told, so that the machine this happens
@@ -328,6 +339,36 @@ cp "$(night)/shifter.sql.gz" "$GOOD/"
 gzip -dc < "$GOOD/shifter.sql.gz" > "$GOOD/shifter.sql"
 dump_of host_check_other > "$GOOD/other.sql"
 ask postgres 'DROP DATABASE host_check_other'
+
+step "the night and its dump are for the deploy user and the group of backups/: 750 and 640"
+
+no_wider "$(night)" 750
+no_wider "$(night)/shifter.sql.gz" 640
+no_wider "$STACK/backups" 750
+
+step "what was there before the rule is closed to other users by the next run"
+
+mkdir -p "$STACK/backups/mine"
+echo 'somebody'"'"'s own copy' > "$STACK/backups/mine/copy.sql"
+chmod 755 "$STACK/backups/mine" "$STACK/backups"
+chmod 644 "$STACK/backups/mine/copy.sql" "$(night)/shifter.sql.gz"
+backup
+passed
+no_wider "$STACK/backups" 750
+no_wider "$STACK/backups/mine" 750
+no_wider "$STACK/backups/mine/copy.sql" 640
+no_wider "$(night)/shifter.sql.gz" 640
+[ -f "$STACK/backups/mine/copy.sql" ] || die "somebody's own copy was removed"
+rm -rf "$STACK/backups/mine"
+
+step "a user for the second road outside the group of backups/ is told of in the log; one inside it is not"
+
+as_cron "$STACK/backups/backup.log" PULL_USER=nobody "$STACK/docker/backup.sh"
+passed
+said 'pull: nobody is not in the group of .* and cannot read tonight.s dumps'
+as_cron "$STACK/backups/backup.log" PULL_USER="$(id -un)" "$STACK/docker/backup.sh"
+passed
+not_said 'pull: '
 
 step "the offsite command in the stack's .env is not run, and the log says where it belongs"
 
@@ -826,6 +867,30 @@ cmp -s "$PULLED/$YESTERDAY/shifter.sql.gz" "$GOOD/shifter.sql.gz" || die "what w
 [ ! -e "$PULLED/$TODAY" ] || die "the night still being written was kept"
 [ "$(tail -n 1 "$LOG" | cut -d: -f1)" = "pull-backup ok" ] || die "the last line is not the summary"
 
+step "a night with the modes backup.sh gives it is fetched all the same, and kept as closely"
+
+rm -rf "${SERVE:?}/backups/$YESTERDAY"
+served "$YESTERDAY" complete
+chmod "$(mode_of "$(night)")" "$SERVE/backups/$YESTERDAY"
+chmod "$(mode_of "$(night)/shifter.sql.gz")" "$SERVE/backups/$YESTERDAY/shifter.sql.gz"
+no_wider "$SERVE/backups/$YESTERDAY" 750
+no_wider "$SERVE/backups/$YESTERDAY/shifter.sql.gz" 640
+pull
+passed
+cmp -s "$PULLED/$YESTERDAY/shifter.sql.gz" "$GOOD/shifter.sql.gz" || die "what was fetched is not the night's dump"
+no_wider "$PULLED/$YESTERDAY" 700
+no_wider "$PULLED/$YESTERDAY/shifter.sql.gz" 600
+
+step "a run that finds another still going says so in its summary, with its own code, and leaves the other's lock"
+
+ln -s "$$" "$PULLED/.pull.lock"
+pull
+[ "$CODE" -eq 75 ] || die "it exited $CODE, and should have exited 75"
+said "^pull-backup FAIL: another run \\($$\\) is still going in "
+[ "$(tail -n 1 "$LOG" | cut -d: -f1)" = "pull-backup FAIL" ] || die "the last line is not the summary"
+[ "$(readlink "$PULLED/.pull.lock")" = "$$" ] || die "the other run's lock was taken away"
+rm -f "$PULLED/.pull.lock"
+
 step "the nights kept here are the newest few, and nothing that is not a night is touched"
 
 for day in 9 8 7 6; do
@@ -909,6 +974,25 @@ failed
 said "the night $TODAY came as something other than its dumps"
 [ ! -e "$PULLED/$TODAY" ] || die "what came was unpacked all the same"
 
+step "a night larger than the limit is cut off where the limit is, and nothing of it is kept"
+
+pull --max-mb 1
+passed
+cat > "$TMP/evil/docker/endless.sh" <<EOF2
+#!/bin/sh
+case "\$SSH_ORIGINAL_COMMAND" in
+  nights) echo "$TODAY complete" ;;
+  *) cat /dev/zero ;;
+esac
+EOF2
+echo "restrict,command=\"sh $TMP/evil/docker/endless.sh\" $(cat "$TMP/pull-key.pub")" > "$TMP/endless-keys"
+PULL_KEYS=$TMP/endless-keys pull --max-mb 1
+failed
+said "^pull-backup FAIL: the night $TODAY is larger than 1 MB \\(--max-mb\\); nothing here was changed"
+[ ! -e "$PULLED/$TODAY" ] || die "the night that was too large was kept"
+[ -z "$(find "$PULLED" -mindepth 1 -maxdepth 1 -name '.pull.*')" ] || die "the cut-off fetch left its leftovers: $(ls -a "$PULLED")"
+cmp -s "$PULLED/$YESTERDAY/shifter.sql.gz" "$GOOD/shifter.sql.gz" || die "the night already here was touched"
+
 step "the key can read the nights and nothing else: no command of its own, no path out, no write, no delete"
 
 # Everything on the server side, with its contents, before and after.
@@ -982,7 +1066,7 @@ passed
 watch
 verdict
 passed
-[ "$(cat "$STACK/status/watch.told-week")" = "$(days_ago 0)" ] || die "the reminder was not told for today: $(cat "$STACK/status/watch.told-week")"
+[ "$(cat "$STACK/status/watch.told-week")" = "$(date -u +%G-%V) $(days_ago 0)" ] || die "the reminder was not told for today: $(cat "$STACK/status/watch.told-week")"
 
 step "and the next day it is told again"
 
@@ -1001,6 +1085,19 @@ EOF
 watch
 reported '^~ offsite: not configured — .*OFFSITE_NOT_NEEDED in \.backup\.env is not a reason'
 [ "$(cat "$STACK/status/watch.remind-period")" = day ] || die "a bare yes made the reminder weekly"
+
+step "a daily reminder put right the same day leaves the weekly one beside it already told"
+
+settings <<'EOF2'
+OFFSITE_NOT_NEEDED='a test stand; its database is thrown away'
+EOF2
+watch
+passed
+reported '^~ offsite: not configured; \.backup\.env says it is not needed here'
+[ "$(cat "$STACK/status/watch.remind-period")" = week ] || die "the reminders did not turn weekly"
+verdict
+passed
+said 'watch: nothing new to report'
 
 step "a box that says why it needs no copy is reminded weekly, like anything else that is due"
 
@@ -1405,6 +1502,13 @@ failed
 pinged '^POST /pull/fail$'
 pinged "  \\| pull-backup FAIL: the night $TODAY is not whole"
 rm -rf "${SERVE:?}/backups/$TODAY"
+: > "$TMP/pings"
+ln -s "$$" "$PULLED/.pull.lock"
+pull --ping "$PING/pull"
+[ "$CODE" -eq 75 ] || die "it exited $CODE, and should have exited 75"
+pinged '^POST /pull/fail$'
+pinged '  \| pull-backup FAIL: another run .* is still going in '
+rm -f "$PULLED/.pull.lock"
 
 step "a ping that cannot be delivered changes no result"
 
@@ -1629,6 +1733,64 @@ EOF
   failed
   said 'fail2ban не поднял jail sshd'
 fi
+
+# ==== Keys for the deploy user ====
+
+# The part of bootstrap.sh that writes them, run as it is but with the files
+# here and chown only seen being called: it needs no root for anything else.
+part 'Keys for the deploy user' 'Firewall' > "$TMP/bootstrap-keys.sh"
+[ -s "$TMP/bootstrap-keys.sh" ] || die "bootstrap.sh no longer has the headings this reads it by"
+mkdir -p "$TMP/keys-bin"
+cat > "$TMP/keys-bin/chown" <<EOF2
+#!/bin/sh
+echo "\$*" >> "$TMP/chown.calls"
+EOF2
+chmod +x "$TMP/keys-bin/chown"
+
+deploy_keys() {
+  LOG=$TMP/bootstrap-keys.log
+  CODE=0
+  env -i PATH="$TMP/keys-bin:$PATH" DEPLOY_USER=deploy ROOT_KEYS="$TMP/root-keys" DEPLOY_KEYS="$TMP/deploy-keys" \
+    bash -euo pipefail "$TMP/bootstrap-keys.sh" > "$LOG" 2>&1 || CODE=$?
+  sed 's/^/   /' "$LOG"
+}
+
+step "the first bootstrap gives the deploy user root's keys, for its eyes only"
+
+ssh-keygen -q -t ed25519 -N '' -C root-key -f "$TMP/root-key"
+ssh-keygen -q -t ed25519 -N '' -C check-key -f "$TMP/check-key"
+cp "$TMP/root-key.pub" "$TMP/root-keys"
+rm -f "$TMP/deploy-keys" "$TMP/chown.calls"
+deploy_keys
+passed
+cmp -s "$TMP/deploy-keys" "$TMP/root-keys" || die "the deploy user's keys are not root's"
+[ "$(mode_of "$TMP/deploy-keys")" = 600 ] || die "the deploy user's keys are $(mode_of "$TMP/deploy-keys")"
+grep -qx "deploy:deploy $TMP/deploy-keys" "$TMP/chown.calls" || die "the keys were not given to the deploy user: $(cat "$TMP/chown.calls")"
+
+step "a second bootstrap keeps a key given to the deploy user since, and adds root's only once"
+
+# The key given since, as an editor may leave it: no newline at the end.
+printf '%s' "$(cat "$TMP/check-key.pub")" >> "$TMP/deploy-keys"
+deploy_keys
+passed
+grep -qxF "$(cat "$TMP/check-key.pub")" "$TMP/deploy-keys" || die "the key given since is gone: $(cat "$TMP/deploy-keys")"
+[ "$(grep -cxF "$(cat "$TMP/root-key.pub")" "$TMP/deploy-keys")" = 1 ] || die "root's key is not there exactly once: $(cat "$TMP/deploy-keys")"
+[ "$(wc -l < "$TMP/deploy-keys" | tr -d ' ')" = 2 ] || die "the file is not two keys, one to a line: $(cat "$TMP/deploy-keys")"
+said 'добавлено 0, всего 2'
+
+step "and a key root gets later is added beside both"
+
+cp "$TMP/deploy-keys" "$TMP/deploy-keys.before"
+deploy_keys
+passed
+cmp -s "$TMP/deploy-keys" "$TMP/deploy-keys.before" || die "a run with nothing new changed the file"
+ssh-keygen -q -t ed25519 -N '' -C later-key -f "$TMP/later-key"
+cat "$TMP/later-key.pub" >> "$TMP/root-keys"
+deploy_keys
+passed
+said 'добавлено 1, всего 3'
+grep -qxF "$(cat "$TMP/check-key.pub")" "$TMP/deploy-keys" || die "the key given since is gone"
+grep -qxF "$(cat "$TMP/later-key.pub")" "$TMP/deploy-keys" || die "root's later key was not added"
 
 # ==== A release ====
 

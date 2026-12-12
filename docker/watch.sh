@@ -49,17 +49,39 @@ HOLD_DAYS=7
 now=$(date -u +%s)
 week=$(date -u +%G-%V)
 
-# How often the reminders standing now are to be told: the key of this week,
-# or of this day when one of them is to be told daily. The run works it out
-# and leaves it here for the verdict, which does not run the checks. A file
-# of this name from before it existed is simply absent, and means the week.
+# How often the reminders standing now are to be told: once a week, or once
+# a day when one of them is to be told daily. The run works it out and leaves
+# it here for the verdict, which does not run the checks. A file of this name
+# from before it existed is simply absent, and means the week.
 PERIOD=$STATUS/watch.remind-period
 
-remind_key() {
-  if [ "$(cat "$PERIOD" 2>/dev/null)" = day ]; then
-    date -u +%F
+daily() { [ "$(cat "$PERIOD" 2>/dev/null)" = day ]; }
+
+# What is written down when the reminders are told: the week, and the day
+# too when they are told daily. A daily one that is put right leaves the
+# weekly ones beside it already told this week, rather than told again the
+# same day under a key that only looked new.
+remind_stamp() {
+  if daily; then
+    echo "$week $(date -u +%F)"
   else
     echo "$week"
+  fi
+}
+
+# reminded <file> — whether the reminders were told in the period they are
+# told in now. A file from before held one key, a week or a day, alone.
+reminded() {
+  local told_week='' told_day=''
+
+  if [ -f "$1" ]; then
+    read -r told_week told_day < "$1" || true
+  fi
+
+  if daily; then
+    [ "${told_day:-$told_week}" = "$(date -u +%F)" ]
+  else
+    [ "$told_week" = "$week" ]
   fi
 }
 
@@ -133,15 +155,13 @@ case "${1:-run}" in
     # The file keeps the name it had while every reminder was weekly; what
     # is in it now is a week or a day, whichever the reminders called for.
     if [ "$(findings '~')" -gt 0 ]; then
-      key=$(remind_key)
-
-      if [ "$(cat "$STATUS/watch.told-week" 2>/dev/null)" != "$key" ]; then
+      if ! reminded "$STATUS/watch.told-week"; then
         tell=1
       fi
 
       # Told with anything else that is told: they are all in one report.
       if [ "$tell" -eq 1 ]; then
-        echo "$key" > "$STATUS/watch.told-week"
+        remind_stamp > "$STATUS/watch.told-week"
       fi
     fi
 
@@ -692,14 +712,12 @@ if [ -n "${WATCH_PING_URL:-}" ]; then
 
   # Named, like the verdict's, for when every reminder was weekly.
   if [ "$reminders" -gt 0 ]; then
-    key=$(remind_key)
-
-    if [ "$(cat "$STATUS/watch.pinged-week" 2>/dev/null)" != "$key" ]; then
+    if ! reminded "$STATUS/watch.pinged-week"; then
       how=fail
     fi
 
     if [ "$how" = fail ]; then
-      echo "$key" > "$STATUS/watch.pinged-week"
+      remind_stamp > "$STATUS/watch.pinged-week"
     fi
   fi
 

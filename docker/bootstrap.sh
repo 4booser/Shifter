@@ -116,14 +116,42 @@ usermod -aG docker "$DEPLOY_USER"
 
 install -d -m 0700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "/home/$DEPLOY_USER/.ssh"
 
-# The key that reached root is the key that should reach the deploy user.
-if [ -f /root/.ssh/authorized_keys ]; then
-    install -m 0600 -o "$DEPLOY_USER" -g "$DEPLOY_USER" \
-        /root/.ssh/authorized_keys "/home/$DEPLOY_USER/.ssh/authorized_keys"
-fi
-
 install -d -m 0755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$APP_DIR"
 install -d -m 0755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$APP_DIR/docker"
+
+# ==== Keys for the deploy user ====
+
+# The keys that reach root reach the deploy user too. Added to what is there,
+# never written over it: a second run used to replace the file with root's,
+# and every key given to the deploy user since — the one a check of the
+# server signs in with, say — was gone without a word.
+DEPLOY_KEYS=${DEPLOY_KEYS:-/home/$DEPLOY_USER/.ssh/authorized_keys}
+
+if [ ! -e "$DEPLOY_KEYS" ]; then
+    : > "$DEPLOY_KEYS"
+fi
+
+# A last line without its newline would run into the first key added.
+if [ -s "$DEPLOY_KEYS" ] && [ -n "$(tail -c 1 "$DEPLOY_KEYS")" ]; then
+    echo >> "$DEPLOY_KEYS"
+fi
+
+added=0
+
+while IFS= read -r key || [ -n "$key" ]; do
+    case $key in
+        '' | '#'*) continue ;;
+    esac
+
+    if ! grep -qxF -- "$key" "$DEPLOY_KEYS"; then
+        printf '%s\n' "$key" >> "$DEPLOY_KEYS"
+        added=$((added + 1))
+    fi
+done < "$ROOT_KEYS"
+
+chmod 0600 "$DEPLOY_KEYS"
+chown "$DEPLOY_USER:$DEPLOY_USER" "$DEPLOY_KEYS"
+echo "ключи $DEPLOY_USER: добавлено $added, всего $(grep -c -v -e '^#' -e '^[[:space:]]*$' "$DEPLOY_KEYS")"
 
 # ==== Firewall ====
 

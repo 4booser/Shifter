@@ -95,6 +95,11 @@ try
     // still out there is read from here, not guessed from the shape of a body.
     app.UseSerilogRequestLogging(options =>
     {
+        // This host's own logger rather than the static one the middleware
+        // falls back to: the static is shared by every host in a process and
+        // emptied by the CloseAndFlush below, which a test host's entry point
+        // reaches on its own thread while the host it built is still serving.
+        options.Logger = app.Services.GetService<Serilog.ILogger>();
         options.MessageTemplate =
             "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms from {Client}";
         options.GetMessageTemplateProperties = (context, path, elapsed, status) =>

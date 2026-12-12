@@ -146,6 +146,7 @@ const UK: Dictionary = {
   'The last seven days ran {pct}% below the seven before': 'Останні сім днів ішли на {pct}% нижче за попередні сім',
   'Phone': 'Телефон',
   'Detach those shifts from the place and delete it anyway?': 'Відкріпити ці зміни від місця і все одно видалити його?',
+  'Detach and delete': 'Відкріпити й видалити',
   'Something went wrong.': 'Щось пішло не так.',
   'selected': 'вибрано',
   'worked have no tips or sales recorded': 'відпрацьованих без чайових і продажів',

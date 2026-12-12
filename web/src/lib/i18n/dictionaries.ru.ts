@@ -146,6 +146,7 @@ const RU: Dictionary = {
   'The last seven days ran {pct}% below the seven before': 'Последние семь дней шли на {pct}% ниже предыдущих семи',
   'Phone': 'Телефон',
   'Detach those shifts from the place and delete it anyway?': 'Открепить эти смены от места и всё равно удалить его?',
+  'Detach and delete': 'Открепить и удалить',
   'Something went wrong.': 'Что-то пошло не так.',
   'selected': 'выбрано',
   'worked have no tips or sales recorded': 'отработанных без чаевых и продаж',

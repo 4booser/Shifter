@@ -183,7 +183,7 @@ export function AreaChart({
           <g>
             <line x1={last.x} x2={last.x} y1={PAD.top} y2={bottom} stroke="var(--border-strong)" strokeDasharray="3 4" />
             <text x={last.x} y={PAD.top - 4} textAnchor="middle" fontSize="9" fill="var(--faint)">
-              {new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+              {new Date().toLocaleDateString(lang, { day: 'numeric', month: 'short' })}
             </text>
           </g>
         )}

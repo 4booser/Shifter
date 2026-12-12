@@ -46,6 +46,16 @@ JOIN "Users" u ON u."Id" = d."UserId" AND u."Login" = 'seed-one'
 JOIN "Shifts" s ON s."UserId" = u."Id" AND s."Name" = 'Seeded shift'
 WHERE d."Date" = DATE '2026-01-05';
 
+-- A brief a day, as the released key allows: one per person per day, so a
+-- key over more columns is built over rows rather than an empty table.
+INSERT INTO "DailyBriefs" ("UserId", "Date", "Headline", "Body", "Source", "Language", "EarnedAtWriting", "ProjectedAtWriting", "CreatedAt")
+SELECT "Id", DATE '2026-01-05', 'Seeded', 'Seeded brief', 'local', 'ru', 100, 100, TIMESTAMPTZ '2026-01-05 10:00:00+00'
+FROM "Users" WHERE "Login" IN ('seed-one', 'seed-two');
+
+INSERT INTO "DailyBriefs" ("UserId", "Date", "Headline", "Body", "Source", "Language", "EarnedAtWriting", "ProjectedAtWriting", "CreatedAt")
+SELECT "Id", DATE '2026-01-06', 'Seeded', 'Seeded brief', 'local', 'uk', 100, 100, TIMESTAMPTZ '2026-01-06 10:00:00+00'
+FROM "Users" WHERE "Login" = 'seed-one';
+
 -- A team with both people in it, so ownership and membership are exercised.
 INSERT INTO "Teams" ("Name", "OwnerUserId", "InviteCode", "CreatedAt")
 SELECT 'Seeded crew', "Id", 'SEED01', TIMESTAMPTZ '2026-01-01 10:00:00+00'

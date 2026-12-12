@@ -262,6 +262,7 @@ function Wrapped() {
         lines,
         rhythm: weekdayRhythm.map((day) => day.value / peak),
         brand: 'shifter.ink',
+        lang,
       },
       currentCardTheme(),
     )

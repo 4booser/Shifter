@@ -69,8 +69,8 @@ test('a link to one team’s rota opens that team', async ({ page }) => {
 
   await signIn(page, owner);
   await page.goto('/schedule');
-  await expect(page.getByLabel('Team')).toHaveValue(String(teams[0].id));
+  await expect(page.getByLabel('Team', { exact: true })).toHaveValue(String(teams[0].id));
 
   await page.goto(`/schedule?team=${named}`);
-  await expect(page.getByLabel('Team')).toHaveValue(String(named));
+  await expect(page.getByLabel('Team', { exact: true })).toHaveValue(String(named));
 });

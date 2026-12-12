@@ -143,7 +143,6 @@ export function LocationModal({
 
     if (editLocation === null) reset();
     else edit(editLocation);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editLocation]);
 
   /** Only the rolling periods need a reference date; the rest use a day number. */

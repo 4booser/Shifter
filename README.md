@@ -16,6 +16,7 @@ ASP.NET Core (.NET 10) + React 19 / Next.js 16 / Tailwind 4, PostgreSQL, всё 
 - [Переменные окружения](#переменные-окружения)
 - [Базы данных и миграции](#базы-данных-и-миграции)
 - [Командный график: две модели](#командный-график-две-модели)
+- [Решения в устройстве сервера](#решения-в-устройстве-сервера)
 - [API](#api)
 - [Что уходит внешним сервисам](#что-уходит-внешним-сервисам)
 - [Тесты](#тесты)
@@ -31,9 +32,21 @@ ASP.NET Core (.NET 10) + React 19 / Next.js 16 / Tailwind 4, PostgreSQL, всё 
 
 ```bash
 cp .env.example .env
-# впиши ключ подписи: openssl rand -base64 48
+# впиши в .env ключ подписи и пароль базы — без них compose не стартует:
+sed -i.bak \
+  -e "s|^SHIFTER_JWT_KEY=.*|SHIFTER_JWT_KEY=$(openssl rand -base64 48)|" \
+  -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" \
+  .env && rm .env.bak
+docker compose config --quiet   # молчит — значит, обе переменные на месте
 docker compose up --build
 ```
+
+Пароль базы — только буквы и цифры: он подставляется в строку подключения
+`Host=db;…;Password=…`, и `;` в нём разорвал бы её. Пароль применяется один
+раз, когда создаётся том с базой; поменять его потом — только вместе с базой
+(`docker compose down -v`). Интеграции (уведомления, почта, Telegram, помощник,
+чтение фото) локально выключены: `compose.yaml` их ключей не передаёт, и
+приложение без них работает.
 
 Что произойдёт по шагам:
 
@@ -75,9 +88,24 @@ web/                       фронтенд: Next.js (статический э�
   public/sw.js             service worker: офлайн-оболочка и уведомления
   tests/                   vitest: даты, праздники, прогноз, экспорт
 
-mobile/                    приложение для телефона: Expo, сборка через EAS (см. mobile/README.md)
+  e2e/                     Playwright: сайт против настоящего сервера и базы; снимки экранов
+  scripts/                 бюджет веса бандла, первая отрисовка, копия экспорта в wwwroot
 
-tests/Shifter.Tests        xUnit: расчёты, доступ, приватность общего графика
+mobile/                    приложение для телефона: Expo SDK 57, сборка через EAS (см. mobile/README.md)
+  src/                     экраны (Expo Router), API-клиент, офлайн-очередь, i18n
+  tests/                   vitest: только чистые модули
+  targets/widget/          виджет iOS на Swift; tools/widget-check — его проверка
+
+shared/                    общее для сайта, телефона и сервера
+  api/                     openapi.json и типы schema.ts — снимаются с сервера, руками не правятся
+  roster/, money/, time/,  правила на TypeScript и общие случаи *.cases.json, которые
+  goals/, forecast/, …     держат и копию на C# в сервере
+
+design/ui/                 макет интерфейса (Vite): только вид, без логики; см. design/ui/README.md
+docs/design-system.md      правила вида: цвета, шрифты, отступы, компоненты
+
+tests/Shifter.Tests        xUnit без базы: расчёты, доступ, приватность общего графика, миграции
+tests/Shifter.Api.Tests    xUnit по HTTP: всё приложение против настоящего Postgres (в Shifter.sln не входит)
 
 docker/
   init-databases.sh        создаёт вторую базу при первом старте PostgreSQL
@@ -93,6 +121,7 @@ docker/
   backup.env.example       образец /opt/shifter/.backup.env: куда слать дампы и кого звать
 
 scripts/
+  check.sh                 ворота перед коммитом: сервер, API, web, mobile, макет — см. «Тесты»
   deploy-by-hand.sh        выкат с ноутбука, когда GitHub Actions лежит
   host-check.sh            скрипты сервера на временном стеке: их проверка в CI и на ноутбуке
   certificate-check.sh     сколько дней осталось сертификатам; зовёт uptime.yml
@@ -121,11 +150,24 @@ compose.prod.yaml          на сервере: те же сервисы + Caddy
 База в контейнере, приложение локально — так работает горячая перезагрузка.
 
 ```bash
-docker compose up -d db          # только PostgreSQL
+# .env из «Быстрого старта» нужен и здесь: compose без ключа и пароля не стартует
+docker compose up -d db          # только PostgreSQL, на localhost:5433
+
+# база в контейнере опубликована на 5433, пароль — из .env
+POSTGRES_PASSWORD=$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)
+export ConnectionStrings__Shifter="Host=localhost;Port=5433;Database=shifter;Username=shifter_user;Password=$POSTGRES_PASSWORD"
+export ConnectionStrings__Tokens="Host=localhost;Port=5433;Database=tokens;Username=shifter_user;Password=$POSTGRES_PASSWORD"
 
 cd server && dotnet run          # API на http://localhost:5208
 cd web && npm run dev            # SPA на http://localhost:4200
 ```
+
+`up -d db` миграций не накатывает: это делает контейнер `migrate` при полном
+`docker compose up`. На свежей базе накатите их руками с теми же строками
+подключения — см. «Базы данных и миграции».
+Без строк подключения `dotnet run` в разработке идёт на
+`localhost:5432` с паролем `0000` — это для PostgreSQL, установленного прямо в
+системе (ниже).
 
 Dev-сервер Next проксирует всё, что начинается с `/shifter`, на порт 5208
 (см. rewrites в `web/next.config.ts`), так что CORS в разработке не нужен.
@@ -197,21 +239,53 @@ cd web && node scripts/measure-first-paint.mjs http://localhost:5208 5
 Ничего секретного в репозитории нет. Порядок приоритета:
 переменная окружения → user-secrets → `appsettings.Development.json` → `appsettings.json`.
 
-| Переменная | Зачем | Обязательна |
+Приложение читает настройки по имени ключа (`Push__PublicKey` в окружении —
+это `Push:PublicKey` в `appsettings.json`). На сервере `compose.prod.yaml`
+собирает эти ключи из `/opt/shifter/.env`, где у части из них свои, короткие
+имена: они в первой колонке, а ключ приложения — в скобках. Образец со всеми
+именами `.env` и комментариями — `.env.example`. Локальный `compose.yaml`
+передаёт приложению только базу и ключ подписи.
+
+**Обязательные**
+
+| Переменная | Зачем |
+|---|---|
+| `SHIFTER_JWT_KEY` | ключ подписи токенов, минимум 32 байта; Release-сборка без него не стартует. Читает и приложение, и контейнер миграций |
+| `POSTGRES_PASSWORD` | пароль роли `shifter_user` в контейнере Postgres; compose подставляет его и в строки подключения. Без него `compose.yaml` и `compose.prod.yaml` не стартуют (`set POSTGRES_PASSWORD in .env`). Только буквы и цифры |
+| `ConnectionStrings__Shifter` | основная база. Compose собирает её сам; задавать руками нужно вне Docker, в разработке без неё — `localhost:5432`, пароль `0000` |
+| `ConnectionStrings__Tokens` | база refresh-токенов, так же |
+| `SITE_ADDRESS` | только `compose.prod.yaml`, для Caddy: имя сайта (сертификат получается сам) или `:80` для голого IP |
+
+**Интеграции.** Без ключа каждая выключена молча: приложение стартует, функции нет.
+Какие сервисы включены на сервере, страница статуса не показывает — проверяйте `.env`.
+
+| Переменная в `.env` (ключ приложения) | Что включает |
+|---|---|
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`Push__PublicKey`, `Push__PrivateKey`) | веб-пуши. Пара создаётся командой `npx web-push generate-vapid-keys`; без обеих настроек уведомлений нет. Пару нельзя менять: старые подписки браузеров с новой не работают |
+| `ANTHROPIC_API_KEY` (`Import__ApiKey`) | чтение фото графика и чека; см. «Что уходит внешним сервисам» |
+| `GEMINI_API_KEY` (`Brief__ApiKey`) | формулировки сводки дня и помощника; без ключа сводка пишется своими словами из тех же фактов |
+| `GEMINI_MODEL` (`Brief__Model`) | версия модели, никогда не `-latest`; по умолчанию та, что названа в `compose.prod.yaml`. Сменить, когда лог скажет, что версию сняли |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_NAME` (`Telegram__BotToken`, `Telegram__BotName`) | бот в Telegram: токен от @BotFather и имя бота без `@`; обе или ни одной |
+| `RESEND_API_KEY` (`Mail__ApiKey`) | письма через Resend: сброс пароля и письмо месяца. Без ключа забытый пароль не восстановить |
+| `MAIL_FROM` (`Mail__From`) | отправитель писем, по умолчанию `Shifter <no-reply@shifter.ink>` |
+| `Mail__Origin` | куда ведут ссылки в письмах; в `compose.prod.yaml` записан `https://www.shifter.ink`, в `.env` не задаётся |
+| `GIG_ADMIN_USER_IDS` (`Moderation__AdminUserIds`) | кто модерирует биржу: id аккаунтов через запятую, например `1,42`. Пусто — модераторов нет, а `/shifter/v1/admin/gigs/*` отвечает 404 всем. См. «Модерация биржи» |
+| `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_ANDROID_CLIENT_ID` (`Google__IosClientId`, `Google__AndroidClientId`) | OAuth-клиенты приложений для телефона; пусто — на этой платформе нет кнопки Google |
+
+**Остальное.** Обычно не задаётся: значения по умолчанию — те, с которыми работает прод.
+
+| Переменная | Зачем | По умолчанию |
 |---|---|---|
-| `SHIFTER_JWT_KEY` | ключ подписи токенов, минимум 32 байта | да |
-| `ConnectionStrings__Shifter` | основная база | да вне разработки |
-| `ConnectionStrings__Tokens` | база refresh-токенов | да вне разработки |
-| `Google__ClientId` | OAuth-клиент веба; пусто — кнопка Google скрыта везде | нет |
-| `Google__IosClientId` | OAuth-клиент iOS-приложения; пусто — кнопки Google на iPhone нет | нет |
-| `Google__AndroidClientId` | OAuth-клиент Android-приложения; пусто — кнопки Google на Android нет | нет |
+| `CONTENT_POLICY_ENFORCE` (`ContentPolicy__Enforce`) | `true` делает политику содержимого веб-приложения принудительной; иначе она только сообщает о нарушениях. См. «Политика содержимого» | `false` |
+| `App__TimeZone` | часовой пояс приложения: по нему считается «сегодня» в сверке выплат, истории курсов и текущем расчётном периоде места, и он же — запасной пояс человека | `Europe/Kyiv` |
+| `RateLimits__*` | лимиты запросов, например `RateLimits__ApiBurst`, `RateLimits__ApiPerPeriod`, `RateLimits__AuthPerMinute`. Пустое, ноль или не число — значит лимит по умолчанию. Полный список ключей — в «Лимитах запросов» | см. «Лимиты запросов» |
+| `Google__ClientId` | OAuth-клиент веба; пусто — кнопка Google скрыта везде. В `compose.prod.yaml` не передаётся намеренно: пустая переменная перебила бы значение из `appsettings.json` | из `appsettings.json` |
 | `Cors__AllowedOrigins__0` | origin для SPA с другого домена | нет |
-| `ClientPolicy__Ios__MinSupported`, `ClientPolicy__Android__MinSupported` | самая старая версия приложения, с которой сервер ещё работает; ниже — экран «обновите приложение». Обычно меняется в `appsettings.json`, см. «Версия приложения и ветки совместимости» | нет |
-| `AppLinks__AndroidFingerprints__0` | SHA-256 ключа подписи Android-сборки для `assetlinks.json`; пусто — файл отвечает 404 | нет |
-| `POSTGRES_PASSWORD` | пароль роли в compose | нет, по умолчанию `0000` |
-| `CONTENT_POLICY_ENFORCE` | `true` делает политику содержимого веб-приложения принудительной (в приложении это `ContentPolicy__Enforce`); иначе она только сообщает о нарушениях. См. «Политика содержимого» | нет, по умолчанию `false` |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_NAME` | бот в Telegram (`Telegram__BotToken`, `Telegram__BotName`): токен от @BotFather и имя бота без `@`; пусто — бота нет | нет, обе или ни одной |
-| `GIG_ADMIN_USER_IDS` | кто модерирует биржу (`Moderation__AdminUserIds`): id аккаунтов через запятую, например `1,42`. Пусто — модераторов нет, а `/shifter/v1/admin/gigs/*` отвечает 404 всем. См. «Модерация биржи» | нет |
+| `ClientPolicy__Ios__MinSupported`, `ClientPolicy__Android__MinSupported` | самая старая версия приложения, с которой сервер ещё работает; ниже — экран «обновите приложение». Обычно меняется в `appsettings.json`, см. «Версия приложения и ветки совместимости» | пусто, без порога |
+| `AppLinks__AndroidFingerprints__0` | SHA-256 ключа подписи Android-сборки для `assetlinks.json`; пусто — файл отвечает 404 | пусто |
+| `POSTGRES_PORT`, `APP_PORT` | только `compose.yaml`: на каких портах ноутбука публикуются база и приложение | `5433`, `8080` |
+| `ASPNETCORE_ENVIRONMENT`, `ASPNETCORE_URLS` | среда и адрес Kestrel; compose задаёт `Production` и `http://0.0.0.0:8080` | — |
+| `BUILD_REF` | коммит, из которого собран образ: его называют `/shifter/v1/status` и отчёты о сбоях. Ставится аргументом сборки образа, руками не задаётся | `dev` |
 
 **Бот отвечает только в личных сообщениях.** Сообщения из групп, супергрупп и
 каналов он не читает и сам туда ничего не пишет: всё, что бот говорит
@@ -301,8 +375,10 @@ dotnet user-secrets list
 
 ```bash
 cd server
-export ConnectionStrings__Shifter="Host=localhost;Port=5432;Database=shifter;Username=shifter_user;Password=0000"
-export ConnectionStrings__Tokens="Host=localhost;Port=5432;Database=tokens;Username=shifter_user;Password=0000"
+# база из compose: порт 5433 и пароль из .env (для PostgreSQL в системе — 5432 и свой пароль)
+POSTGRES_PASSWORD=$(sed -n 's/^POSTGRES_PASSWORD=//p' ../.env)
+export ConnectionStrings__Shifter="Host=localhost;Port=5433;Database=shifter;Username=shifter_user;Password=$POSTGRES_PASSWORD"
+export ConnectionStrings__Tokens="Host=localhost;Port=5433;Database=tokens;Username=shifter_user;Password=$POSTGRES_PASSWORD"
 
 dotnet ef database update --context ShifterDbContext
 dotnet ef database update --context TokensDbContext
@@ -406,6 +482,62 @@ CONCURRENTLY …", suppressTransaction: true)`. Такой оператор не
 
 ---
 
+## Решения в устройстве сервера
+
+Почему баз две — в «Базах данных и миграциях», что делает Caddy перед
+приложением — в «Стеке на сервере» и «Домене и HTTPS». Здесь — то, что видно
+в коде, но нигде не было сказано.
+
+### MediatR: только там, где он уже есть
+
+**Как есть.** MediatR подключён в `server/src/Application/Features/DependencyInjection.cs`
+(`AddMediatR`), и через `IMediator` работают три контроллера: `AuthController`
+(вход, регистрация, обновление пары, вход через Google, выход), `AccountController`
+и `TeamsController` (вход в команду, заявки, управление, подмены). Всё остальное —
+дни, выплаты, графики, планировщик, биржа, сводка, импорт — сервисы с
+интерфейсами, которые контроллер получает через внедрение зависимостей напрямую.
+Поведений конвейера (`IPipelineBehavior`) нет, так что MediatR здесь — только
+косвенный вызов: лимиты висят на действиях контроллеров, ошибки разбирает
+общий middleware, и на обоих путях это одно и то же.
+
+**Решение.** Новый код пишется как большинство фич: сервис с интерфейсом,
+зарегистрированный в `DependencyInjection.cs`, и контроллер, который его зовёт.
+Новых обработчиков MediatR не добавляем. Существующие ради единообразия не
+переписываем: это правка без пользы для поведения, а вход и регистрация
+закреплены тестами в нынешнем виде. Если когда-нибудь понадобится общий шаг
+для всех запросов (журнал, транзакция), его место — middleware или фильтр
+ASP.NET, которые видят оба пути, а не поведение MediatR, которое видит только один.
+
+### Фоновые задачи: в процессе приложения
+
+**Как есть.** Всё, что работает не по запросу, — `BackgroundService` в том же
+процессе, что и API; отдельного воркера, внешней очереди и cron для приложения
+нет (cron на сервере запускает только бэкапы, учения и `watch.sh`). По часам:
+`ShiftCloser` и `PushScheduler` раз в минуту закрывают закончившиеся смены и
+шлют напоминания, `PayoutRateWorker` раз в десять минут и по сигналу ищет
+выплаты без курса, `MonthlyLetterService` раз в час проверяет, не пора ли
+письмо месяца, `DemoSweeper` раз в час чистит демо-аккаунты, `SignInSweeper`
+раз в сутки удаляет давно истёкшие токены и ссылки сброса. По очереди от
+запросов: `MailQueue` (письма), `GoalCheckWorker` (проверка целей после
+сохранения), `BriefWordingWorker` (формулировки сводки моделью). И
+`TelegramBotService` — сам бот. Регистрация — в том же `DependencyInjection.cs`.
+
+**Что из этого следует.**
+
+- Ответ не ждёт медленного соседа: письмо, модель и проверка целей идут после
+  ответа. Очереди живут в памяти: перезапуск контейнера (выкат) теряет то, что
+  не успело уйти, — например, письмо сброса, которое тогда просто запрашивают
+  снова. Для очереди писем это принятая цена: в ней не больше 200 писем, и при
+  переполнении уходит самое старое.
+- На время выката задачи стоят вместе с приложением и продолжают после старта.
+- Всё рассчитано на одну копию приложения — так работает прод. Вторая копия
+  запустила бы каждую задачу ещё раз; прежде чем её поднимать, каждую задачу
+  нужно проверить на двойной запуск.
+- Новая фоновая работа добавляется так же: `BackgroundService` в своей фиче и
+  строка `AddHostedService` в `DependencyInjection.cs`.
+
+---
+
 ## API
 
 Базовый путь `/shifter/v1`. Всё, кроме помеченного «аноним», требует заголовок
@@ -425,20 +557,84 @@ Swagger в режиме разработки: http://localhost:5208/swagger
 описания. Генератору нужен только .NET SDK и Node: Swashbuckle CLI ставится
 локальным инструментом из `dotnet-tools.json`, базы он не трогает.
 
+### Справочник по разделам
+
+Полный список маршрутов, параметров и полей — в `shared/api/openapi.json`
+(его же показывает Swagger); он снят с собранного сервера, и CI не даёт ему
+отстать. Таблицы ниже описывают правила, которых в описании нет: кто что видит,
+лимиты, деньги, совместимость. Эта таблица — карта: какой контроллер за что
+отвечает и где о нём написано подробнее. Где в колонке «Подробно» только
+`openapi.json`, своих правил сверх описания у раздела в README пока нет.
+
+| Путь от `/shifter/v1` | Контроллер | Что это | Подробно |
+|---|---|---|---|
+| `auth` | `AuthController` | регистрация, вход, вход через Google, второй фактор, сброс пароля, обновление пары токенов, выход; цель по доходу, копилка чаевых, сохранённые цвета, норма отдыха | «Аутентификация» |
+| `account` | `AccountController` | профиль, пароль, привязка Google, публичная карточка, удаление аккаунта | «Аккаунт» |
+| `account/avatar`, `account/referral` | `AvatarController` | аватар, адрес для восстановления пароля, письмо месяца, контакты для биржи, ссылка-приглашение | «Аккаунт» |
+| `account/sessions` | `SessionsController` | живые сессии аккаунта и завершение любой из них | «Аккаунт» |
+| `account/consents` | `ConsentsController` | согласия на отправку данных внешним сервисам | «Аккаунт», «Что уходит внешним сервисам» |
+| `account/export` | `ExportController` | «Скачать всё»: архив данных аккаунта | «Аккаунт» |
+| `locations`, `shifts`, `sales`, `days`, `payouts` | `BusinessController` | места работы, шаблоны смен, позиции продаж, дни календаря, выплаты и их сверка | «Места работы», «Шаблоны смен», «Позиции продаж», «Дни», «Выплаты» |
+| `expenses`, `documents`, `events`, `event-templates`, `goals`, `history`, `badges` | `BusinessController` | расходы на работу и повторяющиеся расходы, документы для допуска к смене, события календаря и их шаблоны, цели и их история, трудовая биография по сменам, счётчики для значков | `openapi.json` |
+| `days/price` | `DraftController` | цена набора смен «что если», ничего не записывает | `openapi.json` |
+| `days/{date}/history` | `HistoryController` | история правок дня, новые сверху | `openapi.json` |
+| `webhooks`, `hooks/{token}` | `WebhooksController`, `HooksController` | вебхуки: управление владельцем и приём запросов извне | «Вебхуки» |
+| `rosters` | `RosterController` | график по ссылке — сторона владельца | «Графики команды» |
+| `teams` | `TeamsController` | команды: вход по коду, заявки, участники, видимость смен, подмены | «Что команда видит о своём участнике», «Вход в команду», «Управление командой», «Обмен и подмена смен» |
+| `teams/{teamId}/planner` | `PlannerController` | доска менеджера: назначения, доступность, отпуска, публикация недели, передача смены | «Командный график: две модели», `openapi.json` |
+| `teams/{teamId}/swaps` | `SwapsController` | обмены сменами между двумя участниками | «Обмен и подмена смен» |
+| `gigs` | `GigsController` | биржа подработок: объявления, анкеты, отклики, приглашения, отзывы | «Модерация биржи», `openapi.json` |
+| `admin/gigs` | `GigAdminController` | модерация биржи: жалобы, снять и вернуть | «Модерация биржи» |
+| `push` | `PushController` | пуш-токены телефонов, подписки браузеров, пробное уведомление | «Аутентификация», «Офлайн и уведомления» |
+| `telegram` | `TelegramController` | привязка бота: коды, состояние, отвязка | «Переменные окружения» (о боте) |
+| `feed` | `FeedController` | подписка на календарь: секретная ссылка `.ics`, её выпуск и отзыв | `openapi.json` |
+| `papers` | `PapersController` | справка о доходах в PDF, CSV для бухгалтера, хроника по местам | `openapi.json` |
+| `tax` | `TaxController` | налоговые настройки человека по годам | `openapi.json` |
+| `brief` | `BriefController` | сводка дня и факты, из которых она написана | «Сводка дня и помощник — Google Gemini» |
+| `assistant` | `AssistantController` | помощник: вопросы о своих месяцах, пробелы в записях, доводы для разговора о прибавке | «Сводка дня и помощник — Google Gemini» |
+| `import` | `ImportController` | импорт CSV, чтение фото графика и чека | «Чтение фото графика и чека» |
+| `advert` | `AdvertController` | текст вакансии → заготовка шаблона смены | `openapi.json` |
+| `contract` | `ContractController` | вопросы, которые стоит задать до подписания договора | `openapi.json` |
+| `rhythm` | `RhythmController` | окна сна между сменами и цена длинных серий | `openapi.json` |
+| `weather` | `WeatherController` | заработок рядом с погодой на месте работы | `openapi.json` |
+| `health/records` | `HealthRecordsController` | что в записях не заполнено и во что это обходится | `openapi.json` |
+| `demo` | `DemoController` | «Посмотреть на примере»: демо-аккаунт | `openapi.json` |
+| `status` | `StatusController` | состояние сервиса и коммит сборки; приём отчётов о сбоях в браузере, о нарушениях политики содержимого и об открытых экранах | «Служебное», «Политика содержимого» |
+| `client-policy` | `ClientPolicyController` | какие версии приложения сервер поддерживает | «Служебное», «Версия приложения и ветки совместимости» |
+
+| Путь вне `/shifter/v1` | Контроллер | Что это | Подробно |
+|---|---|---|---|
+| `/health` | (проверка здоровья ASP.NET) | обе базы отвечают; для Caddy и Docker | «Служебное» |
+| `/r/{slug}` | `RosterPageController` | страница графика по ссылке, без входа | «Страница графика» |
+| `/g/{slug}`, `/c/{slug}` | `ShareController` | страницы для чужих: смена, которой поделились, и трудовая карточка человека | `openapi.json` |
+| `/feed/{token}.ics` | `FeedController` | сама подписка на календарь, её читает Google или Apple Calendar | `openapi.json` |
+| `/letters/stop` | `LettersController` | отписка от письма месяца по ссылке из письма | `openapi.json` |
+| `/.well-known/*` | `WellKnownController` | файлы, по которым телефон открывает ссылки в приложении | «Служебное» |
+
 ### Аутентификация — `/shifter/v1/auth`
 
 | Метод | Путь | Аноним | Что делает |
 |---|---|:---:|---|
 | POST | `/user/register` | ✓ | регистрация, сразу отдаёт пару токенов |
-| POST | `/user/login` | ✓ | вход по логину и паролю |
+| POST | `/user/login` | ✓ | вход по логину и паролю; при включённом втором факторе вместо токенов отвечает `{ two_factor_required: true, ticket }` |
+| POST | `/user/login/2fa` | ✓ | вторая половина входа: `ticket` и код из приложения-аутентификатора или резервный |
+| POST | `/password/forgot` | ✓ | письмо со ссылкой сброса; всегда 202, есть такой адрес или нет |
+| POST | `/password/reset` | ✓ | новый пароль по ссылке из письма |
 | POST | `/refresh` | ✓ | меняет refresh-токен на новую пару |
 | POST | `/google` | ✓ | вход или регистрация по Google ID-токену |
 | GET | `/google/config` | ✓ | отдаёт client_id, чтобы клиент решил, рисовать ли кнопку |
 | POST | `/logout` | ✓ | завершает сессию этого refresh-токена; с `device_token` ещё и отвязывает пуш-токен этого телефона |
 | POST | `/logout/all` | | завершает все сессии на всех устройствах, отвязывает чат Telegram и снимает все пуш-токены телефонов и подписки браузеров аккаунта |
 | GET | `/me` | | id и логин из токена |
+| POST | `/2fa/setup` | | начать включение второго фактора: секрет и `otpauth://` для QR |
+| POST | `/2fa/enable` | | включить по первому коду; отвечает резервными кодами |
+| POST | `/2fa/disable` | | выключить по коду |
 | GET | `/goal` | | месячная цель по доходу |
 | PUT | `/goal` | | задать цель |
+| GET | `/tip-jar` | | копилка чаевых: сколько по правилу уже должно быть отложено |
+| PUT | `/tip-jar` | | задать долю чаевых, которую откладывать |
+| PUT | `/colours` | | сохранённые цвета для повторного использования |
+| PUT | `/rest` | | сколько отдыха между сменами человек считает достаточным |
 
 Вход, регистрация, сброс пароля, вход через Google и всё про код 2FA считаются
 как попытки: 10 в минуту (см. «Лимиты запросов»). `/refresh`, `/logout`,
@@ -572,7 +768,16 @@ curl -X POST http://localhost:8080/shifter/v1/auth/refresh \
 | PUT | `/password` | сменить пароль; заодно завершает все остальные сессии, эта остаётся (если её access-токен несёт номер сессии) |
 | GET | `/sessions` | живые сессии этого аккаунта: устройство и время входа |
 | DELETE | `/sessions/{id}` | завершить сессию; её access-токены сразу получают 401 |
+| POST | `/google` | привязать Google к этому аккаунту |
 | DELETE | `/google` | отвязать Google (нельзя, пока нет пароля) |
+| GET | `/card` | что показывает публичная карточка и есть ли она |
+| PUT | `/card` | включить или выключить карточку и решить, что на ней |
+| PUT | `/avatar` | аватар: `photo` (JPEG data URL до ~48 КБ), `preset`, `weave` или пусто — убрать |
+| PUT | `/avatar/email` | адрес для восстановления пароля |
+| PUT | `/avatar/letter` | письмо месяца: включить или выключить |
+| PUT | `/avatar/contacts` | телефон и Telegram для биржи |
+| GET | `/referral` | ссылка-приглашение и сколько человек по ней пришло |
+| GET | `/export` | «Скачать всё»: архив данных аккаунта |
 | DELETE | `/` | удалить аккаунт со всеми данными |
 | GET | `/consents` | что аккаунт разрешил отправлять внешним сервисам и есть ли эти сервисы на сервере |
 | PUT | `/consents` | дать или отозвать согласие: `model_wording`, `photo_reading`; не переданное не меняется |
@@ -1702,25 +1907,48 @@ IP сервера.
 
 ## Тесты
 
+**Главные ворота — `sh scripts/check.sh`.** Его запускают перед каждым коммитом:
+он гоняет всё, что можно проверить на ноутбуке, и завершается с ошибкой на
+первом же сбое. CI на pull request гоняет те же наборы и ещё несколько, которым
+нужен Linux-раннер или поднятый сервер. Отдельного прогона на push нет: `main`
+проверяет сам деплой, вызывая тот же `.github/workflows/ci.yml`, так что
+проверки у pull request и у выката одни и те же.
+
+| Набор | Команда | Где гоняется | Что нужно |
+|---|---|---|---|
+| Сервер, юнит-тесты (`tests/Shifter.Tests`, xUnit) | `dotnet test Shifter.sln` | `check.sh`, CI «Build and test» | только .NET SDK, базы не нужно |
+| API по HTTP (`tests/Shifter.Api.Tests`, xUnit) | `dotnet test tests/Shifter.Api.Tests/Shifter.Api.Tests.csproj` | `check.sh` (если Postgres отвечает на `localhost:5432`; база из `compose.yaml` на 5433 для этого не годится), CI «The API answering over HTTP» | Postgres; см. ниже |
+| Сайт, vitest (`web/tests`) | `cd web && TZ=UTC npm test` | `check.sh`, CI «Build and test» | `npm ci` в `web/` |
+| Телефон, vitest (`mobile/tests`) | `cd mobile && TZ=UTC npm test` | `check.sh`, CI «Mobile typecheck» | `npm ci` в `mobile/` |
+| Сайт в браузере, Playwright (`web/e2e`) | `cd web && npm run e2e` | только CI: «Walk through it» в «What the deploy checks» и снимки экранов в «The screens, looked at» | запущенный сервер с собранным сайтом и базой (`E2E_BASE`, по умолчанию `http://localhost:5208`); в CI его поднимает `.github/actions/serve-site` |
+| Миграции на базе со строками и откат через `Down` | — | только CI: «Migrations on a database with rows in it» | Postgres и `.github/seed.sql` |
+| Чужие строки (`scripts/leak-check.sh`) | `./scripts/leak-check.sh http://localhost:5208` | только CI: «What the deploy checks» | запущенный сервер |
+
+Наборы vitest гоняются ещё раз с `SHIFTER_TEST_DAYS_AHEAD=45`: тест, в который
+вписана дата, проходит, пока не сменится месяц, и второй прогон «через шесть
+недель» ловит это заранее (см. `web/tests/setup/clock.ts`). `TZ=UTC` — потому
+что CI работает в UTC. Линтер сайта (`cd web && npm run lint`: типы и правила
+хуков React) и `npx tsc --noEmit` у телефона тоже входят в ворота.
+
+**API-тесты и схема базы.** `tests/Shifter.Api.Tests` не входит в
+`Shifter.sln`, поэтому `dotnet test Shifter.sln` его не запускает — только
+команда из таблицы, `check.sh` и CI. Тесты поднимают всё приложение и ходят в
+базу из `ConnectionStrings__Shifter` (по умолчанию
+`Host=localhost;Port=5432;Database=shifter;Username=shifter_user;Password=shifter_pass`).
+В начале прогона они **удаляют и заново создают схему** `e2e` в этой базе
+(`DROP SCHEMA … CASCADE`). Другое имя задаёт `SHIFTER_API_SCHEMA` — с ним
+прогон не трогает чужую схему, и два прогона могут идти параллельно:
+
 ```bash
-dotnet test Shifter.sln                  # 142 теста: расчёты, доступ, валидация
-cd web && npm test                       # vitest: даты, праздники, экспорт
+SHIFTER_API_SCHEMA=my_run dotnet test tests/Shifter.Api.Tests/Shifter.Api.Tests.csproj
 ```
 
-Бэкенд-тесты идут без базы, на подменах репозиториев. Покрыто то, что нельзя
-сломать молча: границы расчётных периодов, порог переработки, оклад за период,
-tip-out, питание, разнос чая и продаж между двумя местами за один день,
-диапазоны событий, приватность общего графика и правила подмены смен — кто
-может предложить себя, кто отдать и что нельзя отдать дважды.
-
-Клиентские проверяют то, что ломается тихо и не в тестах, а у людей: даты
-праздников сверены с опубликованными календарями, свёртка и экранирование в
-`.ics` (иначе телефон просто молча не импортирует файл), и шаг цветовой
-ротации через границу месяца.
-
-CI гоняет обе половины на каждый pull request в `main` — `.github/workflows/ci.yml`.
-Отдельного прогона на push нет: `main` проверяет сам деплой, вызывая тот же файл,
-так что проверки у pull request и у выката одни и те же.
+Юнит-тесты сервера покрывают то, что нельзя сломать молча: границы расчётных
+периодов, порог переработки, оклад за период, tip-out, питание, разнос чая и
+продаж между местами, приватность общего графика, правила подмены смен и
+правила миграций. Клиентские — то, что ломается тихо и не в тестах, а у людей:
+даты праздников, `.ics`, очередь без сети, деньги и даты в общих случаях
+`shared/*/*.cases.json`, которые держат и копию на C#.
 
 **Что гоняет `scripts/check.sh`, а что только CI.** Ворота перед коммитом
 (`sh scripts/check.sh`) и CI проверяют одно и то же там, где это можно
@@ -2075,6 +2303,12 @@ POSTGRES_PASSWORD=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 32)
 SITE_ADDRESS=shifter.ink, www.shifter.ink
 EOF
 ```
+
+Это только то, без чего стек не стартует. Интеграции — уведомления (VAPID),
+почта для сброса пароля, Telegram, помощник, чтение фото, модераторы биржи —
+дописываются в тот же `.env` строками из `.env.example`: без них сервер
+поднимется, но эти функции будут молча выключены. Список и что каждая
+включает — в «Переменных окружения».
 
 Пока A-запись домена ещё не смотрит на сервер, вместо имён ставится `:80` —
 Caddy отдаёт голый HTTP по IP и не пытается получить сертификат, который ему
@@ -2963,12 +3197,15 @@ docker run --rm -e SITE_ADDRESS=":80" \
 ssh -i ~/.ssh/shifter_deploy deploy@СЕРВЕР \
     'cd /opt/shifter && docker compose -f compose.prod.yaml ps --format "{{.Service}} {{.Image}}"'
 
-# что реально отдаётся браузеру
-curl -s https://shifter.ink/ | grep -oE 'main-[A-Z0-9]+\.js'
-curl -s https://shifter.ink/main-XXXXXXXX.js | grep -c 'какая-нибудь новая строка'
+# из какого коммита собрано то, что отвечает
+curl -s https://shifter.ink/shifter/v1/status | grep -oE '"build":"[^"]*"'
+
+# что реально отдаётся браузеру: чанки Next со страницы и новая строка в них
+curl -s https://shifter.ink/ | grep -oE '/_next/static/chunks/[^"]+\.js' | sort -u
+curl -s https://shifter.ink/_next/static/chunks/ИМЯ.js | grep -c 'какая-нибудь новая строка'
 ```
 
-Если тег совпадает с последним коммитом, а в бандле новый код есть — сервер ни при
+Если тег и `build` совпадают с последним коммитом, а в бандле новый код есть — сервер ни при
 чём, и старую версию держит **браузер**. Это уже случалось: не выставлялся
 `Cache-Control`, и браузер по эвристике кешировал `sw.js`; устаревший service
 worker не перезапрашивался, не обновлялся и продолжал отдавать бандл, который

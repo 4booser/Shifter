@@ -252,6 +252,8 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
               {t('Drop the rota photo here, or tap to choose')}
             </span>
           ) : (
+            // The file just picked, read in the browser: nothing for next/image
+            // to fetch or resize.
             // eslint-disable-next-line @next/next/no-img-element
             <img src={preview} alt="" className="max-h-56 rounded-(--radius) object-contain" />
           )}

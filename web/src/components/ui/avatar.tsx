@@ -15,6 +15,8 @@ export function Avatar({
   size?: number;
 }) {
   if (kind === 'photo' && data !== null) {
+    // The photo is a data: URL kept with the profile: nothing for next/image
+    // to fetch or resize, and the export serves images as they are.
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={data} alt="" width={size} height={size} className="rounded-full object-cover" style={{ width: size, height: size }} />;
   }

@@ -289,6 +289,9 @@ function DayEditor({ dayKey: key }: { dayKey: string }) {
       sent.current = next;
       rebased((count) => count + 1);
     }
+    // On a new word from the server only: the draft and the times are read as
+    // they stand when it arrives, and following them would rebase the draft on
+    // every keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day]);
 

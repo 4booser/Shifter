@@ -33,6 +33,8 @@ export function MyAssignments({ teamId, onAnswered }: { teamId: number; onAnswer
 
   useEffect(() => {
     if (active.length === 0) void loadCatalogues();
+    // Once, when the card mounts: the last template archived later does not
+    // need the catalogues read again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

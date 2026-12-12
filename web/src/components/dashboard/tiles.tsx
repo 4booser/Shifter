@@ -196,6 +196,8 @@ export function TileStrip() {
     }, 400);
 
     return () => clearTimeout(handle);
+    // After a save, not on the clock: the month the bounds name turns once a
+    // month, and that read waits for the next save or the next visit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeDays, saving]);
 
@@ -215,6 +217,7 @@ export function TileStrip() {
     }, 400);
 
     return () => clearTimeout(handle);
+    // As above: the bounds follow the clock, and the read follows the saves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeDays, saving, paceShown, storeHasMonth]);
 
@@ -224,6 +227,8 @@ export function TileStrip() {
       .schedule(shiftDays(today, -31), shiftDays(today, 62))
       .then(setSchedule)
       .catch(() => setSchedule(null));
+    // Once a visit: `today` turns at midnight, and the goals and the schedule
+    // around it are read again on the next one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -421,8 +426,7 @@ function BankTile() {
 
   useEffect(() => {
     hydrate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hydrate]);
 
   if (token === null || token === undefined) {
     return (

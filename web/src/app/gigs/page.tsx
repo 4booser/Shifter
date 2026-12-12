@@ -634,6 +634,9 @@ function GigCard({
           className="relative -m-3 mb-0 block h-32 overflow-hidden bg-surface-2"
           onClick={() => setPhoto((step) => step + 1)}
         >
+          {/* Pictures from wherever the gig's author keeps them: the export
+              serves images as they are (images.unoptimized), so next/image
+              would add its script and change nothing. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={current}
@@ -1160,6 +1163,9 @@ function EditModal({
           <div className="mt-1 flex flex-wrap items-center gap-2">
             {form.photos.map((photo, index) => (
               <span key={index} className="relative">
+                {/* The pictures on the form, attached now or saved before: the
+                    export serves images as they are, so next/image would add
+                    its script and change nothing. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photo} alt="" className="h-16 w-16 rounded-(--radius) object-cover" />
                 <button

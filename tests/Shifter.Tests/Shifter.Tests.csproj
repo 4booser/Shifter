@@ -5,7 +5,7 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <IsPackable>false</IsPackable>
-        <!-- The API project builds the Angular bundle on publish; a test run
+        <!-- The API project builds the web client on publish; a test run
              has no business invoking npm. -->
         <SkipClientBuild>true</SkipClientBuild>
     </PropertyGroup>

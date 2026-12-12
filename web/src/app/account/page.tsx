@@ -622,6 +622,8 @@ function TwoFactorSection({ hasPassword, on }: { hasPassword: boolean; on: boole
       {stage === 'setup' && (
         <div className="flex flex-wrap items-start gap-4">
           {qr !== null && (
+            // A data: URL made in the browser: there is nothing for next/image to
+            // fetch or resize, and the export serves images as they are.
             // eslint-disable-next-line @next/next/no-img-element
             <img src={qr} alt={t('QR for the authenticator')} className="rounded-(--radius) bg-white p-1.5" />
           )}

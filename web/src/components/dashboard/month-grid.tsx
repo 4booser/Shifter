@@ -108,8 +108,7 @@ export function MonthGrid({
 
   useEffect(() => {
     hydrateMono();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hydrateMono]);
 
   const paymentDays = useMemo(() => {
     if (bankItems.length === 0) return new Map<string, { name: string; amount: number }[]>();

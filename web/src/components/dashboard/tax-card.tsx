@@ -87,6 +87,8 @@ export function TaxCard({ year }: { year: number }) {
     setEditing(false);
 
     return load();
+    // `load` is built anew on every render; the read follows the year and the
+    // base it asks with, and nothing else.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [year, base]);
 

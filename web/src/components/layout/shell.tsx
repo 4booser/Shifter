@@ -122,6 +122,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
         // No network, or no answer: asked again on the next page.
         pushAsked = false;
       });
+    // Asked once a page, when it is ready: `t` is a new function on every
+    // render, and after a failed ask (`pushAsked` back to false) following it
+    // would ask the server again on each one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 

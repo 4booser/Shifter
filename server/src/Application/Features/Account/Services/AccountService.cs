@@ -297,6 +297,8 @@ public class AccountService
         // and if it succeeds there is nothing left for a token to reach.
         // Deleted rather than revoked: a spent row still says which device
         // signed in when, and the account is meant to leave nothing behind.
+        // The key from the sessions to the account would take them with it
+        // too; this is the step that also tells the session gate.
         await _tokens.DeleteAllAsync(user.Id, ct);
         await _command.DeleteAsync(user, ct);
 

@@ -13,10 +13,10 @@ namespace Shifter.Api.Controllers;
 [Route("shifter/v1/account/sessions")]
 public class SessionsController : ControllerBase
 {
-    private readonly TokensDbContext _tokens;
+    private readonly ShifterDbContext _tokens;
     private readonly ITokenCommand _command;
 
-    public SessionsController(TokensDbContext tokens, ITokenCommand command)
+    public SessionsController(ShifterDbContext tokens, ITokenCommand command)
     {
         _tokens = tokens;
         _command = command;

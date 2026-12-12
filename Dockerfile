@@ -67,18 +67,14 @@ COPY server/ server/
 # a live Postgres is how the site once went down mid-deploy. A bundle is the
 # same migration history, compiled once, run as a plain binary.
 RUN dotnet ef migrations bundle --project server/Shifter.csproj \
-        --context ShifterDbContext --self-contained -r linux-x64 -o /bundle-shifter \
-    && dotnet ef migrations bundle --project server/Shifter.csproj \
-        --context TokensDbContext --self-contained -r linux-x64 -o /bundle-tokens
+        --context ShifterDbContext --self-contained -r linux-x64 -o /bundle-shifter
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrate
-COPY --from=migrate-build /bundle-shifter /bundle-tokens /
-# Two databases, two contexts, applied in order — as before, minus the
-# compiler. The bundles read the same connection strings the old entrypoint
-# used, passed explicitly because a bundle does not read ASP.NET config.
-ENTRYPOINT ["sh", "-c", "\
-    /bundle-shifter --connection \"$ConnectionStrings__Shifter\" && \
-    /bundle-tokens --connection \"$ConnectionStrings__Tokens\""]
+COPY --from=migrate-build /bundle-shifter /
+# One database, one context. The bundle reads the same connection string the
+# application does, passed explicitly because a bundle does not read ASP.NET
+# config.
+ENTRYPOINT ["sh", "-c", "/bundle-shifter --connection \"$ConnectionStrings__Shifter\""]
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 # Nothing installed from apt. curl used to be, for the healthcheck alone, and

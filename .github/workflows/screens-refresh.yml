@@ -79,7 +79,6 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       ConnectionStrings__Shifter: "Host=localhost;Port=5432;Database=shifter;Username=shifter_user;Password=ci"
-      ConnectionStrings__Tokens: "Host=localhost;Port=5432;Database=tokens;Username=shifter_user;Password=ci"
     steps:
       # main changes through a pull request and nowhere else. A baseline
       # pushed straight onto it is a change nobody reviewed, and it would land

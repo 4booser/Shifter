@@ -42,8 +42,8 @@
 отказываться, сначала нужен план переноса этих тестов (SQLite или `Shifter.Api.Tests`).
 
 **Интерфейсы репозиториев живут в Application** (`Application/Common/Repositories`), реализации — в
-`Infrastructure/Repositories`. Application зависит от Infrastructure только через контексты EF
-(`ShifterDbContext`, `TokensDbContext`), и это принято сознательно: модель EF живёт в Infrastructure, а порт
+`Infrastructure/Repositories`. Application зависит от Infrastructure только через контекст EF
+(`ShifterDbContext`), и это принято сознательно: модель EF живёт в Infrastructure, а порт
 поверх `DbContext` в одном проекте не окупается.
 
 **Одно место на каждое общее правило:**

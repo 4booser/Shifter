@@ -1248,6 +1248,52 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("Handovers");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.JwtToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SessionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserAgent")
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("SessionId");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ExpiresAt");
+
+                    b.ToTable("Tokens");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.LeaveRequest", b =>
                 {
                     b.Property<int>("Id")
@@ -3083,6 +3129,15 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("Team");
 
                     b.Navigation("UpdatedBy");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.JwtToken", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.LeaveRequest", b =>

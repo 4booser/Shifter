@@ -285,3 +285,23 @@ BEGIN
   END IF;
 END
 $$;
+
+-- Sessions: two of one person, one of them spent, and one of somebody else.
+-- They used to be seeded into a database of their own; since they moved into
+-- this one they are seeded here, once the released schema has the table. The
+-- release that moved them made the table empty, so before it there is
+-- nothing to seed.
+DO $$
+BEGIN
+  IF to_regclass('"Tokens"') IS NOT NULL THEN
+    INSERT INTO "Tokens" ("UserId", "Token", "ExpiresAt", "CreatedAt", "RevokedAt", "UserAgent")
+    SELECT u."Id", s.token, TIMESTAMPTZ '2026-02-01 10:00:00+00', s.created, s.revoked, s.agent
+    FROM "Users" u
+    JOIN (VALUES
+      ('seed-one', 'seeded-hash-one', TIMESTAMPTZ '2026-01-01 10:00:00+00', NULL::timestamptz, 'Mozilla/5.0 (seed)'),
+      ('seed-one', 'seeded-hash-two', TIMESTAMPTZ '2026-01-02 10:00:00+00', TIMESTAMPTZ '2026-01-03 10:00:00+00', NULL),
+      ('seed-two', 'seeded-hash-three', TIMESTAMPTZ '2026-01-01 10:00:00+00', NULL, NULL)
+    ) AS s(login, token, created, revoked, agent) ON s.login = u."Login";
+  END IF;
+END
+$$;

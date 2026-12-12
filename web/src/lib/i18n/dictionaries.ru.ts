@@ -121,7 +121,6 @@ const RU: Dictionary = {
   'Copy this to send': 'Скопировать, чтобы отправить',
   'The app': 'Приложение',
   'Calendar database': 'База календаря',
-  'Accounts database': 'База аккаунтов',
   'Not responding': 'Не отвечает',
   'Everything is running': 'Всё работает',
   'Something is wrong': 'Есть проблемы',

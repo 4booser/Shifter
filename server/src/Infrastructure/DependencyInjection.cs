@@ -17,8 +17,8 @@ public static class DependencyInjection
         IConfiguration configuration,
         bool isDevelopment)
     {
-        // Credentials are not committed: outside development these arrive as
-        // ConnectionStrings__Shifter and ConnectionStrings__Tokens.
+        // Credentials are not committed: outside development this arrives as
+        // ConnectionStrings__Shifter.
         //
         // In development a missing value falls back to localhost instead of
         // refusing to start. Running the built binary directly skips
@@ -29,21 +29,16 @@ public static class DependencyInjection
         var shifterDb = configuration.GetConnectionString("Shifter")
                         ?? Fallback("shifter", isDevelopment, "Shifter");
 
-        var tokenDb = configuration.GetConnectionString("Tokens")
-                        ?? Fallback("tokens", isDevelopment, "Tokens");
-        
-        // Two contexts at Npgsql's default of a hundred connections each is
-        // two hundred against a Postgres that allows a hundred in total — so a
-        // burst answered "sorry, too many clients already", which also failed
-        // the health probes. Bounded, and told to ride out a blip rather than
-        // surface it as a 500.
+        // Bounded in the connection string, and told to ride out a blip rather
+        // than surface it as a 500. There used to be a second context for the
+        // refresh tokens, in a database of its own; two pools at Npgsql's
+        // default of a hundred each against a Postgres that allows a hundred
+        // in total once answered a burst with "sorry, too many clients
+        // already", which also failed the health probes.
         // The counter rides inside the options: there is no registration
         // order to get wrong, which is how the last one reported zero.
         services.AddDbContext<ShifterDbContext>(options =>
             options.UseNpgsql(shifterDb, Tuning).AddInterceptors(new QueryCounter()));
-
-        services.AddDbContext<TokensDbContext>(options =>
-            options.UseNpgsql(tokenDb, Tuning).AddInterceptors(new QueryCounter()));
 
         services.AddScoped<IUserCommand, UserCommand>();
         services.AddScoped<IUserQuery, UserQuery>();
@@ -79,7 +74,7 @@ public static class DependencyInjection
         return string.Format(LocalTemplate, database);
     }
 
-    /// <summary>What each context is allowed to take from the database, and how it behaves when the connection wobbles.</summary>
+    /// <summary>What the context is allowed to take from the database, and how it behaves when the connection wobbles.</summary>
     private static void Tuning(Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder options)
     {
         options.MaxBatchSize(100);

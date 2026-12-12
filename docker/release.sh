@@ -52,11 +52,11 @@ fi
 # schedule or a script is just another deploy. The deploy user's own crontab,
 # because /etc/cron.d is root's and this user is not.
 #
-#   - the nightly dump of both databases, sent off the machine when
+#   - the nightly dump of the database, sent off the machine when
 #     .backup.env says where to;
 #   - a weekly restore drill, because a dump nobody has ever restored is a
-#     hope rather than a backup: it loads the newest pair into scratch
-#     databases and compares them with the live ones;
+#     hope rather than a backup: it loads the newest dump into a scratch
+#     database and compares it with the live one;
 #   - the same drill once a month from the offsite copy, which is the copy
 #     that has to work on the day this machine is gone;
 #   - the watch, every ten minutes, which is how a failure of any of the

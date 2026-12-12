@@ -35,7 +35,7 @@ public sealed class AccountGoneOverHttpTests(Api api)
     {
         using var scope = api.Services.CreateScope();
 
-        return await scope.ServiceProvider.GetRequiredService<TokensDbContext>().Tokens
+        return await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().Tokens
             .CountAsync(token => token.UserId == userId, Ct);
     }
 
@@ -134,19 +134,20 @@ public sealed class AccountGoneOverHttpTests(Api api)
         await EnterAsync(api, login);
         var id = await IdOfAsync(login);
 
+        // Somebody who has not signed in since, and so whose own sign-in
+        // never sweeps their rows: only the daily sweep reaches them.
+        var away = await IdOfAsync(await RegisterAsync(api, "sweepaway"));
+
         using var scope = api.Services.CreateScope();
 
-        var tokens = scope.ServiceProvider.GetRequiredService<TokensDbContext>();
         var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
 
-        // Somebody who was deleted long ago, as far as this database knows:
-        // no account in it has this id.
-        const int gone = int.MaxValue - 7;
+        string old = Guid.NewGuid().ToString("N");
 
-        tokens.Tokens.Add(new JwtToken
+        db.Tokens.Add(new JwtToken
         {
-            UserId = gone,
-            Token = Guid.NewGuid().ToString("N"),
+            UserId = away,
+            Token = old,
             UserAgent = "Firefox on a phone that is long gone",
             CreatedAt = DateTime.UtcNow.AddDays(-60),
             ExpiresAt = DateTime.UtcNow.AddDays(-40),
@@ -160,13 +161,12 @@ public sealed class AccountGoneOverHttpTests(Api api)
             ExpiresAt = DateTime.UtcNow.AddDays(-45),
         });
 
-        await tokens.SaveChangesAsync(Ct);
         await db.SaveChangesAsync(Ct);
 
         await SignInSweeper.SweepAsync(scope.ServiceProvider, DateTime.UtcNow, Ct);
 
-        Assert.Equal(0, await TokenRowsAsync(gone));
-        Assert.False(await tokens.Tokens.AnyAsync(token => token.ExpiresAt < DateTime.UtcNow.AddDays(-30), Ct));
+        Assert.False(await db.Tokens.AnyAsync(token => token.Token == old, Ct));
+        Assert.False(await db.Tokens.AnyAsync(token => token.ExpiresAt < DateTime.UtcNow.AddDays(-30), Ct));
         Assert.False(await db.PasswordResets.AnyAsync(reset => reset.ExpiresAt < DateTime.UtcNow.AddDays(-30), Ct));
 
         // A live sign-in is not touched.

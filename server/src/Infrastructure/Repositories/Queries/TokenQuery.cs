@@ -7,9 +7,9 @@ namespace Shifter.Infrastructure.Repositories.Queries;
 
 public class TokenQuery : ITokenQuery
 {
-    private readonly TokensDbContext _db;
+    private readonly ShifterDbContext _db;
 
-    public TokenQuery(TokensDbContext db)
+    public TokenQuery(ShifterDbContext db)
         => _db = db;
 
     public async Task<JwtToken?> GetByHashAsync(string hash, CancellationToken ct)

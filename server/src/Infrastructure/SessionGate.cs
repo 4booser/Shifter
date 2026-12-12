@@ -68,7 +68,7 @@ public sealed class SessionGate
         // transaction, so a sign-in in use always has exactly one live row,
         // and a token from before the latest rotation still finds it.
         bool live = await AskAsync(_sessions, id, userId, () =>
-            services.GetRequiredService<TokensDbContext>().Tokens
+            services.GetRequiredService<ShifterDbContext>().Tokens
                 .AnyAsync(token => token.SessionId == id && token.UserId == userId && token.RevokedAt == null, ct));
 
         return live ? SessionState.Live : SessionState.Ended;

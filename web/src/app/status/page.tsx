@@ -20,7 +20,6 @@ interface Status {
 const NAMES: Record<string, string> = {
   api: 'The app',
   'calendar-database': 'Calendar database',
-  'accounts-database': 'Accounts database',
 };
 
 /** The public status page. */

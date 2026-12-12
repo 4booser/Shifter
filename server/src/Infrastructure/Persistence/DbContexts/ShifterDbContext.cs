@@ -62,6 +62,7 @@ public class ShifterDbContext : DbContext
     public DbSet<RosterPerson> RosterPeople => Set<RosterPerson>();
     public DbSet<RosterPosition> RosterPositions => Set<RosterPosition>();
     public DbSet<RosterShift> RosterShifts => Set<RosterShift>();
+    public DbSet<JwtToken> Tokens => Set<JwtToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -894,6 +895,44 @@ public class ShifterDbContext : DbContext
             .HasIndex(delivery => new { delivery.EndpointId, delivery.ExternalId })
             .IsUnique()
             .HasFilter("\"ExternalId\" IS NOT NULL");
+
+        // Refresh tokens live beside the accounts they belong to, so a sign-in
+        // goes with its account in the same statement, and a restore of this
+        // one database cannot bring back a session for a person it does not
+        // hold. They are stored as HMACs, so the dump they share gives nothing
+        // away that a dump of their own did not.
+        modelBuilder.Entity<JwtToken>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(token => token.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Refresh is a lookup by hash on every session renewal, so this is the
+        // hot path. Unique because two rows can never hold the same secret.
+        modelBuilder.Entity<JwtToken>()
+            .HasIndex(token => token.Token)
+            .IsUnique();
+
+        // Expiry sweeps filter on this pair, and its leading column serves the
+        // key above.
+        modelBuilder.Entity<JwtToken>()
+            .HasIndex(token => new { token.UserId, token.ExpiresAt });
+
+        // Rows written by a release that does not know the column yet still
+        // get a sign-in of their own.
+        modelBuilder.Entity<JwtToken>()
+            .Property(token => token.SessionId)
+            .HasDefaultValueSql("gen_random_uuid()");
+
+        // Whether a sign-in is still live is asked by this column, once every
+        // few seconds per device.
+        modelBuilder.Entity<JwtToken>()
+            .HasIndex(token => token.SessionId);
+
+        // The daily sweep drops rows long past their expiry for everybody at
+        // once, which the pair above cannot serve.
+        modelBuilder.Entity<JwtToken>()
+            .HasIndex(token => token.ExpiresAt);
 
         base.OnModelCreating(modelBuilder);
     }

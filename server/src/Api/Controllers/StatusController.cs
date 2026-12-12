@@ -18,20 +18,17 @@ namespace Shifter.Api.Controllers;
 public class StatusController : ControllerBase
 {
     private readonly ShifterDbContext _shifter;
-    private readonly TokensDbContext _tokens;
     private readonly ILogger<StatusController> _log;
     private readonly AppClock _clock;
     private readonly ProcessStart _started;
 
     public StatusController(
         ShifterDbContext shifter,
-        TokensDbContext tokens,
         ILogger<StatusController> log,
         AppClock clock,
         ProcessStart started)
     {
         _shifter = shifter;
-        _tokens = tokens;
         _log = log;
         _clock = clock;
         _started = started;
@@ -169,13 +166,12 @@ public class StatusController : ControllerBase
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         var (calendarUp, calendarMs) = await PingAsync(_shifter, ct);
-        var (tokensUp, tokensMs) = await PingAsync(_tokens, ct);
 
         var uptime = _started.Uptime;
 
         return Ok(new
         {
-            ok = calendarUp && tokensUp,
+            ok = calendarUp,
             checked_at = DateTime.UtcNow.ToString("O"),
             uptime_seconds = (long)uptime.TotalSeconds,
             version = typeof(StatusController).Assembly.GetName().Version?.ToString() ?? "dev",
@@ -190,7 +186,6 @@ public class StatusController : ControllerBase
                 // nobody took rather than a round trip nobody made.
                 new { name = "api", ok = true, latency_ms = (long?)null },
                 new { name = "calendar-database", ok = calendarUp, latency_ms = (long?)calendarMs },
-                new { name = "accounts-database", ok = tokensUp, latency_ms = (long?)tokensMs },
             },
         });
     }

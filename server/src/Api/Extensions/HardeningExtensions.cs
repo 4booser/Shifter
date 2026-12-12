@@ -299,8 +299,7 @@ public static class HardeningExtensions
         }));
 
         services.AddHealthChecks()
-            .AddDbContextCheck<ShifterDbContext>("shifter-db")
-            .AddDbContextCheck<TokensDbContext>("tokens-db");
+            .AddDbContextCheck<ShifterDbContext>("shifter-db");
 
         return services;
     }

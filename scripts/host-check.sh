@@ -134,8 +134,8 @@ no_scratch() {
 
 night() { dirname "$(find "$STACK/backups" -mindepth 2 -maxdepth 2 -name shifter.sql.gz | sort | tail -n 1)"; }
 
-# The pair as backup.sh made it, put back after each case that spoiled it.
-good() { cp "$GOOD/shifter.sql.gz" "$GOOD/tokens.sql.gz" "$(night)/"; }
+# The dump as backup.sh made it, put back after each case that spoiled it.
+good() { cp "$GOOD/shifter.sql.gz" "$(night)/"; }
 
 # spoil <database> — a dump made of the SQL on stdin, in place of the good one.
 spoil() { gzip -c > "$(night)/$1.sql.gz"; }
@@ -276,7 +276,11 @@ INSERT INTO "DayShifts" ("DayId", "Amount") VALUES (1, 100), (1, 50), (2, 70), (
 INSERT INTO "Goals" ("UserId", "Title") VALUES (1, 'a bicycle'), (3, 'a holiday');
 SQL
 
-db tokens <<'SQL'
+# Some other database, whole and finished, with two tables in it: what a
+# dump that is not this one looks like. Releases before the sessions moved
+# into shifter kept them in a database of this shape.
+ask postgres 'CREATE DATABASE host_check_other'
+db host_check_other <<'SQL'
 CREATE TABLE "__EFMigrationsHistory" (
   "MigrationId" varchar(150) NOT NULL,
   "ProductVersion" varchar(32) NOT NULL,
@@ -312,11 +316,13 @@ not_said 'offsite ok'
 status_is backup ok
 status_is offsite unset
 
-[ -s "$(night)/shifter.sql.gz" ] && [ -s "$(night)/tokens.sql.gz" ] || die "the night has no pair of dumps in it"
+[ -s "$(night)/shifter.sql.gz" ] || die "the night has no dump in it"
+[ ! -e "$(night)/tokens.sql.gz" ] || die "the night has a dump of a database that is not there any more"
 
-cp "$(night)/shifter.sql.gz" "$(night)/tokens.sql.gz" "$GOOD/"
+cp "$(night)/shifter.sql.gz" "$GOOD/"
 gzip -dc < "$GOOD/shifter.sql.gz" > "$GOOD/shifter.sql"
-gzip -dc < "$GOOD/tokens.sql.gz" > "$GOOD/tokens.sql"
+dump_of host_check_other > "$GOOD/other.sql"
+ask postgres 'DROP DATABASE host_check_other'
 
 step "the offsite command in the stack's .env is not run, and the log says where it belongs"
 
@@ -387,8 +393,8 @@ EOF
 
 fake_docker "$TMP/dies" 1 "head -n 40 '$GOOD/shifter.sql'"
 fake_docker "$TMP/short" 0 "head -n 40 '$GOOD/shifter.sql'"
-# Whole, finished, and not this database: the two tables of the other one.
-fake_docker "$TMP/small" 0 "cat '$GOOD/tokens.sql'"
+# Whole, finished, and not this database: the two tables of another one.
+fake_docker "$TMP/small" 0 "cat '$GOOD/other.sql'"
 
 step "a pg_dump that dies half way leaves no file under the dump's name"
 
@@ -417,39 +423,10 @@ not_said 'backup ok'
 [ -z "$(find "$(night)" -name '*.part')" ] || die "the dump that was turned down was left behind"
 cmp -s "$(night)/shifter.sql.gz" "$GOOD/shifter.sql.gz" || die "the dump that was turned down replaced the earlier one"
 
-step "a second run that gets shifter and fails on tokens leaves the night's pair as it was"
-
-# shifter comes out whole and different from the good one; tokens dies half way.
-mkdir -p "$TMP/half"
-cat > "$TMP/half/docker" <<EOF
-#!/bin/bash
-case " \$* " in
-  *' pg_dump '*' tokens '*)
-    head -n 5 '$GOOD/tokens.sql'
-    exit 1
-    ;;
-  *' pg_dump '*)
-    echo '-- a second run'
-    cat '$GOOD/shifter.sql'
-    exit 0
-    ;;
-esac
-exec "$REAL_DOCKER" "\$@"
-EOF
-chmod +x "$TMP/half/docker"
-
-good
-PATH="$TMP/half:$PATH" backup
-failed
-said 'backup FAIL.*pg_dump of tokens did not finish'
-[ -z "$(find "$(night)" -name '*.part')" ] || die "a dump that was never published was left behind"
-cmp -s "$(night)/shifter.sql.gz" "$GOOD/shifter.sql.gz" || die "shifter was replaced although tokens was not: the pair is from two runs"
-cmp -s "$(night)/tokens.sql.gz" "$GOOD/tokens.sql.gz" || die "tokens changed"
-
 step "nights older than a fortnight go, and a drill's leftovers; whatever else is under backups/ stays"
 
 mkdir -p "$STACK/backups/2020-01-01" "$STACK/backups/.drill.killed" "$STACK/backups/somebody-elses"
-echo old > "$STACK/backups/2020-01-01/tokens.sql.gz"
+echo old > "$STACK/backups/2020-01-01/shifter.sql.gz"
 echo theirs > "$STACK/backups/somebody-elses/copy.sql.gz"
 aged 400 "$STACK/backups/2020-01-01" "$STACK/backups/.drill.killed" "$STACK/backups/somebody-elses"
 backup
@@ -461,7 +438,7 @@ rm -rf "${STACK:?}/backups/somebody-elses"
 
 # ==== The restore drill ====
 
-step "an honest pair of dumps passes, both databases, counted and compared"
+step "an honest dump passes, counted and compared"
 
 backup
 passed
@@ -473,9 +450,6 @@ said 'ok shifter: 7 tables, [0-9]+ indexes, [0-9]+ constraints, the same as live
 said 'ok shifter\.Users: live 3, restored 3'
 said 'ok shifter\.Payouts: live 0, restored 0'
 said 'ok shifter: 7 tables counted, none lost its rows'
-said 'tokens: loaded in [0-9]+s'
-said 'ok tokens: 2 tables, [0-9]+ indexes, [0-9]+ constraints, the same as live at 20260101000000_Init'
-said 'ok tokens\.Tokens: live 4, restored 4'
 said 'PASS restore drill \(local dumps of '
 status_is restore-drill ok
 no_scratch
@@ -485,15 +459,11 @@ step "rows deleted since the dump are not a failure"
 db shifter <<'SQL'
 DELETE FROM "Users" WHERE "Login" = 'leaving';
 SQL
-db tokens <<'SQL'
-DELETE FROM "Tokens" WHERE "ExpiresAt" < now();
-SQL
 drill
 passed
 said 'ok shifter\.Users: live 2, restored 3'
 said 'ok shifter\.Locations: live 2, restored 3'
 said 'ok shifter\.DayShifts: live 4, restored 5'
-said 'ok tokens\.Tokens: live 2, restored 4'
 said 'PASS restore drill'
 
 step "a table that got its first rows after the dump is not a lost table"
@@ -635,25 +605,10 @@ DROP TABLE "Later";
 DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261201000000_Later';
 SQL
 
-step "the second database is drilled as well"
-
-awk '/^-- Name: .*; Type: (CONSTRAINT|INDEX|FK CONSTRAINT);/ { exit } { print }' "$GOOD/tokens.sql" | spoil tokens
-drill
-failed
-said 'ok shifter: 7 tables counted'
-said 'FAIL tokens: dump truncated'
-no_scratch
-
-rm -f "$(night)/tokens.sql.gz"
-drill
-failed
-said 'FAIL tokens: there is no tokens\.sql\.gz'
-no_scratch
-
 step "dumps three days old fail the drill"
 
 good
-aged 73 "$(night)/shifter.sql.gz" "$(night)/tokens.sql.gz"
+aged 73 "$(night)/shifter.sql.gz"
 drill
 failed
 said 'FAIL the newest of the local dumps is 3 days old'
@@ -715,7 +670,7 @@ no_scratch
 
 step "an offsite copy three days old fails the offsite drill"
 
-aged 73 "$(night)/shifter.sql.gz" "$(night)/tokens.sql.gz"
+aged 73 "$(night)/shifter.sql.gz"
 as_cron "$TMP/push.log" bash "$STACK/docker/offsite.sh" push "$(night)"
 passed
 good

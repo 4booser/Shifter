@@ -10,7 +10,7 @@
 #
 # Dumps kept on the disk they are dumps of survive a bad migration and
 # nothing else: when the machine goes, so does every copy. So each night's
-# pair also goes into a restic repository in a bucket somewhere else,
+# dump also goes into a restic repository in a bucket somewhere else,
 # encrypted before it leaves. Where, and with which keys, is three lines in
 # $STACK/.backup.env; docker/backup.env.example has them.
 #

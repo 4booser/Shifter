@@ -121,7 +121,6 @@ const UK: Dictionary = {
   'Copy this to send': 'Скопіювати, щоб надіслати',
   'The app': 'Застосунок',
   'Calendar database': 'База календаря',
-  'Accounts database': 'База акаунтів',
   'Not responding': 'Не відповідає',
   'Everything is running': 'Усе працює',
   'Something is wrong': 'Є проблеми',

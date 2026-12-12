@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Loads one night's pair of dumps into this box's databases — the way back
-# after the server that made them is gone.
+# Loads one night's dump into this box's database — the way back after the
+# server that made it is gone.
 #
 #   bash docker/restore.sh <directory>                     # from /opt/shifter
 #   bash docker/restore.sh --overwrite <directory>
-#   bash docker/restore.sh --without-tokens <directory>
 #
-# <directory> holds shifter.sql.gz and tokens.sql.gz as docker/backup.sh
-# writes them: plain SQL from pg_dump --no-owner, gzipped. Everything around
+# <directory> holds shifter.sql.gz as docker/backup.sh writes it: plain SQL
+# from pg_dump --no-owner, gzipped. A night from a release older than the one
+# that moved the refresh tokens into this database also holds tokens.sql.gz;
+# it is not loaded, and everybody signs in once more. Everything around
 # this file — what to take from the old box, .env, DNS, the first release —
 # is in the README under «Переезд на новый сервер».
 #
@@ -16,10 +17,10 @@
 # it, changes nothing it has not announced, and ends on one line beginning
 # «ИТОГ:» with an exit status to match.
 #
-# The dumps are never loaded into the databases the application uses. They go
-# into scratch databases beside them, are checked there against what the dump
-# files themselves say they hold, and only then take the real names, both in
-# one transaction. One transaction straight into the live database would have
+# The dump is never loaded into the database the application uses. It goes
+# into a scratch database beside it, is checked there against what the dump
+# file itself says it holds, and only then takes the real name, in one
+# transaction. One transaction straight into the live database would have
 # covered an SQL error and nothing else: a dump cut short at a row boundary is
 # valid SQL, loads without a word and commits, and counting rows after a
 # commit is counting too late. This way a load that fails, or one that
@@ -28,13 +29,8 @@
 # migrated into it, or real rows — and a second run after a failed one starts
 # where the first did.
 #
-# The two databases move together or not at all. tokens holds sessions by
-# user id, so sessions left over from one population beside a shifter restored
-# from another would sign people in to each other's accounts. That is also why
-# --without-tokens leaves tokens empty rather than as it was, and why a session
-# whose owner is not in the shifter dump — the two are taken seconds apart, and
-# somebody can sign up in between — is left out of what goes live: the number
-# it names would go to the next person to register here.
+# Sessions are in the dump with the people they belong to, under a key, so a
+# restore brings back exactly the sessions of the population it restores.
 #
 # The application is stopped first and stays stopped. Starting it is
 # docker/release.sh's job, as on any release: the migrate container goes
@@ -42,13 +38,13 @@
 # __EFMigrationsHistory came back with the data.
 #
 # A database that already holds rows is refused unless --overwrite is given.
-# With it, both databases are dumped to before-restore/<time>/ first, in the
-# format this script reads, so the same command puts them back.
+# With it, the database is dumped to before-restore/<time>/ first, in the
+# format this script reads, so the same command puts it back.
 #
 # Exit status: 0 restored and verified; 1 failed; 2 refused because the
-# target holds rows; 3 the dump was rejected; 4 the databases were replaced
+# target holds rows; 3 the dump was rejected; 4 the database was replaced
 # and the check after that did not come out; 64 usage; 75 a release holds
-# the lock. On anything but 0 and 4 the databases are as they were, unless the
+# the lock. On anything but 0 and 4 the database is as it was, unless the
 # last line says otherwise.
 set -euo pipefail
 
@@ -57,16 +53,15 @@ DB_USER=shifter_user
 
 # Every table is compared; these are the ones printed by name, because they
 # are the ones a person recognises. The first five are what restore-drill.sh
-# counts; Tokens is the whole of the second database.
+# counts; Tokens is the sessions.
 KEY_TABLES="Users Days DayShifts Locations Shifts Tokens"
 
-# The names a dump is loaded under before it takes the real one, and the names
-# the databases it replaces carry between the swap and their removal.
-LOADED=(shifter_restore_new tokens_restore_new)
-ASIDE=(shifter_restore_old tokens_restore_old)
+# The name a dump is loaded under before it takes the real one, and the name
+# the database it replaces carries between the swap and its removal.
+LOADED=(shifter_restore_new)
+ASIDE=(shifter_restore_old)
 
 OVERWRITE=0
-WITH_TOKENS=1
 DUMPS=""
 
 LOG=""
@@ -83,19 +78,15 @@ EXISTING=""
 LEFTOVER=""
 NAMES=""
 SAVED=""
-DROPPED_SESSIONS=0
 
 usage() {
   cat <<'EOF'
-usage: bash docker/restore.sh [--overwrite] [--without-tokens] <каталог с дампами>
+usage: bash docker/restore.sh [--overwrite] <каталог с дампом>
 
-  <каталог с дампами>  где лежат shifter.sql.gz и tokens.sql.gz, как их пишет
-                       docker/backup.sh
+  <каталог с дампом>   где лежит shifter.sql.gz, как его пишет docker/backup.sh
   --overwrite          залить поверх базы, в которой уже есть строки; текущее
-                       содержимое обеих баз сначала сохраняется в
+                       содержимое базы сначала сохраняется в
                        before-restore/<время>/
-  --without-tokens     не восстанавливать сессии: база tokens станет пустой,
-                       все войдут заново
 
 Подробно — README, «Переезд на новый сервер».
 EOF
@@ -207,7 +198,7 @@ count_tables() {
 # Which of the names this script ever gives a database exist right now, one a
 # line.
 database_names() {
-  db_query postgres "SELECT datname FROM pg_database WHERE datname IN ('shifter', 'tokens', 'shifter_restore_new', 'tokens_restore_new', 'shifter_restore_old', 'tokens_restore_old') ORDER BY 1"
+  db_query postgres "SELECT datname FROM pg_database WHERE datname IN ('shifter', 'shifter_restore_new', 'shifter_restore_old') ORDER BY 1"
 }
 
 # is_there <name>: whether the last answer kept in NAMES had it.
@@ -224,8 +215,8 @@ drop_databases() {
 }
 
 # Over TCP, not the socket. On a new volume the image first runs a temporary
-# server for its init scripts that listens on the socket only; ready there
-# means "tokens is about to be created", and whoever connects is cut off when
+# server that listens on the socket only, to create the database; ready there
+# means "shifter is about to be created", and whoever connects is cut off when
 # that server stops.
 wait_for_db() {
   local tries=0
@@ -379,38 +370,30 @@ inspect_file() {
   return 0
 }
 
-# reject_dump <shifter|tokens> <reason>
+# reject_dump <reason>
 reject_dump() {
-  local hint=" Возьмите каталог предыдущей ночи."
-  if [ "$1" = tokens ]; then
-    hint=" В tokens только сессии — можно обойтись без него: добавьте --without-tokens, и все просто войдут заново."
-  fi
-  fail 3 "НЕ ВОССТАНОВЛЕНО: $DUMPS/$1.sql.gz не годится — $2.$hint Базы shifter и tokens не изменены."
+  fail 3 "НЕ ВОССТАНОВЛЕНО: $DUMPS/shifter.sql.gz не годится — $1. Возьмите каталог предыдущей ночи. База shifter не изменена."
 }
 
 check_dump() {
-  local db=$1 anchor
-  inspect_file "$db" "$DUMPS/$db.sql.gz" || reject_dump "$db" "$WHY"
+  local db=$1
+  inspect_file "$db" "$DUMPS/$db.sql.gz" || reject_dump "$WHY"
 
   if [ "$(rows_in "$WORK/$db.rows" __EFMigrationsHistory)" = "-" ] || [ "$(fact "$db" last_migration)" = "-" ]; then
-    reject_dump "$db" "в дампе нет таблицы __EFMigrationsHistory со строками, то есть это не база приложения"
+    reject_dump "в дампе нет таблицы __EFMigrationsHistory со строками, то есть это не база приложения"
   fi
 
-  # Each dump is recognised by the one table only it has, which also catches
-  # the two files having swapped names on the way here.
-  if [ "$db" = shifter ]; then anchor=Users; else anchor=Tokens; fi
-  if [ "$(rows_in "$WORK/$db.rows" "$anchor")" = "-" ]; then
-    reject_dump "$db" "в дампе нет таблицы \"$anchor\": это не база $db"
-  fi
-  if [ "$db" = tokens ] && [ "$(rows_in "$WORK/$db.rows" Users)" != "-" ]; then
-    reject_dump "$db" "в дампе есть таблица \"Users\": похоже, это дамп базы shifter под чужим именем"
+  # Recognised by the table only it has. A tokens.sql.gz of an older release
+  # under this name, for one, has sessions and no people.
+  if [ "$(rows_in "$WORK/$db.rows" Users)" = "-" ]; then
+    reject_dump "в дампе нет таблицы \"Users\": это не база $db"
   fi
 
   # A dump of a database nobody had registered in restores perfectly and is
   # the empty site this script exists to prevent — most likely the new box's
   # own first nightly dump, taken before anything was restored.
-  if [ "$db" = shifter ] && [ "$(rows_in "$WORK/$db.rows" Users)" = 0 ]; then
-    reject_dump "$db" "в дампе нет ни одного пользователя (\"Users\": 0 строк), это дамп пустой базы"
+  if [ "$(rows_in "$WORK/$db.rows" Users)" = 0 ]; then
+    reject_dump "в дампе нет ни одного пользователя (\"Users\": 0 строк), это дамп пустой базы"
   fi
 }
 
@@ -428,19 +411,16 @@ describe_dump() {
 
 # ==== What is on the box now ====
 
-# Counts every table of both databases into $WORK/target.<db>.rows and sets
+# Counts every table of the database into $WORK/target.shifter.rows and sets
 # HELD, the rows that are somebody's, and PEOPLE, how many of them are users.
 measure_target() {
-  local db
-  for db in shifter tokens; do
-    if printf '%s\n' "$EXISTING" | grep -qx "$db"; then
-      count_rows "$db" >"$WORK/target.$db.rows" 2>"$WORK/err" \
-        || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось посчитать строки в базе $db: $(reason "$WORK/err"). Базы shifter и tokens не изменены."
-    else
-      : >"$WORK/target.$db.rows"
-    fi
-  done
-  HELD=$(($(rows_total "$WORK/target.shifter.rows") + $(rows_total "$WORK/target.tokens.rows")))
+  if printf '%s\n' "$EXISTING" | grep -qx shifter; then
+    count_rows shifter >"$WORK/target.shifter.rows" 2>"$WORK/err" \
+      || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось посчитать строки в базе shifter: $(reason "$WORK/err"). База shifter не изменена."
+  else
+    : >"$WORK/target.shifter.rows"
+  fi
+  HELD=$(rows_total "$WORK/target.shifter.rows")
   PEOPLE=$(rows_in "$WORK/target.shifter.rows" Users)
   if [ "$PEOPLE" = "-" ]; then PEOPLE=0; fi
 }
@@ -453,7 +433,7 @@ describe_target() {
     return 0
   fi
   tables=$(count_tables "$db") \
-    || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось прочитать список таблиц базы $db. Базы shifter и tokens не изменены."
+    || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось прочитать список таблиц базы $db. База shifter не изменена."
   total=$(rows_total "$WORK/target.$db.rows")
   if [ "$tables" = 0 ]; then
     say "  база $db: пустая, таблиц нет"
@@ -470,41 +450,38 @@ describe_target() {
 
 # ==== Loading, checking, swapping ====
 
-# The current contents of both databases, as backup.sh would have written
+# The current contents of the database, as backup.sh would have written
 # them, taken after the application has stopped so nothing is written behind
 # the dump's back. Checked the way an incoming dump is, and then table by
 # table against the database it was taken from: an undo that cannot be loaded,
 # or that is short of a table, is not an undo.
 save_current() {
-  local db differences saved="$STACK/before-restore/$STAMP"
+  local db=shifter differences saved="$STACK/before-restore/$STAMP"
   mkdir -p "$saved"
-  for db in shifter tokens; do
-    printf '%s\n' "$EXISTING" | grep -qx "$db" || continue
-    # Written under a name nobody would take for a whole copy, and given the
-    # real one only once it has been checked: a run cut off here leaves a
-    # .partial behind, not something that looks like a backup.
-    if ! compose exec -T db pg_dump -U "$DB_USER" --no-owner "$db" </dev/null 2>"$WORK/err" | gzip >"$saved/$db.sql.gz.partial"; then
-      rm -f "$saved/$db.sql.gz.partial"
-      fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось сохранить текущую базу $db перед перезаписью: $(reason "$WORK/err"). Базы shifter и tokens не изменены."
-    fi
-    inspect_file "saved.$db" "$saved/$db.sql.gz.partial" \
-      || fail 1 "НЕ ВОССТАНОВЛЕНО: сохранённая копия текущей базы $db не проходит проверку ($WHY), перезаписывать без неё нельзя. Базы shifter и tokens не изменены."
-    differences=$(row_differences "$WORK/saved.$db.rows" "$WORK/target.$db.rows")
-    if [ -n "$differences" ]; then
-      say "  сохранённая копия базы $db расходится с самой базой:"
-      while IFS= read -r line; do say "    $line"; done <<<"$differences"
-      fail 1 "НЕ ВОССТАНОВЛЕНО: сохранённая копия базы $db не совпала с самой базой — в неё кто-то пишет, хотя приложение остановлено. Базы shifter и tokens не изменены."
-    fi
-    mv "$saved/$db.sql.gz.partial" "$saved/$db.sql.gz"
-    say "  $saved/$db.sql.gz — $(human_size "$(wc -c <"$saved/$db.sql.gz" | tr -d ' ')"), строк $(rows_total "$WORK/saved.$db.rows")"
-  done
+  # Written under a name nobody would take for a whole copy, and given the
+  # real one only once it has been checked: a run cut off here leaves a
+  # .partial behind, not something that looks like a backup.
+  if ! compose exec -T db pg_dump -U "$DB_USER" --no-owner "$db" </dev/null 2>"$WORK/err" | gzip >"$saved/$db.sql.gz.partial"; then
+    rm -f "$saved/$db.sql.gz.partial"
+    fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось сохранить текущую базу $db перед перезаписью: $(reason "$WORK/err"). База shifter не изменена."
+  fi
+  inspect_file "saved.$db" "$saved/$db.sql.gz.partial" \
+    || fail 1 "НЕ ВОССТАНОВЛЕНО: сохранённая копия текущей базы $db не проходит проверку ($WHY), перезаписывать без неё нельзя. База shifter не изменена."
+  differences=$(row_differences "$WORK/saved.$db.rows" "$WORK/target.$db.rows")
+  if [ -n "$differences" ]; then
+    say "  сохранённая копия базы $db расходится с самой базой:"
+    while IFS= read -r line; do say "    $line"; done <<<"$differences"
+    fail 1 "НЕ ВОССТАНОВЛЕНО: сохранённая копия базы $db не совпала с самой базой — в неё кто-то пишет, хотя приложение остановлено. База shifter не изменена."
+  fi
+  mv "$saved/$db.sql.gz.partial" "$saved/$db.sql.gz"
+  say "  $saved/$db.sql.gz — $(human_size "$(wc -c <"$saved/$db.sql.gz" | tr -d ' ')"), строк $(rows_total "$WORK/saved.$db.rows")"
   SAVED=$saved
 }
 
 load_dump() {
   local db=$1 scratch="$1_restore_new"
   db_psql -d postgres -q -c "CREATE DATABASE $scratch TEMPLATE template0" </dev/null 2>"$WORK/err" \
-    || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось создать временную базу $scratch: $(reason "$WORK/err"). Базы shifter и tokens не изменены."
+    || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось создать временную базу $scratch: $(reason "$WORK/err"). База shifter не изменена."
 
   # One transaction, stopping at the first error: either everything in the
   # file is in the scratch database or nothing is. -f - rather than a bare
@@ -517,7 +494,7 @@ load_dump() {
     say ""
     say "Заливка $db.sql.gz остановилась на первой ошибке:"
     while IFS= read -r line; do say "    $line"; done < <(tail -n 12 "$WORK/err" | hide_values)
-    fail 1 "НЕ ВОССТАНОВЛЕНО: $db.sql.gz не залился — $(reason "$WORK/err"). Базы shifter и tokens не изменены."
+    fail 1 "НЕ ВОССТАНОВЛЕНО: $db.sql.gz не залился — $(reason "$WORK/err"). База shifter не изменена."
   fi
   if [ -s "$WORK/err" ]; then
     say "  сообщения сервера при заливке $db.sql.gz:"
@@ -531,9 +508,9 @@ load_dump() {
 verify_loaded() {
   local db=$1 scratch="$1_restore_new" tables wanted differences table loaded
   count_rows "$scratch" >"$WORK/$db.loaded" 2>"$WORK/err" \
-    || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось посчитать строки в залитой копии $db: $(reason "$WORK/err"). Базы shifter и tokens не изменены."
+    || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось посчитать строки в залитой копии $db: $(reason "$WORK/err"). База shifter не изменена."
   tables=$(count_tables "$scratch") \
-    || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось прочитать список таблиц залитой копии $db. Базы shifter и tokens не изменены."
+    || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось прочитать список таблиц залитой копии $db. База shifter не изменена."
   differences=$(row_differences "$WORK/$db.rows" "$WORK/$db.loaded")
 
   say "  $db:"
@@ -547,85 +524,53 @@ verify_loaded() {
   say "      всего строк: в дампе $(fact "$db" rows), залито $(rows_total "$WORK/$db.loaded")"
 
   if [ "$tables" != "$(fact "$db" tables)" ]; then
-    fail 1 "НЕ ВОССТАНОВЛЕНО: сверка не сошлась — в дампе $db таблиц $(fact "$db" tables), залилось $tables. Базы shifter и tokens не изменены."
+    fail 1 "НЕ ВОССТАНОВЛЕНО: сверка не сошлась — в дампе $db таблиц $(fact "$db" tables), залилось $tables. База shifter не изменена."
   fi
   if [ -n "$differences" ]; then
     say "      расхождения:"
     while IFS= read -r line; do say "        $line"; done <<<"$differences"
-    fail 1 "НЕ ВОССТАНОВЛЕНО: сверка не сошлась — число строк в залитой копии $db не совпало с дампом. Базы shifter и tokens не изменены."
+    fail 1 "НЕ ВОССТАНОВЛЕНО: сверка не сошлась — число строк в залитой копии $db не совпало с дампом. База shifter не изменена."
   fi
   loaded=$(rows_in "$WORK/$db.loaded" __EFMigrationsHistory)
   if [ "$loaded" = "-" ] || [ "$loaded" = 0 ]; then
-    fail 1 "НЕ ВОССТАНОВЛЕНО: сверка не сошлась — в залитой копии $db нет __EFMigrationsHistory. Базы shifter и tokens не изменены."
+    fail 1 "НЕ ВОССТАНОВЛЕНО: сверка не сошлась — в залитой копии $db нет __EFMigrationsHistory. База shifter не изменена."
   fi
 }
 
-# Sessions whose owner is not among the users just loaded. The two dumps are
-# taken one after the other, and somebody who signed up in between has a
-# session in tokens and no row in shifter; left in, it would sign its holder
-# in as whoever is next given that number here. The ids are read into a file
-# first and counted, so a read cut short cannot pass for a short list of
-# people and take everybody else's sessions with it. Sets DROPPED_SESSIONS.
-prune_sessions() {
-  local wanted have gone
-  db_query shifter_restore_new 'SELECT "Id" FROM "Users"' >"$WORK/user.ids" 2>"$WORK/err" \
-    || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось прочитать номера пользователей залитой копии shifter: $(reason "$WORK/err"). Базы shifter и tokens не изменены."
-  wanted=$(rows_in "$WORK/shifter.rows" Users)
-  have=$(wc -l <"$WORK/user.ids" | tr -d ' ')
-  if [ "$have" != "$wanted" ]; then
-    fail 1 "НЕ ВОССТАНОВЛЕНО: из залитой копии shifter прочитано номеров пользователей $have, а в дампе их $wanted. Базы shifter и tokens не изменены."
-  fi
-  gone=$({
-    printf '%s\n' 'BEGIN;' 'CREATE TEMPORARY TABLE kept ("Id" integer PRIMARY KEY) ON COMMIT DROP;' 'COPY kept FROM STDIN;'
-    cat "$WORK/user.ids"
-    printf '%s\n' '\.' 'WITH gone AS (DELETE FROM "Tokens" t WHERE NOT EXISTS (SELECT 1 FROM kept WHERE kept."Id" = t."UserId") RETURNING 1) SELECT count(*) FROM gone;' 'COMMIT;'
-  } | db_psql -d tokens_restore_new -q -tA -f - 2>"$WORK/err") \
-    || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось убрать из tokens сессии без владельца: $(reason "$WORK/err"). Базы shifter и tokens не изменены."
-  case "$gone" in
-    '' | *[!0-9]*) fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось узнать, сколько сессий без владельца убрано из tokens. Базы shifter и tokens не изменены." ;;
-  esac
-  DROPPED_SESSIONS=$gone
-  if [ "$DROPPED_SESSIONS" -gt 0 ]; then
-    say "  tokens: сессий, чьих владельцев нет в дампе shifter, — $DROPPED_SESSIONS; они не переносятся"
-  fi
-}
-
-# Both databases take their real names in one transaction, so there is no
-# moment at which one is restored and the other is not. The old ones are
-# renamed aside rather than dropped — DROP DATABASE cannot run in a
+# The database takes its real name in one transaction with the old one going
+# aside, so there is no moment at which there is no shifter, or two. The old
+# one is renamed aside rather than dropped — DROP DATABASE cannot run in a
 # transaction, and a failure between a drop and a rename would leave no
 # database at all. Anything still connected is disconnected first: with the
 # application stopped that is only somebody's forgotten psql, and a rename
 # refuses a database that has a session in it.
 swap_in() {
-  local db left
+  local left
   # From here to the end nothing interrupts. The swap is a moment's work, and
-  # a run stopped inside it could not say truthfully which databases it left
+  # a run stopped inside it could not say truthfully which database it left
   # behind; after it there is only tidying and telling, which is better
   # finished than cut short.
   trap '' INT TERM HUP
   {
-    printf '%s\n' "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('shifter', 'tokens', 'shifter_restore_new', 'tokens_restore_new') AND pid <> pg_backend_pid();"
+    printf '%s\n' "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('shifter', 'shifter_restore_new') AND pid <> pg_backend_pid();"
     printf '%s\n' "BEGIN;"
-    for db in shifter tokens; do
-      if printf '%s\n' "$EXISTING" | grep -qx "$db"; then
-        printf '%s\n' "ALTER DATABASE $db RENAME TO ${db}_restore_old;"
-      fi
-      printf '%s\n' "ALTER DATABASE ${db}_restore_new RENAME TO $db;"
-    done
+    if printf '%s\n' "$EXISTING" | grep -qx shifter; then
+      printf '%s\n' "ALTER DATABASE shifter RENAME TO shifter_restore_old;"
+    fi
+    printf '%s\n' "ALTER DATABASE shifter_restore_new RENAME TO shifter;"
     printf '%s\n' "COMMIT;"
   } | db_psql -d postgres -q -f - >/dev/null 2>"$WORK/err" || true
 
   # The server is asked what happened rather than psql's exit status believed:
   # a connection lost on the way back from COMMIT reports a failure for a swap
-  # that took place. The transaction leaves both scratch names or neither.
-  left=$(db_query postgres "SELECT count(*) FROM pg_database WHERE datname IN ('shifter_restore_new', 'tokens_restore_new')" 2>/dev/null) || left=""
+  # that took place. The transaction leaves the scratch name or it does not.
+  left=$(db_query postgres "SELECT count(*) FROM pg_database WHERE datname = 'shifter_restore_new'" 2>/dev/null) || left=""
   case "$left" in
     0) SWAPPED=1 ;;
-    2) fail 1 "НЕ ВОССТАНОВЛЕНО: подмена баз не прошла — $(reason "$WORK/err"). Транзакция отменена, базы shifter и tokens не изменены." ;;
+    1) fail 1 "НЕ ВОССТАНОВЛЕНО: подмена базы не прошла — $(reason "$WORK/err"). Транзакция отменена, база shifter не изменена." ;;
     *)
       SWAP_UNSURE=1
-      fail 1 "СОСТОЯНИЕ НЕИЗВЕСТНО: база перестала отвечать в момент подмены, и узнать, прошла ли она, не удалось. Приложение не запускайте. Запустите этот же скрипт ещё раз: он покажет, что сейчас лежит в базах, и либо довосстановит, либо откажется трогать уже восстановленное."
+      fail 1 "СОСТОЯНИЕ НЕИЗВЕСТНО: база перестала отвечать в момент подмены, и узнать, прошла ли она, не удалось. Приложение не запускайте. Запустите этот же скрипт ещё раз: он покажет, что сейчас лежит в базе, и либо довосстановит, либо откажется трогать уже восстановленное."
       ;;
   esac
 }
@@ -640,8 +585,8 @@ finish() {
   trap '' INT TERM HUP
   if [ "$HELP_ONLY" = 1 ]; then exit "$code"; fi
 
-  # A failed run takes its scratch databases with it. The real ones were
-  # never touched, so this is all the cleaning up there is.
+  # A failed run takes its scratch database with it. The real one was never
+  # touched, so this is all the cleaning up there is.
   if [ "$SWAPPED" = 0 ] && [ "$SCRATCH_MADE" = 1 ]; then
     drop_databases "${LOADED[@]}" || say "ВНИМАНИЕ: не удалось убрать временные базы; следующий запуск уберёт их сам."
   fi
@@ -650,13 +595,13 @@ finish() {
   if [ -z "$RESULT" ]; then
     if [ "$code" -eq 0 ]; then code=1; fi
     if [ "$SWAPPED" = 1 ]; then
-      RESULT="ПРЕРВАНО ПОСЛЕ ПОДМЕНЫ (код $code): базы shifter и tokens уже заменены содержимым дампов, но запуск не дошёл до конца — смотрите вывод выше."
+      RESULT="ПРЕРВАНО ПОСЛЕ ПОДМЕНЫ (код $code): база shifter уже заменена содержимым дампа, но запуск не дошёл до конца — смотрите вывод выше."
     else
-      RESULT="НЕ ВОССТАНОВЛЕНО: запуск прерван (код $code), смотрите вывод выше. Базы shifter и tokens не изменены."
+      RESULT="НЕ ВОССТАНОВЛЕНО: запуск прерван (код $code), смотрите вывод выше. База shifter не изменена."
     fi
   fi
 
-  # The way back is offered only while the databases are known to be the ones
+  # The way back is offered only while the database is known to be the one
   # the application was stopped over.
   if [ "$code" -ne 0 ] && [ -n "$STOPPED" ] && [ "$SWAPPED" = 0 ] && [ "$SWAP_UNSURE" = 0 ]; then
     if [ -f "$STACK/.env.release" ]; then envs="$envs --env-file .env.release"; fi
@@ -683,7 +628,6 @@ trap '' PIPE
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --overwrite) OVERWRITE=1 ;;
-    --without-tokens) WITH_TOKENS=0 ;;
     -h | --help)
       HELP_ONLY=1
       usage
@@ -696,7 +640,7 @@ while [ "$#" -gt 0 ]; do
     *)
       if [ -n "$DUMPS" ]; then
         usage >&2
-        fail 64 "НЕ ВОССТАНОВЛЕНО: каталог с дампами должен быть один. Ничего не изменено."
+        fail 64 "НЕ ВОССТАНОВЛЕНО: каталог с дампом должен быть один. Ничего не изменено."
       fi
       DUMPS=$1
       ;;
@@ -706,10 +650,10 @@ done
 
 if [ -z "$DUMPS" ]; then
   usage >&2
-  fail 64 "НЕ ВОССТАНОВЛЕНО: не указан каталог с дампами. Ничего не изменено."
+  fail 64 "НЕ ВОССТАНОВЛЕНО: не указан каталог с дампом. Ничего не изменено."
 fi
 if [ ! -d "$DUMPS" ]; then
-  fail 64 "НЕ ВОССТАНОВЛЕНО: $DUMPS — не каталог. Нужен каталог, в котором лежат shifter.sql.gz и tokens.sql.gz. Ничего не изменено."
+  fail 64 "НЕ ВОССТАНОВЛЕНО: $DUMPS — не каталог. Нужен каталог, в котором лежит shifter.sql.gz. Ничего не изменено."
 fi
 DUMPS=$(CDPATH='' cd -- "$DUMPS" >/dev/null && pwd -P)
 
@@ -719,10 +663,7 @@ for tool in docker gzip awk flock; do
   command -v "$tool" >/dev/null 2>&1 \
     || fail 1 "НЕ ВОССТАНОВЛЕНО: на этой машине нет команды $tool. Ничего не изменено."
 done
-# init-databases.sh too: the database container mounts it, and Docker asked to
-# mount a file that is not there makes a directory under that name, owned by
-# root, which the next release then cannot replace with the file.
-for needed in compose.prod.yaml .env docker/init-databases.sh; do
+for needed in compose.prod.yaml .env; do
   [ -f "$STACK/$needed" ] \
     || fail 1 "НЕ ВОССТАНОВЛЕНО: в $STACK нет $needed — сначала положите туда compose.prod.yaml, docker/ и .env (README, «Переезд на новый сервер»). Ничего не изменено."
 done
@@ -743,27 +684,21 @@ STAMP=$(date -u +%Y-%m-%dT%H%M%SZ)
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/shifter-restore.XXXXXX")
 write_inspector
 
-say "== Восстановление баз Shifter из дампов, $(date -u '+%Y-%m-%d %H:%M UTC') =="
+say "== Восстановление базы Shifter из дампа, $(date -u '+%Y-%m-%d %H:%M UTC') =="
 say ""
 
 # ==== The dumps: read before anything on the box is asked or touched ====
 
 check_dump shifter
-if [ "$WITH_TOKENS" = 1 ]; then check_dump tokens; fi
 
-say "Каталог с дампами: $DUMPS"
+say "Каталог с дампом: $DUMPS"
 describe_dump shifter
-if [ "$WITH_TOKENS" = 1 ]; then
-  describe_dump tokens
-  # backup.sh takes the pair seconds apart. Files hours apart are most likely
-  # from two nights; sessions of people missing from shifter are dropped
-  # below either way, but the operator should know.
-  APART=$(($(date -r "$DUMPS/shifter.sql.gz" +%s) - $(date -r "$DUMPS/tokens.sql.gz" +%s)))
-  if [ "${APART#-}" -gt 3600 ]; then
-    say "  ВНИМАНИЕ: файлы дампов разделяет больше часа — похоже, они с разных ночей. Если так, возьмите оба из одного каталога."
-  fi
-else
-  say "  tokens.sql.gz не восстанавливается (--without-tokens): база tokens станет пустой, все войдут заново"
+# A night of a release from before the sessions moved into shifter. Its
+# sessions are not carried over: the one database they would go to is this
+# one, and the release that reads them from here makes everybody sign in once
+# anyway.
+if [ -f "$DUMPS/tokens.sql.gz" ]; then
+  say "  tokens.sql.gz рядом не восстанавливается: сессии теперь хранятся в shifter, а в дампе их нет — все войдут заново один раз"
 fi
 say ""
 
@@ -774,28 +709,28 @@ say ""
 # stop and look, not to queue behind it.
 exec 9>>"$STACK/.release.lock"
 if ! flock -n 9; then
-  fail 75 "НЕ ВОССТАНОВЛЕНО: на этой машине сейчас идёт выкат (занят $STACK/.release.lock). Дождитесь его конца и запустите снова. Базы shifter и tokens не изменены."
+  fail 75 "НЕ ВОССТАНОВЛЕНО: на этой машине сейчас идёт выкат (занят $STACK/.release.lock). Дождитесь его конца и запустите снова. База shifter не изменена."
 fi
 
 RUNNING=$(compose ps --format '{{.Service}} {{.Status}}' </dev/null 2>"$WORK/err") \
-  || fail 1 "НЕ ВОССТАНОВЛЕНО: docker compose не отвечает — $(reason "$WORK/err"). Базы shifter и tokens не изменены."
+  || fail 1 "НЕ ВОССТАНОВЛЕНО: docker compose не отвечает — $(reason "$WORK/err"). База shifter не изменена."
 
 say "Сервер: $STACK, свободно на диске $(df -Ph "$STACK" | awk 'NR == 2 { print $4 }')"
 
 if ! printf '%s\n' "$RUNNING" | grep -q '^db '; then
   say "  контейнер базы не запущен — запускаю только его (docker compose up -d db)"
   compose up -d db </dev/null \
-    || fail 1 "НЕ ВОССТАНОВЛЕНО: контейнер базы не запустился, смотрите сообщение docker выше. Базы shifter и tokens не изменены."
+    || fail 1 "НЕ ВОССТАНОВЛЕНО: контейнер базы не запустился, смотрите сообщение docker выше. База shifter не изменена."
 fi
 wait_for_db \
-  || fail 1 "НЕ ВОССТАНОВЛЕНО: база не начала принимать соединения за две минуты (docker compose -f compose.prod.yaml logs db). Базы shifter и tokens не изменены."
+  || fail 1 "НЕ ВОССТАНОВЛЕНО: база не начала принимать соединения за две минуты (docker compose -f compose.prod.yaml logs db). База shifter не изменена."
 
 SERVER=$(db_query postgres "SHOW server_version" 2>"$WORK/err") \
-  || fail 1 "НЕ ВОССТАНОВЛЕНО: база не отвечает на запрос — $(reason "$WORK/err"). Базы shifter и tokens не изменены."
+  || fail 1 "НЕ ВОССТАНОВЛЕНО: база не отвечает на запрос — $(reason "$WORK/err"). База shifter не изменена."
 SERVER_MAJOR=$(($(db_query postgres "SHOW server_version_num") / 10000))
 NAMES=$(database_names 2>"$WORK/err") \
-  || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось прочитать список баз — $(reason "$WORK/err"). Базы shifter и tokens не изменены."
-EXISTING=$(printf '%s\n' "$NAMES" | grep -xE 'shifter|tokens' || true)
+  || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось прочитать список баз — $(reason "$WORK/err"). База shifter не изменена."
+EXISTING=$(printf '%s\n' "$NAMES" | grep -x shifter || true)
 LEFTOVER=$(printf '%s\n' "$NAMES" | grep -E '_restore_(new|old)$' || true)
 
 say "  PostgreSQL $SERVER"
@@ -811,7 +746,6 @@ else
 fi
 measure_target
 describe_target shifter
-describe_target tokens
 if [ -n "$LEFTOVER" ]; then
   say "  временные базы прошлого запуска: $(printf '%s\n' "$LEFTOVER" | paste -sd ' ' -)"
 fi
@@ -820,41 +754,33 @@ say ""
 # A database renamed aside with nothing under its real name may be the only
 # copy of it there is. The swap renames both ways in one transaction, so this
 # script never leaves it so; somebody's hand did, and it is theirs to look at.
-for db in shifter tokens; do
-  if is_there "${db}_restore_old" && ! is_there "$db"; then
-    fail 1 "НЕ ВОССТАНОВЛЕНО: базы $db нет, а ${db}_restore_old есть — возможно, это единственная копия прежней базы, и убирать её молча нельзя. Посмотрите, что в ней; если она нужна — верните ей имя (ALTER DATABASE ${db}_restore_old RENAME TO $db), если нет — удалите, и запустите снова. Ничего не изменено."
-  fi
-done
+if is_there shifter_restore_old && ! is_there shifter; then
+  fail 1 "НЕ ВОССТАНОВЛЕНО: базы shifter нет, а shifter_restore_old есть — возможно, это единственная копия прежней базы, и убирать её молча нельзя. Посмотрите, что в ней; если она нужна — верните ей имя (ALTER DATABASE shifter_restore_old RENAME TO shifter), если нет — удалите, и запустите снова. Ничего не изменено."
+fi
 
 # A dump loads into the version it came from or a newer one. Into an older
 # one it stops on the first setting that version has never heard of, which
 # reads like a broken dump and is not.
-for db in shifter tokens; do
-  [ "$db" = shifter ] || [ "$WITH_TOKENS" = 1 ] || continue
-  DUMP_MAJOR=$(fact "$db" from)
-  DUMP_MAJOR=${DUMP_MAJOR%%[!0-9]*}
-  if [ -n "$DUMP_MAJOR" ] && [ "$DUMP_MAJOR" -gt "$SERVER_MAJOR" ]; then
-    fail 3 "НЕ ВОССТАНОВЛЕНО: $db.sql.gz снят с PostgreSQL $(fact "$db" from), а на этой машине $SERVER — старше. Дамп заливается только в ту же или более новую версию: поднимите образ postgres в compose.prod.yaml. Базы shifter и tokens не изменены."
-  fi
-done
+DUMP_MAJOR=$(fact shifter from)
+DUMP_MAJOR=${DUMP_MAJOR%%[!0-9]*}
+if [ -n "$DUMP_MAJOR" ] && [ "$DUMP_MAJOR" -gt "$SERVER_MAJOR" ]; then
+  fail 3 "НЕ ВОССТАНОВЛЕНО: shifter.sql.gz снят с PostgreSQL $(fact shifter from), а на этой машине $SERVER — старше. Дамп заливается только в ту же или более новую версию: поднимите образ postgres в compose.prod.yaml. База shifter не изменена."
+fi
 
 # ==== Rows already here ====
 
 if [ "$HELD" -gt 0 ] && [ "$OVERWRITE" = 0 ]; then
-  say "В базах уже есть строки, а без --overwrite этот скрипт такое не трогает."
-  for db in shifter tokens; do
-    [ "$(rows_total "$WORK/target.$db.rows")" -gt 0 ] || continue
-    say "  $db, непустые таблицы:"
-    while IFS= read -r line; do say "    $line"; done < <(awk '
-      $2 > 0 && $1 !~ /\.__EFMigrationsHistory$/ {
-        if (++shown <= 15) printf "%s — %d\n", $1, $2; else more++
-      }
-      END { if (more) printf "… и ещё таблиц: %d\n", more }' "$WORK/target.$db.rows")
-  done
+  say "В базе уже есть строки, а без --overwrite этот скрипт такое не трогает."
+  say "  shifter, непустые таблицы:"
+  while IFS= read -r line; do say "    $line"; done < <(awk '
+    $2 > 0 && $1 !~ /\.__EFMigrationsHistory$/ {
+      if (++shown <= 15) printf "%s — %d\n", $1, $2; else more++
+    }
+    END { if (more) printf "… и ещё таблиц: %d\n", more }' "$WORK/target.shifter.rows")
   if is_there shifter_restore_old && ! is_there shifter_restore_new; then
     # A swap went through and the run did not live to tidy up after it: the
     # database went away at that moment, or the session did.
-    say "  Рядом лежит shifter_restore_old без shifter_restore_new: прошлый запуск успел подменить базы, и то, что сейчас в shifter, залито из дампа."
+    say "  Рядом лежит shifter_restore_old без shifter_restore_new: прошлый запуск успел подменить базу, и то, что сейчас в shifter, залито из дампа."
     say "  Если дамп тот же, второй раз заливать не нужно — переходите к выкату."
   elif [ -f "$LOG" ] && grep -Eq 'ИТОГ: (ВОССТАНОВЛЕНО|ПОДМЕНА ВЫПОЛНЕНА|ПРЕРВАНО ПОСЛЕ ПОДМЕНЫ)' "$LOG"; then
     # The likeliest way to get here: the session dropped after the swap, or
@@ -867,11 +793,9 @@ if [ "$HELD" -gt 0 ] && [ "$OVERWRITE" = 0 ]; then
   else
     say "  В таблице \"Users\" строк: $PEOPLE. На этом сервере уже есть люди, и перезапись сотрёт всё, что они ввели."
   fi
-  AGAIN="--overwrite"
-  if [ "$WITH_TOKENS" = 0 ]; then AGAIN="$AGAIN --without-tokens"; fi
-  say "  Если заливать всё равно нужно: bash docker/restore.sh $AGAIN $(quoted "$DUMPS")"
-  say "  Текущее содержимое обеих баз при этом сначала сохраняется в $STACK/before-restore/."
-  fail 2 "ОТКАЗ: в базах на этом сервере уже есть строки ($HELD, из них пользователей $PEOPLE). Ничего не изменено."
+  say "  Если заливать всё равно нужно: bash docker/restore.sh --overwrite $(quoted "$DUMPS")"
+  say "  Текущее содержимое базы при этом сначала сохраняется в $STACK/before-restore/."
+  fail 2 "ОТКАЗ: в базе на этом сервере уже есть строки ($HELD, из них пользователей $PEOPLE). Ничего не изменено."
 fi
 
 # ==== The plan, out loud ====
@@ -883,25 +807,21 @@ if [ -n "$APP" ]; then
   STEP=$((STEP + 1))
 fi
 if [ "$HELD" -gt 0 ]; then
-  say "  $STEP. сохраню текущее содержимое баз в $STACK/before-restore/$STAMP/"
+  say "  $STEP. сохраню текущее содержимое базы в $STACK/before-restore/$STAMP/"
   STEP=$((STEP + 1))
 fi
 if [ -n "$LEFTOVER" ]; then
   say "  $STEP. уберу временные базы прошлого запуска ($(printf '%s\n' "$LEFTOVER" | paste -sd ' ' -)) — в них нет ничего, чего нет в дампе или в before-restore/"
   STEP=$((STEP + 1))
 fi
-say "  $STEP. залью дампы во временные базы — одной транзакцией на базу, до первой ошибки"
+say "  $STEP. залью дамп во временную базу — одной транзакцией, до первой ошибки"
 STEP=$((STEP + 1))
-say "  $STEP. сверю число таблиц и строк в каждой таблице с тем, что записано в дампах"
+say "  $STEP. сверю число таблиц и строк в каждой таблице с тем, что записано в дампе"
 STEP=$((STEP + 1))
-if [ "$WITH_TOKENS" = 1 ]; then
-  say "  $STEP. уберу из tokens сессии, чьих владельцев нет в дампе shifter"
-  STEP=$((STEP + 1))
-fi
 if [ "$HELD" -gt 0 ]; then
-  say "  $STEP. заменю базы shifter и tokens залитыми, обе сразу — ПРЕЖНЕЕ СОДЕРЖИМОЕ (строк: $HELD) БУДЕТ СТЁРТО"
+  say "  $STEP. заменю базу shifter залитой — ПРЕЖНЕЕ СОДЕРЖИМОЕ (строк: $HELD) БУДЕТ СТЁРТО"
 else
-  say "  $STEP. заменю базы shifter и tokens залитыми, обе сразу"
+  say "  $STEP. заменю базу shifter залитой"
 fi
 say "  Приложение не запускаю: его поднимает выкат, он же накатит миграции новее дампа."
 say ""
@@ -912,7 +832,7 @@ if [ -n "$APP" ]; then
   say "Останавливаю приложение…"
   # shellcheck disable=SC2086  # a list of service names, split on purpose
   compose stop $APP </dev/null \
-    || fail 1 "НЕ ВОССТАНОВЛЕНО: приложение не остановилось, смотрите сообщение docker выше. Базы shifter и tokens не изменены."
+    || fail 1 "НЕ ВОССТАНОВЛЕНО: приложение не остановилось, смотрите сообщение docker выше. База shifter не изменена."
   STOPPED=$APP
 
   # The counts above were taken while the application was still answering
@@ -922,10 +842,10 @@ if [ -n "$APP" ]; then
   COUNTED=$HELD
   measure_target
   if [ "$HELD" != "$COUNTED" ]; then
-    say "  пока приложение останавливалось, строк в базах стало $HELD (было $COUNTED)"
+    say "  пока приложение останавливалось, строк в базе стало $HELD (было $COUNTED)"
   fi
   if [ "$HELD" -gt 0 ] && [ "$OVERWRITE" = 0 ]; then
-    fail 2 "ОТКАЗ: пока приложение останавливалось, в базах появились строки ($HELD, из них пользователей $PEOPLE). Базы shifter и tokens не изменены."
+    fail 2 "ОТКАЗ: пока приложение останавливалось, в базе появились строки ($HELD, из них пользователей $PEOPLE). База shifter не изменена."
   fi
 fi
 
@@ -934,7 +854,7 @@ fi
 # was renamed aside.
 SCRATCH_MADE=1
 drop_databases "${LOADED[@]}" "${ASIDE[@]}" \
-  || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось убрать временные базы прошлого запуска. Базы shifter и tokens не изменены."
+  || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось убрать временные базы прошлого запуска. База shifter не изменена."
 
 if [ "$HELD" -gt 0 ]; then
   say "Сохраняю текущее содержимое…"
@@ -943,21 +863,11 @@ fi
 
 say "Заливаю…"
 load_dump shifter
-if [ "$WITH_TOKENS" = 1 ]; then
-  load_dump tokens
-else
-  db_psql -d postgres -q -c "CREATE DATABASE tokens_restore_new TEMPLATE template0" </dev/null 2>"$WORK/err" \
-    || fail 1 "НЕ ВОССТАНОВЛЕНО: не удалось создать пустую базу tokens: $(reason "$WORK/err"). Базы shifter и tokens не изменены."
-fi
 
-say "Сверяю с дампами:"
+say "Сверяю с дампом:"
 verify_loaded shifter
-if [ "$WITH_TOKENS" = 1 ]; then
-  verify_loaded tokens
-  prune_sessions
-fi
 
-say "Подменяю базы…"
+say "Подменяю базу…"
 swap_in
 
 # ==== Done; what is left is tidying and telling ====
@@ -975,7 +885,7 @@ if [ "$LIVE" != "$(rows_in "$WORK/shifter.rows" Users)" ]; then
 fi
 
 say ""
-say "Готово. Базы shifter и tokens теперь из $DUMPS."
+say "Готово. База shifter теперь из $DUMPS."
 if [ -n "$SAVED" ]; then
   say "Прежнее содержимое лежит в $SAVED."
   if [ "$PEOPLE" -gt 0 ]; then
@@ -1006,13 +916,5 @@ say "Дальше — выкат (README, «Переезд на новый се�
 say "  миграции новее дампа, и только потом поднимется приложение."
 
 SUMMARY="shifter — таблиц $(fact shifter tables), строк $(fact shifter rows), пользователей $(rows_in "$WORK/shifter.rows" Users)"
-if [ "$WITH_TOKENS" = 1 ]; then
-  SUMMARY="$SUMMARY; tokens — таблиц $(fact tokens tables), строк $(($(fact tokens rows) - DROPPED_SESSIONS))"
-  if [ "$DROPPED_SESSIONS" -gt 0 ]; then
-    SUMMARY="$SUMMARY (сессий без владельца не перенесено: $DROPPED_SESSIONS)"
-  fi
-else
-  SUMMARY="$SUMMARY; tokens — пустая, сессии не восстановлены"
-fi
-RESULT="ВОССТАНОВЛЕНО из $DUMPS: $SUMMARY; сверка с дампами сошлась. Приложение остановлено, запускайте выкат."
+RESULT="ВОССТАНОВЛЕНО из $DUMPS: $SUMMARY; сверка с дампом сошлась. Приложение остановлено, запускайте выкат."
 exit 0

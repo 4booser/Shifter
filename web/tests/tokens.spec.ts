@@ -151,14 +151,16 @@ describe('the colour classes the site names', () => {
 
 describe('the pages the server writes', () => {
   /*
-   * A roster link and a gig card are written by the server and load no
-   * bundle, so the shell copies the palette into two :root blocks of its own.
-   * Those are held to shared/tokens like the web's, and nothing else on the
-   * two pages may spell a colour.
+   * A roster link, a gig card and the page a letter's way out lands on are
+   * written by the server and load no bundle, so the shell copies the palette
+   * into two :root blocks of its own. Those are held to shared/tokens like the
+   * web's, and nothing else on those pages may spell a colour.
    */
-  const pages = join(import.meta.dirname, '..', '..', 'server', 'src', 'Api', 'Pages');
-  const shell = readFileSync(join(pages, 'PublicPage.cs'), 'utf8');
-  const roster = readFileSync(join(pages, 'RosterPage.cs'), 'utf8');
+  const api = join(import.meta.dirname, '..', '..', 'server', 'src', 'Api');
+  const shell = readFileSync(join(api, 'Pages', 'PublicPage.cs'), 'utf8');
+  const roster = readFileSync(join(api, 'Pages', 'RosterPage.cs'), 'utf8');
+  // The way out of the month's letter is one of them too.
+  const letters = readFileSync(join(api, 'Controllers', 'LettersController.cs'), 'utf8');
 
   const roots = [...shell.matchAll(/:root\{([^}]*)\}/g)].map((m) =>
     Object.fromEntries([...m[1].matchAll(/--([a-z0-9-]+):([^;]+)(?:;|$)/g)].map((d) => [d[1], d[2].trim()])),
@@ -193,16 +195,65 @@ describe('the pages the server writes', () => {
 
   it('names no colour outside those blocks', () => {
     // Only the doc comments go, so a line holding a link is still read whole.
-    const rest = (shell.replace(/:root\{[^}]*\}/g, '') + roster).replace(/^\s*\/\/\/.*$/gm, '');
+    const rest = (shell.replace(/:root\{[^}]*\}/g, '') + roster + letters).replace(/^\s*\/\/\/.*$/gm, '');
 
     expect(rest.match(/(?<!&)#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/gi) ?? []).toEqual([]);
   });
 
   it('uses only the variables it sets', () => {
     const set = new Set(Object.keys(roots[0]));
-    const used = [...(shell + roster).matchAll(/var\(--([a-z0-9-]+)\)/g)].map((m) => m[1]);
+    const used = [...(shell + roster + letters).matchAll(/var\(--([a-z0-9-]+)\)/g)].map((m) => m[1]);
 
     expect(used.length).toBeGreaterThan(10);
     expect([...new Set(used)].filter((name) => !set.has(name))).toEqual([]);
+  });
+
+  it('is the shell the letters page is written into', () => {
+    // A page of its own once had its own paper, its own grey and no dark.
+    expect(letters).toMatch(/PublicPage\.Render\(/);
+    expect(letters).not.toMatch(/<html|<style|style=/i);
+  });
+});
+
+describe('what the server draws on paper', () => {
+  /*
+   * The month's letter and the income statement are drawn by the server in
+   * light colours only: a mail client paints its own ground, and a PDF is a
+   * page. Their colours are one C# copy of the light palette, held here to
+   * shared/tokens, and neither of the two may spell a colour of its own.
+   */
+  const application = join(import.meta.dirname, '..', '..', 'server', 'src', 'Application');
+  const paper = readFileSync(join(application, 'Common', 'Look', 'Paper.cs'), 'utf8');
+  const drawers = ['Features/Mail/MonthlyLetter.cs', 'Features/Papers/PapersService.cs'].map((file) => ({
+    file,
+    source: readFileSync(join(application, ...file.split('/')), 'utf8'),
+  }));
+
+  const colours = Object.fromEntries(
+    [...paper.matchAll(/public const string (\w+) = "([^"]+)";/g)].map((m) => [m[1][0].toLowerCase() + m[1].slice(1), m[2]]),
+  );
+
+  it('is the light palette of shared/tokens', () => {
+    expect(Object.keys(colours).length).toBeGreaterThanOrEqual(5);
+    // Every colour in the file is one of the constants read above, so one
+    // written another way cannot slip past the comparison.
+    expect(paper.match(/#[0-9a-f]{3,8}\b/gi)).toHaveLength(Object.keys(colours).length);
+
+    for (const [token, colour] of Object.entries(colours)) {
+      expect(token in palette.light, `${token} is not a colour of the shared palette`).toBe(true);
+      expect(rgba(colour), token).toEqual(rgba(palette.light[token as keyof BasePalette]));
+    }
+  });
+
+  it.each(drawers.map(({ file }) => file))('is all %s draws in', (file) => {
+    const source = drawers.find((drawer) => drawer.file === file)!.source.replace(/^\s*\/\/\/.*$/gm, '');
+
+    expect(source).toMatch(/Paper\.[A-Z]/);
+    expect(
+      source.match(/(?<!&)#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|\bColors?\.[A-Z]/gi) ?? [],
+    ).toEqual([]);
+    // An inline style names its colour by word as easily as by number:
+    // every colour a style sets is one of Paper's.
+    expect(source.match(/\b(?:color|background(?:-color)?|border(?:-[a-z]+)?-color)\s*:\s*(?!\{Paper\.|" \+ Paper\.)[^;"]*/gi) ?? []).toEqual([]);
   });
 });

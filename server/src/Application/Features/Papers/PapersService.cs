@@ -8,6 +8,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Look;
 using Shifter.Application.Common.Time;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
@@ -169,7 +170,7 @@ public sealed class PapersService
             {
                 page.Size(PageSizes.A4);
                 page.Margin(46);
-                page.DefaultTextStyle(style => style.FontSize(10.5f).FontColor("#1C1B18"));
+                page.DefaultTextStyle(style => style.FontSize(10.5f).FontColor(Paper.Text));
 
                 page.Header().Column(column =>
                 {
@@ -178,7 +179,7 @@ public sealed class PapersService
                     column.Item().PaddingTop(2).Text(
                             $"{who.FirstName} {who.LastName}".Trim()
                             + $" · {from:dd.MM.yyyy} — {to:dd.MM.yyyy}")
-                        .FontSize(11).FontColor("#6D6A61");
+                        .FontSize(11).FontColor(Paper.Muted);
 
                     // The honesty line, at the top rather than the bottom:
                     // this paper works because of what it admits, not despite.
@@ -189,17 +190,17 @@ public sealed class PapersService
                             "Складено за записами власника акаунта в застосунку Shifter. "
                             + "Нараховано — як у календарі застосунку: зміни з надбавками й понаднормовими, оклад, "
                             + "продажі й чайові за вирахуванням відрахувань із чайових і утримань, до утримання податку."))
-                        .FontSize(9).FontColor("#9C988C");
+                        .FontSize(9).FontColor(Paper.Faint);
 
                     if (currencies.Length > 1)
                     {
                         column.Item().PaddingTop(2).Text(T(
                                 "Суммы в разных валютах указаны отдельно и не складываются.",
                                 "Суми в різних валютах наведено окремо, вони не додаються."))
-                            .FontSize(9).FontColor("#9C988C");
+                            .FontSize(9).FontColor(Paper.Faint);
                     }
 
-                    column.Item().PaddingTop(10).LineHorizontal(0.8f).LineColor("#E2DED4");
+                    column.Item().PaddingTop(10).LineHorizontal(0.8f).LineColor(Paper.Border);
                 });
 
                 page.Content().PaddingVertical(14).Column(column =>
@@ -216,8 +217,8 @@ public sealed class PapersService
                         });
 
                         void Head(string text) => table.Cell()
-                            .BorderBottom(0.8f).BorderColor("#C9C4B6").PaddingBottom(4)
-                            .Text(text).FontSize(9).Bold().FontColor("#6D6A61");
+                            .BorderBottom(0.8f).BorderColor(Paper.BorderStrong).PaddingBottom(4)
+                            .Text(text).FontSize(9).Bold().FontColor(Paper.Muted);
 
                         Head(T("Месяц", "Місяць"));
                         Head(T("Дней", "Днів"));
@@ -266,11 +267,11 @@ public sealed class PapersService
 
                 page.Footer().Column(column =>
                 {
-                    column.Item().LineHorizontal(0.5f).LineColor("#E2DED4");
+                    column.Item().LineHorizontal(0.5f).LineColor(Paper.Border);
                     column.Item().PaddingTop(6).Text(T(
                             $"Сформировано {DateTime.UtcNow:dd.MM.yyyy} · shifter.ink · Документ не является справкой работодателя.",
                             $"Сформовано {DateTime.UtcNow:dd.MM.yyyy} · shifter.ink · Документ не є довідкою роботодавця."))
-                        .FontSize(8).FontColor("#9C988C");
+                        .FontSize(8).FontColor(Paper.Faint);
                 });
             });
         });

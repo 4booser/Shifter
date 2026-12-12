@@ -77,7 +77,14 @@ separately, one bug at a time.
 - The base palette (light and dark) and the type scale are one copy in
   `shared/tokens/tokens.ts`, read by the phone directly and held to the web's
   `globals.css` by `web/tests/tokens.spec.ts`. The web is the reference; the
-  named themes are a layer over its two base blocks.
+  named themes are a layer over its two base blocks. What the server draws
+  is held by the same spec: the pages a stranger opens (a roster link, a gig
+  card, the letter's way out) copy both blocks in `PublicPage.cs`, and the
+  month's letter and the PDF statement take the light block from
+  `Application/Common/Look/Paper.cs`.
+- `faint` is quieter than `muted` on every ground and still reads at 4.5:1
+  on every light one, inset panels included; `web/tests/contrast.spec.ts`
+  checks both.
 - Text sizes are steps of that scale — `micro 10 · 2xs 11 · xs 12 · sm 13 ·
   md 14 · base 15 · lg 16 · xl 18 · 2xl 20 · 3xl 24 · 4xl 30 · display 48`,
   pixels at the 15px root, rem on the web (`text-sm`, `var(--text-sm)`),

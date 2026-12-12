@@ -22,6 +22,23 @@
  */
 export const DICTIONARY_META = 'shifter-dictionary-';
 
+/**
+ * Where the build puts the words of the page it drew, for the readers it did
+ * not draw it for: `<script type="application/json" id="…">` in the head,
+ * written by scripts/first-paint.mjs as `{"uk": {"Войти": "Увійти", …},
+ * "en": {…}}`. Every Russian string in the page's #prepaint is a key, and a
+ * language is there only if all of them have a translation.
+ *
+ * That is the page's critical dictionary: a few hundred bytes of the HTML
+ * the reader already has, rather than the whole app's dictionary behind the
+ * page's scripts. With it the page is put into the reader's language before
+ * it is first shown, and the reader of Ukrainian or English sees the form as
+ * soon as the reader of Russian does. Without it — a page whose words the
+ * build could not all match, or `next dev` — the page stays covered until the
+ * app draws it, as before.
+ */
+export const PREPAINT_WORDS = 'shifter-prepaint-words';
+
 /** Errors from before React exists, collected for reportCollectedErrors. */
 const ERRORS =
   `window.__errs=[];addEventListener('error',function(e){if(window.__errs.length>20)return;window.__errs.push(String(e.message)+' @ '+String(e.filename).split('/').pop()+':'+e.lineno)});` +
@@ -53,12 +70,34 @@ const THEME =
  *
  * - the document says which language it is in;
  * - the page the build drew (in Russian, see PRERENDER_LANGUAGE) is covered
- *   for anybody else, until the app draws it in theirs;
+ *   for anybody else, and once the HTML is all in, put into their language
+ *   with the page's own words (SPEAK, below) and uncovered; a page without
+ *   them stays covered until the app draws it in theirs;
  * - the app's dictionary for that language starts loading now, beside the
  *   page's own scripts, instead of after all of them have run. Not on the
  *   landings, which carry their own words and never load it, and not for
  *   English, which has none.
  */
+/*
+ * The page the build drew, put into the reader's language (`l`) with the
+ * words the build wrote beside it (PREPAINT_WORDS), and uncovered when every
+ * Russian string in it found its translation. Text and the attributes a
+ * reader sees or hears (placeholder, aria-label, title, alt) are matched
+ * whole, as each string was drawn, with the spaces around it kept. A string
+ * in Cyrillic that is not in the list leaves the page covered: half a page
+ * in Russian is worse than a moment more of waiting. React never reads what
+ * is inside #prepaint, so changing it here causes no quarrel at hydration.
+ */
+const SPEAK =
+  `var b=document.getElementById('prepaint'),e=document.getElementById('${PREPAINT_WORDS}'),w=null,ok=true;` +
+  `try{w=e&&JSON.parse(e.textContent||'')[l]}catch(x){}if(!b||!w)return;` +
+  `var y=/[\\u0400-\\u04ff]/,a=['placeholder','aria-label','title','alt'];` +
+  `function g(s){var t=s.trim();if(!t)return s;if(Object.prototype.hasOwnProperty.call(w,t)){var v=w[t];return s.replace(t,function(){return v})}if(y.test(t))ok=false;return s}` +
+  `(function f(n){var c=n.childNodes;for(var i=0;i<c.length;i++){var d=c[i],o,v;` +
+  `if(d.nodeType===3){o=d.data;v=g(o);if(v!==o)d.data=v}` +
+  `else if(d.nodeType===1&&d.tagName!=='SCRIPT'&&d.tagName!=='STYLE'){for(var j=0;j<a.length;j++){o=d.getAttribute(a[j]);if(o!==null){v=g(o);if(v!==o)d.setAttribute(a[j],v)}}f(d)}}})(b);` +
+  `if(ok)r.removeAttribute('data-prepaint')`;
+
 const LANGUAGE =
   `(function(){var r=document.documentElement,l,g='en',raw=null;` +
   `try{raw=localStorage.getItem('shifter.settings')}catch(e){}` +
@@ -66,7 +105,7 @@ const LANGUAGE =
   `for(var i=0;i<n.length;i++){var t=String(n[i]).slice(0,2).toLowerCase();if(t==='ru'||t==='uk'){g=t;break}}` +
   `if(raw){try{var v=JSON.parse(raw);l=v&&v.language;if(l!=='en'&&l!=='ru'&&l!=='uk')l=g}catch(e){l='en'}}else{l=g}` +
   `r.lang=l;` +
-  `if(l!=='ru')r.setAttribute('data-prepaint','covered');` +
+  `if(l!=='ru'){r.setAttribute('data-prepaint','covered');document.addEventListener('DOMContentLoaded',function(){${SPEAK}})}` +
   `var p=location.pathname.replace(/\\/$/,'')||'/';if(p==='/'||p==='/uk')return;` +
   `if(l==='en')return;var m=document.querySelector('meta[name="${DICTIONARY_META}'+l+'"]'),h=m&&m.getAttribute('content');if(!h||!/^static\\/chunks\\/[\\w.-]+\\.js$/.test(h))return;` +
   `var k=document.createElement('link');k.rel='preload';k.as='script';k.href='/_next/'+h;document.head.appendChild(k)})();`;

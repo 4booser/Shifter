@@ -179,16 +179,31 @@ public sealed class SwapService
     /// the clients leave it out of what a new swap can be made of. An offer
     /// that can no longer be agreed to is called off on the way, exactly as
     /// a new offer would call it off, and then holds nothing.
+    ///
+    /// Asked on every read of a rota, so it is kept cheap. A day already gone
+    /// everywhere on Earth cannot be swapped and is not asked about: nobody's
+    /// date is earlier than the day before UTC's. And a swap that holds a
+    /// shift has the shift's owner as one of its two people, which lets the
+    /// lookup go by the indexed people rather than read every swap ever made.
     /// </remarks>
-    public async Task<HashSet<int>> PromisedAsync(int[] dayShiftIds, Team team, CancellationToken ct)
+    public async Task<HashSet<int>> PromisedAsync(
+        IReadOnlyCollection<(int DayShiftId, int OwnerUserId, DateOnly Date)> shifts,
+        Team team,
+        CancellationToken ct)
     {
-        if (dayShiftIds.Length == 0) return [];
+        DateOnly earliest = DateOnly.FromDateTime(_clock.UtcNow).AddDays(-1);
 
-        int?[] ids = dayShiftIds.Select(id => (int?)id).ToArray();
+        var ahead = shifts.Where(shift => shift.Date >= earliest).ToArray();
+
+        if (ahead.Length == 0) return [];
+
+        int?[] ids = ahead.Select(shift => (int?)shift.DayShiftId).Distinct().ToArray();
+        int[] owners = ahead.Select(shift => shift.OwnerUserId).Distinct().ToArray();
 
         ShiftSwap[] promised = await _db.ShiftSwaps
             .AsNoTracking()
             .Where(swap => swap.Status == SwapStatus.Pending
+                && (owners.Contains(swap.ProposerUserId) || owners.Contains(swap.TargetUserId))
                 && (ids.Contains(swap.ProposerDayShiftId) || ids.Contains(swap.TargetDayShiftId)))
             .ToArrayAsync(ct);
 

@@ -260,14 +260,17 @@ export default function ScheduleScreen() {
 
   // A push about one team's rota opens it on that team, which need not be
   // the one picked last. Once the list says the reader is in it, the address
-  // forgets it, so picking another team afterwards is not undone.
+  // forgets it, so picking another team afterwards is not undone. A list that
+  // failed to load, or one read before the reader joined, does not say they
+  // are not: the team stays asked for until a list that has it arrives.
   useEffect(() => {
     if (named === undefined || teams === null) return;
 
     const id = linkedTeam(named, teams);
 
-    if (id !== null) setTeamId(id);
+    if (id === null) return;
 
+    setTeamId(id);
     router.setParams({ team: undefined });
   }, [named, teams, router]);
 

@@ -105,6 +105,9 @@ export function SwapsPanel({ teamId, rota, onChanged }: { teamId: number; rota: 
           onDone={() => {
             setProposing(false);
             refresh();
+            // The rota is read again too: the two shifts just offered are now
+            // held by this swap, and the next offer must not be made of them.
+            onChanged();
             pushToast({ icon: '🤝', title: t('Offer sent'), text: t('They decide now.') });
           }}
         />

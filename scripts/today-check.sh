@@ -38,6 +38,7 @@ server/src/Application/Features/Import/PhotoImportService.cs|DateOnly.FromDateTi
 server/src/Application/Features/Money/PayoutRates.cs|var today = DateOnly.FromDateTime(_clock.UtcNow);|rates: the same "no rate yet" line RateService draws
 server/src/Application/Features/Gigs/GigService.cs|var today = DateOnly.FromDateTime(_clock.UtcNow);|whether a taken shift is behind a venue, for a count of them, where a day either way is nothing
 server/src/Application/Features/Gigs/GigService.cs|DateOnly earliest = DateOnly.FromDateTime(_clock.UtcNow).AddDays(-1);|a bound a day wide of everybody's today, not anybody's own
+server/src/Application/Features/Teams/Services/SwapService.cs|DateOnly earliest = DateOnly.FromDateTime(_clock.UtcNow).AddDays(-1);|which rota shifts are worth asking about a swap: a bound a day wide of everybody's today, each person's own is the swap's to check
 server/src/Api/Controllers/BriefController.cs|var ours = DateOnly.FromDateTime(clock.UtcNow);|the reference a person's date is checked against, a day either way
 server/src/Application/Features/Teams/Services/PlannerService.cs|var today = _clock.Today;|a team's rota keeps one day for the whole crew, the app's
 server/src/Application/Features/Teams/Services/PlannerService.cs|LeaveRules.Over(request, _clock.Today)|a team's leave keeps one day for the whole crew, the app's

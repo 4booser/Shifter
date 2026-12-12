@@ -1007,6 +1007,45 @@ public sealed class SwapsOverHttpTests(Api api)
         Assert.True((await HeldOnRotaAsync(crew.Owner, crew.Team, date, date.AddDays(10)))[otherPlacement]);
     }
 
+    [Fact]
+    public async Task A_shift_held_by_a_swap_in_another_team_is_held_on_this_rota_too_and_the_swap_stands()
+    {
+        var date = Monday.AddDays(287);
+        var (host, _) = HostAt(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        // The owner and Oleh trade in their crew; the owner is also in a
+        // second crew with somebody neither of the two swaps with.
+        var crew = await CrewAsync("swapelse", date, date.AddDays(2), host, autoClock: false);
+        var (stranger, _) = await api.SignInAsync("swapelse3", host);
+        var elsewhere = await Read(await stranger.PostAsJsonAsync("/shifter/v1/teams", new { name = "Бар" }));
+        int second = elsewhere.GetProperty("id").GetInt32();
+
+        await JoinAsync(crew.Owner, elsewhere, "Аня");
+
+        var strangerShift = await TemplateAsync(stranger, autoClock: false);
+
+        await PlaceAsync(stranger, date.AddDays(1), strangerShift);
+
+        int swap = await SwapAsync(crew);
+        var ownerPlacement = await PlacementAsync(crew.OwnerShift);
+
+        // The second crew sees the owner's shift as taken: the server would
+        // refuse a swap of it there for the swap in the first.
+        var held = await HeldOnRotaAsync(stranger, second, date, date.AddDays(3));
+
+        Assert.True(held[ownerPlacement]);
+        Assert.False(held[await PlacementAsync(strangerShift)]);
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "swap.busy"),
+            await RefusalAsync(await ProposeAsync(stranger, second, strangerShift, crew.OwnerShift)));
+
+        // Reading that rota calls off only what can no longer be agreed to:
+        // the swap in the first crew is still there to be answered.
+        Assert.Equal("pending", await StatusAsync(crew.Other, crew.Team, swap));
+    }
+
     // ==== Which team a push is about ====
 
     /// <summary>Stands where the push service does and keeps what would have been sent.</summary>

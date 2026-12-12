@@ -750,7 +750,12 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
         HashSet<int> promised = _swaps is null
             ? []
             : await _swaps.PromisedAsync(
-                shown.Where(row => !row.Worked).Select(row => row.DayShiftId).ToArray(), team, ct);
+                shown
+                    .Where(row => !row.Worked)
+                    .Select(row => (row.DayShiftId, row.UserId, row.Date))
+                    .ToArray(),
+                team,
+                ct);
 
         RotaEntryDto[] entries = shown
             .Select(row =>

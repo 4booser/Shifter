@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Shifter.Application.Common.Look;
 using Shifter.Application.Common.Text;
 
 namespace Shifter.Application.Features.Mail;
@@ -54,9 +55,9 @@ public static class MonthlyLetter
 
         body.Append(
             "<div style=\"font-family:-apple-system,Segoe UI,Roboto,sans-serif;"
-            + "max-width:520px;margin:0 auto;padding:24px;color:#1c1b18\">");
+            + "max-width:520px;margin:0 auto;padding:24px;color:" + Paper.Text + "\">");
 
-        body.Append($"<p style=\"margin:0 0 4px;color:#6d6a61;font-size:13px\">{Escape(facts.Month)}</p>");
+        body.Append($"<p style=\"margin:0 0 4px;color:{Paper.Muted};font-size:13px\">{Escape(facts.Month)}</p>");
         body.Append(
             $"<p style=\"margin:0 0 20px;font-size:32px;font-weight:700\">{Escape(Total(facts.Earned, facts.EarnedBy))}</p>");
 
@@ -86,7 +87,7 @@ public static class MonthlyLetter
         if (facts.Unclosed > 0)
         {
             body.Append(
-                "<p style=\"margin:20px 0 0;padding:12px;background:#fdf5e6;border-radius:8px;font-size:14px\">"
+                $"<p style=\"margin:20px 0 0;padding:12px;background:{Paper.Surface2};border-radius:8px;font-size:14px\">"
                 + Escape($"{t("Days worked but not filled in")}: {facts.Unclosed}")
                 + "</p>");
         }
@@ -94,8 +95,8 @@ public static class MonthlyLetter
         // One link, no login, no preference centre. The difference between a
         // letter people tolerate and one they mark as spam.
         body.Append(
-            $"<p style=\"margin:28px 0 0;font-size:12px;color:#9c988c\">"
-            + $"<a href=\"{Escape(unsubscribe)}\" style=\"color:#9c988c\">{Escape(t("Stop these letters"))}</a>"
+            $"<p style=\"margin:28px 0 0;font-size:12px;color:{Paper.Faint}\">"
+            + $"<a href=\"{Escape(unsubscribe)}\" style=\"color:{Paper.Faint}\">{Escape(t("Stop these letters"))}</a>"
             + "</p>");
 
         body.Append("</div>");
@@ -105,7 +106,7 @@ public static class MonthlyLetter
 
     private static void Row(StringBuilder body, string label, string value)
         => body.Append(
-            "<tr><td style=\"padding:6px 0;color:#6d6a61\">" + Escape(label)
+            $"<tr><td style=\"padding:6px 0;color:{Paper.Muted}\">" + Escape(label)
             + "</td><td style=\"padding:6px 0;text-align:right;font-weight:600\">" + Escape(value)
             + "</td></tr>");
 

@@ -27,7 +27,10 @@ export interface BasePalette {
   text: string;
   /** Secondary text: a hint, a caption. Still text somebody has to read. */
   muted: string;
-  /** The quietest text, a footnote; 3:1 at the least, not decoration. */
+  /**
+   * The quietest text, a footnote or an axis label: quieter than muted, still
+   * text and not decoration.
+   */
   faint: string;
   /** The default accent. The web lets a person pick their own over it. */
   accent: string;
@@ -48,8 +51,10 @@ export const palette: Record<'light' | 'dark', BasePalette> = {
     border: '#e2ded4',
     borderStrong: '#c9c4b6',
     text: '#1c1b18',
-    muted: '#6d6a61',
-    faint: '#6b675b',
+    muted: '#605d55',
+    // Lighter than muted, and still 4.5 to 1 on the lightest inset ground of
+    // every light theme (sand's), where hints sit most of the time.
+    faint: '#6d695d',
     accent: '#4f46e5',
     accentInk: '#ffffff',
     accentSoft: 'rgba(79, 70, 229, 0.12)',

@@ -25,6 +25,7 @@ const contrast = (one: string, two: string): number => {
 function themes(): Map<string, Record<string, string>> {
   const found = new Map<string, Record<string, string>>();
   const base: Record<string, string> = {};
+  let printed: Record<string, string> | undefined;
 
   // Comments first: a stylesheet header full of prose about braces makes any
   // single sweeping regex read the file wrong, quietly and in its favour.
@@ -48,7 +49,11 @@ function themes(): Map<string, Record<string, string>> {
     if (Object.keys(tokens).length === 0) continue;
 
     if (selector.startsWith(':root')) {
-      Object.assign(base, tokens);
+      // The first is the light theme every other one is laid over. A later
+      // one setting colours is the paper a page prints on, which is its own
+      // palette and must not be read as the light theme's.
+      if (Object.keys(base).length === 0) Object.assign(base, tokens);
+      else printed = { ...base, ...(printed ?? {}), ...tokens };
 
       continue;
     }
@@ -67,6 +72,8 @@ function themes(): Map<string, Record<string, string>> {
   // Light is the bare :root, which no [data-theme] block names.
   found.set('paper', { ...base });
 
+  if (printed !== undefined) found.set('print', printed);
+
   return found;
 }
 
@@ -74,6 +81,9 @@ function themes(): Map<string, Record<string, string>> {
 const FLOOR = 3;
 
 const CARRIERS = ['danger', 'good', 'warn', 'accent'];
+
+/** What text is painted on: the page, a card, and a well inside a card. */
+const GROUNDS = ['bg', 'surface', 'surface-2'];
 
 describe('every theme against the surface it is painted on', () => {
   const all = themes();
@@ -107,5 +117,37 @@ describe('every theme against the surface it is painted on', () => {
       // Muted is still text somebody has to read, not decoration.
       expect(contrast(tokens['muted'], tokens['surface'])).toBeGreaterThanOrEqual(FLOOR);
     });
+
+    it(`keeps faint the quietest text on ${name}, and still text`, () => {
+      const grounds = GROUNDS.map((ground) => tokens[ground]).filter((colour) => colour !== undefined);
+
+      expect(grounds.length).toBe(GROUNDS.length);
+
+      // Quieter than muted on every ground, or the two names say the wrong
+      // thing about which line matters less.
+      for (const ground of grounds) {
+        expect(contrast(tokens['faint'], ground), `faint against muted on ${ground}`).toBeLessThan(
+          contrast(tokens['muted'], ground),
+        );
+        expect(contrast(tokens['faint'], ground), `faint on ${ground}`).toBeGreaterThanOrEqual(FLOOR);
+      }
+    });
   }
+
+  it('reads faint at the full 4.5 on every light ground', () => {
+    // Faint is set small: a hint, a footnote, an axis label. On the light
+    // themes it was raised to read at 4.5 on the darkest ground it sits on,
+    // an inset panel, and making it lighter than muted must not undo that.
+    const light = [...all].filter(([, tokens]) => luminance(tokens['surface']) > 0.5);
+
+    expect(light.map(([name]) => name)).toEqual(expect.arrayContaining(['paper', 'sand', 'print']));
+
+    const failures = light.flatMap(([name, tokens]) =>
+      GROUNDS.filter((ground) => contrast(tokens['faint'], tokens[ground]) < 4.5).map(
+        (ground) => `${name}: faint ${tokens['faint']} on ${ground} ${tokens[ground]}: ${contrast(tokens['faint'], tokens[ground]).toFixed(2)}`,
+      ),
+    );
+
+    expect(failures).toEqual([]);
+  });
 });

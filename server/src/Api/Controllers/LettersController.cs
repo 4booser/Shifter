@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using Shifter.Api.Extensions;
+using Shifter.Api.Pages;
 using Shifter.Application.Features.Mail;
 
 namespace Shifter.Api.Controllers;
@@ -28,16 +29,18 @@ public class LettersController : ControllerBase
         return Content(Page, "text/html; charset=utf-8");
     }
 
-    /// <summary>Plain and self-contained.</summary>
-    private const string Page =
-        "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\">"
-        + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-        + "<title>Shifter</title></head>"
-        + "<body style=\"font-family:-apple-system,Segoe UI,Roboto,sans-serif;"
-        + "display:flex;align-items:center;justify-content:center;height:100vh;margin:0;"
-        + "background:#f4f2ed;color:#1c1b18\">"
-        + "<div style=\"text-align:center;padding:24px\">"
-        + "<p style=\"font-size:20px;font-weight:600;margin:0 0 8px\">Письма отключены</p>"
-        + "<p style=\"color:#6d6a61;margin:0\">Больше не пришлём. Включить обратно можно в настройках аккаунта.</p>"
-        + "</div></body></html>";
+    /// <summary>
+    /// In the shell every page a stranger opens is written into, so it is the
+    /// apps' palette, light or dark as the reader's system is, and not a copy
+    /// of its own. In Russian, the language the letter itself is written in.
+    /// </summary>
+    private static readonly string Page = PublicPage.Render(
+        uk: false,
+        title: "Письма отключены · Shifter",
+        head: "",
+        body: """
+            <h1>Письма отключены</h1>
+            <p class="lede">Больше не пришлём. Включить обратно можно в настройках аккаунта.</p>
+            """,
+        footer: "Открыть");
 }

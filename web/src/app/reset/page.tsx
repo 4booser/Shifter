@@ -12,19 +12,27 @@ import { useI18n } from '@/lib/i18n';
 import { useTitle } from '@/lib/use-title';
 
 export default function ResetPage() {
+  // The address is the browser's to read, so the build cannot: it draws the
+  // fallback into the HTML, and that is the door with a token. Whoever opens
+  // this page cold came by the letter's link; the other door is reached from
+  // the sign-in page, a step within the app, where the HTML is not shown.
   return (
-    <Suspense>
-      <Reset />
+    <Suspense fallback={<Reset token="" />}>
+      <ResetByLink />
     </Suspense>
   );
 }
 
+function ResetByLink() {
+  const params = useSearchParams();
+
+  return <Reset token={params.get('token')} />;
+}
+
 /** Two doors behind one address: without a token it asks where to send the letter, with one it takes the new… */
-function Reset() {
+function Reset({ token }: { token: string | null }) {
   const { t } = useI18n();
   useTitle('Password recovery');
-  const params = useSearchParams();
-  const token = params.get('token');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

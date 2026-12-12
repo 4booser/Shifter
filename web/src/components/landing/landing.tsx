@@ -231,6 +231,7 @@ function LandingPage({ lang }: { lang: LandingLang }) {
     <div
       id="top"
       lang={lang}
+      data-landing=""
       ref={revealHost}
       className="min-h-dvh bg-(--bg) text-ink transition-colors duration-300"
       style={THEMES[theme].vars as React.CSSProperties}

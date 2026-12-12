@@ -29,9 +29,14 @@ const RUNS = Number(process.argv[3] ?? 5);
 const CASES = [
   ['/', 'ru-RU'],
   ['/', 'en-US'],
+  ['/uk', 'uk-UA'],
   ['/login', 'ru-RU'],
   ['/login', 'uk-UA'],
   ['/login', 'en-US'],
+  ['/join?code=ABC123', 'ru-RU'],
+  ['/join?code=ABC123', 'uk-UA'],
+  ['/reset?token=x', 'ru-RU'],
+  ['/reset?token=x', 'uk-UA'],
 ];
 
 const COMPRESSIBLE = /^(text\/|application\/(javascript|json|manifest\+json|xml)|image\/svg)/;
@@ -119,7 +124,7 @@ const median = (values) => {
 };
 
 console.log(`${RUNS} cold runs each through gzip; CPU ×4, 150 ms, 1.6 Mbit/s\n`);
-console.log('page      language   FCP ms   LCP ms');
+console.log('page                language   FCP ms   LCP ms');
 
 for (const [path, locale] of CASES) {
   const runs = [];
@@ -127,7 +132,7 @@ for (const [path, locale] of CASES) {
   for (let run = 0; run < RUNS; run += 1) runs.push(await visit(path, locale));
 
   console.log(
-    `${path.padEnd(9)} ${locale.padEnd(9)} ${String(Math.round(median(runs.map((run) => run.fcp)))).padStart(6)}   ${String(Math.round(median(runs.map((run) => run.lcp)))).padStart(6)}`,
+    `${path.padEnd(19)} ${locale.padEnd(9)} ${String(Math.round(median(runs.map((run) => run.fcp)))).padStart(6)}   ${String(Math.round(median(runs.map((run) => run.lcp)))).padStart(6)}`,
   );
 }
 

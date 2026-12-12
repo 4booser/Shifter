@@ -760,8 +760,9 @@ dialog.modal[open] {
  * The page as the build drew it (Boot's Prepaint) is never hydrated, so
  * nothing there is ever revealed: it is shown as it stands. It is drawn in
  * Russian, and the head script covers it for a reader of another language
- * until the app draws the page in theirs — unless it holds no words at all,
- * like the private pages' empty frame.
+ * until it has put the page into theirs with the words the build wrote
+ * beside it, or, where there are none, until the app draws it — unless it
+ * holds no words at all, like the private pages' empty frame.
  */
 #prepaint .reveal {
   opacity: 1;
@@ -799,6 +800,16 @@ html[data-drawn] .reveal {
     opacity: 0;
     transform: translateY(10px);
   }
+}
+
+/*
+ * The landing arrives by a page load, not by a step within the app, and its
+ * first screen rises on its own (.rise). The whole page fading in under it as
+ * well held every word of it back: a first frame was painted, and the first
+ * one with anything to read came a third of a second later on a slow phone.
+ */
+.page-enter:has(> [data-landing]) {
+  animation: none;
 }
 
 /* Calendar cells pour in when the month changes. */

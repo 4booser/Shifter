@@ -61,6 +61,7 @@ export const addShiftToDay = (
       actual_start: null,
       actual_end: null,
       break_minutes: null,
+      revenue: null,
     });
 
     return true;

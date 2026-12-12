@@ -106,7 +106,7 @@ describe('a gig put on the calendar', () => {
       day('2026-11-20', [held(4)], 4, 300),
     );
 
-    refuseNext(new ApiError(409));
+    refuseNext(new ApiError(409, 'HTTP 409'));
 
     await expect(addShiftToDay(template, '2026-11-20', now)).resolves.toBe(true);
 
@@ -119,8 +119,8 @@ describe('a gig put on the calendar', () => {
   it('gives up after the second refusal', async () => {
     const { refuseNext } = stands(day('2026-11-20', [], 3));
 
-    refuseNext(new ApiError(409));
-    refuseNext(new ApiError(409));
+    refuseNext(new ApiError(409, 'HTTP 409'));
+    refuseNext(new ApiError(409, 'HTTP 409'));
 
     await expect(addShiftToDay(template, '2026-11-20', now)).rejects.toBeInstanceOf(ApiError);
     expect(puts()).toHaveLength(2);

@@ -132,6 +132,7 @@ const UK: Dictionary = {
   'not responding': 'не відповідає',
   'without a restart': 'без перезапуску',
   'last checked': 'остання перевірка',
+  'The database is backed up every night, checked for integrity and kept for two weeks.': 'Бекап бази знімається щоночі з перевіркою цілісності й зберігається два тижні.',
   'Copy the link': 'Скопіювати посилання',
   'Delete this position': 'Видалити позицію',
   'Confirm the tips': 'Підтвердити чайові',

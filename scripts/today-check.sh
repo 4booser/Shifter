@@ -32,7 +32,7 @@ server/src/Application/Features/business/Services/PayoutHandler.cs|receivedOn > 
 server/src/Application/Features/Gigs/MarketService.cs|DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-Months)|a window months wide, where a day either way is nothing
 server/src/Application/Features/Gigs/CityCompareService.cs|DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-6)|a window months wide, where a day either way is nothing
 server/src/Application/Features/Teams/Services/TeamService.cs|DateOnly.FromDateTime(DateTime.UtcNow).AddYears(|a sanity range years wide, not a day anybody lives in
-server/src/Application/Features/Import/PhotoImportService.cs|DateOnly.FromDateTime(DateTime.UtcNow.Date):yyyyMMdd|the key of a daily allowance, which turns over at one moment for everybody
+server/src/Application/Features/Import/PhotoImportService.cs|var day = DateOnly.FromDateTime(DateTime.UtcNow.Date);|the day of a daily allowance, which turns over at one moment for everybody
 *|clock ?? new AppClock();|a constructor's default for unit tests; the container always passes the app's one clock
 *|_today is null ? Task.FromResult(_clock.Today)|the date for unit tests built around fakes; the container always passes UserToday
 server/src/Application/Features/Money/PayoutRates.cs|var today = DateOnly.FromDateTime(_clock.UtcNow);|rates: the same "no rate yet" line RateService draws

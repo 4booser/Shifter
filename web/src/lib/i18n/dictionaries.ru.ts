@@ -132,6 +132,7 @@ const RU: Dictionary = {
   'not responding': 'не отвечает',
   'without a restart': 'без перезапуска',
   'last checked': 'последняя проверка',
+  'The database is backed up every night, checked for integrity and kept for two weeks.': 'Бэкап базы снимается каждую ночь с проверкой целостности и хранится две недели.',
   'Copy the link': 'Скопировать ссылку',
   'Delete this position': 'Удалить позицию',
   'Confirm the tips': 'Подтвердить чаевые',

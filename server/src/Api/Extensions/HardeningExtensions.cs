@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
+using Shifter.Application.Common.Exceptions;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Api.Extensions;
@@ -49,6 +50,9 @@ public static class HardeningExtensions
 
     /// <summary>Complaints about the gig board, and blocks.</summary>
     public const string ReportPolicy = "gig-report";
+
+    /// <summary>The photos of the gig board, counted in a bucket of their own rather than the API's.</summary>
+    public const string PhotoPolicy = "gig-photo";
 
     public const string CorsPolicy = "spa";
 
@@ -143,18 +147,38 @@ public static class HardeningExtensions
             // policy per route — the last one — so a general limit given by
             // name would be the only limit a route has. Held here, it is the
             // one every request passes before its own.
+            // The board's photos are pictures, fetched by image tags with no
+            // token, one or several to a card and fifty cards to a page, so
+            // in the API's bucket they would spend it for everybody behind
+            // one address and a refused picture stays a hole in its card.
+            // They get a bucket of their own, by address, deep enough for a
+            // venue's wifi full of people opening the board at once; the key
+            // in the address is random, so the bucket guards only the work.
+            int photoBurst = Setting(configuration, "PhotoBurst", 1000);
+            int photoRefill = Setting(configuration, "PhotoPerPeriod", 300);
+
             var general = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                IsApi(context)
-                    ? RateLimitPartition.GetTokenBucketLimiter(
-                        ClientKey(context),
-                        _ => new TokenBucketRateLimiterOptions
-                        {
-                            TokenLimit = burst,
-                            TokensPerPeriod = refill,
-                            ReplenishmentPeriod = TimeSpan.FromSeconds(10),
-                            QueueLimit = 0
-                        })
-                    : RateLimitPartition.GetNoLimiter(Unlimited));
+                !IsApi(context)
+                    ? RateLimitPartition.GetNoLimiter(Unlimited)
+                    : PolicyOf(context) == PhotoPolicy
+                        ? RateLimitPartition.GetTokenBucketLimiter(
+                            $"{PhotoPolicy}:{Address(context)}",
+                            _ => new TokenBucketRateLimiterOptions
+                            {
+                                TokenLimit = photoBurst,
+                                TokensPerPeriod = photoRefill,
+                                ReplenishmentPeriod = TimeSpan.FromSeconds(10),
+                                QueueLimit = 0
+                            })
+                        : RateLimitPartition.GetTokenBucketLimiter(
+                            ClientKey(context),
+                            _ => new TokenBucketRateLimiterOptions
+                            {
+                                TokenLimit = burst,
+                                TokensPerPeriod = refill,
+                                ReplenishmentPeriod = TimeSpan.FromSeconds(10),
+                                QueueLimit = 0
+                            }));
 
             // An account is made in one request and is signed in at once, so
             // a limit counted per account is only as strong as the number of
@@ -166,7 +190,7 @@ public static class HardeningExtensions
             int emailsPerAddress = Setting(configuration, "EmailPerAddressPerHour", 30);
 
             var byAddress = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName switch
+                PolicyOf(context) switch
                 {
                     ContactPolicy => RateLimitPartition.Get(
                         $"{ContactPolicy}:{Address(context)}",
@@ -253,6 +277,10 @@ public static class HardeningExtensions
             // Each counts once per thing anyway, and a new account's never
             // takes anything down on its own.
             Window(ReportPolicy, "ReportPerHour", 10, TimeSpan.FromHours(1));
+
+            // Named so the bucket above can tell a photo apart; the limit
+            // itself is that bucket's.
+            options.AddPolicy(PhotoPolicy, _ => RateLimitPartition.GetNoLimiter(Unlimited));
         });
 
         string[] origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -403,13 +431,11 @@ public static class HardeningExtensions
                 Math.Max(1, (int)Math.Ceiling(named.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
         }
 
-        return context.Response.WriteAsJsonAsync(
-            new
-            {
-                status = StatusCodes.Status429TooManyRequests,
-                error = "TooManyRequests",
-                message = "Too many attempts. Wait a moment and try again."
-            },
+        return Middlewares.ErrorEnvelope.WriteAsync(
+            context,
+            StatusCodes.Status429TooManyRequests,
+            ErrorCodes.RateLimited,
+            "Too many attempts. Wait a moment and try again.",
             ct);
     }
 
@@ -430,6 +456,10 @@ public static class HardeningExtensions
     /// <summary>Whether a controller answers this. The health check has no token to present and is asked every few seconds, and the page shell is a file; neither was limited before and neither is now.</summary>
     private static bool IsApi(HttpContext context)
         => context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>() is not null;
+
+    /// <summary>The limit a route asks for by name, if any.</summary>
+    private static string? PolicyOf(HttpContext context)
+        => context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
 
     /// <summary>Signed-in callers are limited per account, everyone else per address, so one busy office network does not…</summary>
     private static string ClientKey(HttpContext context)

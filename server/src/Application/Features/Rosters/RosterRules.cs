@@ -551,7 +551,7 @@ public static class RosterRules
         bool read = DateOnly.TryParseExact(
             value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date);
 
-        if (!read) throw new ValidationException("date must be yyyy-MM-dd.");
+        if (!read) throw new ValidationException("date must be yyyy-MM-dd.", ErrorCodes.DateFormat);
 
         if (date < FirstMonth || date > LastDay(LastMonth))
             throw new ValidationException("That date is outside what a roster can hold.");
@@ -592,8 +592,8 @@ public static class RosterRules
     {
         string cleaned = Plain(value, what);
 
-        if (cleaned.Length == 0) throw new ValidationException($"{what} is required.");
-        if (cleaned.Length > max) throw new ValidationException($"{what} must be at most {max} characters.");
+        if (cleaned.Length == 0) throw new ValidationException($"{what} is required.", ErrorCodes.FieldRequired);
+        if (cleaned.Length > max) throw new ValidationException($"{what} must be at most {max} characters.", ErrorCodes.FieldTooLong);
 
         return cleaned;
     }

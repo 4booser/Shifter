@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   Linking,
@@ -23,7 +23,7 @@ import { api, ApiError } from '@/lib/api';
 import { addMonths, currentMonth, dayLabel, monthBounds, todayKey } from '@/lib/calendar';
 import { ShiftTemplate } from '@/lib/types';
 import { addShiftToDay } from '@/lib/day-rewrite';
-import { Gig, payLine, photosOf, postedAgo, templateFromGig, tradeOf } from '@/lib/gigs';
+import { BOARD_PAGE, boardPath, Gig, payLine, photosOf, postedAgo, templateFromGig, tradeOf, withPage } from '@/lib/gigs';
 import { plural, t, tf } from '@/lib/i18n';
 import { buzz } from '@/lib/haptics';
 import { tenth } from '../../lib/format';
@@ -61,27 +61,47 @@ export default function GigsScreen() {
     return { from: todayKey(), to: monthBounds(addMonths(now, 2)).to };
   }, []);
 
+  /** The board comes a page at a time; a full page means the next one may have more. */
+  const [more, setMore] = useState(false);
+
+  /** The board as read with no trade picked, and whether all of it was: picking a trade narrows the board, not the
+   * choice of trades. */
+  const [everyTrade, setEveryTrade] = useState<{ gigs: Gig[]; whole: boolean }>({ gigs: [], whole: true });
+
+  useEffect(() => {
+    if (trade === null) setEveryTrade({ gigs: board, whole: !more });
+  }, [board, more, trade]);
+
   /** The trades actually on the board, not the whole trade. */
   const trades = useMemo(() => {
     const counted = new Map<string, number>();
 
-    for (const gig of board) counted.set(gig.category, (counted.get(gig.category) ?? 0) + 1);
+    for (const gig of everyTrade.gigs) counted.set(gig.category, (counted.get(gig.category) ?? 0) + 1);
 
     return [...counted.entries()]
       .sort((one, two) => two[1] - one[1])
       .map(([id, count]) => ({ id, count, ...tradeOf(id) }));
-  }, [board]);
+  }, [everyTrade]);
+
+  /** A count is only worth showing when the whole board is in hand: of the first pages alone it would undercount. */
+  const counted = (count: number) => (everyTrade.whole ? ` · ${count}` : '');
+  const [moreBusy, setMoreBusy] = useState(false);
+  /** Which reading of the board is current: a page asked for on another tab lands nowhere. */
+  const reading = useRef(0);
 
   const load = useCallback(async () => {
+    const asked = ++reading.current;
+
     try {
       if (tab === 'mine') {
         setReplies(await api<Gig[]>('/shifter/v1/gigs/replies'));
       } else {
-        setBoard(
-          await api<Gig[]>(
-            `/shifter/v1/gigs?from=${window.from}&to=${window.to}&employment=${tab}`,
-          ),
-        );
+        const page = await api<Gig[]>(boardPath(window.from, window.to, tab, 0, trade));
+
+        if (asked !== reading.current) return;
+
+        setBoard(page);
+        setMore(page.length >= BOARD_PAGE);
       }
 
       setError(null);
@@ -90,7 +110,28 @@ export default function GigsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [tab, window.from, window.to]);
+  }, [tab, trade, window.from, window.to]);
+
+  const loadMore = async () => {
+    if (tab === 'mine') return;
+
+    const asked = reading.current;
+
+    setMoreBusy(true);
+
+    try {
+      const page = await api<Gig[]>(boardPath(window.from, window.to, tab, board.length, trade));
+
+      if (asked !== reading.current) return;
+
+      setBoard((shown) => withPage(shown, page));
+      setMore(page.length >= BOARD_PAGE);
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : t('Не дотянулись до сервера.'));
+    } finally {
+      setMoreBusy(false);
+    }
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -134,7 +175,11 @@ export default function GigsScreen() {
               selected={tab === value}
               key={value}
               style={[styles.tab, tab === value && styles.tabOn]}
-              onPress={() => setTab(value)}
+              onPress={() => {
+                // The trades are the other tab's to list.
+                setTrade(null);
+                setTab(value);
+              }}
             >
               <Text style={[styles.tabText, tab === value && styles.tabTextOn]}>
                 {t(TAB_LABEL[value])}
@@ -158,7 +203,7 @@ export default function GigsScreen() {
               }}
             >
               <Text style={[styles.tradeText, trade === null && styles.tradeTextOn]}>
-                {t('Все')} · {board.length}
+                {t('Все')}{counted(everyTrade.gigs.length)}
               </Text>
             </Press>
 
@@ -173,7 +218,7 @@ export default function GigsScreen() {
                 }}
               >
                 <Text style={[styles.tradeText, trade === one.id && styles.tradeTextOn]}>
-                  {one.emoji} {t(one.label)} · {one.count}
+                  {one.emoji} {t(one.label)}{counted(one.count)}
                 </Text>
               </Press>
             ))}
@@ -198,6 +243,17 @@ export default function GigsScreen() {
             <GigCard gig={gig} palette={palette} onOpen={() => setOpen(gig)} />
           </Appear>
         ))}
+
+        {tab !== 'mine' && more && !loading && (
+          <Press
+            accessibilityLabel={t('Показать ещё')}
+            style={styles.more}
+            disabled={moreBusy}
+            onPress={() => void loadMore()}
+          >
+            <Text style={styles.moreText}>{t('Показать ещё')}</Text>
+          </Press>
+        )}
       </ScrollView>
 
       <GigSheet
@@ -699,6 +755,16 @@ const makeStyles = (palette: Palette) =>
     tabOn: { backgroundColor: palette.accent, borderColor: palette.accent },
     tabText: { color: palette.text, fontSize: 13, fontWeight: '600' },
     tabTextOn: { color: '#fff' },
+
+    more: {
+      alignSelf: 'center',
+      borderColor: palette.border,
+      borderWidth: 1,
+      borderRadius: 999,
+      paddingHorizontal: 18,
+      paddingVertical: 9,
+    },
+    moreText: { color: palette.text, fontSize: 13, fontWeight: '600' },
 
     card: {
       backgroundColor: palette.backgroundElement,

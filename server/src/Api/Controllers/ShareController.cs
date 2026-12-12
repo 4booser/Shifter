@@ -99,7 +99,9 @@ public class ShareController : ControllerBase
         // The card's first photo is the preview image, served from the sibling
         // endpoint because an og:image must be a URL, never a data URI.
         var origin = $"{Request.Scheme}://{Request.Host}";
-        var image = gig.PhotosJson.Length > 4 ? $"{origin}/g/{gig.ShareSlug}/photo" : $"{origin}/icon-512.png";
+        var image = await _db.GigPhotos.AnyAsync(photo => photo.ListingId == gig.Id, ct)
+            ? $"{origin}/g/{gig.ShareSlug}/photo"
+            : $"{origin}/icon-512.png";
 
         var head = $"""
             <meta name="description" content="{Escape(description)}">
@@ -131,7 +133,10 @@ public class ShareController : ControllerBase
             Encoding.UTF8);
     }
 
-    /// <summary>The listing's first photo, decoded from its data URL for crawlers.</summary>
+    /// <summary>The listing's first photo, for crawlers building a preview.</summary>
+    /// <remarks>The address stays the same while the photo behind it may change with an edit, so it is kept for an hour
+    /// rather than for good, and the photo's own key is its tag: asked again with it, the answer is "nothing changed"
+    /// until the cover is a different picture.</remarks>
     [HttpGet("{slug:length(12)}/photo")]
     public async Task<IActionResult> Photo(string slug, CancellationToken ct)
     {
@@ -139,30 +144,22 @@ public class ShareController : ControllerBase
 
         if (gig is null) return NotFound();
 
-        string[] photos;
+        var cover = await _db.GigPhotos
+            .AsNoTracking()
+            .Where(photo => photo.ListingId == gig.Id)
+            .OrderBy(photo => photo.Position).ThenBy(photo => photo.Id)
+            .Select(photo => new { photo.Key, photo.Data })
+            .FirstOrDefaultAsync(ct);
 
-        try
-        {
-            photos = System.Text.Json.JsonSerializer.Deserialize<string[]>(gig.PhotosJson) ?? [];
-        }
-        catch
-        {
-            photos = [];
-        }
+        if (cover is null) return NotFound();
 
-        var first = photos.FirstOrDefault();
-        const string prefix = "data:image/jpeg;base64,";
+        Response.Headers.CacheControl = "public, max-age=3600";
 
-        if (first is null || !first.StartsWith(prefix, StringComparison.Ordinal)) return NotFound();
-
-        try
-        {
-            return File(Convert.FromBase64String(first[prefix.Length..]), "image/jpeg");
-        }
-        catch (FormatException)
-        {
-            return NotFound();
-        }
+        return File(
+            cover.Data,
+            "image/jpeg",
+            lastModified: null,
+            entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{cover.Key}\""));
     }
 
     private static string Escape(string value) => WebUtility.HtmlEncode(value);

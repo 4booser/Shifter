@@ -15,7 +15,7 @@ const coded = (): Record<string, string> => {
   const table = api.slice(api.indexOf('const CODED'), api.indexOf('};', api.indexOf('const CODED')));
 
   return Object.fromEntries(
-    [...table.matchAll(/'([a-z]+(?:\.[a-z]+)+)':\s*'([^']+)'/g)].map((match) => [match[1], match[2]]),
+    [...table.matchAll(/'([a-z]+(?:\.[a-z_]+)+)':\s*'([^']+)'/g)].map((match) => [match[1], match[2]]),
   );
 };
 
@@ -27,6 +27,17 @@ const coded = (): Record<string, string> => {
  * exception or a refusal, or a constant named for one.
  */
 const refusals = (): string[] => {
+  // The server's list of codes, by the name its sources give each.
+  const registry = new Map(
+    [
+      ...read('server', 'src', 'Application', 'Common', 'Exceptions', 'ErrorCodes.cs').matchAll(
+        /const string (\w+) = "([a-z]+(?:\.[a-z_]+)+)"/g,
+      ),
+    ].map((match) => [match[1], match[2]]),
+  );
+  const named = (source: string, pattern: RegExp) =>
+    [...source.matchAll(pattern)].map((match) => registry.get(match[1])).filter((code) => code !== undefined);
+
   const services = ['SwapService.cs', 'CoverHandlers.cs', 'TeamHandlers.cs', 'TeamAdminHandlers.cs', 'PlannerService.cs', 'LeaveRules.cs'];
   const codes = services.flatMap((file) => {
     const source = read('server', 'src', 'Application', 'Features', 'Teams', 'Services', file);
@@ -34,12 +45,16 @@ const refusals = (): string[] => {
     return [
       ...[...source.matchAll(/,\s*"([a-z]+(?:\.[a-z]+)+)"\)/g)].map((match) => match[1]),
       ...[...source.matchAll(/Code\s*=\s*"([a-z]+(?:\.[a-z]+)+)"/g)].map((match) => match[1]),
+      ...named(source, /ErrorCodes\.(\w+)/g),
     ];
   });
 
   // And the one the server gives any write that met another at the same moment.
   const middleware = read('server', 'src', 'Api', 'Middlewares', 'GlobalExceptionMiddleware.cs');
-  const answered = [...middleware.matchAll(/const string \w+ = "([a-z]+(?:\.[a-z]+)+)"/g)].map((match) => match[1]);
+  const answered = [
+    ...[...middleware.matchAll(/const string \w+ = "([a-z]+(?:\.[a-z]+)+)"/g)].map((match) => match[1]),
+    ...named(middleware, /const string \w+ = ErrorCodes\.(\w+);/g),
+  ];
 
   return [...new Set([...codes, ...answered])].sort();
 };

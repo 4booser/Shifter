@@ -32,7 +32,7 @@ public partial class EventHandler : IEventHandler
         CancellationToken ct)
     {
         if (from > to)
-            throw new ValidationException("Range start must not be after its end.");
+            throw new ValidationException("Range start must not be after its end.", ErrorCodes.RangeOrder);
 
         Event[] events = await _shifterQuery.GetEventsInRangeAsync(userId, from, to, ct);
 
@@ -108,7 +108,7 @@ public partial class EventHandler : IEventHandler
             throw new ValidationException($"Note must be at most {NoteMaxLength} characters.");
 
         if (!HexColour().IsMatch(request.colour ?? string.Empty))
-            throw new ValidationException("Colour must be a hex value like #1F3A5F.");
+            throw new ValidationException("Colour must be a hex value like #1F3A5F.", ErrorCodes.ColourFormat);
 
         if (request.repeat_weekdays is not null)
         {

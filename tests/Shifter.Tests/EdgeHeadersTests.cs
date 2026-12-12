@@ -51,4 +51,28 @@ public class EdgeHeadersTests
         Assert.Equal("()", policy["microphone"]);
         Assert.Equal("()", policy["payment"]);
     }
+
+    /// <summary>The paths the proxy marks no-cache, which overrides whatever the app says about keeping them.</summary>
+    private static string[] RevalidatedExcept()
+    {
+        var entry = Regex.Matches(Caddyfile(), "^\\s*@entry not path (.+)$", RegexOptions.Multiline);
+
+        Assert.Single(entry);
+        Assert.Matches("^\\s*header @entry Cache-Control \"no-cache\"$", Caddyfile().Split('\n').First(line => line.Contains("header @entry")));
+
+        return entry[0].Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    [Fact]
+    public void The_gig_photos_keep_the_caching_the_app_gives_them()
+    {
+        // A photo's address names one picture for good, and the app says so
+        // with a year's immutable caching; no-cache from the proxy would win
+        // and ask for every photo again whenever the board opens.
+        var except = RevalidatedExcept();
+
+        Assert.Contains("/shifter/v1/gigs/photos/*", except);
+        Assert.Contains("/g/*/photo", except);
+        Assert.Contains("/_next/*", except);
+    }
 }

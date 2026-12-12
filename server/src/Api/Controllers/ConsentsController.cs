@@ -42,7 +42,7 @@ public class ConsentsController : ControllerBase
             .Where(user => user.Id == id)
             .Select(user => new { user.ModelWording, user.PhotoReading })
             .FirstOrDefaultAsync(ct)
-            ?? throw new NotFoundException("No such account.");
+            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         return Ok(Dto(consents.ModelWording, consents.PhotoReading));
     }
@@ -54,7 +54,7 @@ public class ConsentsController : ControllerBase
         var id = UserId();
 
         var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == id, ct)
-            ?? throw new NotFoundException("No such account.");
+            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         var wordingChanged = request.model_wording is bool wording && wording != user.ModelWording;
 
@@ -88,7 +88,7 @@ public class ConsentsController : ControllerBase
         var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.");
+            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
         return userId;
     }

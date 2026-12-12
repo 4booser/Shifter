@@ -102,7 +102,7 @@ public sealed class PasswordResetService
         PasswordRules.Validate(password);
 
         if (string.IsNullOrWhiteSpace(token))
-            throw new ValidationException("The link is incomplete.");
+            throw new ValidationException("The link is incomplete.", ErrorCodes.AuthLinkIncomplete);
 
         var hash = HashToken(token.Trim());
         var reset = await _db.PasswordResets
@@ -114,7 +114,7 @@ public sealed class PasswordResetService
             throw new ValidationException("This link is no longer valid — ask for a new one.", "auth.reset");
 
         if (reset.User is null)
-            throw new NotFoundException("No such account.");
+            throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         reset.User.PasswordHash = PasswordCheck.Hash(password);
         reset.UsedAt = DateTime.UtcNow;

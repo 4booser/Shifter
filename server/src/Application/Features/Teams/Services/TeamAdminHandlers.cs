@@ -51,7 +51,7 @@ public static class TeamAdmin
     public static async Task<Team> OwnedAsync(ITeamRepository teams, int teamId, int userId, string refusal, CancellationToken ct)
     {
         Team team = await teams.GetForMemberAsync(teamId, userId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         if (team.OwnerUserId != userId) throw new ForbiddenException(refusal);
 
@@ -69,7 +69,7 @@ public class ListMembersHandler : IRequestHandler<ListMembersDto, TeamMemberDto[
     public async Task<TeamMemberDto[]> Handle(ListMembersDto request, CancellationToken ct)
     {
         Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         return TeamAdmin.Members(team, request.UserId);
     }
@@ -94,7 +94,7 @@ public class RemoveMemberHandler : IRequestHandler<RemoveMemberDto, TeamMemberDt
     public async Task<TeamMemberDto[]> Handle(RemoveMemberDto request, CancellationToken ct)
     {
         Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         TeamMember target = (team.Members ?? []).FirstOrDefault(member => member.UserId == request.MemberUserId)
             ?? throw new NotFoundException("That person is not in the team.");
@@ -130,7 +130,7 @@ public class RemoveMemberHandler : IRequestHandler<RemoveMemberDto, TeamMemberDt
             ct);
 
         Team left = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         return TeamAdmin.Members(left, request.UserId);
     }
@@ -244,7 +244,7 @@ public class SetPlaceHandler : IRequestHandler<SetPlaceDto, MembershipDto>
     public async Task<MembershipDto> Handle(SetPlaceDto request, CancellationToken ct)
     {
         Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         TeamMember member = team.Members!.First(entry => entry.UserId == request.UserId);
 

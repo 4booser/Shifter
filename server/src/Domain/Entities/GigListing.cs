@@ -64,7 +64,8 @@ public sealed class GigListing
     public const int ScheduleMax = 80;
     public const int MinPhotos = 3;
     public const int MaxPhotos = 6;
-    /// <summary>Base64 budget per photo — a client-side 900px JPEG fits well under it.</summary>
+    /// <summary>Base64 budget per photo — a client-side 900px JPEG fits well under it. The photos themselves are
+    /// <see cref="GigPhoto"/> rows, at least <see cref="MinPhotos"/> of them.</summary>
     public const int PhotoBudget = 220_000;
 
     /// <summary>The shortest side a photograph of a place may have.</summary>
@@ -85,9 +86,6 @@ public sealed class GigListing
     public GigCategory Category { get; set; }
 
     public GigEmployment Employment { get; set; } = GigEmployment.Freelance;
-
-    /// <summary>The venue, seen: at least three photos, JSON array of small JPEG data URLs the client already shrank.</summary>
-    public string PhotosJson { get; set; } = "[]";
 
     /// <summary>Permanent roles: the rhythm in the venue's words — "2/2", "5/2 с 10:00".</summary>
     public string? Schedule { get; set; }

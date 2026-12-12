@@ -83,12 +83,12 @@ export class ApiError extends Error {
 }
 
 /**
- * The sentences in the reader's language, keyed by the server's codes: the
- * auth ones, and the reasons a swap, an offer to cover or an answer to time
- * off is refused. Without a code a
- * refusal reaches the screen as the server wrote it, in English.
+ * The sentences in the reader's language, keyed by the server's codes: every
+ * code shared/errors.ts lists, which a test holds this table to. A refusal
+ * without a code, or with one newer than this build, reaches the screen as
+ * the server wrote it, in English.
  */
-const CODED: Record<string, string> = {
+export const CODED: Record<string, string> = {
   'auth.invalid': 'Неверный логин или пароль.',
   'auth.code': 'Код не подошёл. Коды меняются каждые 30 секунд.',
   'auth.ticket': 'Окно кода истекло — войдите заново.',
@@ -114,6 +114,106 @@ const CODED: Record<string, string> = {
   'gig.closed': 'Биржа для этого аккаунта закрыта.',
   'server.error': 'Ошибка на сервере. Попробуйте ещё раз чуть позже.',
   'auth.login_taken': 'Такой логин уже занят.',
+  // The rest of shared/errors.ts, which the tests hold this table to.
+  'request.malformed': 'Сервер не смог прочитать запрос. Обновите экран и попробуйте ещё раз.',
+  'request.invalid': 'Сервер не принял запрос. Обновите экран и попробуйте ещё раз.',
+  'request.not_found': 'Этого уже нет. Обновите экран.',
+  'request.conflict': 'Пока вы это делали, данные изменились. Обновите экран и попробуйте ещё раз.',
+  'request.too_large': 'Слишком большой запрос. Уменьшите фото или текст и попробуйте ещё раз.',
+  'route.unknown': 'Такого адреса у сервера нет. Обновите приложение.',
+  'route.method': 'Сервер так не умеет. Обновите приложение.',
+  'rate.limited': 'Слишком много запросов. Подождите немного и попробуйте снова.',
+  'auth.required': 'Сессия закончилась. Войдите снова.',
+  'auth.forbidden': 'У этого аккаунта нет сюда доступа.',
+  'auth.claims': 'Сессия повреждена. Войдите снова.',
+  'auth.no_account': 'Такого аккаунта больше нет.',
+  'auth.locked': 'Слишком много попыток. Дверь закрыта, попробуйте позже.',
+  'auth.empty': 'Введите логин и пароль.',
+  'auth.login_length': 'Логин — от 4 до 20 символов.',
+  'auth.login_chars': 'В логине могут быть только буквы, цифры и спецсимволы.',
+  'auth.login_none': 'Не получилось подобрать свободный логин. Попробуйте ещё раз.',
+  'auth.not_saved': 'Не получилось сохранить вход. Попробуйте ещё раз.',
+  'auth.refresh': 'Сессия закончилась. Войдите снова.',
+  'auth.refresh_empty': 'Сессия потерялась. Войдите снова.',
+  'auth.google_empty': 'Google не прислал данные для входа. Попробуйте ещё раз.',
+  'auth.google_unverified': 'Не получилось подтвердить вход через Google. Попробуйте ещё раз.',
+  'auth.google_off': 'Вход через Google на этом сервере не настроен.',
+  'auth.first_name': 'Укажите имя.',
+  'auth.two_factor_on': 'Вход с кодом уже включён.',
+  'auth.two_factor_off': 'Вход с кодом и так выключен.',
+  'auth.two_factor_setup': 'Сначала начните настройку заново.',
+  'auth.link_incomplete': 'Ссылка неполная. Откройте её из письма целиком.',
+  'range.order': 'Начало периода позже его конца.',
+  'range.too_long': 'Слишком большой период за один раз. Возьмите поменьше.',
+  'range.outside': 'Эти даты за пределами календаря.',
+  'date.format': 'Дата в неверном формате.',
+  'time.format': 'Время в неверном формате.',
+  'colour.format': 'Цвет в неверном формате.',
+  'field.required': 'Заполните обязательные поля.',
+  'field.too_long': 'Одно из полей слишком длинное — сократите текст.',
+  'money.too_large': 'Сумма — не больше 100 000 000.',
+  'location.in_use': 'Это место ещё стоит в сменах.',
+  'day.changed': 'Этот день изменили на другом устройстве. Обновите его, сравните обе версии и решите, какую оставить.',
+  'day.note_long': 'Заметка — не длиннее 500 символов.',
+  'day.tips_negative': 'Чаевые не могут быть меньше нуля.',
+  'day.cash_tips': 'Чаевых наличными не может быть больше, чем всего чаевых.',
+  'day.deductions_negative': 'Вычеты не могут быть меньше нуля.',
+  'days.none': 'Не выбрано ни одного дня.',
+  'days.too_many': 'Слишком много дней за один раз.',
+  'days.mode': 'Непонятно, добавить смену или убрать.',
+  'shift.missing': 'Такой смены уже нет. Обновите экран.',
+  'sales.duplicate': 'Одна позиция продаж указана дважды.',
+  'sales.missing': 'Некоторых позиций продаж уже нет. Обновите экран.',
+  'team.missing': 'Такой команды нет.',
+  'team.code_empty': 'Введите код приглашения.',
+  'team.code_unknown': 'Команды с таким кодом нет. Проверьте код или попросите новый.',
+  'team.code_busy': 'Не получилось выдать код приглашения. Попробуйте ещё раз.',
+  'team.full': 'В команде нет свободных мест.',
+  'team.queue_full': 'В эту команду и так ждут слишком многие. Попробуйте позже.',
+  'team.owner_only': 'Это может только владелец команды.',
+  'team.managers_only': 'Впускать людей может только владелец или менеджер.',
+  'team.trial_range': 'Испытательный срок должен закончиться в пределах пары лет.',
+  'team.request_missing': 'Этой заявки уже нет.',
+  'team.request_answered': 'На эту заявку уже ответили.',
+  'gig.missing': 'Этой вакансии уже нет.',
+  'gig.reported': 'Вы уже жаловались на это.',
+  'gig.month_for_freelance': 'Разовая смена не может оплачиваться помесячно.',
+  'gig.slots': 'Число мест — от 1 до 20.',
+  'gig.status': 'Непонятный статус вакансии.',
+  'gig.category': 'Такой профессии на бирже нет.',
+  'gig.trades_none': 'Выберите хотя бы одну профессию.',
+  'gig.pay_period': 'Выберите, за что платят: за час, за смену или за месяц.',
+  'gig.employment': 'Выберите: подработка или постоянная работа.',
+  'gig.same_minute': 'Смена не может начаться и закончиться в одну минуту.',
+  'gig.pay_negative': 'Оплата не может быть меньше нуля.',
+  'gig.percent_range': 'Процент — от 0 до 100.',
+  'gig.pay_none': 'Укажите ставку, процент с продаж или и то и другое.',
+  'gig.photos_few': 'Нужно хотя бы 3 фото заведения.',
+  'gig.photos_many': 'Не больше 6 фото.',
+  'gig.photo_format': 'Это фото не получилось прочитать. Добавьте его заново.',
+  'gig.photo_heavy': 'Фото слишком тяжёлое. Добавьте его заново или выберите другое.',
+  'gig.photo_tiny': 'Фото слишком маленькое — на нём ничего не разглядеть. Выберите другое.',
+  'gig.photo_unknown': 'Одного из фото у этой вакансии больше нет. Добавьте его заново.',
+  'gig.demo_reply': 'Из демо-аккаунта нельзя откликаться. Зарегистрируйтесь, чтобы откликнуться.',
+  'gig.demo_contacts': 'Из демо-аккаунта контакты не открыть. Зарегистрируйтесь, чтобы их увидеть.',
+  'gig.not_open': 'Эта вакансия уже не принимает отклики.',
+  'gig.own': 'Это ваша собственная вакансия.',
+  'gig.answered': 'Вы уже откликнулись на эту вакансию.',
+  'gig.not_answered': 'Вы не откликались на эту вакансию.',
+  'gig.reply_missing': 'Этого отклика уже нет.',
+  'gig.reply_contacts': 'Оставьте телефон или Telegram — заведению нужно как-то с вами связаться.',
+  'gig.call_stranger': 'Позвать снова можно только того, кто уже у вас работал.',
+  'gig.off_board': 'Этого человека больше нет на бирже.',
+  'gig.they_answered': 'Этот человек уже откликнулся на вакансию.',
+  'gig.rating': 'Оценка — от одной до пяти звёзд.',
+  'gig.review_early': 'Отзыв можно оставить после смены, а не до неё.',
+  'gig.review_untaken': 'Отзыв можно оставить только тому, кого вы взяли на смену.',
+  'gig.review_venue': 'Работник оставляет отзыв о заведении, которое его наняло.',
+  'gig.review_sides': 'Отзывы оставляют только заведение и работник после отработанной смены.',
+  'gig.reviewed': 'Вы уже оставили отзыв.',
+  'gig.profile_missing': 'Такого профиля нет.',
+  'gig.card_missing': 'Этой анкеты уже нет.',
+  'gig.card_contacts': 'У включённой анкеты должен быть телефон или Telegram — иначе работодатели до вас не дозвонятся.',
 };
 
 const wordError = (status: number, body: { message?: string; code?: string | null }, retryAfter: number | null): ApiError => {
@@ -130,8 +230,6 @@ const wordError = (status: number, body: { message?: string; code?: string | nul
     );
   }
 
-  if (code !== null && code in CODED) return new ApiError(status, t(CODED[code]), code, retryAfter);
-
   // Refused by a limit. Some of them count by the hour, and "a moment" is not
   // what to tell somebody who has fifty minutes to wait.
   if (status === 429) {
@@ -144,6 +242,9 @@ const wordError = (status: number, body: { message?: string; code?: string | nul
       retryAfter,
     );
   }
+
+  // After the limit, which says how long to wait where the code cannot.
+  if (code !== null && code in CODED) return new ApiError(status, t(CODED[code]), code, retryAfter);
 
   return new ApiError(status, body.message ?? `HTTP ${status}`, code, retryAfter);
 };

@@ -75,7 +75,7 @@ public partial class ShiftHandler : IShiftHandler
         CancellationToken ct)
     {
         Shift shift = await _shifterQuery.GetShiftAsync(userId, id, ct)
-            ?? throw new NotFoundException("Shift does not exist.");
+            ?? throw new NotFoundException("Shift does not exist.", ErrorCodes.ShiftMissing);
 
         Shift before = shift.HoursCopy();
 
@@ -101,7 +101,7 @@ public partial class ShiftHandler : IShiftHandler
         CancellationToken ct)
     {
         Shift shift = await _shifterQuery.GetShiftAsync(userId, id, ct)
-            ?? throw new NotFoundException("Shift does not exist.");
+            ?? throw new NotFoundException("Shift does not exist.", ErrorCodes.ShiftMissing);
 
         if (archived) shift.ToArchive();
         else shift.Restore();
@@ -305,7 +305,7 @@ public partial class ShiftHandler : IShiftHandler
         string trimmed = colour.Trim();
 
         if (!HexColour().IsMatch(trimmed))
-            throw new ValidationException("Colour must be a hex value like #1F3A5F.");
+            throw new ValidationException("Colour must be a hex value like #1F3A5F.", ErrorCodes.ColourFormat);
 
         return trimmed.ToUpperInvariant();
     }

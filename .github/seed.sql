@@ -68,6 +68,27 @@ INSERT INTO "GigListings" ("OwnerUserId", "Venue", "Title", "City", "Category", 
 SELECT "Id", 'Seeded venue two', 'Seeded gig two', 'Kyiv', 0, DATE '2026-02-02', '18:00', '02:00', 'hour', 1100, 2, 0, TIMESTAMPTZ '2026-01-01 10:00:00+00', 'seedgig00002'
 FROM "Users" WHERE "Login" = 'seed-two';
 
+-- The first listing's photos, as the release that posted it kept them: inside
+-- its row, three data URLs, one of which never was a picture. Where photos are
+-- rows of their own already (a release from after GigPhotos), the release that
+-- posted it put them there instead, as it would have.
+UPDATE "GigListings"
+SET "PhotosJson" = '["data:image/jpeg;base64,/9j/4AAQSkZJRg==","data:image/jpeg;base64,/9j/2wBDAAg=","data:image/png;base64,iVBORw0KGgo="]'
+WHERE "ShareSlug" = 'seedgig00001';
+
+DO $$
+BEGIN
+  IF to_regclass('"GigPhotos"') IS NOT NULL THEN
+    INSERT INTO "GigPhotos" ("ListingId", "Key", "Position", "Data", "CreatedAt")
+    SELECT g."Id", photo.key, photo.position, decode(photo.data, 'base64'), g."CreatedAt"
+    FROM "GigListings" g,
+      (VALUES ('5eed0000000000000000000000000001', 0, '/9j/4AAQSkZJRg=='),
+              ('5eed0000000000000000000000000002', 1, '/9j/2wBDAAg=')) AS photo(key, position, data)
+    WHERE g."ShareSlug" = 'seedgig00001';
+  END IF;
+END
+$$;
+
 -- Two rosters written before positions were rows. On the first, one job in
 -- three spellings, another job, and somebody with none; on the second, the
 -- same word as on the first, which has to stay a position of its own.

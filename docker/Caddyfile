@@ -84,7 +84,14 @@
 	# exclusion because the routes are extensionless (/dashboard), and a list
 	# of pages here would go stale the day a page is added: the first blank
 	# response a browser cached heuristically was exactly that.
-	@entry not path /_next/* /icons/*
+	#
+	# The gig board's photos are the other exception: each lives at a random
+	# address that names one picture for good, and the app answers them with
+	# a year's immutable caching. no-cache beside that would win and send
+	# every photo of every card back to the server each time the board opens.
+	# The public page's cover keeps the hour the app gives it for the same
+	# reason: an hour is what it was meant to be kept.
+	@entry not path /_next/* /icons/* /shifter/v1/gigs/photos/* /g/*/photo
 	header @entry Cache-Control "no-cache"
 
 	# Hashed builds, where the name changes whenever the contents do. These are

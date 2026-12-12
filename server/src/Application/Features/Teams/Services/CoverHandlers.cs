@@ -29,7 +29,7 @@ public static class CoverRules
         CancellationToken ct)
     {
         Team team = await teams.GetForMemberAsync(teamId, userId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         List<TeamMember> members = team.Members ?? [];
         TeamMember caller = members.First(member => member.UserId == userId);
@@ -63,7 +63,7 @@ public class OfferCoverHandler : IRequestHandler<OfferCoverDto, RotaOfferDto>
             await CoverRules.ContextAsync(_teams, request.TeamId, request.UserId, ct);
 
         CoverShift shift = await _teams.GetCoverShiftAsync(request.DayShiftId, userIds, ct)
-            ?? throw new NotFoundException("Shift does not exist.");
+            ?? throw new NotFoundException("Shift does not exist.", ErrorCodes.ShiftMissing);
 
         // The same rule the rota reads. Without it, walking ids told you which
         // hidden shifts exist and whether they were worked — the four possible
@@ -71,7 +71,7 @@ public class OfferCoverHandler : IRequestHandler<OfferCoverDto, RotaOfferDto>
         // cover on a hidden shift, the offer went through and named it back to
         // them. This is the surviving sibling of the swap-proposal leak.
         if (!CoverRules.Shown(shift, team))
-            throw new NotFoundException("Shift does not exist.");
+            throw new NotFoundException("Shift does not exist.", ErrorCodes.ShiftMissing);
 
         if (shift.OwnerUserId == request.UserId)
             throw new ValidationException("You cannot take your own shift.");

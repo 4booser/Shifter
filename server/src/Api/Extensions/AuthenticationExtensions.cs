@@ -3,6 +3,8 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Shifter.Api.Middlewares;
+using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Options;
 using Shifter.Application.Features.Auth.Services;
 using Shifter.Infrastructure;
@@ -89,25 +91,25 @@ public static class AuthenticationExtensions
                         // that answer reads this one too.
                         if (context.AuthenticateFailure is SessionRefusedException { State: SessionState.AccountGone })
                         {
-                            await WriteProblemAsync(
+                            await ErrorEnvelope.WriteAsync(
                                 context.HttpContext,
                                 StatusCodes.Status401Unauthorized,
-                                "Unauthorized",
+                                ErrorCodes.AuthNoAccount,
                                 "This account no longer exists.");
 
                             return;
                         }
 
-                        await WriteProblemAsync(
+                        await ErrorEnvelope.WriteAsync(
                             context.HttpContext,
                             StatusCodes.Status401Unauthorized,
-                            "Unauthorized",
+                            ErrorCodes.AuthRequired,
                             "A valid access token is required.");
                     },
-                    OnForbidden = context => WriteProblemAsync(
+                    OnForbidden = context => ErrorEnvelope.WriteAsync(
                         context.HttpContext,
                         StatusCodes.Status403Forbidden,
-                        "Forbidden",
+                        ErrorCodes.AuthForbidden,
                         "You are not allowed to access this resource.")
                 };
             });
@@ -122,21 +124,5 @@ public static class AuthenticationExtensions
         : Exception(state == SessionState.AccountGone ? "The account is gone." : "The session was ended.")
     {
         public SessionState State { get; } = state;
-    }
-
-    private static Task WriteProblemAsync(
-        HttpContext context,
-        int statusCode,
-        string error,
-        string message)
-    {
-        context.Response.StatusCode = statusCode;
-
-        return context.Response.WriteAsJsonAsync(new
-        {
-            status = statusCode,
-            error,
-            message
-        });
     }
 }

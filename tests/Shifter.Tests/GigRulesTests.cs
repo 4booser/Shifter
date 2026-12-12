@@ -89,12 +89,48 @@ public class GigRulesTests
         => Assert.Throws<ValidationException>(() => GigRules.CleanPhotos([Photo(), Photo()]));
 
     [Fact]
-    public void Three_good_photos_serialise()
+    public void Three_good_photos_come_out_as_their_bytes()
     {
-        var json = GigRules.CleanPhotos([Photo(), Photo(), Photo()]);
+        var entries = GigRules.CleanPhotos([Photo(), Photo(), Photo()]);
 
-        Assert.StartsWith("[", json);
-        Assert.Contains("data:image/jpeg;base64,", json);
+        Assert.Equal(3, entries.Length);
+        Assert.All(entries, entry =>
+        {
+            Assert.Null(entry.Key);
+            Assert.Equal(75, entry.Data!.Length);
+        });
+    }
+
+    private const string Key = "0123456789abcdef0123456789abcdef";
+
+    /// <summary>A listing being edited sends back the addresses it was given for the photos it keeps, in whatever form
+    /// the client holds them, instead of the pictures.</summary>
+    [Fact]
+    public void A_kept_photo_is_named_by_its_address()
+    {
+        var entries = GigRules.CleanPhotos(
+        [
+            $"https://shifter.ink/shifter/v1/gigs/photos/{Key}",
+            $"/shifter/v1/gigs/photos/{Key}",
+            Key,
+            Photo(),
+        ]);
+
+        Assert.Equal([Key, Key, Key, null], entries.Select(entry => entry.Key));
+        Assert.Null(entries[0].Data);
+        Assert.NotNull(entries[3].Data);
+    }
+
+    [Theory]
+    [InlineData("https://shifter.ink/shifter/v1/gigs/photos/0123")]
+    [InlineData("https://elsewhere.example/cat.jpg")]
+    [InlineData("0123456789ABCDEF0123456789ABCDEF")]
+    [InlineData("data:image/jpeg;base64,not base64 at all!")]
+    public void Anything_else_is_not_a_photo(string photo)
+    {
+        var thrown = Assert.Throws<ValidationException>(() => GigRules.CleanPhotos([photo, Photo(), Photo()]));
+
+        Assert.Equal(GigRules.PhotoFormat, thrown.Code);
     }
 
     [Fact]
@@ -140,9 +176,9 @@ public class GigRulesTests
     [Fact]
     public void A_picture_somebody_can_look_at_passes()
     {
-        var json = GigRules.CleanPhotos([JpegOf(64), JpegOf(800), JpegOf(1200)]);
+        var entries = GigRules.CleanPhotos([JpegOf(64), JpegOf(800), JpegOf(1200)]);
 
-        Assert.Contains("data:image/jpeg;base64,", json);
+        Assert.Equal(3, entries.Count(entry => entry.Data is not null));
     }
 
     [Fact]
@@ -150,9 +186,9 @@ public class GigRulesTests
     {
         // The count and the budget still hold; a picture nobody can measure is
         // not by itself a reason to refuse somebody's listing.
-        var json = GigRules.CleanPhotos([Photo(), Photo(), Photo()]);
+        var entries = GigRules.CleanPhotos([Photo(), Photo(), Photo()]);
 
-        Assert.StartsWith("[", json);
+        Assert.Equal(3, entries.Length);
     }
 
     [Fact]

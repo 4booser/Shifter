@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 using Serilog;
@@ -20,23 +21,38 @@ public sealed class GigService
     private readonly UrgentAlerts? _alerts;
     private readonly AppClock _clock;
     private readonly UserToday _today;
+    private readonly IHttpContextAccessor? _http;
 
     public GigService(
-        ShifterDbContext db, IPushNotifier push, UrgentAlerts? alerts = null, AppClock? clock = null, UserToday? today = null)
+        ShifterDbContext db,
+        IPushNotifier push,
+        UrgentAlerts? alerts = null,
+        AppClock? clock = null,
+        UserToday? today = null,
+        IHttpContextAccessor? http = null)
     {
         _db = db;
         _push = push;
         _alerts = alerts;
         _clock = clock ?? new AppClock();
         _today = today ?? new UserToday(db, _clock);
+        _http = http;
     }
 
+    /// <summary>How many listings one page of the board holds when the caller does not say. A build from before the
+    /// board had pages asks for none and gets the nearest this many, which is more than such a board has ever had.</summary>
+    public const int BoardPage = 100;
+
+    /// <summary>The most one page may hold, whatever is asked.</summary>
+    public const int BoardPageMax = 100;
+
     public async Task<GigDto[]> BoardAsync(
-        int userId, DateOnly from, DateOnly to, string? category, string? city, string? employment, CancellationToken ct)
+        int userId, DateOnly from, DateOnly to, string? category, string? city, string? employment, CancellationToken ct,
+        int? offset = null, int? limit = null)
     {
         if (to < from) (from, to) = (to, from);
         if (to.DayNumber - from.DayNumber > 400)
-            throw new ValidationException("At most a year and a bit at a time.");
+            throw new ValidationException("At most a year and a bit at a time.", ErrorCodes.RangeTooLong);
 
         var query = Shown(
             _db.GigListings
@@ -67,8 +83,12 @@ public sealed class GigService
             query = query.Where(gig => gig.City.ToLower().Contains(needle));
         }
 
+        // A page at a time, in an order that is total, so the next page starts
+        // exactly where this one ended however many listings share a date.
         var rows = await query
             .OrderBy(gig => gig.Date).ThenBy(gig => gig.StartTime).ThenBy(gig => gig.Id)
+            .Skip(Math.Max(0, offset ?? 0))
+            .Take(Math.Clamp(limit ?? BoardPage, 1, BoardPageMax))
             .ToArrayAsync(ct);
 
         var employerRatings = await RatingsAsync(
@@ -90,9 +110,10 @@ public sealed class GigService
             rows.Select(gig => gig.OwnerUserId).Distinct().ToArray(), ct);
 
         var urgent = await StillUrgentAsync(rows, ct);
+        var photos = await PhotosOfAsync(rows, ct);
 
         return rows
-            .Select(gig => ToDto(gig, userId, urgent, employerRatings, mine, history, trusted))
+            .Select(gig => ToDto(gig, userId, urgent, photos, employerRatings, mine, history, trusted))
             .ToArray();
     }
 
@@ -107,20 +128,20 @@ public sealed class GigService
         var category = GigRules.ParseCategory(request.category);
         var period = GigRules.ParsePayPeriod(request.pay_period);
         var employment = GigRules.ParseEmployment(request.employment);
-        var photosJson = GigRules.CleanPhotos(request.photos);
+        var photos = GigRules.CleanPhotos(request.photos);
         var schedule = GigRules.CleanOptional(request.schedule, GigListing.ScheduleMax, "Schedule");
 
         if (employment == GigEmployment.Freelance && period == "month")
-            throw new ValidationException("A one-off shift cannot pay by the month.");
+            throw new ValidationException("A one-off shift cannot pay by the month.", ErrorCodes.GigMonthForFreelance);
         var (start, end) = GigRules.ParseSlot(request.start, request.end);
 
         if (!DateOnly.TryParseExact(request.date, "yyyy-MM-dd", out var date))
-            throw new ValidationException("date must be yyyy-MM-dd.");
+            throw new ValidationException("date must be yyyy-MM-dd.", ErrorCodes.DateFormat);
 
         var percent = GigRules.ValidatePay(request.pay_amount, request.pay_percent);
 
         if (request.slots is < 1 or > GigListing.MaxSlots)
-            throw new ValidationException($"Slots must be between 1 and {GigListing.MaxSlots}.");
+            throw new ValidationException($"Slots must be between 1 and {GigListing.MaxSlots}.", ErrorCodes.GigSlots);
 
         GigListing gig;
 
@@ -128,7 +149,7 @@ public sealed class GigService
         {
             gig = await _db.GigListings
                 .FirstOrDefaultAsync(row => row.Id == existing && row.OwnerUserId == userId, ct)
-                ?? throw new NotFoundException("Gig does not exist.");
+                ?? throw new NotFoundException("Gig does not exist.", ErrorCodes.GigMissing);
         }
         else
         {
@@ -154,7 +175,6 @@ public sealed class GigService
         gig.PayPeriod = period;
         gig.PayPercent = percent;
         gig.Employment = employment;
-        gig.PhotosJson = photosJson;
         gig.Schedule = schedule;
         gig.City = city;
         gig.Slots = request.slots;
@@ -168,6 +188,8 @@ public sealed class GigService
             && gig.Employment == GigEmployment.Freelance
             && gig.Date == await _today.OfAsync(userId, ct);
 
+        await PutPhotosAsync(userId, gig, photos, ct);
+
         await _db.SaveChangesAsync(ct);
 
         // Told once, after the listing exists, and never again however many
@@ -179,27 +201,120 @@ public sealed class GigService
             await _alerts.RaiseAsync(gig, ct);
         }
 
-        return ToDto(gig, userId, await StillUrgentAsync([gig], ct));
+        return ToDto(gig, userId, await StillUrgentAsync([gig], ct), await PhotosOfAsync([gig], ct));
     }
+
+    /// <summary>Makes the listing's photos the ones asked for, in that order: those it already has are kept as they
+    /// are, one the owner kept on another listing of theirs is copied, and a new one is stored.</summary>
+    private async Task PutPhotosAsync(int userId, GigListing gig, GigPhotoEntry[] wanted, CancellationToken ct)
+    {
+        var current = gig.Id == 0
+            ? []
+            : await _db.GigPhotos.Where(photo => photo.ListingId == gig.Id).ToListAsync(ct);
+
+        var keys = wanted.Select(entry => entry.Key).OfType<string>().Except(current.Select(photo => photo.Key)).ToArray();
+
+        // A photo from another listing comes along only when that listing is
+        // the caller's own: an address seen on the board is not a way to post
+        // somebody else's venue as yours.
+        var elsewhere = keys.Length == 0
+            ? []
+            : await _db.GigPhotos
+                .AsNoTracking()
+                .Where(photo => keys.Contains(photo.Key) && photo.Listing!.OwnerUserId == userId)
+                .ToDictionaryAsync(photo => photo.Key, photo => photo.Data, ct);
+
+        var kept = new HashSet<GigPhoto>();
+
+        for (var at = 0; at < wanted.Length; at++)
+        {
+            var entry = wanted[at];
+            var mine = entry.Key is null ? null : current.FirstOrDefault(photo => photo.Key == entry.Key && !kept.Contains(photo));
+
+            if (mine is not null)
+            {
+                mine.Position = at;
+                kept.Add(mine);
+
+                continue;
+            }
+
+            byte[] data = entry.Data
+                ?? (entry.Key is not null && elsewhere.TryGetValue(entry.Key, out var copied) ? copied : null)
+                ?? (entry.Key is not null && current.FirstOrDefault(photo => photo.Key == entry.Key) is { } twice ? twice.Data : null)
+                ?? throw new ValidationException("A photo is not one of this listing's. Add it again.", GigRules.PhotoUnknown);
+
+            var added = new GigPhoto { Listing = gig, Position = at, Data = data };
+
+            _db.GigPhotos.Add(added);
+            kept.Add(added);
+        }
+
+        _db.GigPhotos.RemoveRange(current.Where(photo => !kept.Contains(photo)));
+    }
+
+    /// <summary>The addresses of each listing's photos, in order, read without the pictures themselves.</summary>
+    private async Task<Dictionary<int, string[]>> PhotosOfAsync(IReadOnlyCollection<GigListing> gigs, CancellationToken ct)
+    {
+        var ids = gigs.Select(gig => gig.Id).Distinct().ToArray();
+
+        if (ids.Length == 0) return [];
+
+        var rows = await _db.GigPhotos
+            .AsNoTracking()
+            .Where(photo => ids.Contains(photo.ListingId))
+            .OrderBy(photo => photo.ListingId).ThenBy(photo => photo.Position).ThenBy(photo => photo.Id)
+            .Select(photo => new { photo.ListingId, photo.Key })
+            .ToArrayAsync(ct);
+
+        return rows
+            .GroupBy(row => row.ListingId)
+            .ToDictionary(group => group.Key, group => group.Select(row => PhotoUrl(row.Key)).ToArray());
+    }
+
+    /// <summary>A photo's address. Whole, with this server's origin, because a build from before photos had
+    /// addresses puts whatever it is given straight into an image view, and a phone has no origin to read a path
+    /// against; a page reads it the same either way.</summary>
+    private string PhotoUrl(string key)
+    {
+        var request = _http?.HttpContext?.Request;
+
+        return request is null || !request.Host.HasValue
+            ? $"{GigRules.PhotoPath}{key}"
+            : $"{request.Scheme}://{request.Host}{request.PathBase}{GigRules.PhotoPath}{key}";
+    }
+
+    /// <summary>One photo by its address, for anybody holding the address, unless its listing was taken down or its
+    /// owner closed out of the board: those stop being served along with the listing.</summary>
+    public Task<byte[]?> PhotoAsync(string key, CancellationToken ct)
+        => GigRules.PhotoKeyOf(key) is null
+            ? Task.FromResult<byte[]?>(null)
+            : _db.GigPhotos
+                .AsNoTracking()
+                .Where(photo => photo.Key == key
+                    && photo.Listing!.HiddenAt == null
+                    && photo.Listing.Owner!.GigBannedAt == null)
+                .Select(photo => photo.Data)
+                .FirstOrDefaultAsync(ct);
 
     public async Task<GigDto> SetStatusAsync(int userId, int id, string? status, CancellationToken ct)
     {
         var gig = await _db.GigListings
             .Include(row => row.Responses)
             .FirstOrDefaultAsync(row => row.Id == id && row.OwnerUserId == userId, ct)
-            ?? throw new NotFoundException("Gig does not exist.");
+            ?? throw new NotFoundException("Gig does not exist.", ErrorCodes.GigMissing);
 
         gig.Status = status?.Trim().ToLowerInvariant() switch
         {
             "open" => GigStatus.Open,
             "filled" => GigStatus.Filled,
             "closed" => GigStatus.Closed,
-            _ => throw new ValidationException("status must be open, filled or closed."),
+            _ => throw new ValidationException("status must be open, filled or closed.", ErrorCodes.GigStatus),
         };
 
         await _db.SaveChangesAsync(ct);
 
-        return ToDto(gig, userId, await StillUrgentAsync([gig], ct));
+        return ToDto(gig, userId, await StillUrgentAsync([gig], ct), await PhotosOfAsync([gig], ct));
     }
 
     /// <summary>One reply as its listing's owner may see it.</summary>
@@ -244,9 +359,10 @@ public sealed class GigService
         await NoteContactsSeenAsync(rows.SelectMany(gig => gig.Responses ?? []), ct);
 
         var urgent = await StillUrgentAsync(rows, ct);
+        var photos = await PhotosOfAsync(rows, ct);
 
         return rows.Select(gig => new GigWithResponsesDto(
-            ToDto(gig, userId, urgent),
+            ToDto(gig, userId, urgent, photos),
             (gig.Responses ?? [])
                 .OrderBy(reply => reply.CreatedAt)
                 .Select(reply => Seen(reply, workerRatings))
@@ -312,9 +428,10 @@ public sealed class GigService
             .ToArray();
 
         var urgent = await StillUrgentAsync(visible.Select(reply => reply.Listing!).ToArray(), ct);
+        var photos = await PhotosOfAsync(visible.Select(reply => reply.Listing!).ToArray(), ct);
 
         return visible
-            .Select(reply => ToDto(reply.Listing!, userId, urgent) with
+            .Select(reply => ToDto(reply.Listing!, userId, urgent, photos) with
             {
                 // Where their contacts went, attached to their own reply and
                 // nowhere else. Nobody has to go looking for this.
@@ -332,23 +449,23 @@ public sealed class GigService
         // A demonstration sees the real board, but a reply from it would reach
         // a real venue with an invented person behind it, and a push with it.
         if (await _db.Users.AnyAsync(user => user.Id == userId && user.DemoUntil != null, ct))
-            throw new ForbiddenException("A demo account cannot reply to listings. Sign up to reply.");
+            throw new ForbiddenException("A demo account cannot reply to listings. Sign up to reply.", ErrorCodes.GigDemoReply);
 
         // A listing the board does not show this person is one they cannot
         // answer either: taken down, posted by an account the board is closed
         // to, or between two people one of whom blocked the other.
         var gig = await Shown(_db.GigListings.Include(row => row.Responses), userId)
             .FirstOrDefaultAsync(row => row.Id == id, ct)
-            ?? throw new NotFoundException("Gig does not exist.");
+            ?? throw new NotFoundException("Gig does not exist.", ErrorCodes.GigMissing);
 
         if (gig.Status != GigStatus.Open)
-            throw new ConflictException("This gig is no longer taking replies.");
+            throw new ConflictException("This gig is no longer taking replies.", ErrorCodes.GigNotOpen);
 
         if (gig.OwnerUserId == userId)
-            throw new ValidationException("It is your own gig.");
+            throw new ValidationException("It is your own gig.", ErrorCodes.GigOwn);
 
         if ((gig.Responses ?? []).Any(reply => reply.UserId == userId))
-            throw new ConflictException("You already answered this one.");
+            throw new ConflictException("You already answered this one.", ErrorCodes.GigAnswered);
 
         // A quiet answer carries no contacts at all — not empty ones. The
         // person is asking, not applying, and the venue gets their card and
@@ -389,7 +506,7 @@ public sealed class GigService
         catch (DbUpdateException error)
             when (error.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
         {
-            throw new ConflictException("You already answered this one.");
+            throw new ConflictException("You already answered this one.", ErrorCodes.GigAnswered);
         }
 
         await _push.NotifyAsync(
@@ -406,14 +523,14 @@ public sealed class GigService
             "/my-listings",
             ct);
 
-        return ToDto(gig, userId, await StillUrgentAsync([gig], ct));
+        return ToDto(gig, userId, await StillUrgentAsync([gig], ct), await PhotosOfAsync([gig], ct));
     }
 
     public async Task WithdrawAsync(int userId, int id, CancellationToken ct)
     {
         var reply = await _db.GigResponses
             .FirstOrDefaultAsync(row => row.ListingId == id && row.UserId == userId, ct)
-            ?? throw new NotFoundException("You have not answered this gig.");
+            ?? throw new NotFoundException("You have not answered this gig.", ErrorCodes.GigNotAnswered);
 
         _db.GigResponses.Remove(reply);
         await _db.SaveChangesAsync(ct);
@@ -428,22 +545,22 @@ public sealed class GigService
             .Include(row => row.Responses)!
             .ThenInclude(reply => reply.User)
             .FirstOrDefaultAsync(row => row.Id == gigId && row.OwnerUserId == userId, ct)
-            ?? throw new NotFoundException("Gig does not exist.");
+            ?? throw new NotFoundException("Gig does not exist.", ErrorCodes.GigMissing);
 
         var reply = (gig.Responses ?? []).FirstOrDefault(row => row.Id == replyId)
-            ?? throw new NotFoundException("Reply does not exist.");
+            ?? throw new NotFoundException("Reply does not exist.", ErrorCodes.GigReplyMissing);
 
         if (reply.AcceptedAt is null)
         {
             // Taken down, it books nobody new: the person would be told
             // "you are in" by a listing the team pulled for what it promised.
             if (gig.HiddenAt is not null)
-                throw new ConflictException("This gig is no longer taking replies.");
+                throw new ConflictException("This gig is no longer taking replies.", ErrorCodes.GigNotOpen);
 
             // Nor somebody the board no longer shows this listing to: the
             // owner blocked them, or they hid the owner's listings.
             if (!await Shown(_db.GigListings, reply.UserId).AnyAsync(row => row.Id == gig.Id, ct))
-                throw new NotFoundException("Reply does not exist.");
+                throw new NotFoundException("Reply does not exist.", ErrorCodes.GigReplyMissing);
 
             reply.AcceptedAt = DateTime.UtcNow;
 
@@ -494,10 +611,10 @@ public sealed class GigService
         // Contacts go only to a listing the board still shows this person.
         var gig = await Shown(_db.GigListings.Include(row => row.Responses), userId)
             .FirstOrDefaultAsync(row => row.Id == gigId, ct)
-            ?? throw new NotFoundException("Gig does not exist.");
+            ?? throw new NotFoundException("Gig does not exist.", ErrorCodes.GigMissing);
 
         var reply = (gig.Responses ?? []).FirstOrDefault(row => row.UserId == userId)
-            ?? throw new NotFoundException("You have not answered this gig.");
+            ?? throw new NotFoundException("You have not answered this gig.", ErrorCodes.GigNotAnswered);
 
         var (phone, telegram) = GigRules.CleanContacts(request.phone, request.telegram);
 
@@ -533,7 +650,7 @@ public sealed class GigService
                 ct);
         }
 
-        return ToDto(gig, userId, await StillUrgentAsync([gig], ct));
+        return ToDto(gig, userId, await StillUrgentAsync([gig], ct), await PhotosOfAsync([gig], ct));
     }
 
     /// <summary>Venues whose history vouches for them.</summary>
@@ -701,10 +818,10 @@ public sealed class GigService
         var gig = await _db.GigListings
             .Include(row => row.Responses)
             .FirstOrDefaultAsync(row => row.Id == listingId && row.OwnerUserId == userId, ct)
-            ?? throw new NotFoundException("Gig does not exist.");
+            ?? throw new NotFoundException("Gig does not exist.", ErrorCodes.GigMissing);
 
         if (gig.Status != GigStatus.Open || gig.HiddenAt is not null)
-            throw new ConflictException("This gig is no longer open.");
+            throw new ConflictException("This gig is no longer open.", ErrorCodes.GigNotOpen);
 
         var workedHere = await _db.GigResponses
             .AsNoTracking()
@@ -713,15 +830,15 @@ public sealed class GigService
                 && reply.Listing!.OwnerUserId == userId, ct);
 
         if (!workedHere)
-            throw new ValidationException("You can only call back somebody who has worked with you.");
+            throw new ValidationException("You can only call back somebody who has worked with you.", ErrorCodes.GigCallStranger);
 
         // Called to a listing the board would not show them: the owner
         // blocked them, or they hid the owner's listings.
         if (!await Shown(_db.GigListings, inviteeUserId).AnyAsync(row => row.Id == gig.Id, ct))
-            throw new NotFoundException("They are not on the board.");
+            throw new NotFoundException("They are not on the board.", ErrorCodes.GigOffBoard);
 
         if ((gig.Responses ?? []).Any(reply => reply.UserId == inviteeUserId))
-            throw new ConflictException("They already answered this one.");
+            throw new ConflictException("They already answered this one.", ErrorCodes.GigTheyAnswered);
 
         await _push.NotifyAsync(
             inviteeUserId,
@@ -741,19 +858,19 @@ public sealed class GigService
     public async Task<ReviewDto> ReviewAsync(int userId, int listingId, ReviewSaveDto request, CancellationToken ct)
     {
         if (request.rating is < 1 or > 5)
-            throw new ValidationException("Rating is one to five stars.");
+            throw new ValidationException("Rating is one to five stars.", ErrorCodes.GigRating);
 
         await EnsureOpenToAsync(userId, ct);
 
         var gig = await _db.GigListings
             .Include(row => row.Responses)
             .FirstOrDefaultAsync(row => row.Id == listingId, ct)
-            ?? throw new NotFoundException("Gig does not exist.");
+            ?? throw new NotFoundException("Gig does not exist.", ErrorCodes.GigMissing);
 
         // The reviewer's own today: the evening has been worked once its date
         // has come on their clock, whatever UTC still says.
         if (gig.Date > await _today.OfAsync(userId, ct))
-            throw new ConflictException("Review after the shift, not before.");
+            throw new ConflictException("Review after the shift, not before.", ErrorCodes.GigReviewEarly);
 
         var accepted = (gig.Responses ?? []).Where(reply => reply.AcceptedAt is not null).ToArray();
         bool byEmployer;
@@ -761,25 +878,25 @@ public sealed class GigService
         if (gig.OwnerUserId == userId)
         {
             if (accepted.All(reply => reply.UserId != request.target_user_id))
-                throw new ValidationException("You can only review somebody you actually took.");
+                throw new ValidationException("You can only review somebody you actually took.", ErrorCodes.GigReviewUntaken);
 
             byEmployer = true;
         }
         else if (accepted.Any(reply => reply.UserId == userId))
         {
             if (request.target_user_id != gig.OwnerUserId)
-                throw new ValidationException("A worker reviews the venue that hired them.");
+                throw new ValidationException("A worker reviews the venue that hired them.", ErrorCodes.GigReviewVenue);
 
             byEmployer = false;
         }
         else
         {
-            throw new ForbiddenException("Reviews belong to the two sides of a worked shift.");
+            throw new ForbiddenException("Reviews belong to the two sides of a worked shift.", ErrorCodes.GigReviewSides);
         }
 
         if (await _db.GigReviews.AnyAsync(
                 row => row.ListingId == listingId && row.AuthorUserId == userId && row.TargetUserId == request.target_user_id, ct))
-            throw new ConflictException("You already reviewed this one.");
+            throw new ConflictException("You already reviewed this one.", ErrorCodes.GigReviewed);
 
         var review = new GigReview
         {
@@ -830,7 +947,7 @@ public sealed class GigService
         // reviews with each author's real name attached, and doubled as a
         // clean "does this account exist" oracle.
         if (targetUserId != callerUserId && !await OnTheBoardAsync(targetUserId, callerUserId, ct))
-            throw new NotFoundException("No such profile.");
+            throw new NotFoundException("No such profile.", ErrorCodes.GigProfileMissing);
 
         var reviews = await _db.GigReviews
             .AsNoTracking()
@@ -1015,7 +1132,7 @@ public sealed class GigService
         // A hidden card answers as one that is not there, to everybody but
         // the person it belongs to.
         if (seeker is null || (!seeker.IsActive && seeker.UserId != userId))
-            throw new NotFoundException("Card does not exist.");
+            throw new NotFoundException("Card does not exist.", ErrorCodes.GigCardMissing);
 
         if (seeker.UserId == userId) return new SeekerContactDto(seeker.Phone, seeker.Telegram);
 
@@ -1024,14 +1141,14 @@ public sealed class GigService
         // The same for a card the board does not show this person: taken
         // down, its owner closed off, or one of the two blocked the other.
         if (!await ShownSeekers(_db.GigSeekers, userId).AnyAsync(row => row.Id == seekerId, ct))
-            throw new NotFoundException("Card does not exist.");
+            throw new NotFoundException("Card does not exist.", ErrorCodes.GigCardMissing);
 
         // A demonstration account is made with one press and no name, and is
         // gone within the day. It can see who is on the board; there is
         // nobody behind it to hand a phone number to.
         bool demo = await _db.Users.AnyAsync(user => user.Id == userId && user.DemoUntil != null, ct);
 
-        if (demo) throw new ForbiddenException("A demo account cannot open contacts. Sign up to see them.");
+        if (demo) throw new ForbiddenException("A demo account cannot open contacts. Sign up to see them.", ErrorCodes.GigDemoContacts);
 
         _db.GigContactViews.Add(new GigContactView
         {
@@ -1071,7 +1188,7 @@ public sealed class GigService
         var telegram = GigRules.CleanOptional(request.telegram, GigResponse.ContactMax, "Telegram");
 
         if (request.is_active && phone is null && telegram is null)
-            throw new ValidationException("An active card needs a phone or a Telegram — employers have to reach you.");
+            throw new ValidationException("An active card needs a phone or a Telegram — employers have to reach you.", ErrorCodes.GigCardContacts);
 
         // Switching a card off is always allowed; putting one up is not, for
         // an account the board is closed to.
@@ -1209,6 +1326,8 @@ public sealed class GigService
         int userId,
         /// <summary>The listings still urgent, from <see cref="StillUrgentAsync"/>.</summary>
         HashSet<int> urgent,
+        /// <summary>Each listing's photo addresses, from <see cref="PhotosOfAsync"/>.</summary>
+        Dictionary<int, string[]> photos,
         Dictionary<int, (double Avg, int Count)>? employerRatings = null,
         LocationTotalDto[]? mineByPlace = null,
         /// <summary>The reader's own history with each employer, by owner id.</summary>
@@ -1218,23 +1337,13 @@ public sealed class GigService
     {
         var mine = (gig.Responses ?? []).FirstOrDefault(reply => reply.UserId == userId);
 
-        string[] photos;
-
-        try
-        {
-            photos = System.Text.Json.JsonSerializer.Deserialize<string[]>(gig.PhotosJson) ?? [];
-        }
-        catch
-        {
-            photos = [];
-        }
-
         return new GigDto(
             gig.Id,
             gig.Venue,
             GigRules.CategoryNames[gig.Category],
             gig.Employment == GigEmployment.Permanent ? "permanent" : "freelance",
-            photos,
+            // Addresses, not pictures: each is fetched, and kept, on its own.
+            photos.GetValueOrDefault(gig.Id, []),
             gig.Schedule,
             gig.Title,
             gig.Details,

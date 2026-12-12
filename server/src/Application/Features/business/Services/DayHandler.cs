@@ -64,7 +64,7 @@ public partial class DayHandler : IDayHandler
         string? baseCurrency = null)
     {
         if (from > to)
-            throw new ValidationException("Range start must not be after its end.");
+            throw new ValidationException("Range start must not be after its end.", ErrorCodes.RangeOrder);
 
         // Two reckonings need to see outside the range they report on.
         //
@@ -232,17 +232,17 @@ public partial class DayHandler : IDayHandler
     public async Task<MonthlyDto> MonthlyAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct)
     {
         if (from > to)
-            throw new ValidationException("Range start must not be after its end.");
+            throw new ValidationException("Range start must not be after its end.", ErrorCodes.RangeOrder);
 
         // A guard against a runaway range rather than a rule: statistics asks
         // for four years at most, and every month is reckoned on its own.
         if ((to.Year - from.Year) * 12 + to.Month - from.Month + 1 > MaxMonths)
-            throw new ValidationException($"At most {MaxMonths} months at a time.");
+            throw new ValidationException($"At most {MaxMonths} months at a time.", ErrorCodes.RangeTooLong);
 
         // The weeks around the range are read too, and a date a month from
         // either end of the calendar has none: a refusal, not a crash.
         if (from < DateOnly.MinValue.AddDays(35) || to > DateOnly.MaxValue.AddDays(-35))
-            throw new ValidationException("The range is outside the calendar.");
+            throw new ValidationException("The range is outside the calendar.", ErrorCodes.RangeOutside);
 
         // Read once, with the same 35 days either side the calendar reads, so
         // every month below finds its weeks and its salary month in here.
@@ -316,7 +316,7 @@ public partial class DayHandler : IDayHandler
         CancellationToken ct)
     {
         if (DayRules.Refusal(request) is { } refusal)
-            throw new ValidationException(refusal);
+            throw new ValidationException(refusal.Message, refusal.Code);
 
         request = DayRules.Rounded(request);
 
@@ -365,7 +365,7 @@ public partial class DayHandler : IDayHandler
         // read the same one cannot both get past it.
         Day saved = (await _shifterCommand.UpsertDayAsync(incoming, request.version, ct)
             ?? throw new ConflictException(
-                "The day was changed on another device. Reload it, look at both versions, and decide."))
+                "The day was changed on another device. Reload it, look at both versions, and decide.", ErrorCodes.DayChanged))
             .InZone(zone);
 
         // Earned money just moved, so a goal may have been crossed. Asked for
@@ -396,24 +396,24 @@ public partial class DayHandler : IDayHandler
         CancellationToken ct)
     {
         if (request.dates is null or [])
-            throw new ValidationException("No dates given.");
+            throw new ValidationException("No dates given.", ErrorCodes.DaysNone);
 
         // A guard against a runaway range rather than a business rule: a rota
         // generator with a bad end date could otherwise ask for decades.
         if (request.dates.Length > MaxBulkDates)
-            throw new ValidationException($"At most {MaxBulkDates} dates at a time.");
+            throw new ValidationException($"At most {MaxBulkDates} dates at a time.", ErrorCodes.DaysTooMany);
 
         bool add = request.mode?.ToLowerInvariant() switch
         {
             "add" => true,
             "remove" => false,
-            _ => throw new ValidationException("mode must be add or remove.")
+            _ => throw new ValidationException("mode must be add or remove.", ErrorCodes.DaysMode)
         };
 
         Shift[] shifts = await _shifterQuery.GetShiftsByIdsAsync(userId, [request.shift_id], ct);
 
         if (shifts.Length == 0)
-            throw new NotFoundException("Shift does not exist.");
+            throw new NotFoundException("Shift does not exist.", ErrorCodes.ShiftMissing);
 
         // Worked or planned is decided on the painter's own clock: half past
         // midnight in Kyiv is the evening before in New York, and a shift put
@@ -680,7 +680,7 @@ public partial class DayHandler : IDayHandler
         string trimmed = colour.Trim();
 
         if (!HexColour().IsMatch(trimmed))
-            throw new ValidationException("Colour must be a hex value like #1F3A5F.");
+            throw new ValidationException("Colour must be a hex value like #1F3A5F.", ErrorCodes.ColourFormat);
 
         return trimmed.ToUpperInvariant();
     }
@@ -691,12 +691,12 @@ public partial class DayHandler : IDayHandler
         CancellationToken ct)
     {
         if (request.days is null or [])
-            throw new ValidationException("No days given.");
+            throw new ValidationException("No days given.", ErrorCodes.DaysNone);
 
         // Same guard as the bulk shift call: a runaway range would otherwise
         // paint decades, and nobody meant to.
         if (request.days.Length > MaxBulkDates)
-            throw new ValidationException($"At most {MaxBulkDates} days at a time.");
+            throw new ValidationException($"At most {MaxBulkDates} days at a time.", ErrorCodes.DaysTooMany);
 
         // Last value wins on a repeated date rather than the request being
         // rejected: a pattern laid over an overlapping selection is a normal
@@ -739,7 +739,7 @@ public partial class DayHandler : IDayHandler
         // A short result means an id either does not exist or belongs to
         // someone else. Both get the same answer.
         if (shifts.Length != wanted.Length)
-            throw new NotFoundException("Some shifts do not exist.");
+            throw new NotFoundException("Some shifts do not exist.", ErrorCodes.ShiftMissing);
 
         // Read only where the placement can change the answer. The plan that
         // fills in a worked entry's missing edge is the one it sits on, which a
@@ -829,14 +829,14 @@ public partial class DayHandler : IDayHandler
         if (wanted.Length == 0) return [];
 
         if (wanted.Select(entry => entry.sales_id).Distinct().Count() != wanted.Length)
-            throw new ValidationException("A position is listed more than once.");
+            throw new ValidationException("A position is listed more than once.", ErrorCodes.SalesDuplicate);
 
         int[] ids = wanted.Select(entry => entry.sales_id).ToArray();
 
         Sales[] positions = await _shifterQuery.GetSalesByIdsAsync(userId, ids, ct);
 
         if (positions.Length != ids.Length)
-            throw new NotFoundException("Some sales positions do not exist.");
+            throw new NotFoundException("Some sales positions do not exist.", ErrorCodes.SalesMissing);
 
         Dictionary<int, Sales> byId = positions.ToDictionary(position => position.Id);
 

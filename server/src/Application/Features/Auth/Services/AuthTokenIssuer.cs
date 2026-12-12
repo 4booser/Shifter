@@ -99,10 +99,10 @@ public class AuthTokenIssuer : IAuthTokenIssuer
         // A rotation that found its token already spent lost a race to another
         // request carrying the same token, which got the successor.
         if (!saved && replacing is not null)
-            throw new UnauthorizedException("Refresh token is invalid or expired.");
+            throw new UnauthorizedException("Refresh token is invalid or expired.", ErrorCodes.AuthRefresh);
 
         if (!saved)
-            throw new ForbiddenException("Can`t add token.");
+            throw new ForbiddenException("Can`t add token.", ErrorCodes.AuthNotSaved);
 
         // Expired rows for this user are dropped on the way through, so the
         // table does not grow without bound.

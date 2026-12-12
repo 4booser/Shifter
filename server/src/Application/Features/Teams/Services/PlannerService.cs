@@ -37,13 +37,13 @@ public sealed class PlannerService
         var team = await _db.Teams
             .Include(entry => entry.Members)
             .FirstOrDefaultAsync(entry => entry.Id == teamId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         // Somebody outside the team is told the team does not exist, the
         // same as on the rota and the swaps: a different answer for a team
         // that does would say which numbers are teams.
         var me = (team.Members ?? []).FirstOrDefault(member => member.UserId == userId)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         return (team, me);
     }
@@ -122,7 +122,7 @@ public sealed class PlannerService
         await MemberAsync(teamId, userId, ct);
 
         if (!DateOnly.TryParseExact(request.date, "yyyy-MM-dd", out var date))
-            throw new ValidationException("date must be yyyy-MM-dd.");
+            throw new ValidationException("date must be yyyy-MM-dd.", ErrorCodes.DateFormat);
 
         var existing = await _db.Availabilities
             .FirstOrDefaultAsync(block => block.TeamId == teamId && block.UserId == userId && block.Date == date, ct);
@@ -189,7 +189,7 @@ public sealed class PlannerService
         var (team, _) = await MemberAsync(teamId, userId, ct);
 
         if (!DateOnly.TryParseExact(request.date, "yyyy-MM-dd", out var date))
-            throw new ValidationException("date must be yyyy-MM-dd.");
+            throw new ValidationException("date must be yyyy-MM-dd.", ErrorCodes.DateFormat);
 
         if (request.amount < 0m)
             throw new ValidationException("A pool cannot be negative.");
@@ -331,7 +331,7 @@ public sealed class PlannerService
         var (team, _) = await MemberAsync(teamId, userId, ct);
 
         if (!DateOnly.TryParseExact(request.date, "yyyy-MM-dd", out var date))
-            throw new ValidationException("date must be yyyy-MM-dd.");
+            throw new ValidationException("date must be yyyy-MM-dd.", ErrorCodes.DateFormat);
 
         string text = (request.text ?? string.Empty).Trim();
 

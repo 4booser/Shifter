@@ -32,7 +32,9 @@ try
         // answer, and EF reporting each one as an error buried the real ones.
         .Filter.ByExcluding(Shifter.Api.Middlewares.GlobalExceptionMiddleware.IsEfReportingAnotherWrite));
 
-    builder.Services.AddControllers();
+    // No [ApiController] on the controllers, so a body that is not JSON of the
+    // right shape reached the action as null; this answers it instead.
+    builder.Services.AddControllers(options => options.Filters.Add<Shifter.Api.Middlewares.MalformedBodyFilter>());
 
     // First of the hosted services, so it is made as the host starts rather
     // than when somebody first asks for the status page.
@@ -112,6 +114,11 @@ try
     });
 
     app.UseMiddleware<GlobalExceptionMiddleware>();
+
+    // A refusal that left the response empty — no route under /shifter/, a
+    // method a route does not take, a bare NotFound() — gets the same body as
+    // every other.
+    app.UseErrorEnvelopeForEmptyRefusals();
     app.UseMiddleware<Shifter.Api.Middlewares.QueryCountMiddleware>();
 
     // Configure the HTTP request pipeline.

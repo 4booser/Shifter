@@ -81,7 +81,8 @@ public sealed class RequestSizeOverHttpTests(Api api)
         var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
 
         Assert.Equal(429, body.GetProperty("status").GetInt32());
-        Assert.Equal("TooManyRequests", body.GetProperty("error").GetString());
+        Assert.Equal("Too Many Requests", body.GetProperty("error").GetString());
+        Assert.Equal("rate.limited", body.GetProperty("code").GetString());
     }
 
     private static void LetIn(HttpResponseMessage response, string what) => Assert.True(
@@ -288,7 +289,9 @@ public sealed class RequestSizeOverHttpTests(Api api)
         var (client, _) = await api.SignInAsync("listing-photos", host);
 
         const string prefix = "data:image/jpeg;base64,";
-        string photo = prefix + new string('A', GigListing.PhotoBudget - prefix.Length);
+        // As long as the budget lets it be while still decoding: base64 comes
+        // in fours, and a photo that does not decode is refused as not one.
+        string photo = prefix + new string('A', (GigListing.PhotoBudget - prefix.Length) / 4 * 4);
 
         object Listing(int photos) => new
         {

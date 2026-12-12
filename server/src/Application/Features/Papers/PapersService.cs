@@ -42,7 +42,7 @@ public sealed class PapersService
     {
         var who = await _db.Users.AsNoTracking()
             .FirstOrDefaultAsync(user => user.Id == userId, ct)
-            ?? throw new NotFoundException("No such account.");
+            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         // Read the way the calendar reads them, and each month added up the
         // way the calendar adds that month up: the statement and the CSV say

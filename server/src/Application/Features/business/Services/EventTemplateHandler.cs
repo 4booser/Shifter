@@ -82,7 +82,7 @@ public partial class EventTemplateHandler : IEventTemplateHandler
             throw new ValidationException($"Name must be at most {EventTemplate.NameMax} characters.");
 
         if (!HexColour().IsMatch(request.colour ?? string.Empty))
-            throw new ValidationException("Colour must be a hex value like #1F3A5F.");
+            throw new ValidationException("Colour must be a hex value like #1F3A5F.", ErrorCodes.ColourFormat);
 
         var start = ParseTime(request.start_time, "start");
         var end = ParseTime(request.end_time, "end");

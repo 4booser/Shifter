@@ -543,10 +543,10 @@ public sealed class SwapService
         var team = await _db.Teams
             .Include(row => row.Members)
             .FirstOrDefaultAsync(row => row.Id == teamId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         if ((team.Members ?? []).All(member => member.UserId != userId))
-            throw new NotFoundException("Team does not exist.");
+            throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         return team;
     }

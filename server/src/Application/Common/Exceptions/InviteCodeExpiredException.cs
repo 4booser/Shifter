@@ -4,7 +4,7 @@ namespace Shifter.Application.Common.Exceptions;
 public sealed class InviteCodeExpiredException : NotFoundException
 {
     public InviteCodeExpiredException()
-        : base("No team with that code.")
+        : base("No team with that code.", ErrorCodes.TeamCodeUnknown)
     {
     }
 }

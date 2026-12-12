@@ -12,13 +12,13 @@ namespace Shifter.Api.Middlewares;
 public class GlobalExceptionMiddleware
 {
     /// <summary>The code for a write that met another one at the same moment; see <see cref="MetAnotherWrite"/>.</summary>
-    public const string Concurrent = "conflict.duplicate";
+    public const string Concurrent = ErrorCodes.ConflictDuplicate;
 
     /// <summary>What the person is told when two writes met, in the words both clients translate.</summary>
     public const string ConcurrentMessage = "Something else changed this at the same moment. Reload and try again.";
 
     /// <summary>The code for a failure of the server's own, which the message only says in English.</summary>
-    public const string ServerError = "server.error";
+    public const string ServerError = ErrorCodes.ServerError;
 
     private readonly RequestDelegate _next;
     private readonly ILogger<GlobalExceptionMiddleware> _logger;
@@ -124,14 +124,23 @@ public class GlobalExceptionMiddleware
             ValidationException coded => coded.Code,
             ConflictException coded => coded.Code,
             ForbiddenException coded => coded.Code,
+            NotFoundException coded => coded.Code,
             UnavailableException coded => coded.Code,
-            TooManyAttemptsException => "auth.locked",
+            TooManyAttemptsException => ErrorCodes.AuthLocked,
+
+            // Read by the server before any handler: the body was larger than
+            // the route takes, or it never arrived whole.
+            BadHttpRequestException => statusCode == StatusCodes.Status413PayloadTooLarge
+                ? ErrorCodes.RequestTooLarge
+                : statusCode == StatusCodes.Status400BadRequest ? ErrorCodes.RequestMalformed : ErrorEnvelope.CodeOf(statusCode),
+
+            // Not yet given a code of its own: the message is all a client has.
             _ => null,
         };
 
         var response = new Answer(
             statusCode,
-            GetErrorTitle(statusCode),
+            ErrorEnvelope.Title(statusCode),
             code,
             concurrent ? null : (exception as ConflictException)?.Count,
             // Neither the constraint nor the table: the database's own words
@@ -163,21 +172,4 @@ public class GlobalExceptionMiddleware
         string? code,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? count,
         string message);
-
-    private static string GetErrorTitle(int statusCode)
-    {
-        return statusCode switch
-        {
-            StatusCodes.Status400BadRequest => "Bad Request",
-            StatusCodes.Status401Unauthorized => "Unauthorized",
-            StatusCodes.Status403Forbidden => "Forbidden",
-            StatusCodes.Status404NotFound => "Not Found",
-            StatusCodes.Status409Conflict => "Conflict",
-            StatusCodes.Status413PayloadTooLarge => "Payload Too Large",
-            StatusCodes.Status429TooManyRequests => "Too Many Requests",
-            StatusCodes.Status500InternalServerError => "Internal Server Error",
-            StatusCodes.Status503ServiceUnavailable => "Service Unavailable",
-            _ => "Error"
-        };
-    }
 }

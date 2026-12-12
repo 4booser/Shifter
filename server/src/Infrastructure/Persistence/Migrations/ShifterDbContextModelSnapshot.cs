@@ -844,10 +844,6 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("PhotosJson")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<string>("Schedule")
                         .HasColumnType("text");
 
@@ -885,6 +881,42 @@ namespace Shifter.Migrations.ShifterDb
                     b.HasIndex("Status", "Date");
 
                     b.ToTable("GigListings");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.GigPhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("ListingId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("ListingId", "Position");
+
+                    b.ToTable("GigPhotos");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.GigReport", b =>
@@ -2917,6 +2949,17 @@ namespace Shifter.Migrations.ShifterDb
                         .IsRequired();
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.GigPhoto", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.GigListing", "Listing")
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Listing");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.GigReport", b =>

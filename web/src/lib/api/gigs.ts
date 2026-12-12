@@ -110,14 +110,49 @@ export interface GigReply {
 
 const GIGS = '/shifter/v1/gigs';
 
+/** How many listings one page of the board brings. A page that comes back full means there may be more. */
+export const BOARD_PAGE = 50;
+
+/** The page that came after, added to what is already shown. A listing on both, because the board moved between the
+ * two reads, is shown once, as the newer page has it. */
+export const withPage = (shown: readonly Gig[], page: readonly Gig[]): Gig[] => {
+  const fresh = new Set(page.map((gig) => gig.id));
+
+  return [...shown.filter((gig) => !fresh.has(gig.id)), ...page];
+};
+
+/** The most of the board a single view reads in one go: the calendar's month or year, which sums every day. */
+export const BOARD_WHOLE = 1000;
+
+/** The board from its start, a page at a time, until `want` listings are in hand or it runs out. `more` says a full
+ * page ended it, so there may be further pages. */
+export const boardUpTo = async (
+  read: (offset: number) => Promise<Gig[]>,
+  want: number,
+): Promise<{ gigs: Gig[]; more: boolean }> => {
+  let gigs: Gig[] = [];
+  let offset = 0;
+
+  for (;;) {
+    const page = await read(offset);
+
+    gigs = withPage(gigs, page);
+    offset += page.length;
+
+    if (page.length < BOARD_PAGE) return { gigs, more: false };
+    if (offset >= want) return { gigs, more: true };
+  }
+};
+
 export const gigApi = {
-  board: (from: string, to: string, category: string | null, city: string, employment: GigEmployment) => {
+  /** One page of the board, nearest first, from the listing at `offset`. */
+  board: (from: string, to: string, category: string | null, city: string, employment: GigEmployment, offset = 0) => {
     const filters =
       (category !== null ? `&category=${category}` : '')
       + (city.trim() !== '' ? `&city=${encodeURIComponent(city.trim())}` : '')
       + `&employment=${employment}`;
 
-    return api<Gig[]>(`${GIGS}?from=${from}&to=${to}${filters}`);
+    return api<Gig[]>(`${GIGS}?from=${from}&to=${to}${filters}&offset=${offset}&limit=${BOARD_PAGE}`);
   },
   create: (body: GigSave) => api<Gig>(GIGS, { body }),
   update: (id: number, body: GigSave) => api<Gig>(`${GIGS}/${id}`, { method: 'PUT', body }),

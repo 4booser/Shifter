@@ -4,11 +4,63 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LANDING_PATHS } from '../src/components/landing/paths';
-import { DICTIONARY_META, headScript } from '../src/components/layout/head-script';
+import { DICTIONARY_META, PREPAINT_WORDS, headScript } from '../src/components/layout/head-script';
 import { PRERENDER_LANGUAGE } from '../src/lib/settings/settings';
 
 const CHUNKS = { ru: 'static/chunks/ru-words.js', uk: 'static/chunks/uk-words.js' };
 const PRELOADS = { ru: '/_next/static/chunks/ru-words.js', uk: '/_next/static/chunks/uk-words.js' };
+
+/** A node of the pretend document: text, or an element with attributes and children. */
+type Fake = { nodeType: 3; data: string } | FakeElement;
+
+interface FakeElement {
+  nodeType: 1;
+  tagName: string;
+  attributes: Record<string, string>;
+  childNodes: Fake[];
+  getAttribute: (name: string) => string | null;
+  setAttribute: (name: string, value: string) => void;
+}
+
+const text = (data: string): Fake => ({ nodeType: 3, data });
+
+function element(tagName: string, attributes: Record<string, string>, ...childNodes: Fake[]): FakeElement {
+  return {
+    nodeType: 1,
+    tagName,
+    attributes,
+    childNodes,
+    getAttribute: (name) => attributes[name] ?? null,
+    setAttribute: (name, value) => {
+      attributes[name] = value;
+    },
+  };
+}
+
+/** What a reader sees of a pretend element: its text, joined, and the attributes the head script reads. */
+function read(node: Fake): string {
+  if (node.nodeType === 3) return node.data;
+
+  const said = ['placeholder', 'aria-label', 'title', 'alt'].map((name) => node.attributes[name]).filter((value) => value !== undefined);
+
+  return [...said.map((value) => `[${value}]`), ...node.childNodes.map(read)].join('');
+}
+
+/** The sign-in card as the build draws it: Russian, the spaces React leaves around a word, a field with a placeholder. */
+const signIn = () =>
+  element(
+    'DIV',
+    { id: 'prepaint' },
+    element('H1', {}, text('Войти')),
+    element('P', {}, text('Логин'), text(' '), text('· необязательно')),
+    element('INPUT', { placeholder: 'Пароль' }),
+    element('SPAN', {}, text('Shifter')),
+  );
+
+const SIGN_IN_WORDS = {
+  uk: { Войти: 'Увійти', Логин: 'Логін', '· необязательно': '· необов’язково', Пароль: 'Пароль' },
+  en: { Войти: 'Sign in', Логин: 'Login', '· необязательно': '· optional', Пароль: 'Password' },
+};
 
 interface Visit {
   path?: string;
@@ -17,11 +69,15 @@ interface Visit {
   languages?: string[];
   /** Whether the build wrote the dictionaries' addresses into the page. */
   stamped?: boolean;
+  /** The page the build drew, in its #prepaint, and the words the build wrote beside it (as JSON). */
+  box?: FakeElement;
+  words?: string;
 }
 
-/** Runs the head script against a pretend browser and says what it did to the document. */
-function run({ path = '/login', stored, languages = ['en-GB'], stamped = true }: Visit) {
+/** Runs the head script against a pretend browser, lets the HTML finish, and says what it did to the document. */
+function run({ path = '/login', stored, languages = ['en-GB'], stamped = true, box, words }: Visit) {
   const attributes: Record<string, string> = {};
+  const loaded: (() => void)[] = [];
   const appended: { rel: string; as: string; href: string }[] = [];
   const root = {
     lang: 'ru',
@@ -30,10 +86,22 @@ function run({ path = '/login', stored, languages = ['en-GB'], stamped = true }:
     setAttribute: (name: string, value: string) => {
       attributes[name] = value;
     },
+    removeAttribute: (name: string) => {
+      delete attributes[name];
+    },
   };
 
   const document = {
     documentElement: root,
+    addEventListener: (event: string, listener: () => void) => {
+      if (event === 'DOMContentLoaded') loaded.push(listener);
+    },
+    getElementById: (id: string) => {
+      if (id === 'prepaint') return box ?? null;
+      if (id === PREPAINT_WORDS && words !== undefined) return { textContent: words };
+
+      return null;
+    },
     head: { appendChild: (link: { rel: string; as: string; href: string }) => appended.push(link) },
     createElement: () => ({ rel: '', as: '', href: '' }),
     querySelector: (selector: string) => {
@@ -55,7 +123,14 @@ function run({ path = '/login', stored, languages = ['en-GB'], stamped = true }:
     () => ({ matches: false }),
   );
 
-  return { lang: root.lang, covered: attributes['data-prepaint'] === 'covered', preloads: appended.map((link) => link.href) };
+  for (const listener of loaded) listener();
+
+  return {
+    lang: root.lang,
+    covered: attributes['data-prepaint'] === 'covered',
+    preloads: appended.map((link) => link.href),
+    page: box === undefined ? '' : read(box),
+  };
 }
 
 describe('the script in the head of every page', () => {
@@ -108,6 +183,61 @@ describe('the script in the head of every page', () => {
     expect(run({ languages: ['ru-RU'] })).toMatchObject({ lang: 'ru', covered: false });
     expect(run({ languages: ['uk-UA'] })).toMatchObject({ lang: 'uk', covered: true });
     expect(run({ languages: ['en-US'] })).toMatchObject({ lang: 'en', covered: true });
+  });
+
+  it('puts the page into the reader’s language with the words the build wrote beside it, and uncovers it', () => {
+    const words = JSON.stringify(SIGN_IN_WORDS);
+
+    expect(run({ languages: ['uk-UA'], box: signIn(), words })).toMatchObject({
+      lang: 'uk',
+      covered: false,
+      page: 'УвійтиЛогін · необов’язково[Пароль]Shifter',
+    });
+    expect(run({ languages: ['en-US'], box: signIn(), words })).toMatchObject({
+      lang: 'en',
+      covered: false,
+      page: 'Sign inLogin · optional[Password]Shifter',
+    });
+
+    // A Russian reader is shown the page as it was drawn.
+    expect(run({ languages: ['ru-RU'], box: signIn(), words })).toMatchObject({ covered: false, page: 'ВойтиЛогин · необязательно[Пароль]Shifter' });
+  });
+
+  it('leaves the page covered where a Russian string has no translation, or the words are not there', () => {
+    const { Пароль: _, ...withoutOne } = SIGN_IN_WORDS.uk;
+
+    expect(run({ languages: ['uk-UA'], box: signIn(), words: JSON.stringify({ uk: withoutOne }) }).covered).toBe(true);
+    // The language is missing altogether: the build could not match all its strings.
+    expect(run({ languages: ['en-US'], box: signIn(), words: JSON.stringify({ uk: SIGN_IN_WORDS.uk }) }).covered).toBe(true);
+    expect(run({ languages: ['uk-UA'], box: signIn() }).covered).toBe(true);
+    expect(run({ languages: ['uk-UA'], box: signIn(), words: '{not json' }).covered).toBe(true);
+  });
+
+  it('speaks the titles and the pictures’ words too, and leaves a script’s text alone', () => {
+    const box = element(
+      'DIV',
+      { id: 'prepaint' },
+      element('BUTTON', { title: 'Закрыть' }, element('IMG', { alt: 'Логотип' })),
+      element('SCRIPT', {}, text('var a="Войти"')),
+    );
+    const words = JSON.stringify({ uk: { Закрыть: 'Закрити', Логотип: 'Логотип' } });
+
+    expect(run({ languages: ['uk-UA'], box, words })).toMatchObject({ covered: false, page: '[Закрити][Логотип]var a="Войти"' });
+  });
+
+  it('does nothing where the build drew no page to cover', () => {
+    expect(run({ path: '/uk', languages: ['uk-UA'], words: JSON.stringify({ uk: {} }) })).toMatchObject({ covered: true, page: '' });
+  });
+
+  it('reads a word of the list as a word, not as an instruction to the string it replaces', () => {
+    const box = element('DIV', { id: 'prepaint' }, element('H1', {}, text('Войти')));
+
+    expect(run({ languages: ['uk-UA'], box, words: JSON.stringify({ uk: { Войти: '$& $1' } }) }).page).toBe('$& $1');
+    // A word that happens to be the name of something every object has is not found there.
+    expect(run({ languages: ['uk-UA'], box: element('DIV', {}, text('constructor')), words: JSON.stringify({ uk: {} }) })).toMatchObject({
+      covered: false,
+      page: 'constructor',
+    });
   });
 });
 

@@ -35,8 +35,10 @@ export type Language = 'en' | 'ru' | 'uk';
  *
  * The export is static, so each page's HTML is written once, before anybody's
  * settings are known. It is written in the language most of the people who
- * open it read, and a reader of another language does not see it: the script
- * in the document's head covers it until the app is drawn in theirs.
+ * open it read, and a reader of another language does not see it as such:
+ * the script in the document's head covers it, and puts it into their
+ * language with the page's own words where the build wrote them, or waits
+ * for the app to draw it in theirs.
  */
 export const PRERENDER_LANGUAGE: Language = 'ru';
 export type CellTimes = 'none' | 'start' | 'range';

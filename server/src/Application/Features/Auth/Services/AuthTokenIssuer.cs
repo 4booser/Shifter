@@ -92,9 +92,19 @@ public class AuthTokenIssuer : IAuthTokenIssuer
             UserAgent = string.IsNullOrWhiteSpace(userAgent) ? null : userAgent[..Math.Min(300, userAgent.Length)]
         };
 
-        bool saved = replacing is null
-            ? await _tokenCommand.AddAsync(stored, ct)
-            : await _tokenCommand.RotateAsync(replacing, stored, ct);
+        bool saved;
+
+        try
+        {
+            saved = replacing is null
+                ? await _tokenCommand.AddAsync(stored, ct)
+                : await _tokenCommand.RotateAsync(replacing, stored, ct);
+        }
+        catch (Exception refused) when (AccountGone.Is(refused))
+        {
+            // The account went between the password check and this row.
+            throw AccountGone.Refusal();
+        }
 
         // A rotation that found its token already spent lost a race to another
         // request carrying the same token, which got the successor.

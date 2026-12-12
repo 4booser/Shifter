@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
+using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Repositories;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
@@ -24,15 +25,23 @@ public sealed class PhotoReadingCount : IPhotoReadingCount
         // several, take ten slots and no more: the row is counted up only
         // while it is under the limit, and a row that is not there yet is
         // the first reading of the day.
-        int taken = await _db.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-            INSERT INTO "PhotoReadings" ("UserId", "Day", "Count") VALUES ({userId}, {day}, 1)
-            ON CONFLICT ("UserId", "Day") DO UPDATE SET "Count" = "PhotoReadings"."Count" + 1
-            WHERE "PhotoReadings"."Count" < {limit}
-            """,
-            ct);
+        try
+        {
+            int taken = await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO "PhotoReadings" ("UserId", "Day", "Count") VALUES ({userId}, {day}, 1)
+                ON CONFLICT ("UserId", "Day") DO UPDATE SET "Count" = "PhotoReadings"."Count" + 1
+                WHERE "PhotoReadings"."Count" < {limit}
+                """,
+                ct);
 
-        return taken == 1;
+            return taken == 1;
+        }
+        catch (Exception refused) when (AccountGone.Is(refused))
+        {
+            // The account went after the request was let in.
+            throw AccountGone.Refusal();
+        }
     }
 
     public Task GiveBackAsync(int userId, DateOnly day, CancellationToken ct)

@@ -18,6 +18,15 @@ public class UserCommand : IUserCommand
         return await _db.SaveChangesAsync(ct) > 0;
     }
 
+    public async Task<bool> StampLetterAsync(int userId, string month, string key, CancellationToken ct)
+        => await _db.Users
+            .Where(row => row.Id == userId
+                && row.MonthlyLetter
+                && (row.MonthlyLetterSent == null || row.MonthlyLetterSent != month))
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(row => row.MonthlyLetterSent, month)
+                .SetProperty(row => row.LetterKey, row => row.LetterKey ?? key), ct) == 1;
+
     public Task DeleteAsync(User user, CancellationToken ct)
         // Leaving is one write: every step of it lands, or none does. Several
         // of the steps are statements that run at once rather than with the

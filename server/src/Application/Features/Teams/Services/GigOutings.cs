@@ -10,11 +10,14 @@ namespace Shifter.Application.Features.Teams.Services;
 public sealed record GigOuting(int UserId, DateOnly Date, TimeOnly Start, TimeOnly End, bool OnlyViewer = false);
 
 /// <summary>The gig-board outings a crew is told about. The rota and the asking panel both read them here, so neither can show one the other would not.</summary>
-public static class GigOutings
+public sealed class GigOutings
 {
+    private readonly ShifterDbContext _db;
+
+    public GigOutings(ShifterDbContext db) => _db = db;
+
     /// <param name="viewerUserId">Whoever is reading, whose own outings are always included and marked where nobody else sees them. Null where the answer goes to the crew as a whole.</param>
-    public static async Task<GigOuting[]> ForCrewAsync(
-        ShifterDbContext db,
+    public async Task<GigOuting[]> ForCrewAsync(
         IEnumerable<TeamMember> members,
         DateOnly from,
         DateOnly to,
@@ -26,7 +29,7 @@ public static class GigOutings
 
         int[] userIds = [.. shares.Keys];
 
-        var replies = await db.GigResponses
+        var replies = await _db.GigResponses
             .AsNoTracking()
             .Where(reply => reply.AcceptedAt != null
                 && userIds.Contains(reply.UserId)

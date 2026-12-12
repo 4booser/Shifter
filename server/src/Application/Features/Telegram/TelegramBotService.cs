@@ -805,7 +805,7 @@ public sealed class TelegramBotService : BackgroundService
                     ? say.Of("я не знаю, по какому из шаблонов её считать.", "я не знаю, за яким із шаблонів її рахувати.")
                     : say.Of("шаблона, по которому я её засёк, больше нет.", "шаблону, за яким я її засік, більше немає.")));
 
-        var commands = services.GetRequiredService<IShifterCommand>();
+        var placer = services.GetRequiredService<ShiftPlacer>();
         var date = ClockInDate(startedUtc, zone);
         var placement = DayShift.From(template, worked: true, date);
 
@@ -813,11 +813,7 @@ public sealed class TelegramBotService : BackgroundService
         placement.ActualEnd = Minute(endLocal);
         placement.Shift = null;
 
-        var day = await commands.MergeDayShiftAsync(link.UserId, date, placement, new MergeTerms(), ct);
-
-        var audit = services.GetRequiredService<Shifter.Application.Features.Business.Services.DayAuditWriter>();
-
-        await audit.WriteAsync(link.UserId, day, "telegram", ct);
+        await placer.PlaceAsync(link.UserId, date, placement, new MergeTerms(), "telegram", ct);
 
         await DropAsync("");
 

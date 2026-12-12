@@ -152,6 +152,10 @@ public sealed class PushDevices
             .Where(device => device.Token == token && device.UserId == userId)
             .ExecuteDeleteAsync(ct);
 
+    /// <summary>Takes every phone off the account.</summary>
+    public Task ForgetAllAsync(int userId, CancellationToken ct)
+        => _db.DeviceTokens.Where(device => device.UserId == userId).ExecuteDeleteAsync(ct);
+
     /// <summary>Hex SHA-256: the secret is random and long, so a fast hash is all it needs.</summary>
     private static string InstallSecretHash(string secret)
         => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(secret)));

@@ -1,9 +1,8 @@
-using Microsoft.EntityFrameworkCore;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Auth.DTOs;
 using Shifter.Application.Features.Auth.Services.Interfaces;
+using Shifter.Application.Features.Push;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Auth.Services;
@@ -21,7 +20,8 @@ public class SessionService
     private readonly IHasher _hasher;
     private readonly RenewalAttempts _attempts;
     private readonly Telegram.TelegramAccess _telegram;
-    private readonly ShifterDbContext _db;
+    private readonly PushDevices _phones;
+    private readonly BrowserSubscriptions _browsers;
     private readonly ILogger<SessionService> _logger;
 
     public SessionService(
@@ -32,7 +32,8 @@ public class SessionService
         IHasher hasher,
         RenewalAttempts attempts,
         Telegram.TelegramAccess telegram,
-        ShifterDbContext db,
+        PushDevices phones,
+        BrowserSubscriptions browsers,
         ILogger<SessionService> logger)
     {
         _issuer = issuer;
@@ -42,7 +43,8 @@ public class SessionService
         _hasher = hasher;
         _attempts = attempts;
         _telegram = telegram;
-        _db = db;
+        _phones = phones;
+        _browsers = browsers;
         _logger = logger;
     }
 
@@ -190,11 +192,7 @@ public class SessionService
         // this account: the token proves who signed in, not whose phone it is.
         // A spent refresh token still names its account, which is enough here.
         if (!string.IsNullOrWhiteSpace(request.device_token))
-        {
-            await _db.DeviceTokens
-                .Where(device => device.Token == request.device_token && device.UserId == stored.UserId)
-                .ExecuteDeleteAsync(ct);
-        }
+            await _phones.ForgetAsync(stored.UserId, request.device_token, ct);
 
         // The whole sign-in, whichever of its tokens was presented: a client
         // holding a copy from before its last renewal still means this one.
@@ -218,8 +216,8 @@ public class SessionService
         // still wants them gets them back without asking: the phone registers
         // its token on every sign-in, and the web subscribes again when the
         // server no longer knows its address.
-        await _db.DeviceTokens.Where(device => device.UserId == request.UserId).ExecuteDeleteAsync(ct);
-        await _db.PushSubscriptions.Where(subscription => subscription.UserId == request.UserId).ExecuteDeleteAsync(ct);
+        await _phones.ForgetAllAsync(request.UserId, ct);
+        await _browsers.UnsubscribeAllAsync(request.UserId, ct);
 
         _logger.LogInformation(
             "User {UserId} signed out everywhere; {Count} sessions revoked.",

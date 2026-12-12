@@ -500,9 +500,9 @@ public sealed class PushScheduler : BackgroundService
 
         if (busiest is null || busiest.hours <= 0) return true;
 
-        var locations = services.GetRequiredService<Shifter.Application.Common.Repositories.IShifterQuery>();
-        var places = await locations.GetLocationsAsync(subscription.UserId, true, ct);
-        var place = places.FirstOrDefault(row => row.Id == busiest.location_id);
+        var place = await services.GetRequiredService<ShifterDbContext>().Locations
+            .AsNoTracking()
+            .FirstOrDefaultAsync(row => row.UserId == subscription.UserId && row.Id == busiest.location_id, ct);
         var threshold = place?.OvertimeWeeklyHours ?? 40;
 
         if (OvertimeWatch.Judge(week.hours, threshold) != OvertimeWatch.Verdict.Approaching) return true;

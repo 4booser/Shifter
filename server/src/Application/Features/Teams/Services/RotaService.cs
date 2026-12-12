@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Domain.Entities;
@@ -12,23 +11,23 @@ public class RotaService
     private const int MaxRangeDays = 120;
 
     private readonly ITeamRepository _teams;
-    private readonly Shifter.Infrastructure.Persistence.DbContexts.ShifterDbContext? _db;
+    private readonly GigOutings? _outings;
 
     private readonly IUserQuery? _users;
 
     private readonly SwapService? _swaps;
 
-    // The context is optional the same way the audit writer is: unit tests
+    // The outings are optional the same way the audit writer is: unit tests
     // build this service on a fake repository and simply get no outings, and
     // no swaps either.
     public RotaService(
         ITeamRepository teams,
-        Shifter.Infrastructure.Persistence.DbContexts.ShifterDbContext? db = null,
+        GigOutings? outings = null,
         IUserQuery? users = null,
         SwapService? swaps = null)
     {
         _teams = teams;
-        _db = db;
+        _outings = outings;
         _users = users;
         _swaps = swaps;
     }
@@ -201,9 +200,9 @@ public class RotaService
         // so that what you see is never mistaken for what they see.
         var memberByUser = members.ToDictionary(member => member.UserId, member => member.Id);
 
-        GigOuting[] outings = _db is null
+        GigOuting[] outings = _outings is null
             ? []
-            : await GigOutings.ForCrewAsync(_db, members, request.From, request.To, ct, request.UserId);
+            : await _outings.ForCrewAsync(members, request.From, request.To, ct, request.UserId);
 
         RotaGigDto[] gigOutings = outings
             .Select(outing => new RotaGigDto(

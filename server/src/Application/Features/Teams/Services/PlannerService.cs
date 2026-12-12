@@ -15,18 +15,18 @@ namespace Shifter.Application.Features.Teams.Services;
 public sealed class PlannerService
 {
     private readonly ShifterDbContext _db;
-    private readonly IShifterCommand _days;
+    private readonly ShiftPlacer _days;
     private readonly IPushNotifier _push;
-    private readonly DayAuditWriter _audit;
+    private readonly GigOutings _outings;
     private readonly AppClock _clock;
 
     public PlannerService(
-        ShifterDbContext db, IShifterCommand days, IPushNotifier push, DayAuditWriter audit, AppClock? clock = null)
+        ShifterDbContext db, ShiftPlacer days, IPushNotifier push, GigOutings outings, AppClock? clock = null)
     {
         _db = db;
         _days = days;
         _push = push;
-        _audit = audit;
+        _outings = outings;
         _clock = clock ?? new AppClock();
     }
 
@@ -1174,10 +1174,7 @@ public sealed class PlannerService
         // INSERTed as a brand-new Shift with an existing key.
         placement.Shift = null;
 
-        var mergedDay = await _days.MergeDayShiftAsync(
-            userId, entry.Date, placement, new MergeTerms(PlanOnly: true), ct);
-
-        await _audit.WriteAsync(userId, mergedDay, "assignment", ct);
+        await _days.PlaceAsync(userId, entry.Date, placement, new MergeTerms(PlanOnly: true), "assignment", ct);
 
         entry.Status = AssignmentStatus.Accepted;
         entry.RespondedAt = DateTime.UtcNow;
@@ -1298,7 +1295,7 @@ public sealed class PlannerService
         // pile would have told the planner as much as the outing itself.
         // The planner's own outing counts for the planner, shown to the crew
         // or not: they are not free while they are working elsewhere.
-        GigOuting[] outings = await GigOutings.ForCrewAsync(_db, members, date, date, ct, userId);
+        GigOuting[] outings = await _outings.ForCrewAsync(members, date, date, ct, userId);
 
         var busyIds = standing.Select(row => row.UserId).ToHashSet();
         var awayIds = away.Select(row => row.UserId).ToHashSet();

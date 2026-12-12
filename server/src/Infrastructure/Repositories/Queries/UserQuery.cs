@@ -35,4 +35,28 @@ public class UserQuery : IUserQuery
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Id == id, ct);
     }
+
+    public async Task<User?> GetByReferralCodeAsync(string code, CancellationToken ct)
+    {
+        return await _db.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(row => row.ReferralCode == code, ct);
+    }
+
+    public Task<User[]> GetDemosOverAsync(DateTime now, int take, CancellationToken ct)
+        => _db.Users
+            .AsNoTracking()
+            .Where(row => row.DemoUntil != null && row.DemoUntil < now)
+            .OrderBy(row => row.Id)
+            .Take(take)
+            .ToArrayAsync(ct);
+
+    public Task<User[]> GetAwaitingLetterAsync(string month, int take, CancellationToken ct)
+        => _db.Users
+            .AsNoTracking()
+            .Where(user => user.MonthlyLetter
+                && user.Email != null
+                && (user.MonthlyLetterSent == null || user.MonthlyLetterSent != month))
+            .Take(take)
+            .ToArrayAsync(ct);
 }

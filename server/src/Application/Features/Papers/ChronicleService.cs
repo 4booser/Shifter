@@ -1,10 +1,6 @@
-using Microsoft.EntityFrameworkCore;
-
 using Shifter.Application.Common.Time;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
-
-using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Papers;
@@ -12,14 +8,14 @@ namespace Shifter.Application.Features.Papers;
 /// <summary>The private chronicle: each place as a chapter, derived from the record.</summary>
 public sealed class ChronicleService
 {
-    private readonly ShifterDbContext _db;
     private readonly IShifterQuery _query;
+    private readonly IShifterCommand _command;
     private readonly UserToday _today;
 
-    public ChronicleService(ShifterDbContext db, IShifterQuery query, UserToday today)
+    public ChronicleService(IShifterQuery query, IShifterCommand command, UserToday today)
     {
-        _db = db;
         _query = query;
+        _command = command;
         _today = today;
     }
 
@@ -111,14 +107,13 @@ public sealed class ChronicleService
 
     public async Task NoteAsync(int userId, int locationId, string? note, CancellationToken ct)
     {
-        var place = await _db.Locations
-            .FirstOrDefaultAsync(row => row.Id == locationId && row.UserId == userId, ct)
+        var place = await _query.GetLocationAsync(userId, locationId, ct)
             ?? throw new Application.Common.Exceptions.NotFoundException("No such place.");
 
         place.PrivateNote = string.IsNullOrWhiteSpace(note)
             ? null
             : note.Trim()[..Math.Min(500, note.Trim().Length)];
 
-        await _db.SaveChangesAsync(ct);
+        await _command.SaveAsync(ct);
     }
 }

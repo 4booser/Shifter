@@ -32,6 +32,9 @@ public class PasswordCheckTests
         public Task<User?> GetByIdAsync(int id, CancellationToken ct) => Task.FromResult(user);
         public Task<User?> GetByGoogleSubjectAsync(string subject, CancellationToken ct) => Task.FromResult(user);
         public Task<User?> GetForUpdateAsync(int id, CancellationToken ct) => Task.FromResult(user);
+        public Task<User?> GetByReferralCodeAsync(string code, CancellationToken ct) => Task.FromResult(user);
+        public Task<User[]> GetDemosOverAsync(DateTime now, int take, CancellationToken ct) => Task.FromResult<User[]>([]);
+        public Task<User[]> GetAwaitingLetterAsync(string month, int take, CancellationToken ct) => Task.FromResult<User[]>([]);
     }
 
     private sealed class NoIssuer : IAuthTokenIssuer

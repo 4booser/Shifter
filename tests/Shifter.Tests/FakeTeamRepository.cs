@@ -164,4 +164,33 @@ public sealed class FakeTeamRepository : ITeamRepository
     public Task<DayShift?> GetOwnShiftAsync(int dayShiftId, int userId, CancellationToken ct)
         => Task.FromResult(OwnedShifts.FirstOrDefault(shift =>
             shift.Id == dayShiftId && shift.Day?.UserId == userId));
+
+    // ==== The door, and a member's place: not exercised by these tests ====
+
+    public Task<Dictionary<int, int>> CountWaitingAsync(int[] teamIds, CancellationToken ct)
+        => Task.FromResult(new Dictionary<int, int>());
+
+    public Task<bool> IsWaitingAsync(int teamId, int userId, CancellationToken ct) => Task.FromResult(false);
+
+    public Task AddJoinRequestAsync(TeamJoinRequest request, CancellationToken ct) => Task.CompletedTask;
+
+    public Task<int> WithdrawJoinRequestAsync(int teamId, int userId, CancellationToken ct) => Task.FromResult(0);
+
+    public Task<TeamJoinRequest[]> GetJoinRequestsAsync(int teamId, CancellationToken ct)
+        => Task.FromResult(Array.Empty<TeamJoinRequest>());
+
+    public Task<TeamJoinRequest?> GetJoinRequestAsync(int requestId, int teamId, CancellationToken ct)
+        => Task.FromResult<TeamJoinRequest?>(null);
+
+    public Task AnswerJoinRequestAsync(TeamJoinRequest request, TeamMember? admitted, CancellationToken ct)
+        => Task.CompletedTask;
+
+    public Task<JoinWait[]> GetWaitsAsync(int userId, CancellationToken ct) => Task.FromResult(Array.Empty<JoinWait>());
+
+    public void Forget() { }
+
+    public Task<bool> HasPlaceAsync(int userId, int locationId, CancellationToken ct) => Task.FromResult(false);
+
+    public Task<ShiftSwap[]> BindToPlaceAsync(TeamMember member, int? locationId, DateTime now, CancellationToken ct)
+        => Task.FromResult(Array.Empty<ShiftSwap>());
 }

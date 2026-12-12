@@ -142,4 +142,35 @@ public class ServerShapeTests
 
         Assert.Empty(interfaces);
     }
+
+    [Fact]
+    public void A_class_reaches_the_database_one_way()
+    {
+        // The seams the money core is tested through, and the EF context: ADR 0001 lets a feature use either, and a
+        // class that holds both reads one table two ways and makes the next reader learn both to follow it. What a
+        // class needs from the other side it asks of a service that has it.
+        string[] seams = Server.GetTypes()
+            .Where(type => type.IsInterface && type.Namespace == "Shifter.Application.Common.Repositories")
+            .Select(type => type.Name)
+            .ToArray();
+
+        Assert.NotEmpty(seams);
+
+        var seam = new System.Text.RegularExpressions.Regex($@"\b({string.Join('|', seams)})\b");
+        var context = new System.Text.RegularExpressions.Regex(@"\bShifterDbContext\b");
+
+        // By the file's code, comments left out: a static helper handed both, or a background job resolving both from
+        // its scope, mixes them as much as a constructor taking both does.
+        string[] both = Sources("Application")
+            .Concat(Sources("Api"))
+            .Select(source => (source.Path, Code: string.Join('\n', source.Text
+                .Split('\n')
+                .Select(line => line.Contains("//", StringComparison.Ordinal) ? line[..line.IndexOf("//", StringComparison.Ordinal)] : line))))
+            .Where(source => context.IsMatch(source.Code) && seam.IsMatch(source.Code))
+            .Select(source => source.Path)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Empty(both);
+    }
 }

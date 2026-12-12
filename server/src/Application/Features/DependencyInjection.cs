@@ -116,6 +116,7 @@ public static class DependencyInjection
         services.AddScoped<Shifter.Application.Features.Teams.Services.TeamAdminService>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.JoinRequestService>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.RotaService>();
+        services.AddScoped<Shifter.Application.Features.Teams.Services.GigOutings>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.CoverService>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.PlannerService>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.SwapService>();
@@ -146,6 +147,7 @@ public static class DependencyInjection
         services.AddScoped<Shifter.Application.Features.Gigs.MarketService>();
         services.AddScoped<Shifter.Application.Features.Import.CsvImportService>();
         services.AddScoped<Shifter.Application.Features.Tax.TaxService>();
+        services.AddScoped<Shifter.Application.Features.Tax.TaxProfiles>();
         services.AddScoped<Shifter.Application.Features.Business.Services.DraftPricer>();
         services.AddScoped<Shifter.Application.Features.Papers.PapersService>();
         services.AddScoped<Shifter.Application.Features.Papers.TakeoutService>();
@@ -162,6 +164,7 @@ public static class DependencyInjection
         services.AddScoped<Shifter.Application.Features.Money.PayoutRateFiller>();
         services.AddHostedService<Shifter.Application.Features.Money.PayoutRateWorker>();
         services.AddScoped<Shifter.Application.Features.Business.Services.DayAuditWriter>();
+        services.AddScoped<Shifter.Application.Features.Business.Services.ShiftPlacer>();
         services.AddScoped<Shifter.Application.Features.Business.Services.GoalCelebrator>();
         services.AddSingleton<Shifter.Application.Features.Business.Services.GoalCheckQueue>();
         services.AddHostedService<Shifter.Application.Features.Business.Services.GoalCheckWorker>();

@@ -5,7 +5,6 @@ using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Teams.Services;
@@ -135,16 +134,16 @@ public class TeamService
     private readonly ITeamRepository _teams;
     private readonly IUserQuery _users;
     private readonly AppClock _clock;
-    private readonly ShifterDbContext _db;
+    private readonly UserToday _today;
     private readonly IPushNotifier _push;
 
     public TeamService(
-        ITeamRepository teams, IUserQuery users, AppClock clock, ShifterDbContext db, IPushNotifier push)
+        ITeamRepository teams, IUserQuery users, AppClock clock, UserToday today, IPushNotifier push)
     {
         _teams = teams;
         _users = users;
         _clock = clock;
-        _db = db;
+        _today = today;
         _push = push;
     }
 
@@ -159,12 +158,7 @@ public class TeamService
 
         Dictionary<int, int> waiting = letting.Length == 0
             ? []
-            : await _db.TeamJoinRequests
-                .AsNoTracking()
-                .Where(row => letting.Contains(row.TeamId))
-                .GroupBy(row => row.TeamId)
-                .Select(group => new { group.Key, Count = group.Count() })
-                .ToDictionaryAsync(group => group.Key, group => group.Count, ct);
+            : await _teams.CountWaitingAsync(letting, ct);
 
         return teams
             .Select(team => TeamRules.ToDto(team, request.UserId, waiting.GetValueOrDefault(team.Id)))
@@ -255,9 +249,7 @@ public class TeamService
         // Somebody who was waiting while the team let people in by hand, and
         // came back once it no longer did, is in now: they are not also still
         // at the door, for themselves or for whoever answers it.
-        await _db.TeamJoinRequests
-            .Where(row => row.TeamId == team.Id && row.UserId == request.UserId)
-            .ExecuteDeleteAsync(ct);
+        await _teams.WithdrawJoinRequestAsync(team.Id, request.UserId, ct);
 
         try
         {
@@ -280,7 +272,7 @@ public class TeamService
         {
             // Let go of the row that lost along with the team it was put in,
             // or the team read below would count the person twice.
-            _db.ChangeTracker.Clear();
+            _teams.Forget();
 
             return TeamRules.ToDto(
                 await _teams.GetForMemberAsync(team.Id, request.UserId, ct) ?? throw error,
@@ -299,32 +291,30 @@ public class TeamService
         // size included.
         TeamDto waiting = new(team.Id, team.Name, false, 0, null, pending: true);
 
-        if (await _db.TeamJoinRequests.AnyAsync(row => row.TeamId == team.Id && row.UserId == userId, ct))
+        if (await _teams.IsWaitingAsync(team.Id, userId, ct))
             return waiting;
 
-        if (await _db.TeamJoinRequests.CountAsync(row => row.TeamId == team.Id, ct) >= TeamRules.MaxWaiting)
+        if ((await _teams.CountWaitingAsync([team.Id], ct)).GetValueOrDefault(team.Id) >= TeamRules.MaxWaiting)
             throw new ConflictException("Too many people are already waiting to join this team.", ErrorCodes.TeamQueueFull);
-
-        _db.TeamJoinRequests.Add(new TeamJoinRequest
-        {
-            TeamId = team.Id,
-            UserId = userId,
-            DisplayName = name,
-            RequestedAt = _clock.UtcNow,
-        });
 
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await _teams.AddJoinRequestAsync(
+                new TeamJoinRequest
+                {
+                    TeamId = team.Id,
+                    UserId = userId,
+                    DisplayName = name,
+                    RequestedAt = _clock.UtcNow,
+                },
+                ct);
         }
         catch (DbUpdateException)
         {
             // The same person asking twice at the same moment: the other
             // request is the one that landed, and it says the same thing.
             // Anything else is not that, and is not swallowed.
-            if (!await _db.TeamJoinRequests
-                    .AsNoTracking()
-                    .AnyAsync(row => row.TeamId == team.Id && row.UserId == userId, ct))
+            if (!await _teams.IsWaitingAsync(team.Id, userId, ct))
             {
                 throw;
             }
@@ -364,9 +354,7 @@ public class TeamService
         {
             // Somebody still waiting to be let in takes the request back the
             // same way a member leaves: there is nothing else of theirs here.
-            int withdrawn = await _db.TeamJoinRequests
-                .Where(row => row.TeamId == request.TeamId && row.UserId == request.UserId)
-                .ExecuteDeleteAsync(ct);
+            int withdrawn = await _teams.WithdrawJoinRequestAsync(request.TeamId, request.UserId, ct);
 
             if (withdrawn > 0) return;
 
@@ -394,7 +382,7 @@ public class TeamService
             }
         }
 
-        await TeamDeparture.RunAsync(_teams, _db, _clock, _push, team, member, heir, ct);
+        await TeamDeparture.RunAsync(_teams, _today, _clock, _push, team, member, heir, ct);
 
         if (heir is int successor)
         {
@@ -508,7 +496,7 @@ public static class TeamDeparture
     /// <summary>Takes the member out in one write and tells the other side of every swap that was called off with it.</summary>
     public static async Task RunAsync(
         ITeamRepository teams,
-        ShifterDbContext db,
+        UserToday today,
         AppClock clock,
         IPushNotifier push,
         Team team,
@@ -521,17 +509,16 @@ public static class TeamDeparture
         // calendar: an evening that is over in Kyiv is over for the person
         // who was to work it there.
         DateTime now = clock.UtcNow;
-        Dictionary<int, string> zones = await UserZones.OfAsync(db, [member.UserId], ct);
 
-        DateOnly today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(
+        DateOnly theirs = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(
             DateTime.SpecifyKind(now, DateTimeKind.Utc),
-            clock.ZoneOr(zones.GetValueOrDefault(member.UserId))));
+            await today.ZoneAsync(member.UserId, ct)));
 
         ShiftSwap[] calledOff;
 
         try
         {
-            calledOff = await teams.RemoveMemberAsync(member, now, today, ct, heir);
+            calledOff = await teams.RemoveMemberAsync(member, now, theirs, ct, heir);
         }
         catch (DbUpdateConcurrencyException)
         {

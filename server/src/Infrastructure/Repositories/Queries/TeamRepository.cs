@@ -509,4 +509,115 @@ public class TeamRepository : ITeamRepository
 
             return true;
         });
+
+    public Task<Dictionary<int, int>> CountWaitingAsync(int[] teamIds, CancellationToken ct)
+        => _db.TeamJoinRequests
+            .AsNoTracking()
+            .Where(row => teamIds.Contains(row.TeamId))
+            .GroupBy(row => row.TeamId)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Key, group => group.Count, ct);
+
+    public Task<bool> IsWaitingAsync(int teamId, int userId, CancellationToken ct)
+        => _db.TeamJoinRequests
+            .AsNoTracking()
+            .AnyAsync(row => row.TeamId == teamId && row.UserId == userId, ct);
+
+    public async Task AddJoinRequestAsync(TeamJoinRequest request, CancellationToken ct)
+    {
+        _db.TeamJoinRequests.Add(request);
+
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public Task<int> WithdrawJoinRequestAsync(int teamId, int userId, CancellationToken ct)
+        => _db.TeamJoinRequests
+            .Where(row => row.TeamId == teamId && row.UserId == userId)
+            .ExecuteDeleteAsync(ct);
+
+    public Task<TeamJoinRequest[]> GetJoinRequestsAsync(int teamId, CancellationToken ct)
+        => _db.TeamJoinRequests
+            .AsNoTracking()
+            .Where(row => row.TeamId == teamId)
+            .OrderBy(row => row.RequestedAt)
+            .ThenBy(row => row.Id)
+            .ToArrayAsync(ct);
+
+    public Task<TeamJoinRequest?> GetJoinRequestAsync(int requestId, int teamId, CancellationToken ct)
+        => _db.TeamJoinRequests
+            .FirstOrDefaultAsync(row => row.Id == requestId && row.TeamId == teamId, ct);
+
+    public async Task AnswerJoinRequestAsync(TeamJoinRequest request, TeamMember? admitted, CancellationToken ct)
+    {
+        if (admitted is not null) _db.TeamMembers.Add(admitted);
+
+        // The membership and the end of the wait land together, so nobody is
+        // ever both a member and still at the door.
+        _db.TeamJoinRequests.Remove(request);
+
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public Task<JoinWait[]> GetWaitsAsync(int userId, CancellationToken ct)
+        => _db.TeamJoinRequests
+            .AsNoTracking()
+            .Where(row => row.UserId == userId)
+            // A request left from before they got in is not a wait.
+            .Where(row => !row.Team!.Members!.Any(member => member.UserId == userId))
+            .OrderBy(row => row.RequestedAt)
+            .Select(row => new JoinWait(row.TeamId, row.Team!.Name, row.RequestedAt))
+            .ToArrayAsync(ct);
+
+    public void Forget() => _db.ChangeTracker.Clear();
+
+    public Task<bool> HasPlaceAsync(int userId, int locationId, CancellationToken ct)
+        => _db.Locations.AnyAsync(location => location.Id == locationId && location.UserId == userId, ct);
+
+    public Task<ShiftSwap[]> BindToPlaceAsync(TeamMember member, int? locationId, DateTime now, CancellationToken ct)
+        => _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            int me = member.UserId;
+            int teamId = member.TeamId;
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+            await _db.TeamMembers
+                .Where(row => row.Id == member.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(row => row.LocationId, locationId), ct);
+
+            ShiftSwap[] swaps = [];
+
+            if (locationId is int bound)
+            {
+                IQueryable<DayShift> elsewhere = _db.DayShifts
+                    .Where(entry => entry.Day!.UserId == me && entry.Shift!.LocationId != bound);
+
+                swaps = await _db.ShiftSwaps
+                    .AsNoTracking()
+                    .Where(swap => swap.TeamId == teamId && swap.Status == SwapStatus.Pending)
+                    .Where(swap =>
+                        (swap.ProposerUserId == me && elsewhere.Any(entry => entry.Id == swap.ProposerDayShiftId))
+                        || (swap.TargetUserId == me && elsewhere.Any(entry => entry.Id == swap.TargetDayShiftId)))
+                    .ToArrayAsync(ct);
+
+                int[] ids = swaps.Select(swap => swap.Id).ToArray();
+
+                await _db.ShiftSwaps
+                    .Where(swap => ids.Contains(swap.Id) && swap.Status == SwapStatus.Pending)
+                    .ExecuteUpdateAsync(
+                        set => set
+                            .SetProperty(swap => swap.Status, SwapStatus.Cancelled)
+                            .SetProperty(swap => swap.RespondedAt, now),
+                        ct);
+
+                await _db.CoverOffers
+                    .Where(offer => offer.TeamId == teamId && offer.OwnerUserId == me && offer.AcceptedAt == null)
+                    .Where(offer => elsewhere.Any(entry => entry.Id == offer.DayShiftId))
+                    .ExecuteDeleteAsync(ct);
+            }
+
+            await transaction.CommitAsync(ct);
+
+            return swaps;
+        });
 }

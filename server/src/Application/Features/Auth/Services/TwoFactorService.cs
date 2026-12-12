@@ -99,19 +99,19 @@ public sealed class TwoFactorService
     /// and only as a hash: a sign-in begun just before a restart, or on
     /// another process, used to find its ticket gone and start again.
     /// </summary>
-    public static async Task<string> IssueTicketAsync(ShifterDbContext db, int userId, CancellationToken ct)
+    public async Task<string> IssueTicketAsync(int userId, CancellationToken ct)
     {
         var ticket = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
         var now = DateTime.UtcNow;
 
         // Housekeeping on the way through; the table holds five minutes' worth.
-        await db.SignInTickets.Where(row => row.ExpiresAt < now).ExecuteDeleteAsync(ct);
+        await _db.SignInTickets.Where(row => row.ExpiresAt < now).ExecuteDeleteAsync(ct);
 
-        db.SignInTickets.Add(new SignInTicket { TicketHash = TicketHash(ticket), UserId = userId, ExpiresAt = now + TicketLife });
+        _db.SignInTickets.Add(new SignInTicket { TicketHash = TicketHash(ticket), UserId = userId, ExpiresAt = now + TicketLife });
 
         try
         {
-            await db.SaveChangesAsync(ct);
+            await _db.SaveChangesAsync(ct);
         }
         catch (Exception refused) when (AccountGone.Is(refused))
         {

@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
-using Shifter.Application.Common.Repositories;
 using System.Text;
 
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Features.Account.Services;
 using Shifter.Application.Features.Mail;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
@@ -16,7 +16,7 @@ public sealed class PasswordResetService
 {
     private readonly ShifterDbContext _db;
     private readonly MailSender _mail;
-    private readonly ITokenCommand _tokens;
+    private readonly AccountSessions _sessions;
     private readonly MailQueue _letters;
     private readonly LoginThrottle? _throttle;
     private readonly Telegram.TelegramAccess _telegram;
@@ -25,14 +25,14 @@ public sealed class PasswordResetService
         ShifterDbContext db,
         MailSender mail,
         MailQueue letters,
-        ITokenCommand tokens,
+        AccountSessions sessions,
         Telegram.TelegramAccess telegram,
         LoginThrottle? throttle = null)
     {
         _db = db;
         _mail = mail;
         _letters = letters;
-        _tokens = tokens;
+        _sessions = sessions;
         _telegram = telegram;
         _throttle = throttle;
     }
@@ -141,7 +141,7 @@ public sealed class PasswordResetService
         // from inside already revokes every session; the reset link did not,
         // so whoever had the old password kept refreshing their way back in
         // for the full life of their refresh token.
-        await _tokens.RevokeAllAsync(reset.User.Id, ct);
+        await _sessions.EndAllAsync(reset.User.Id, ct);
 
         // And the bot's chat with them: a session that does not expire.
         await _telegram.EndAsync(reset.User.Id, ct);
@@ -150,4 +150,10 @@ public sealed class PasswordResetService
         // a door that wrong passwords shut on this login opens for them.
         _throttle?.Release(reset.User.Login);
     }
+
+    /// <summary>Drops reset links that stopped working before <paramref name="cutoff"/>.</summary>
+    public Task<int> SweepAsync(DateTime cutoff, CancellationToken ct)
+        => _db.PasswordResets
+            .Where(reset => reset.ExpiresAt < cutoff)
+            .ExecuteDeleteAsync(ct);
 }

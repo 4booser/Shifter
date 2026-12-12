@@ -65,6 +65,12 @@ public sealed class FakeShifterQuery : IShifterQuery
                 && payout.PeriodTo >= from && payout.PeriodTo <= to)
             .ToArray());
 
+    public Task<Payout[]> GetPayoutsReceivedAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct)
+        => Task.FromResult(Payouts
+            .Where(payout => payout.UserId == userId
+                && payout.ReceivedOn >= from && payout.ReceivedOn <= to)
+            .ToArray());
+
     public Task<Payout?> GetPayoutAsync(int userId, int id, CancellationToken ct)
         => Task.FromResult(Payouts.FirstOrDefault(p => p.UserId == userId && p.Id == id));
 

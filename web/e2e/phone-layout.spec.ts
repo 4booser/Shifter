@@ -383,20 +383,55 @@ test.describe('the calendar on a phone', () => {
       await expect(page.locator('[data-tour="tiles"]').getByText(/^(Серия|Лучший день|Чаевые)$/i)).toHaveCount(0);
     });
 
-    test(`starts on the first screen for the example at ${width}×${height}`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await signIn(page, await demoUser());
-      await speak(page, 'ru');
-      await page.goto('/dashboard');
-      await expect(page.locator('[data-day]').first()).toBeVisible({ timeout: 15_000 });
-      await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(600);
+    /*
+     * The example's strip reads differently from one day to the next: the
+     * month's money grows past five figures and wraps the goal's line, the
+     * payday counts down, the reminder counts the days left without tips.
+     * The same code fit one week and not the next, so the browser's day is
+     * pinned to several days of the month, today among them.
+     *
+     * Only the browser's day: the example is invented around the server's own
+     * today, which nothing here can move, so the month is always as far worked
+     * as it really is. The browser keeps the server's zone, so that «today»
+     * here is the day the server built the example for and not the day before
+     * it late in the evening in UTC.
+     */
+    test.describe(`the example at ${width}×${height}`, () => {
+      test.use({ timezoneId: 'Europe/Kyiv' });
 
-      // The example carries its banner and a reminder above everything, and
-      // the month's heading still makes the first screen.
-      const heading = (await monthHeading(page).boundingBox())!;
+      for (const day of ['the 1st', 'the 12th', 'today', 'the last day'] as const) {
+        test(`starts on the first screen on ${day}`, async ({ page }) => {
+          // The server's month, as Kyiv has it now.
+          const [year, month, today] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' })
+            .format(new Date())
+            .split('-')
+            .map(Number);
+          const date =
+            day === 'the 1st'
+              ? 1
+              : day === 'the 12th'
+                ? 12
+                : day === 'today'
+                  ? today
+                  : new Date(Date.UTC(year, month, 0)).getUTCDate();
 
-      expect(heading.y + heading.height).toBeLessThanOrEqual(height);
+          // Noon in UTC is the afternoon in Kyiv, summer or winter: the same date in both.
+          await page.clock.setFixedTime(new Date(Date.UTC(year, month - 1, date, 12)));
+          await page.setViewportSize({ width, height });
+          await signIn(page, await demoUser());
+          await speak(page, 'ru');
+          await page.goto('/dashboard');
+          await expect(page.locator('[data-day]').first()).toBeVisible({ timeout: 15_000 });
+          await page.waitForLoadState('networkidle');
+          await page.waitForTimeout(600);
+
+          // The example carries its banner and a reminder above everything, and
+          // the month's heading still makes the first screen.
+          const heading = (await monthHeading(page).boundingBox())!;
+
+          expect(heading.y + heading.height).toBeLessThanOrEqual(height);
+        });
+      }
     });
   }
 

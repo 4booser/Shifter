@@ -280,8 +280,13 @@ function Dashboard() {
       {settings.remindUnclosed && unclosed.length > 0 && !reminderDismissed && (
         <Alert kind="info" onDismiss={() => setReminderDismissed(true)}>
           <span className="flex flex-wrap items-center gap-2">
-            <Icon name="clock" size={14} />
-            {n(unclosed.length, 'days')} {t('worked have no tips or sales recorded')}
+            {/* The clock rides in the sentence. As a flex item of its own it
+                kept a line to itself on a narrow phone once the sentence
+                wrapped, and that line pushed the month off the first screen. */}
+            <span>
+              <Icon name="clock" size={14} className="mr-2 inline-block align-[-0.25em]" />
+              {n(unclosed.length, 'days')} {t('worked have no tips or sales recorded')}
+            </span>
             <button
               type="button"
               className="btn btn-sm"

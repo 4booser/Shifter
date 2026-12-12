@@ -17,7 +17,7 @@ internal static class PublicPage
     /// file, and the rules after them, and the roster's, name only these.
     /// </summary>
     private const string Style = """
-          :root{--bg:#f4f2ed;--text:#1c1b18;--border:#e2ded4;--border-strong:#c9c4b6;--muted:#6d6a61;--faint:#6b675b;--accent:#4f46e5}
+          :root{--bg:#f4f2ed;--text:#1c1b18;--border:#e2ded4;--border-strong:#c9c4b6;--muted:#605d55;--faint:#6d695d;--accent:#4f46e5}
           @media (prefers-color-scheme:dark){
             :root{--bg:#17181c;--text:#eceef2;--border:#30333b;--border-strong:#454955;--muted:#9aa0ac;--faint:#888e99;--accent:#8b8ef7}
           }

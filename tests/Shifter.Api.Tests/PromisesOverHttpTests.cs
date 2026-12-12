@@ -542,9 +542,14 @@ public sealed class PromisesOverHttpTests(Api api)
 
         Assert.Equal(HttpStatusCode.OK, real.StatusCode);
         Assert.Equal(HttpStatusCode.OK, empty.StatusCode);
-        Assert.Equal(
-            await real.Content.ReadAsStringAsync(),
-            await empty.Content.ReadAsStringAsync());
+        var page = await real.Content.ReadAsStringAsync();
+
+        Assert.Equal(page, await empty.Content.ReadAsStringAsync());
+
+        // The public pages' own shell, so a reader whose system is dark gets
+        // the apps' dark palette rather than a page of light paper.
+        Assert.Contains("Письма отключены", page);
+        Assert.Contains("@media (prefers-color-scheme:dark)", page);
     }
 
     [Fact]

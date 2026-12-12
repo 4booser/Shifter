@@ -22,9 +22,9 @@
   --border: #e2ded4;
   --border-strong: #c9c4b6;
   --text: #1c1b18;
-  --muted: #6d6a61;
-  /* Faint, not invisible. */
-  --faint: #6b675b;
+  --muted: #605d55;
+  /* Faint, not invisible: lighter than muted, 4.5 to 1 on every light inset ground. */
+  --faint: #6d695d;
   --shadow: 0 1px 2px rgb(28 27 24 / 5%), 0 8px 24px -12px rgb(28 27 24 / 12%);
   --shadow-lg: 0 2px 6px rgb(28 27 24 / 7%), 0 24px 48px -16px rgb(28 27 24 / 22%);
 

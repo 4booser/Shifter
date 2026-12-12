@@ -122,7 +122,7 @@ public class AccountController : Controller
     private int UserId()
     {
         if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int id))
-            throw new UnauthorizedException("Token is missing the required claims.");
+            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
         return id;
     }

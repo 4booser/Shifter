@@ -168,7 +168,7 @@ public class AuthController : Controller
         var id = User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier);
 
         if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.");
+            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
         return userId;
     }
@@ -250,7 +250,7 @@ public class AuthController : Controller
         CancellationToken ct)
     {
         var user = await users.GetByIdAsync(CurrentUserId(), ct)
-            ?? throw new UnauthorizedException("Token is missing the required claims.");
+            ?? throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
         return Ok(new GoalDto(user.MonthlyGoal));
     }
@@ -321,7 +321,7 @@ public class AuthController : Controller
         CancellationToken ct)
     {
         var user = await users.GetByIdAsync(CurrentUserId(), ct)
-            ?? throw new UnauthorizedException("Token is missing the required claims.");
+            ?? throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
         var today = await userToday.OfAsync(CurrentUserId(), ct);
 
@@ -392,7 +392,7 @@ public class AuthController : Controller
     private int CurrentUserId()
     {
         if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int id))
-            throw new UnauthorizedException("Token is missing the required claims.");
+            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
         return id;
     }
@@ -406,7 +406,7 @@ public class AuthController : Controller
         var login = User.FindFirstValue(ClaimTypes.Name);
 
         if (!int.TryParse(id, out var userId) || string.IsNullOrWhiteSpace(login))
-            throw new UnauthorizedException("Token is missing the required claims.");
+            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
         return Ok(new MeDto(userId, login));
     }

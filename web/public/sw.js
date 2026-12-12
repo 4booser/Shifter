@@ -191,6 +191,12 @@ self.addEventListener('fetch', (event) => {
   // offline after its owner killed the link.
   if (url.pathname.startsWith('/r/')) return;
 
+  // A listing's photo has an address of its own that the server says never
+  // changes, so the browser's own cache keeps it for a year. Kept here too,
+  // a board's worth of pictures would push out of the four hundred answers
+  // the very records this copy is for.
+  if (url.pathname.startsWith('/shifter/v1/gigs/photos/')) return;
+
   const isApi = url.pathname.startsWith('/shifter/v1/');
   const isPage = request.mode === 'navigate';
 

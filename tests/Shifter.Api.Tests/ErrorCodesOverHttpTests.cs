@@ -62,11 +62,15 @@ public sealed class ErrorCodesOverHttpTests
     [Fact]
     public async Task An_uncoded_error_sends_null_not_a_missing_field()
     {
-        var anonymous = _api.CreateClient();
+        // A place of work with no name: one of the refusals not coded yet. A
+        // login too short to be one, which this used to ask, has its code now.
+        var (signed, _) = await _api.SignInAsync("uncoded");
 
-        var refused = await anonymous.PostAsJsonAsync(
-            "/shifter/v1/auth/user/login", new { login = "ab", password = "short" });
+        var refused = await signed.PostAsJsonAsync("/shifter/v1/locations", new { name = " " });
         var body = await refused.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(400, body.GetProperty("status").GetInt32());
+        Assert.Equal("Name is empty.", body.GetProperty("message").GetString());
 
         // The field is part of the envelope now: absent would make clients
         // branch on shape instead of value.

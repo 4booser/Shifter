@@ -76,7 +76,7 @@ public class TelegramController : ControllerBase
         var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.");
+            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
         return userId;
     }

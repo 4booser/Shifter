@@ -39,7 +39,7 @@ public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
     public async Task<AuthResponseDto> Handle(RegisterDto request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.login) || string.IsNullOrEmpty(request.password))
-            throw new ValidationException("Login or password is empty.");
+            throw new ValidationException("Login or password is empty.", ErrorCodes.AuthEmpty);
         
         // Only the first name is required, as wherever else an account gets a
         // name (Google sign-in, the profile form): a blank surname is stored as
@@ -49,10 +49,10 @@ public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
         const string AlowedChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@._-";
 
         if (request.login.Length < 4 || request.login.Length > 20)
-            throw new ValidationException("Login length must be between 4 and 20 characters.");
+            throw new ValidationException("Login length must be between 4 and 20 characters.", ErrorCodes.AuthLoginLength);
         
         if (request.login.Any(c => !AlowedChars.Contains(c)))
-            throw new ValidationException("Login must contain only letters, numbers and special characters.");
+            throw new ValidationException("Login must contain only letters, numbers and special characters.", ErrorCodes.AuthLoginChars);
         
         PasswordRules.Validate(request.password);
         
@@ -88,7 +88,7 @@ public class RegisterHandler : IRequestHandler<RegisterDto, AuthResponseDto>
         try
         {
             if (! await _userCommand.AddAsync(user, ct))
-                throw new ForbiddenException("Can`t add user.");
+                throw new ForbiddenException("Can`t add user.", ErrorCodes.AuthNotSaved);
         }
         // Two sign-ups with one login at the same moment both find it free
         // above, and the unique index decides between them: the one that lost

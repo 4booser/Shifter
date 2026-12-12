@@ -57,7 +57,8 @@ public sealed class RequestLimitsOverHttpTests(Api api)
         var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
 
         Assert.Equal(429, body.GetProperty("status").GetInt32());
-        Assert.Equal("TooManyRequests", body.GetProperty("error").GetString());
+        Assert.Equal("Too Many Requests", body.GetProperty("error").GetString());
+        Assert.Equal("rate.limited", body.GetProperty("code").GetString());
         Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("message").GetString()));
     }
 
@@ -98,6 +99,7 @@ public sealed class RequestLimitsOverHttpTests(Api api)
             "GET feed/{token}.ics → feed",
             "GET shifter/v1/account/export → auth",
             "GET shifter/v1/assistant/report → assistant",
+            "GET shifter/v1/gigs/photos/{key:length(32)} → gig-photo",
             "GET shifter/v1/gigs/seekers/{id:int}/contact → contact",
             "POST shifter/v1/account/google → auth",
             "POST shifter/v1/assistant/ask → assistant",
@@ -469,6 +471,43 @@ public sealed class RequestLimitsOverHttpTests(Api api)
             Assert.NotEqual(HttpStatusCode.TooManyRequests, (await caller.GetAsync("/some-page")).StatusCode);
             Assert.NotEqual(HttpStatusCode.TooManyRequests, (await caller.GetAsync("/shifter/v1/no-such-route")).StatusCode);
         }
+    }
+
+    /// <summary>The board's pictures come out of a bucket of their own: a full board of them spends nothing of the API's, and the API's being spent refuses no picture.</summary>
+    [Fact]
+    public async Task Photos_of_the_board_are_counted_apart_from_the_api()
+    {
+        await using var host = api.WithShippedLimits(builder =>
+        {
+            builder.UseSetting("RateLimits:ApiBurst", "2");
+            builder.UseSetting("RateLimits:ApiPerPeriod", "1");
+            builder.UseSetting("RateLimits:PhotoBurst", "6");
+            builder.UseSetting("RateLimits:PhotoPerPeriod", "1");
+        });
+
+        string address = Api.SomeAddress();
+        var stranger = From(host, address);
+        string photo = $"/shifter/v1/gigs/photos/{new string('0', 32)}";
+
+        // The API's two spent, and pictures still answered.
+        for (var request = 1; request <= 3; request++) await stranger.GetAsync("/shifter/v1/gigs/mine");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await stranger.GetAsync("/shifter/v1/gigs/mine")).StatusCode);
+
+        for (var picture = 1; picture <= 6; picture++)
+            Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(photo)).StatusCode);
+
+        // Past its own bucket a picture is refused like anything else.
+        var refused = await stranger.GetAsync(photo);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+
+        var body = JsonDocument.Parse(await refused.Content.ReadAsStringAsync()).RootElement;
+
+        Assert.Equal("rate.limited", body.GetProperty("code").GetString());
+
+        // Counted by address: another one starts with a full bucket.
+        Assert.Equal(HttpStatusCode.NotFound, (await From(host, Api.SomeAddress()).GetAsync(photo)).StatusCode);
     }
 
     // ==== The assistant ====

@@ -37,6 +37,7 @@ public class ShifterDbContext : DbContext
     public DbSet<TelegramLink> TelegramLinks => Set<TelegramLink>();
     public DbSet<GigListing> GigListings => Set<GigListing>();
     public DbSet<GigResponse> GigResponses => Set<GigResponse>();
+    public DbSet<GigPhoto> GigPhotos => Set<GigPhoto>();
     public DbSet<GigSeeker> GigSeekers => Set<GigSeeker>();
     public DbSet<GigContactView> GigContactViews => Set<GigContactView>();
     public DbSet<GigReview> GigReviews => Set<GigReview>();
@@ -167,6 +168,21 @@ public class ShifterDbContext : DbContext
             .HasIndex(gig => new { gig.Status, gig.Date });
         modelBuilder.Entity<GigListing>()
             .HasIndex(gig => gig.OwnerUserId);
+
+        // A listing's photographs go with it, and are read by their address
+        // or as one listing's set in order.
+        modelBuilder.Entity<GigPhoto>()
+            .HasOne(photo => photo.Listing).WithMany()
+            .HasForeignKey(photo => photo.ListingId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<GigPhoto>()
+            .HasIndex(photo => photo.Key)
+            .IsUnique();
+        modelBuilder.Entity<GigPhoto>()
+            .HasIndex(photo => new { photo.ListingId, photo.Position });
+        modelBuilder.Entity<GigPhoto>()
+            .Property(photo => photo.Key)
+            .HasMaxLength(GigPhoto.KeyLength);
 
         // One card per person; employers browse the active ones.
         modelBuilder.Entity<GigSeeker>()

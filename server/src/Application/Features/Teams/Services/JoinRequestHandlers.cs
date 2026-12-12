@@ -18,10 +18,10 @@ internal static class JoinDoor
     public static async Task<Team> LettingAsync(ITeamRepository teams, int teamId, int userId, CancellationToken ct)
     {
         Team team = await teams.GetForMemberAsync(teamId, userId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         if (!TeamRules.LetsIn(team, userId))
-            throw new ForbiddenException("Only the owner or a manager can let people in.");
+            throw new ForbiddenException("Only the owner or a manager can let people in.", ErrorCodes.TeamManagersOnly);
 
         return team;
     }
@@ -51,10 +51,10 @@ public class SetJoinApprovalHandler : IRequestHandler<SetJoinApprovalDto, TeamDt
     public async Task<TeamDto> Handle(SetJoinApprovalDto request, CancellationToken ct)
     {
         Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         if (team.OwnerUserId != request.UserId)
-            throw new ForbiddenException("Only the owner can change how people join.");
+            throw new ForbiddenException("Only the owner can change how people join.", ErrorCodes.TeamOwnerOnly);
 
         // Turning it off lets nobody in by itself: whoever is already waiting
         // still waits for a yes or a no, which is what they were told.
@@ -107,7 +107,7 @@ public class DecideJoinRequestHandler : IRequestHandler<DecideJoinRequestDto, Jo
 
         TeamJoinRequest asked = await _db.TeamJoinRequests
             .FirstOrDefaultAsync(row => row.Id == request.RequestId && row.TeamId == team.Id, ct)
-            ?? throw new NotFoundException("Nobody is waiting under that request.");
+            ?? throw new NotFoundException("Nobody is waiting under that request.", ErrorCodes.TeamRequestMissing);
 
         bool letIn = request.Approve
             && (team.Members ?? []).All(member => member.UserId != asked.UserId);
@@ -115,7 +115,7 @@ public class DecideJoinRequestHandler : IRequestHandler<DecideJoinRequestDto, Jo
         if (letIn)
         {
             if ((team.Members?.Count ?? 0) >= TeamRules.MaxMembers)
-                throw new ConflictException("This team is full.");
+                throw new ConflictException("This team is full.", ErrorCodes.TeamFull);
 
             _db.TeamMembers.Add(new TeamMember
             {
@@ -138,7 +138,7 @@ public class DecideJoinRequestHandler : IRequestHandler<DecideJoinRequestDto, Jo
         {
             // Two people answering the same request at once: the other answer
             // is the one that stands.
-            throw new ConflictException("Somebody has already answered this request.");
+            throw new ConflictException("Somebody has already answered this request.", ErrorCodes.TeamRequestAnswered);
         }
 
         if (letIn)

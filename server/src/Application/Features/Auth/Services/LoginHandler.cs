@@ -40,22 +40,22 @@ public class LoginHandler : IRequestHandler<LoginDto, AuthResponseDto>
     public async Task<AuthResponseDto> Handle(LoginDto request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.login) || string.IsNullOrEmpty(request.password))
-            throw new ValidationException("Login or password is empty.");
+            throw new ValidationException("Login or password is empty.", ErrorCodes.AuthEmpty);
         
         const string AlowedChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@._-";
 
         if (request.login.Length < 4 || request.login.Length > 20)
-            throw new ValidationException("Login length must be between 4 and 20 characters.");
+            throw new ValidationException("Login length must be between 4 and 20 characters.", ErrorCodes.AuthLoginLength);
         
         if (request.login.Any(c => !AlowedChars.Contains(c)))
-            throw new ValidationException("Login must contain only letters, numbers and special characters.");
+            throw new ValidationException("Login must contain only letters, numbers and special characters.", ErrorCodes.AuthLoginChars);
         
         // Whether it can be compared, and nothing about what it is made of.
         // What a password may be is asked where one is set; asking again here
         // locked out everybody whose password a reset or a change had accepted
         // and this door then would not look at.
         if (!PasswordRules.CanSignInWith(request.password))
-            throw new ValidationException("The password is too long.");
+            throw new ValidationException("The password is too long.", ErrorCodes.AuthPasswordLong);
 
         HttpContext? http = _http?.HttpContext;
         string address = http is null ? "unknown" : ClientAddress.Of(http);

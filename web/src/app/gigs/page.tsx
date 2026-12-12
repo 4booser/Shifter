@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { apiErrorMessage } from '@/lib/api/http';
 import { MarketBandCard } from '@/components/gigs/market-band';
 import { ContactAudit } from '@/components/gigs/contact-audit';
-import { Gig, GigEmployment, GigReply, GigSave, GIG_CATEGORIES, GIG_GROUPS, categoryOf, gigApi, shrinkPhoto } from '@/lib/api/gigs';
+import { BOARD_PAGE, BOARD_WHOLE, Gig, GigEmployment, GigReply, GigSave, GIG_CATEGORIES, GIG_GROUPS, categoryOf, boardUpTo, gigApi, shrinkPhoto, withPage } from '@/lib/api/gigs';
 import { accountApi } from '@/lib/api/auth';
 import { fromKey, keysBetween, monthBounds, sentenceCase, shiftDays, todayKey, weekBounds, keyOf } from '@/lib/calendar/calendar-date';
 import { useI18n } from '@/lib/i18n';
@@ -84,14 +84,56 @@ function Gigs() {
     return { from: `${year}-01-01`, to: `${year}-12-31` };
   }, [span, anchor]);
 
+  /** The board comes a page at a time; a full page means the next one may have more. */
+  const [boardMore, setBoardMore] = useState(false);
+  const [boardBusy, setBoardBusy] = useState(false);
+  /** Which reading of the board is current: a page asked for under other filters lands nowhere. */
+  const boardReading = useRef(0);
+  /** How much of the board is shown, and under which filters, so reading it again after a reply or a hide keeps the
+   * reader's place, and other filters start from the top. */
+  const boardShown = useRef(0);
+  const boardFilters = useRef('');
+  boardShown.current = board.length;
+  /** The calendar sums every day of its month or year, so it reads the whole window rather than a page of it. */
+  const whole = look === 'calendar' && employment === 'freelance';
+
   const refresh = useCallback(() => {
-    void gigApi
-      .board(range.from, range.to, category, city, employment)
-      .then(setBoard)
+    const reading = ++boardReading.current;
+    const filters = [range.from, range.to, category, city, employment].join('|');
+    const same = filters === boardFilters.current;
+
+    boardFilters.current = filters;
+
+    void boardUpTo(
+      (offset) => gigApi.board(range.from, range.to, category, city, employment, offset),
+      whole ? BOARD_WHOLE : same ? Math.max(BOARD_PAGE, boardShown.current) : BOARD_PAGE,
+    )
+      .then(({ gigs, more }) => {
+        if (reading !== boardReading.current) return;
+
+        setBoard(gigs);
+        setBoardMore(more);
+      })
       .catch((caught) => setError(apiErrorMessage(caught)));
     void gigApi.mine().then(setMine).catch(() => setMine([]));
     void gigApi.myReplies().then(setReplies).catch(() => setReplies([]));
-  }, [range, category, city, employment]);
+  }, [range, category, city, employment, whole]);
+
+  const moreOfTheBoard = () => {
+    const reading = boardReading.current;
+
+    setBoardBusy(true);
+    void gigApi
+      .board(range.from, range.to, category, city, employment, board.length)
+      .then((page) => {
+        if (reading !== boardReading.current) return;
+
+        setBoard((shown) => withPage(shown, page));
+        setBoardMore(page.length >= BOARD_PAGE);
+      })
+      .catch((caught) => setError(apiErrorMessage(caught)))
+      .finally(() => setBoardBusy(false));
+  };
 
   useEffect(refresh, [refresh]);
 
@@ -368,6 +410,12 @@ function Gigs() {
             ))
           )}
 
+          {boardMore && (
+            <button type="button" className="btn btn-quiet self-center" disabled={boardBusy} onClick={moreOfTheBoard}>
+              {t('Show more')}
+            </button>
+          )}
+
           <BlockedPeople version={hiddenCount} onChanged={refresh} />
         </>
       )}
@@ -641,6 +689,8 @@ function GigCard({
           <img
             src={current}
             alt=""
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover"
             onError={() => setDead((was) => [...was, current])}
             /* Already-posted listings carry pixels the uploader would refuse

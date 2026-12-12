@@ -27,7 +27,7 @@ public class AvatarController : ControllerBase
     public async Task<IActionResult> Set([FromBody] AvatarDto request, CancellationToken ct)
     {
         var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == UserId(), ct)
-            ?? throw new NotFoundException("No such account.");
+            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         switch (request.kind)
         {
@@ -77,7 +77,7 @@ public class AvatarController : ControllerBase
     public async Task<IActionResult> Email([FromBody] EmailDto request, CancellationToken ct)
     {
         var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == UserId(), ct)
-            ?? throw new NotFoundException("No such account.");
+            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         var address = request.email?.Trim().ToLowerInvariant();
 
@@ -111,7 +111,7 @@ public class AvatarController : ControllerBase
     public async Task<IActionResult> Letter([FromBody] LetterDto request, CancellationToken ct)
     {
         var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == UserId(), ct)
-            ?? throw new NotFoundException("No such account.");
+            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         if (request.on && user.Email is null)
             throw new ValidationException("Add an address first — there is nowhere to send it.");
@@ -136,7 +136,7 @@ public class AvatarController : ControllerBase
     public async Task<IActionResult> Referral(CancellationToken ct)
     {
         var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == UserId(), ct)
-            ?? throw new NotFoundException("No such account.");
+            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         if (string.IsNullOrWhiteSpace(user.ReferralCode))
         {
@@ -164,7 +164,7 @@ public class AvatarController : ControllerBase
     public async Task<IActionResult> Contacts([FromBody] ContactsDto request, CancellationToken ct)
     {
         var user = await _db.Users.FirstOrDefaultAsync(row => row.Id == UserId(), ct)
-            ?? throw new NotFoundException("No such account.");
+            ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         user.ContactPhone = Clean(request.phone);
         user.ContactTelegram = Clean(request.telegram);
@@ -188,7 +188,7 @@ public class AvatarController : ControllerBase
         var id = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (!int.TryParse(id, out var userId))
-            throw new UnauthorizedException("Token is missing the required claims.");
+            throw new UnauthorizedException("Token is missing the required claims.", ErrorCodes.AuthClaims);
 
         return userId;
     }

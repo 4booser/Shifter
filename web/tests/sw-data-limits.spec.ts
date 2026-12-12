@@ -63,8 +63,18 @@ function worker() {
     return response;
   };
 
+  /** Whether the worker answers a read at all, rather than leaving it to the browser. */
+  const answers = (path: string): boolean => {
+    let answered = false;
+
+    listeners.get('fetch')?.({ request: new Request(new URL(path, ORIGIN)), respondWith: () => (answered = true) });
+
+    return answered;
+  };
+
   return {
     read,
+    answers,
     kept: () => [...store.keys()].map((href) => new URL(href).pathname + new URL(href).search),
     offline: () => (online = false),
   };
@@ -102,6 +112,16 @@ describe('the copy of the answers the API gave', () => {
     expect(kept).not.toContain('/shifter/v1/days?page=11');
     expect(kept).toContain('/shifter/v1/days?page=10');
     expect(kept).toContain('/shifter/v1/days?page=410');
+  });
+
+  it('leaves a listing’s photo to the browser’s own cache, so the board does not push the records out', async () => {
+    const sw = worker();
+
+    expect(sw.answers('/shifter/v1/gigs/photos/0123456789abcdef0123456789abcdef')).toBe(false);
+    expect(sw.kept()).toEqual([]);
+
+    // The listings themselves are still an answer like any other.
+    expect(sw.answers('/shifter/v1/gigs?from=2026-12-01&to=2026-12-31&employment=freelance')).toBe(true);
   });
 
   it('answers offline with a copy from this month, and not with one older than that', async () => {

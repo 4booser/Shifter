@@ -119,6 +119,30 @@ export function postedAgo(iso: string): string {
   return months === 1 ? t('месяц назад') : `${months} ${t('мес. назад')}`;
 }
 
+/** How many listings one page of the board brings. A page that comes back full means there may be more. */
+export const BOARD_PAGE = 50;
+
+/** One page of the board, nearest first, from the listing at `offset`, of one trade when one is picked: the server
+ * narrows it, since the pages not yet read may hold that trade too. */
+export const boardPath = (
+  from: string,
+  to: string,
+  employment: 'freelance' | 'permanent',
+  offset = 0,
+  category: string | null = null,
+): string =>
+  `/shifter/v1/gigs?from=${from}&to=${to}&employment=${employment}` +
+  (category === null ? '' : `&category=${encodeURIComponent(category)}`) +
+  `&offset=${offset}&limit=${BOARD_PAGE}`;
+
+/** The page that came after, added to what is already shown. A listing on both, because the board moved between the
+ * two reads, is shown once, as the newer page has it. */
+export const withPage = (shown: readonly Gig[], page: readonly Gig[]): Gig[] => {
+  const fresh = new Set(page.map((gig) => gig.id));
+
+  return [...shown.filter((gig) => !fresh.has(gig.id)), ...page];
+};
+
 /** Only the photos that are actually there. */
 export const photosOf = (gig: Gig): string[] => gig.photos.filter((url) => url.trim() !== '');
 

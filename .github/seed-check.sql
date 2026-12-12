@@ -52,5 +52,15 @@ BEGIN
     WHERE t."InviteCode" = 'SEED02') THEN
     RAISE EXCEPTION 'a team whose owner was gone did not go to the person in it';
   END IF;
+
+  -- The first listing's two pictures are rows of their own, in their order
+  -- and byte for byte; the entry that never was a picture stayed behind.
+  IF (
+    SELECT array_agg(encode(p."Data", 'base64') ORDER BY p."Position")
+    FROM "GigPhotos" p JOIN "GigListings" g ON g."Id" = p."ListingId"
+    WHERE g."ShareSlug" = 'seedgig00001'
+  ) IS DISTINCT FROM ARRAY['/9j/4AAQSkZJRg==', '/9j/2wBDAAg=']::text[] THEN
+    RAISE EXCEPTION 'a listing''s photos did not come over as they were';
+  END IF;
 END
 $$;

@@ -44,7 +44,7 @@ public class ReconciliationHandler : IReconciliationHandler
         CancellationToken ct)
     {
         if (from > to)
-            throw new ValidationException("Range start must not be after its end.");
+            throw new ValidationException("Range start must not be after its end.", ErrorCodes.RangeOrder);
 
         // Every pay period in the range is walked one at a time, and each step
         // re-aggregates the whole day history — so an open-ended range was

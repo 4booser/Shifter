@@ -54,10 +54,10 @@ public static class AccountRules
     public static string RequireName(string? value, string field)
     {
         if (string.IsNullOrWhiteSpace(value))
-            throw new ValidationException($"{field} is empty.");
+            throw new ValidationException($"{field} is empty.", ErrorCodes.FieldRequired);
 
         if (value.Trim().Length > NameMaxLength)
-            throw new ValidationException($"{field} must be at most {NameMaxLength} characters.");
+            throw new ValidationException($"{field} must be at most {NameMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         return value.Trim();
     }
@@ -82,7 +82,7 @@ public class GetProfileHandler : IRequestHandler<GetProfileDto, ProfileDto>
     public async Task<ProfileDto> Handle(GetProfileDto request, CancellationToken ct)
     {
         User user = await _users.GetByIdAsync(request.UserId, ct)
-            ?? throw new UnauthorizedException("This account no longer exists.");
+            ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
 
         return AccountRules.ToDto(user);
     }
@@ -102,7 +102,7 @@ public class UpdateProfileHandler : IRequestHandler<UpdateProfileDto, ProfileDto
     public async Task<ProfileDto> Handle(UpdateProfileDto request, CancellationToken ct)
     {
         User user = await _users.GetForUpdateAsync(request.UserId, ct)
-            ?? throw new UnauthorizedException("This account no longer exists.");
+            ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
 
         user.FirstName = AccountRules.RequireName(request.first_name, "First name");
         user.LastName = string.IsNullOrWhiteSpace(request.last_name)
@@ -143,7 +143,7 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordDto, ProfileD
     public async Task<ProfileDto> Handle(ChangePasswordDto request, CancellationToken ct)
     {
         User user = await _users.GetForUpdateAsync(request.UserId, ct)
-            ?? throw new UnauthorizedException("This account no longer exists.");
+            ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
 
         PasswordRules.Validate(request.new_password);
 
@@ -211,7 +211,7 @@ public class UnlinkGoogleHandler : IRequestHandler<UnlinkGoogleDto, ProfileDto>
     public async Task<ProfileDto> Handle(UnlinkGoogleDto request, CancellationToken ct)
     {
         User user = await _users.GetForUpdateAsync(request.UserId, ct)
-            ?? throw new UnauthorizedException("This account no longer exists.");
+            ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
 
         if (user.GoogleSubject is null)
             throw new ValidationException("This account is not linked to Google.");
@@ -253,7 +253,7 @@ public class LinkGoogleHandler : IRequestHandler<LinkGoogleDto, ProfileDto>
     public async Task<ProfileDto> Handle(LinkGoogleDto request, CancellationToken ct)
     {
         User user = await _users.GetForUpdateAsync(request.UserId, ct)
-            ?? throw new UnauthorizedException("This account no longer exists.");
+            ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
 
         GoogleJsonWebSignature.Payload payload =
             await GoogleSignInHandler.VerifyAsync(request.credential, _configuration, _google);
@@ -314,7 +314,7 @@ public class DeleteAccountHandler : IRequestHandler<DeleteAccountDto, Unit>
     public async Task<Unit> Handle(DeleteAccountDto request, CancellationToken ct)
     {
         User user = await _users.GetForUpdateAsync(request.UserId, ct)
-            ?? throw new UnauthorizedException("This account no longer exists.");
+            ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
 
         // Typing the login out is the guard against a mis-click; the password,
         // where there is one, is the guard against someone else's mis-click.

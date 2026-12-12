@@ -130,7 +130,7 @@ public partial class LocationHandler : ILocationHandler
             throw new ValidationException($"Name must be at most {NameMaxLength} characters.");
 
         if (!HexColour().IsMatch(request.colour ?? string.Empty))
-            throw new ValidationException("Colour must be a hex value like #1F3A5F.");
+            throw new ValidationException("Colour must be a hex value like #1F3A5F.", ErrorCodes.ColourFormat);
 
         // 29 to 31 do not exist in every month, so a payday there would skip
         // periods; the calculator clamps, and rejecting here says so plainly.

@@ -208,7 +208,7 @@ public sealed class GigModeration
                                     && report.TargetId == row.Id)))
                     .Select(row => new { row.Id, row.OwnerUserId, row.Venue })
                     .FirstOrDefaultAsync(ct)
-                    ?? throw new NotFoundException("Gig does not exist.");
+                    ?? throw new NotFoundException("Gig does not exist.", ErrorCodes.GigMissing);
 
                 return (gig.Id, gig.OwnerUserId, gig.Venue);
             }
@@ -231,7 +231,7 @@ public sealed class GigModeration
                                 && report.TargetId == row.Id)))
                     .Select(row => new { row.Id, row.UserId, row.User!.FirstName, row.User.LastName })
                     .FirstOrDefaultAsync(ct)
-                    ?? throw new NotFoundException("Card does not exist.");
+                    ?? throw new NotFoundException("Card does not exist.", ErrorCodes.GigCardMissing);
 
                 return (seeker.Id, seeker.UserId, $"{seeker.FirstName} {seeker.LastName}".Trim());
             }
@@ -427,7 +427,7 @@ public sealed class GigModeration
             .Where(gig => gig.Id == listingId)
             .ExecuteUpdateAsync(row => row.SetProperty(gig => gig.HiddenAt, hidden ? DateTime.UtcNow : null), ct);
 
-        if (changed == 0) throw new NotFoundException("Gig does not exist.");
+        if (changed == 0) throw new NotFoundException("Gig does not exist.", ErrorCodes.GigMissing);
 
         await ResolveAboutAsync(GigReportKind.Listing, listingId, ct);
 
@@ -442,7 +442,7 @@ public sealed class GigModeration
             .Where(seeker => seeker.Id == seekerId)
             .ExecuteUpdateAsync(row => row.SetProperty(seeker => seeker.HiddenAt, hidden ? DateTime.UtcNow : null), ct);
 
-        if (changed == 0) throw new NotFoundException("Card does not exist.");
+        if (changed == 0) throw new NotFoundException("Card does not exist.", ErrorCodes.GigCardMissing);
 
         await ResolveAboutAsync(GigReportKind.Seeker, seekerId, ct);
 
@@ -475,7 +475,7 @@ public sealed class GigModeration
             .Where(user => user.Id == userId)
             .ExecuteUpdateAsync(row => row.SetProperty(user => user.GigBannedAt, banned ? DateTime.UtcNow : null), ct);
 
-        if (changed == 0) throw new NotFoundException("No such account.");
+        if (changed == 0) throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         if (banned)
         {

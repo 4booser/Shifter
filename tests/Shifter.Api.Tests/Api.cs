@@ -105,6 +105,14 @@ public sealed class Api : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(services => services.Remove(services.Single(
             entry => !entry.IsKeyedService
                 && entry.ImplementationType == typeof(Shifter.Application.Features.Demo.DemoSweeper))));
+
+        // And the carrying over of old photos two minutes after the start: in
+        // a run longer than that it would land between a test writing photos
+        // in the old way and carrying them over itself, and carry them twice.
+        // The tests of it run it by hand.
+        builder.ConfigureTestServices(services => services.Remove(services.Single(
+            entry => !entry.IsKeyedService
+                && entry.ImplementationType == typeof(Shifter.Application.Features.Gigs.LegacyGigPhotoCatchUp))));
     }
 
     public async ValueTask InitializeAsync()

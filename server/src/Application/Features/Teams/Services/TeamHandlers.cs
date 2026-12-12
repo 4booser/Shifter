@@ -82,7 +82,7 @@ public static class TeamRules
             && colour[0] == '#'
             && colour[1..].All(Uri.IsHexDigit);
 
-        if (!valid) throw new ValidationException("Colour must be a hex value like #6366F1.");
+        if (!valid) throw new ValidationException("Colour must be a hex value like #6366F1.", ErrorCodes.ColourFormat);
 
         return colour.ToUpperInvariant();
     }
@@ -103,10 +103,10 @@ public static class TeamRules
     public static string RequireName(string? value, string field)
     {
         if (string.IsNullOrWhiteSpace(value))
-            throw new ValidationException($"{field} is empty.");
+            throw new ValidationException($"{field} is empty.", ErrorCodes.FieldRequired);
 
         if (value.Trim().Length > NameMaxLength)
-            throw new ValidationException($"{field} must be at most {NameMaxLength} characters.");
+            throw new ValidationException($"{field} must be at most {NameMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         return value.Trim();
     }
@@ -186,7 +186,7 @@ public class CreateTeamHandler : IRequestHandler<CreateTeamDto, TeamDto>
     public async Task<TeamDto> Handle(CreateTeamDto request, CancellationToken ct)
     {
         User user = await _users.GetByIdAsync(request.UserId, ct)
-            ?? throw new UnauthorizedException("This account no longer exists.");
+            ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
 
         string code = await UniqueCodeAsync(_teams, ct);
 
@@ -230,7 +230,7 @@ public class CreateTeamHandler : IRequestHandler<CreateTeamDto, TeamDto>
             if (!await teams.CodeExistsAsync(candidate, ct)) return candidate;
         }
 
-        throw new ConflictException("Could not allocate an invite code. Try again.");
+        throw new ConflictException("Could not allocate an invite code. Try again.", ErrorCodes.TeamCodeBusy);
     }
 }
 
@@ -256,10 +256,10 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
     {
         string code = (request.invite_code ?? string.Empty).Trim().ToUpperInvariant();
 
-        if (code.Length == 0) throw new ValidationException("Invite code is empty.");
+        if (code.Length == 0) throw new ValidationException("Invite code is empty.", ErrorCodes.TeamCodeEmpty);
 
         Team team = await _teams.GetByCodeAsync(code, ct)
-            ?? throw new NotFoundException("No team with that code.");
+            ?? throw new NotFoundException("No team with that code.", ErrorCodes.TeamCodeUnknown);
 
         // A code past its week is answered exactly as one that never existed:
         // the door is the same closed door whichever it is. It is not counted
@@ -272,10 +272,10 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
             return TeamRules.ToDto(team, request.UserId);
 
         if ((team.Members?.Count ?? 0) >= TeamRules.MaxMembers)
-            throw new ConflictException("This team is full.");
+            throw new ConflictException("This team is full.", ErrorCodes.TeamFull);
 
         User user = await _users.GetByIdAsync(request.UserId, ct)
-            ?? throw new UnauthorizedException("This account no longer exists.");
+            ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
 
         string name = string.IsNullOrWhiteSpace(request.display_name)
             ? user.FirstName
@@ -334,7 +334,7 @@ public class JoinTeamHandler : IRequestHandler<JoinTeamDto, TeamDto>
             return waiting;
 
         if (await _db.TeamJoinRequests.CountAsync(row => row.TeamId == team.Id, ct) >= TeamRules.MaxWaiting)
-            throw new ConflictException("Too many people are already waiting to join this team.");
+            throw new ConflictException("Too many people are already waiting to join this team.", ErrorCodes.TeamQueueFull);
 
         _db.TeamJoinRequests.Add(new TeamJoinRequest
         {
@@ -415,7 +415,7 @@ public class LeaveTeamHandler : IRequestHandler<LeaveTeamDto, Unit>
                 .Where(row => row.TeamId == request.TeamId && row.UserId == request.UserId)
                 .ExecuteDeleteAsync(ct);
 
-            return withdrawn > 0 ? Unit.Value : throw new NotFoundException("Team does not exist.");
+            return withdrawn > 0 ? Unit.Value : throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
         }
 
         TeamMember member = team.Members!.First(entry => entry.UserId == request.UserId);
@@ -540,10 +540,10 @@ public class RotateCodeHandler : IRequestHandler<RotateCodeDto, TeamDto>
     public async Task<TeamDto> Handle(RotateCodeDto request, CancellationToken ct)
     {
         Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         if (team.OwnerUserId != request.UserId)
-            throw new ForbiddenException("Only the owner can change the code.");
+            throw new ForbiddenException("Only the owner can change the code.", ErrorCodes.TeamOwnerOnly);
 
         team.InviteCode = await CreateTeamHandler.UniqueCodeAsync(_teams, ct);
 
@@ -566,7 +566,7 @@ public class UpdateMembershipHandler : IRequestHandler<UpdateMembershipDto, Memb
     public async Task<MembershipDto> Handle(UpdateMembershipDto request, CancellationToken ct)
     {
         Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         TeamMember member = team.Members!.First(entry => entry.UserId == request.UserId);
 
@@ -602,7 +602,7 @@ public class UpdateMembershipHandler : IRequestHandler<UpdateMembershipDto, Memb
             if (ends < DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-1)
                 || ends > DateOnly.FromDateTime(DateTime.UtcNow).AddYears(2))
             {
-                throw new ValidationException("A trial ends within a year or two, not outside them.");
+                throw new ValidationException("A trial ends within a year or two, not outside them.", ErrorCodes.TeamTrialRange);
             }
 
             member.TrialEndsOn = ends;
@@ -633,7 +633,7 @@ public class SetShiftVisibilityHandler : IRequestHandler<SetShiftVisibilityDto, 
     public async Task<Unit> Handle(SetShiftVisibilityDto request, CancellationToken ct)
     {
         DayShift shift = await _teams.GetOwnShiftAsync(request.DayShiftId, request.UserId, ct)
-            ?? throw new NotFoundException("That shift does not exist.");
+            ?? throw new NotFoundException("That shift does not exist.", ErrorCodes.ShiftMissing);
 
         shift.TeamVisible = request.visible;
 
@@ -672,15 +672,15 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
     public async Task<RotaDto> Handle(GetRotaDto request, CancellationToken ct)
     {
         if (request.From > request.To)
-            throw new ValidationException("Range start must not be after its end.");
+            throw new ValidationException("Range start must not be after its end.", ErrorCodes.RangeOrder);
 
         if (request.To.DayNumber - request.From.DayNumber > MaxRangeDays)
-            throw new ValidationException($"At most {MaxRangeDays} days at a time.");
+            throw new ValidationException($"At most {MaxRangeDays} days at a time.", ErrorCodes.RangeTooLong);
 
         // Membership is enforced by the lookup itself: a non-member gets null
         // here and never reaches the rota.
         Team team = await _teams.GetForMemberAsync(request.TeamId, request.UserId, ct)
-            ?? throw new NotFoundException("Team does not exist.");
+            ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         TeamMember[] members = (team.Members ?? []).OrderBy(m => m.DisplayName).ToArray();
 

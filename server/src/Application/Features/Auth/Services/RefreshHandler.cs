@@ -44,7 +44,7 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
     public async Task<AuthResponseDto> Handle(RefreshDto request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.refresh_token))
-            throw new ValidationException("Refresh token is empty.");
+            throw new ValidationException("Refresh token is empty.", ErrorCodes.AuthRefreshEmpty);
 
         string hash = _hasher.Hash(request.refresh_token);
         string? attempt = RenewalAttempts.Named(request.attempt);
@@ -57,7 +57,7 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
         {
             _logger.LogWarning("Refresh attempted with an unknown token.");
 
-            throw new UnauthorizedException("Refresh token is invalid or expired.");
+            throw new UnauthorizedException("Refresh token is invalid or expired.", ErrorCodes.AuthRefresh);
         }
 
         if (stored.RevokedAt is not null)
@@ -118,20 +118,20 @@ public class RefreshHandler : IRequestHandler<RefreshDto, AuthResponseDto>
                 _logger.LogInformation("Refresh attempted with a token of an ended session.");
             }
 
-            throw new UnauthorizedException("Refresh token is invalid or expired.");
+            throw new UnauthorizedException("Refresh token is invalid or expired.", ErrorCodes.AuthRefresh);
         }
 
         if (stored.ExpiresAt <= DateTime.UtcNow)
         {
             _logger.LogWarning("Refresh attempted with an expired token.");
 
-            throw new UnauthorizedException("Refresh token is invalid or expired.");
+            throw new UnauthorizedException("Refresh token is invalid or expired.", ErrorCodes.AuthRefresh);
         }
 
         User? user = await _userQuery.GetByIdAsync(stored.UserId, ct);
 
         if (user is null)
-            throw new UnauthorizedException("Refresh token is invalid or expired.");
+            throw new UnauthorizedException("Refresh token is invalid or expired.", ErrorCodes.AuthRefresh);
 
         // Rotation: the presented token is spent as the new one is stored, so
         // a stolen copy stops working the moment the real client refreshes.

@@ -1,4 +1,5 @@
 using Shifter.Application.Features.business.DTOs;
+using Shifter.Application.Common.Exceptions;
 using Shifter.Domain.Entities;
 
 namespace Shifter.Application.Features.business.Services;
@@ -14,26 +15,26 @@ public static class DayRules
     /// rules a day's own figures answer to, whichever way the day comes in:
     /// saved from the day panel, or carried in from somebody's spreadsheet.
     /// </summary>
-    public static string? Refusal(DaySaveDto request)
+    public static DayRefusal? Refusal(DaySaveDto request)
     {
         if (request.note?.Length > NoteMaxLength)
-            return $"Note must be at most {NoteMaxLength} characters.";
+            return new($"Note must be at most {NoteMaxLength} characters.", ErrorCodes.DayNoteLong);
 
         if (new[] { request.tips, request.tips_cash, request.tip_pool, request.deductions }
                 .Concat((request.shifts ?? []).Select(entry => entry.revenue))
                 .Any(MoneyLimits.Exceeds))
-            return MoneyLimits.TooLarge;
+            return new(MoneyLimits.TooLarge, ErrorCodes.MoneyTooLarge);
 
         request = Rounded(request);
 
         if (request.tips < 0 || request.tips_cash < 0)
-            return "Tips cannot be negative.";
+            return new("Tips cannot be negative.", ErrorCodes.DayTipsNegative);
 
         if (request.tips_cash > (request.tips ?? 0m))
-            return "Cash tips cannot exceed the total.";
+            return new("Cash tips cannot exceed the total.", ErrorCodes.DayCashTips);
 
         if (request.deductions < 0)
-            return "Deductions cannot be negative.";
+            return new("Deductions cannot be negative.", ErrorCodes.DayDeductionsNegative);
 
         return null;
     }
@@ -52,3 +53,6 @@ public static class DayRules
         deductions = Kopecks.Round(request.deductions),
     };
 }
+
+/// <summary>Why a day cannot be kept: the words, and the code a client says them by.</summary>
+public sealed record DayRefusal(string Message, string Code);

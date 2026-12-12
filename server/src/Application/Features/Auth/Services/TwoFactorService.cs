@@ -34,7 +34,7 @@ public sealed class TwoFactorService
         var user = await UserAsync(userId, ct);
 
         if (user.TotpEnabledAt is not null)
-            throw new ConflictException("Two-factor is already on.");
+            throw new ConflictException("Two-factor is already on.", ErrorCodes.AuthTwoFactorOn);
 
         user.TotpSecret = Totp.GenerateSecret();
         await _db.SaveChangesAsync(ct);
@@ -48,13 +48,13 @@ public sealed class TwoFactorService
         var user = await UserAsync(userId, ct);
 
         if (user.TotpSecret is null)
-            throw new ValidationException("Set up first.");
+            throw new ValidationException("Set up first.", ErrorCodes.AuthTwoFactorSetup);
 
         if (user.TotpEnabledAt is not null)
-            throw new ConflictException("Two-factor is already on.");
+            throw new ConflictException("Two-factor is already on.", ErrorCodes.AuthTwoFactorOn);
 
         if (!Totp.Verify(user.TotpSecret, code))
-            throw new ValidationException("That code did not match. Codes rotate every 30 seconds.");
+            throw new ValidationException("That code did not match. Codes rotate every 30 seconds.", ErrorCodes.AuthCode);
 
         var backups = Enumerable.Range(0, 8)
             .Select(_ => RandomNumberGenerator.GetInt32(0, 100_000_000).ToString("D8"))
@@ -72,7 +72,7 @@ public sealed class TwoFactorService
         var user = await UserAsync(userId, ct);
 
         if (user.TotpEnabledAt is null || user.TotpSecret is null)
-            throw new ConflictException("Two-factor is not on.");
+            throw new ConflictException("Two-factor is not on.", ErrorCodes.AuthTwoFactorOff);
 
         // Turning the lock off is as sensitive as walking through it; the
         // same door count applies.
@@ -163,5 +163,5 @@ public sealed class TwoFactorService
 
     private async Task<User> UserAsync(int userId, CancellationToken ct)
         => await _db.Users.FirstOrDefaultAsync(user => user.Id == userId, ct)
-            ?? throw new NotFoundException("User does not exist.");
+            ?? throw new NotFoundException("User does not exist.", ErrorCodes.AuthNoAccount);
 }

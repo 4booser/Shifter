@@ -18,7 +18,7 @@ public class GoogleSignInHandler : IRequestHandler<GoogleSignInDto, AuthResponse
         IGoogleCredentials google)
     {
         if (string.IsNullOrWhiteSpace(credential))
-            throw new ValidationException("Google credential is empty.");
+            throw new ValidationException("Google credential is empty.", ErrorCodes.AuthGoogleEmpty);
 
         string[] audiences = Audiences(configuration);
 
@@ -31,7 +31,7 @@ public class GoogleSignInHandler : IRequestHandler<GoogleSignInDto, AuthResponse
         }
         catch (InvalidJwtException)
         {
-            throw new UnauthorizedException("Google sign-in could not be verified.");
+            throw new UnauthorizedException("Google sign-in could not be verified.", ErrorCodes.AuthGoogleUnverified);
         }
     }
 
@@ -88,7 +88,7 @@ public class GoogleSignInHandler : IRequestHandler<GoogleSignInDto, AuthResponse
         string last = Pick(request.last_name, payload.FamilyName);
 
         if (string.IsNullOrWhiteSpace(first))
-            throw new ValidationException("First name is required.");
+            throw new ValidationException("First name is required.", ErrorCodes.AuthFirstName);
 
         DateTime now = DateTime.UtcNow;
 
@@ -104,7 +104,7 @@ public class GoogleSignInHandler : IRequestHandler<GoogleSignInDto, AuthResponse
         };
 
         if (! await _userCommand.AddAsync(created, ct))
-            throw new ForbiddenException("Can`t add user.");
+            throw new ForbiddenException("Can`t add user.", ErrorCodes.AuthNotSaved);
 
         _logger.LogInformation("Created user {UserId} from a Google account.", created.Id);
 
@@ -128,7 +128,7 @@ public class GoogleSignInHandler : IRequestHandler<GoogleSignInDto, AuthResponse
         string? web = configuration["Google:ClientId"];
 
         if (string.IsNullOrWhiteSpace(web))
-            throw new ForbiddenException("Google sign-in is not configured on this server.");
+            throw new ForbiddenException("Google sign-in is not configured on this server.", ErrorCodes.AuthGoogleOff);
 
         return new[] { web, configuration["Google:IosClientId"], configuration["Google:AndroidClientId"] }
             .Where(id => !string.IsNullOrWhiteSpace(id))
@@ -161,6 +161,6 @@ public class GoogleSignInHandler : IRequestHandler<GoogleSignInDto, AuthResponse
             candidate = $"{seed}{suffix}";
         }
 
-        throw new ConflictException("Could not derive a free login.");
+        throw new ConflictException("Could not derive a free login.", ErrorCodes.AuthLoginNone);
     }
 }

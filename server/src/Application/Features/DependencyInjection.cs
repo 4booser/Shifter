@@ -149,6 +149,7 @@ public static class DependencyInjection
         services.AddSingleton<Shifter.Application.Features.business.Services.GoalCheckQueue>();
         services.AddHostedService<Shifter.Application.Features.business.Services.GoalCheckWorker>();
         services.AddScoped<Shifter.Application.Features.Gigs.GigService>();
+        services.AddHostedService<Shifter.Application.Features.Gigs.LegacyGigPhotoCatchUp>();
         // The board's moderation: who looks after it, from configuration, and
         // how much history an account needs. Nothing set means nobody is an
         // admin, a week for an account to be established, and three

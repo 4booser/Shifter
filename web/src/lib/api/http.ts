@@ -437,8 +437,22 @@ export function apiErrorMessage(error: unknown): string {
   // somebody whose records are all still there.
   if (error instanceof HttpError && error.status >= 500) return say(SERVER_TROUBLE);
 
-  /* The server's own words for everything not yet coded — through the dictionary, which is the same shape it… */
-  if (error instanceof HttpError) return say(error.message);
+  // The server's own words through the dictionary first: where the page has
+  // them, they say which field and what about it, which a code shared by many
+  // refusals ("field.required") cannot. Where it does not (the server worded
+  // it anew, or put a number in it) the code is a key of the dictionary
+  // itself (shared/errors.ts lists them), so the page carries no table of
+  // them. An English reader, or a code newer than this build, has neither and
+  // is shown the server's words as they came.
+  if (error instanceof HttpError) {
+    const words = say(error.message);
+
+    if (words !== error.message || error.code === null) return words;
+
+    const said = say(error.code);
+
+    return said !== error.code ? said : words;
+  }
 
   // A request that never landed: no network, or nothing answering. Neither
   // the address nor a question about whether the server is running is

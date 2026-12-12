@@ -411,7 +411,7 @@ public sealed class CsvImportService
             return Refused("invalid", "The amount is not readable.");
 
         if (DayRules.Refusal(new DaySaveDto(null, null, tips, null, null, null, note)) is { } day)
-            return Refused("invalid", day);
+            return Refused("invalid", day.Message);
 
         if (ShiftHandler.SalaryRefusal(earned) is { } pay)
             return Refused("invalid", pay);

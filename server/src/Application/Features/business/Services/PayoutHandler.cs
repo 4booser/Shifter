@@ -109,7 +109,7 @@ public class PayoutHandler : IPayoutHandler
             throw new ValidationException("Amount cannot be negative.");
 
         if (MoneyLimits.Exceeds(request.amount))
-            throw new ValidationException(MoneyLimits.TooLarge);
+            throw new ValidationException(MoneyLimits.TooLarge, ErrorCodes.MoneyTooLarge);
 
         if (request.note?.Length > NoteMaxLength)
             throw new ValidationException($"Note must be at most {NoteMaxLength} characters.");
@@ -174,7 +174,7 @@ public class PayoutHandler : IPayoutHandler
             throw new ValidationException("Amount cannot be negative.");
 
         if (MoneyLimits.Exceeds(request.amount))
-            throw new ValidationException(MoneyLimits.TooLarge);
+            throw new ValidationException(MoneyLimits.TooLarge, ErrorCodes.MoneyTooLarge);
 
         if (request.note?.Length > NoteMaxLength)
             throw new ValidationException($"Note must be at most {NoteMaxLength} characters.");

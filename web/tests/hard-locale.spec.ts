@@ -29,9 +29,9 @@ const MEANT: Record<string, string> = {
 
 /** The locale given as a literal, or not given at all to a call that writes something. */
 const HARD = [
-  /\.toLocale(?:Date|Time)?String\(\s*['"`]/g,
+  /\.toLocale(?:Date|Time)?String\(\s*(?:['"`]|undefined\b|\[)/g,
   /\.toLocale(?:Date|Time)?String\(\s*\)/g,
-  /\bIntl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat|PluralRules|ListFormat|DisplayNames|Collator)\(\s*['"`]/g,
+  /\bIntl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat|PluralRules|ListFormat|DisplayNames|Collator)\(\s*(?:['"`]|undefined\b|\[)/g,
   // With no locale: the browser's. Asking only for the device's time zone is not writing anything.
   /\bIntl\.(?:DateTimeFormat|NumberFormat|RelativeTimeFormat|PluralRules|ListFormat|DisplayNames|Collator)\(\s*\)(?!\.resolvedOptions\(\)\.timeZone)/g,
   /['"`](?:ru|uk|en)-(?:RU|UA|US|GB)['"`]/g,
@@ -40,7 +40,7 @@ const HARD = [
 function sources(dir: string): string[] {
   return readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts'))
-    .filter((entry) => !/node_modules|[\\/]tests?[\\/]|\.expo/.test(entry.parentPath))
+    .filter((entry) => !/node_modules|[\\/]tests?(?:[\\/]|$)|\.expo/.test(entry.parentPath))
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).split('\\').join('/'));
 }
 
@@ -83,6 +83,8 @@ describe('a locale in the code', () => {
       '(Math.round(hours * 2) / 2).toLocaleString(\'ru\')',
       'summary.guests_counted.toLocaleString()',
       "new Intl.NumberFormat('uk-UA')",
+      "new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })",
+      'new Intl.DateTimeFormat([], { weekday: \'short\' })',
     ];
 
     for (const line of said) expect(HARD.some((pattern) => new RegExp(pattern.source).test(line))).toBe(true);

@@ -130,4 +130,47 @@ describe('deleting a place', () => {
 
     expect(drawn()).toBe('');
   });
+
+  it('keeps a later question’s buttons held while its own answer is on the way, whatever an earlier answer does', async () => {
+    const pending: (() => void)[] = [];
+
+    actions.deleteLocation.mockImplementation(
+      () => new Promise<void>((resolve) => void pending.push(resolve)),
+    );
+
+    confirmDeleteLocation(place);
+    const first = deleteAsAsked();
+
+    leaveLocationDelete();
+    confirmDeleteLocation({ id: 8, name: 'Кафе' } as WorkLocation);
+    const second = deleteAsAsked();
+
+    pending[0]();
+    await first;
+
+    expect(locationDeleteQuestion.getState().busy).toBe(true);
+    expect(locationDeleteQuestion.getState().asking?.location.id).toBe(8);
+
+    pending[1]();
+    await second;
+
+    expect(locationDeleteQuestion.getState()).toMatchObject({ asking: null, busy: false });
+    actions.deleteLocation.mockReset();
+  });
+
+  it('reads the question with the button the focus lands on, and says a failure out loud', async () => {
+    confirmDeleteLocation(place);
+
+    const id = /<p id="([^"]+)"/.exec(drawn())?.[1];
+
+    expect(id).toBeDefined();
+    expect(drawn()).toContain(`aria-describedby="${id}"`);
+
+    refusedOnce();
+    await deleteAsAsked();
+    actions.archiveLocation.mockRejectedValueOnce(new Error('offline'));
+    await archiveInstead();
+
+    expect(drawn()).toContain('role="alert"');
+  });
 });

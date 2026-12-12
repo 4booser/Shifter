@@ -45,8 +45,13 @@ namespace Shifter.src.Infrastructure.Persistence.Migrations
             // day, so a day read in two languages keeps the one written last
             // and the other goes. A brief is today's words about today's
             // money: the one that goes is written again, in its language, the
-            // next time that day is asked for in it.
+            // next time that day is asked for in it. The table is held still
+            // from here to the narrow key: the release being left keeps
+            // writing briefs in both languages meanwhile, and one written
+            // between the clearing and the key would stop the key.
             migrationBuilder.Sql("""
+                LOCK TABLE "DailyBriefs" IN SHARE ROW EXCLUSIVE MODE;
+
                 DELETE FROM "DailyBriefs" AS older
                 USING "DailyBriefs" AS newer
                 WHERE older."UserId" = newer."UserId"

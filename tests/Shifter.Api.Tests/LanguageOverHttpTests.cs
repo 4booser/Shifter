@@ -60,7 +60,15 @@ public sealed class LanguageOverHttpTests(Api api)
 
             await api.BriefWordingsAsync(host.Services);
 
-            return await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang={lang}", ct));
+            var worded = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang={lang}", ct));
+
+            // The model's words go into the row ours were written to, and the
+            // moment it was written is said the same way by the request that
+            // wrote it and by every read after: to the microsecond the table
+            // keeps, not to the finer tick of the clock that wrote it.
+            Assert.Equal(ours.GetProperty("written_at").GetString(), worded.GetProperty("written_at").GetString());
+
+            return worded;
         }
 
         var before = await WordedAsync(first);
@@ -91,7 +99,7 @@ public sealed class LanguageOverHttpTests(Api api)
 
         Assert.Equal(Words[first], back.GetProperty("body").GetString());
         Assert.Equal("model", back.GetProperty("source").GetString());
-        Assert.Equal(before.GetProperty("written_at").GetDateTime(), back.GetProperty("written_at").GetDateTime());
+        Assert.Equal(before.GetProperty("written_at").GetString(), back.GetProperty("written_at").GetString());
         Assert.Equal(2, model.Calls);
 
         using var scope = host.Services.CreateScope();
@@ -194,8 +202,10 @@ public sealed class LanguageOverHttpTests(Api api)
 
         using (var scope = api.Services.CreateScope())
         {
+            // Swept at noon of the day the rows were laid out by, whatever the
+            // clock has done since.
             Assert.True(await Shifter.Application.Features.Brief.BriefSweeper.SweepAsync(
-                scope.ServiceProvider, DateTime.UtcNow, ct) >= 2);
+                scope.ServiceProvider, Today.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc), ct) >= 2);
 
             var left = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().DailyBriefs
                 .Where(row => row.User!.Login == login)

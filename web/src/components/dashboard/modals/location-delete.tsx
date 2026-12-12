@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { create } from 'zustand';
 
 import { Modal } from '@/components/ui/modal';
@@ -22,6 +22,14 @@ export const locationDeleteQuestion = create<Question>(() => ({
   busy: false,
   error: null,
 }));
+
+/**
+ * Which asking this is. An answer still on its way when the question was
+ * closed, or closed and asked again about another place, finds the turn
+ * moved on and leaves the new question as it is: neither asks it anything
+ * nor frees its buttons while its own answer is on the way.
+ */
+let turn = 0;
 
 /**
  * The second question, when the server says shifts still use the place.
@@ -48,6 +56,7 @@ export function inUseQuestion({ t, n }: Words, location: WorkLocation, templates
  * could not offer the archive the question itself suggests.
  */
 export function confirmDeleteLocation(location: WorkLocation): void {
+  turn += 1;
   locationDeleteQuestion.setState({ asking: { location, inUse: false }, busy: false, error: null });
 }
 
@@ -60,8 +69,8 @@ export function leaveLocationDelete(): void {
   locationDeleteQuestion.setState({ asking: null, error: null });
 }
 
-/** Whether the question on the screen is still about this place. */
-const stillAbout = (location: WorkLocation) => locationDeleteQuestion.getState().asking?.location.id === location.id;
+/** Whether the question this answer belongs to is still the one on the screen. */
+const still = (mine: number) => turn === mine && locationDeleteQuestion.getState().asking !== null;
 
 /** The answer that deletes: the place alone at first, and with its shifts detached once the server has said they hold it. */
 export async function deleteAsAsked(): Promise<void> {
@@ -70,6 +79,7 @@ export async function deleteAsAsked(): Promise<void> {
   if (asking === null) return;
 
   const { location, inUse } = asking;
+  const mine = turn;
   let refused = false;
 
   locationDeleteQuestion.setState({ busy: true, error: null });
@@ -79,9 +89,9 @@ export async function deleteAsAsked(): Promise<void> {
       refused = true;
     });
 
-    if (stillAbout(location)) locationDeleteQuestion.setState({ asking: refused ? { location, inUse: true } : null });
+    if (still(mine)) locationDeleteQuestion.setState({ asking: refused ? { location, inUse: true } : null });
   } finally {
-    locationDeleteQuestion.setState({ busy: false });
+    if (turn === mine) locationDeleteQuestion.setState({ busy: false });
   }
 }
 
@@ -91,21 +101,26 @@ export async function archiveInstead(): Promise<void> {
 
   if (asking === null) return;
 
+  const mine = turn;
+
   locationDeleteQuestion.setState({ busy: true, error: null });
 
   try {
     await catalogueActions.archiveLocation(asking.location.id, true);
 
-    if (stillAbout(asking.location)) leaveLocationDelete();
+    if (still(mine)) leaveLocationDelete();
   } catch (caught) {
-    if (stillAbout(asking.location)) locationDeleteQuestion.setState({ error: apiErrorMessage(caught) });
+    if (still(mine)) locationDeleteQuestion.setState({ error: apiErrorMessage(caught) });
   } finally {
-    locationDeleteQuestion.setState({ busy: false });
+    if (turn === mine) locationDeleteQuestion.setState({ busy: false });
   }
 }
 
 /** The question itself, drawn by the calendar page over the list or the dialog that asked it. */
 export function LocationDeleteQuestion() {
+  // Left open when the page goes, it would be waiting on the way back.
+  useEffect(() => leaveLocationDelete, []);
+
   return <LocationDeleteDialog {...locationDeleteQuestion()} />;
 }
 
@@ -115,6 +130,7 @@ export function LocationDeleteDialog({ asking, busy, error }: Question) {
   const words = useI18n();
   const { t } = words;
   const keep = useRef<HTMLButtonElement>(null);
+  const said = useId();
 
   // A question about deleting starts on the answer that deletes nothing, so
   // an Enter pressed out of habit keeps the place. The dialog has been opened
@@ -131,12 +147,24 @@ export function LocationDeleteDialog({ asking, busy, error }: Question) {
 
   return (
     <Modal open title={`${t('Delete')}: ${location.name}`} onClose={leaveLocationDelete}>
-      <p className="whitespace-pre-line text-md [overflow-wrap:anywhere]">
+      <p id={said} className="whitespace-pre-line text-md [overflow-wrap:anywhere]">
         {inUse ? inUseQuestion(words, location, templates) : t('Delete this? It cannot be undone.')}
       </p>
-      {error !== null && <p className="mt-2 text-sm text-danger">{error}</p>}
+      {error !== null && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button ref={keep} type="button" className="btn" disabled={busy} onClick={leaveLocationDelete}>
+        {/* Focus lands here, past the question, so the question is read with it. */}
+        <button
+          ref={keep}
+          type="button"
+          className="btn"
+          aria-describedby={said}
+          disabled={busy}
+          onClick={leaveLocationDelete}
+        >
           {t('Cancel')}
         </button>
         {inUse && (

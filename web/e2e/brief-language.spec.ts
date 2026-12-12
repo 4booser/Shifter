@@ -88,6 +88,8 @@ test('a language switch on the dashboard brings the brief in the new language an
   const russian = (await (await russianAsked).json()) as Brief;
 
   expect(russian.body).toMatch(/^В этом месяце/);
+  // Said at all: a server without it would compare nothing with nothing below.
+  expect(russian.written_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 
   // The same day, in Ukrainian, from the settings.
   const ukrainianAsked = briefIn(page, 'uk');

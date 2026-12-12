@@ -35,7 +35,7 @@ export function Stories({
   year: number;
   onClose: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   const [at, setAt] = useState(0);
   const [hidden, setHidden] = useState(false);
@@ -94,6 +94,7 @@ export function Stories({
         lines: (story.lines ?? []).map((line) => (hidden ? line.replace(/[\d\s]+[^\s]*$/, '•••') : line)),
         rhythm,
         brand: 'shifter.ink',
+        lang,
       },
       currentCardTheme(),
     )

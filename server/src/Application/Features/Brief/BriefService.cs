@@ -142,6 +142,7 @@ public sealed class BriefService
             Language = language,
             EarnedAtWriting = facts.MonthEarned,
             ProjectedAtWriting = facts.ProjectedMonth,
+            CreatedAt = Stored(DateTime.UtcNow),
         };
 
         _db.DailyBriefs.Add(brief);
@@ -212,6 +213,13 @@ public sealed class BriefService
     }
 
     private static string? NoTip(string? tip) => string.IsNullOrWhiteSpace(tip) ? null : tip;
+
+    /// <summary>
+    /// A moment as the table keeps it, to the microsecond. The clock can read finer than that, and the request that
+    /// wrote a brief would otherwise say it was written at a moment every later read of the same row contradicts.
+    /// </summary>
+    private static DateTime Stored(DateTime moment) =>
+        new(moment.Ticks - moment.Ticks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
 
     /// <summary>The brief for a day as our own writer puts it: no model asked, nothing kept.</summary>
     public async Task<DailyBrief> InOurWordsAsync(

@@ -634,6 +634,7 @@ function Stats() {
         lines,
         rhythm: byWeekday.map((value) => value / peak),
         brand: 'shifter.ink',
+        lang,
       },
       currentCardTheme(),
     )

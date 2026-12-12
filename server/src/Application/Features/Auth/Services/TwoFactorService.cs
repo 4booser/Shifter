@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +10,6 @@ namespace Shifter.Application.Features.Auth.Services;
 /// <summary>The second factor's whole life: setting it up, proving it, standing at the door during sign-in, and the…</summary>
 public sealed class TwoFactorService
 {
-    private static readonly ConcurrentDictionary<string, (int UserId, DateTime Expires)> Tickets = new();
     private static readonly TimeSpan TicketLife = TimeSpan.FromMinutes(5);
 
     private readonly ShifterDbContext _db;
@@ -96,26 +94,39 @@ public sealed class TwoFactorService
 
     public static bool Required(User user) => user.TotpEnabledAt is not null;
 
-    public static string IssueTicket(int userId)
+    /// <summary>
+    /// The ticket between the password and the code. Kept in the database,
+    /// and only as a hash: a sign-in begun just before a restart, or on
+    /// another process, used to find its ticket gone and start again.
+    /// </summary>
+    public static async Task<string> IssueTicketAsync(ShifterDbContext db, int userId, CancellationToken ct)
     {
         var ticket = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
+        var now = DateTime.UtcNow;
 
-        Tickets[ticket] = (userId, DateTime.UtcNow + TicketLife);
+        // Housekeeping on the way through; the table holds five minutes' worth.
+        await db.SignInTickets.Where(row => row.ExpiresAt < now).ExecuteDeleteAsync(ct);
 
-        // Housekeeping on the way through; the dictionary stays tiny.
-        foreach (var (key, value) in Tickets)
-        {
-            if (value.Expires < DateTime.UtcNow) Tickets.TryRemove(key, out _);
-        }
+        db.SignInTickets.Add(new SignInTicket { TicketHash = TicketHash(ticket), UserId = userId, ExpiresAt = now + TicketLife });
+        await db.SaveChangesAsync(ct);
 
         return ticket;
     }
 
+    private static string TicketHash(string ticket)
+        => Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(ticket)));
+
     /// <summary>Trades a ticket plus a code for the account — or throws.</summary>
     public async Task<(int Id, string Login)> RedeemAsync(string ticket, string code, CancellationToken ct)
     {
-        if (!Tickets.TryGetValue(ticket, out var entry) || entry.Expires < DateTime.UtcNow)
-            throw new UnauthorizedException("Sign in again — the code window expired.", "auth.ticket");
+        var hash = TicketHash(ticket);
+        var now = DateTime.UtcNow;
+
+        var entry = await _db.SignInTickets.AsNoTracking()
+            .Where(row => row.TicketHash == hash && row.ExpiresAt >= now)
+            .Select(row => new { row.UserId })
+            .FirstOrDefaultAsync(ct)
+            ?? throw new UnauthorizedException("Sign in again — the code window expired.", "auth.ticket");
 
         // The lock outlives the ticket: a fresh password sign-in mints a new
         // ticket, and without this the second door could be knocked forever.
@@ -132,9 +143,15 @@ public sealed class TwoFactorService
             throw new UnauthorizedException("That code did not match.", "auth.code");
         }
 
+        // Spent before anything is given for it: of two requests holding
+        // one ticket and a right code, on one process or two, the second
+        // finds it gone. A backup code burnt above is only written when the
+        // ticket is this request's.
+        if (await _db.SignInTickets.Where(row => row.TicketHash == hash).ExecuteDeleteAsync(ct) != 1)
+            throw new UnauthorizedException("Sign in again — the code window expired.", "auth.ticket");
+
         if (backupOk) await _db.SaveChangesAsync(ct);
 
-        Tickets.TryRemove(ticket, out _);
         _throttle.Reset(DoorKey(entry.UserId));
 
         return (user.Id, user.Login);

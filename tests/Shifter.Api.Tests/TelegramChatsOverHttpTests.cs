@@ -50,7 +50,10 @@ public sealed class TelegramChatsOverHttpTests(Api api)
     {
         var (_, login) = await api.SignInAsync("tggroup");
         var user = await UserIdAsync(login);
-        var code = api.Services.GetRequiredService<TelegramLinkCodes>().Issue(user).Code;
+        string code;
+
+        using (var scope = api.Services.CreateScope())
+            code = (await scope.ServiceProvider.GetRequiredService<TelegramLinkCodes>().IssueAsync(user, null, Ct)).Code;
 
         var refused = await Bot.HandleAsync(Group(user), code, Ct);
 

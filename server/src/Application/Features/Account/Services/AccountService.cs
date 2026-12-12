@@ -80,7 +80,6 @@ public class AccountService
     private readonly ITokenCommand _tokens;
     private readonly Auth.Services.LoginThrottle _throttle;
     private readonly Telegram.TelegramAccess _telegram;
-    private readonly Telegram.TelegramLinkCodes _codes;
     private readonly Shifter.Infrastructure.SessionGate _gate;
     private readonly IConfiguration _configuration;
     private readonly IGoogleCredentials _google;
@@ -92,7 +91,6 @@ public class AccountService
         ITokenCommand tokens,
         Auth.Services.LoginThrottle throttle,
         Telegram.TelegramAccess telegram,
-        Telegram.TelegramLinkCodes codes,
         Shifter.Infrastructure.SessionGate gate,
         IConfiguration configuration,
         IGoogleCredentials google,
@@ -103,7 +101,6 @@ public class AccountService
         _tokens = tokens;
         _throttle = throttle;
         _telegram = telegram;
-        _codes = codes;
         _gate = gate;
         _configuration = configuration;
         _google = google;
@@ -304,11 +301,8 @@ public class AccountService
 
         // Told once more now the row is gone: a request that asked about
         // this account between the two steps could have been told it exists.
+        // The chat and any link code not yet sent went with the account row.
         _gate.ForgetUser(user.Id);
-
-        // The chat went with the account row; a code not yet sent goes now,
-        // or it would bind a chat to an account that is no longer there.
-        _codes.Forget(user.Id);
 
         _logger.LogInformation("User {UserId} deleted their account.", user.Id);
     }

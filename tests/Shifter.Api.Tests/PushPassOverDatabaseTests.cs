@@ -57,11 +57,16 @@ public sealed class PushPassOverDatabaseTests(Api api)
 
         public Func<string, Task>? First;
 
+        /// <summary>How long a send takes, so that two passes running at once are both in the middle of the list together.</summary>
+        public TimeSpan Slow = TimeSpan.Zero;
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             string who = whom(request);
 
             Sent.Enqueue(who);
+
+            if (Slow > TimeSpan.Zero) await Task.Delay(Slow, ct);
 
             if (Mine.Contains(who) && Interlocked.Exchange(ref First, null) is { } first) await first(who);
 
@@ -96,7 +101,10 @@ public sealed class PushPassOverDatabaseTests(Api api)
         }));
 
     /// <summary>Somebody with a shift planned for tomorrow, which is what the evening notice is about.</summary>
-    private async Task<int> PlannedAsync(WebApplicationFactory<Program> host, string who)
+    private Task<int> PlannedAsync(WebApplicationFactory<Program> host, string who) => PlannedOnAsync(host, who, Tomorrow);
+
+    /// <summary>Somebody with a shift planned on <paramref name="day"/>.</summary>
+    private async Task<int> PlannedOnAsync(WebApplicationFactory<Program> host, string who, DateOnly day)
     {
         var (client, login) = await api.SignInAsync(who, host);
 
@@ -112,7 +120,7 @@ public sealed class PushPassOverDatabaseTests(Api api)
             break_minutes = 0,
         }))).GetProperty("id").GetInt32();
 
-        await Read(await client.PutAsJsonAsync($"/shifter/v1/days/{Tomorrow:yyyy-MM-dd}", new
+        await Read(await client.PutAsJsonAsync($"/shifter/v1/days/{day:yyyy-MM-dd}", new
         {
             shifts = new[] { new { shift_id = shift, worked = false } },
             sales = Array.Empty<object>(),
@@ -281,6 +289,107 @@ public sealed class PushPassOverDatabaseTests(Api api)
         await scheduler.PhonesAsync(Evening.AddMinutes(1), Ct);
 
         Assert.Equal(mine.Length, wire.Sent.Count(tokens.Contains));
+    }
+
+    /// <summary>A day no other test here touches: twenty past seven in the evening in Kyiv.</summary>
+    private static readonly DateTimeOffset OtherEvening = new(2031, 8, 20, 16, 20, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task Two_processes_passing_over_the_browsers_at_once_send_each_notice_once()
+    {
+        await using var host = Host();
+
+        int user = await PlannedOnAsync(host, "pushtwice", new DateOnly(2031, 8, 21));
+
+        string[] endpoints = Enumerable.Range(0, 6)
+            .Select(_ => $"https://fcm.googleapis.com/fcm/send/{Guid.NewGuid():N}")
+            .ToArray();
+
+        await InDbAsync(host, db =>
+        {
+            db.PushSubscriptions.AddRange(endpoints.Select(endpoint => new PushSubscription
+            {
+                UserId = user,
+                Endpoint = endpoint,
+                P256dh = "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+                Auth = "tBHItJI5svbpez7KI4CCXg",
+                TimeZone = "Europe/Kyiv",
+                Language = "ru",
+                NotifyTomorrow = true,
+                NotifyAt = "19:00",
+                CreatedAt = DateTime.UtcNow,
+            }));
+
+            return db.SaveChangesAsync(Ct);
+        });
+
+        var wire = new Wire(request => request.RequestUri!.ToString(), "", HttpStatusCode.Created)
+        {
+            Mine = endpoints,
+            Slow = TimeSpan.FromMilliseconds(40),
+        };
+
+        VapidDetails keys = VapidHelper.GenerateVapidKeys();
+
+        using var sender = new PushSender(
+            Options.Create(new PushOptions { PublicKey = keys.PublicKey, PrivateKey = keys.PrivateKey }),
+            NullLogger<PushSender>.Instance,
+            wire);
+
+        // Two schedulers, as two processes would each have, over one database.
+        PushScheduler Scheduler() => new(
+            host.Services.GetRequiredService<IServiceScopeFactory>(), sender, NullLogger<PushScheduler>.Instance);
+
+        await Task.WhenAll(Scheduler().PassAsync(OtherEvening, Ct), Scheduler().PassAsync(OtherEvening, Ct));
+
+        Assert.Equal(endpoints.Order(), wire.Sent.Where(endpoints.Contains).Order());
+    }
+
+    [Fact]
+    public async Task Two_processes_passing_over_the_phones_at_once_send_each_notice_once()
+    {
+        var wire = new Wire(
+            request => JsonDocument.Parse(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult())
+                .RootElement[0].GetProperty("to").GetString()!,
+            """{"data":[{"status":"ok"}]}""",
+            HttpStatusCode.OK)
+        {
+            Slow = TimeSpan.FromMilliseconds(40),
+        };
+
+        await using var host = Host(services => services.AddSingleton<IHttpClientFactory>(new Factory(wire)));
+
+        int user = await PlannedOnAsync(host, "phonetwice", new DateOnly(2031, 8, 21));
+
+        string[] tokens = Enumerable.Range(0, 6)
+            .Select(_ => $"ExponentPushToken[{Guid.NewGuid():N}]")
+            .ToArray();
+
+        wire.Mine = tokens;
+
+        await InDbAsync(host, db =>
+        {
+            db.DeviceTokens.AddRange(tokens.Select(token => new DeviceToken
+            {
+                UserId = user,
+                Token = token,
+                Platform = "ios",
+                NotifyTomorrow = true,
+                NotifyPayday = false,
+                NotifyUnclosed = false,
+            }));
+
+            return db.SaveChangesAsync(Ct);
+        });
+
+        PushScheduler Scheduler() => new(
+            host.Services.GetRequiredService<IServiceScopeFactory>(),
+            host.Services.GetRequiredService<PushSender>(),
+            NullLogger<PushScheduler>.Instance);
+
+        await Task.WhenAll(Scheduler().PhonesAsync(OtherEvening, Ct), Scheduler().PhonesAsync(OtherEvening, Ct));
+
+        Assert.Equal(tokens.Order(), wire.Sent.Where(tokens.Contains).Order());
     }
 
     [Fact]

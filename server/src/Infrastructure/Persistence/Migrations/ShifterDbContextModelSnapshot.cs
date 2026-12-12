@@ -1598,6 +1598,22 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("PeriodSettlements");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.PhotoReading", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "Day");
+
+                    b.ToTable("PhotoReadings");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.PlannedAssignment", b =>
                 {
                     b.Property<int>("Id")
@@ -2104,6 +2120,26 @@ namespace Shifter.Migrations.ShifterDb
                     b.ToTable("ShiftSwaps");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.SignInTicket", b =>
+                {
+                    b.Property<string>("TicketHash")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TicketHash");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("SignInTickets");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.StopItem", b =>
                 {
                     b.Property<int>("Id")
@@ -2425,6 +2461,34 @@ namespace Shifter.Migrations.ShifterDb
                         .IsUnique();
 
                     b.ToTable("TelegramLinks");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.TelegramLinkCode", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("text");
+
+                    b.Property<string>("StartHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("CodeHash");
+
+                    b.HasIndex("StartHash");
+
+                    b.ToTable("TelegramLinkCodes");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.User", b =>
@@ -3217,6 +3281,15 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.PhotoReading", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.PlannedAssignment", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.User", "CreatedBy")
@@ -3473,6 +3546,15 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("Team");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.SignInTicket", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.StopItem", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.User", "ClearedBy")
@@ -3592,6 +3674,15 @@ namespace Shifter.Migrations.ShifterDb
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.TelegramLink", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.TelegramLinkCode", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.User", null)
                         .WithMany()

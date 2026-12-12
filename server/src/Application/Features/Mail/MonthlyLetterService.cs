@@ -48,7 +48,8 @@ public sealed class MonthlyLetterService : BackgroundService
     /// <summary>The month a letter sent now would be about, as "2026-08".</summary>
     public static string MonthFor(DateTime now) => now.AddMonths(-1).ToString("yyyy-MM");
 
-    private async Task PassAsync(DateTime now, CancellationToken ct)
+    /// <summary>One pass, for the timer and for a test.</summary>
+    public async Task PassAsync(DateTime now, CancellationToken ct)
     {
         // The first week rather than the first day: a letter is worth sending
         // late and is never worth sending twice, and the stamp guarantees the
@@ -67,6 +68,7 @@ public sealed class MonthlyLetterService : BackgroundService
         var month = MonthFor(now);
 
         var waiting = await db.Users
+            .AsNoTracking()
             .Where(user => user.MonthlyLetter
                 && user.Email != null
                 && (user.MonthlyLetterSent == null || user.MonthlyLetterSent != month))
@@ -78,11 +80,24 @@ public sealed class MonthlyLetterService : BackgroundService
             // Stamped before the send, not after. A provider that accepts the
             // letter and then times out on the response would otherwise get a
             // second one on the next pass, and a duplicate letter costs more
-            // trust than a missing one.
-            user.MonthlyLetterSent = month;
-            user.LetterKey ??= NewKey();
+            // trust than a missing one. And stamped only where the month is
+            // not stamped yet, in one statement: a second process making the
+            // same pass, or one still finishing the last, read the same list,
+            // and only the pass whose stamp lands writes the letter.
+            var key = user.LetterKey ?? NewKey();
 
-            await db.SaveChangesAsync(ct);
+            int stamped = await db.Users
+                .Where(row => row.Id == user.Id
+                    && row.MonthlyLetter
+                    && (row.MonthlyLetterSent == null || row.MonthlyLetterSent != month))
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(row => row.MonthlyLetterSent, month)
+                    .SetProperty(row => row.LetterKey, row => row.LetterKey ?? key), ct);
+
+            if (stamped != 1) continue;
+
+            user.MonthlyLetterSent = month;
+            user.LetterKey ??= key;
 
             try
             {

@@ -51,8 +51,8 @@ public sealed class TelegramBotService : BackgroundService
     private readonly IHttpClientFactory _http;
     private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<TelegramBotService> _logger;
-    private readonly TelegramLinkCodes _codes;
     private readonly TelegramLinkMisses _misses;
+    private readonly ITelegramLease _lease;
     private readonly AppClock _clock;
     private long _offset;
 
@@ -61,17 +61,17 @@ public sealed class TelegramBotService : BackgroundService
         IHttpClientFactory http,
         IServiceScopeFactory scopes,
         ILogger<TelegramBotService> logger,
-        TelegramLinkCodes codes,
         TelegramLinkMisses misses,
-        AppClock clock)
+        AppClock clock,
+        ITelegramLease lease)
     {
         _options = options.Value;
         _http = http;
         _scopes = scopes;
         _logger = logger;
-        _codes = codes;
         _misses = misses;
         _clock = clock;
+        _lease = lease;
     }
 
     public bool Enabled => _options.Enabled;
@@ -104,6 +104,9 @@ public sealed class TelegramBotService : BackgroundService
     /// <summary>Another poller or a webhook holds this token, and that does not clear in seconds.</summary>
     private static readonly TimeSpan ConflictPause = TimeSpan.FromSeconds(30);
 
+    /// <summary>How often a process that does not hold the bot asks whether it is free; also how long the bot may go unread when the process holding it dies.</summary>
+    public static readonly TimeSpan StandbyPause = TimeSpan.FromSeconds(15);
+
     /// <summary>The token is wrong or revoked, which only a person can mend.</summary>
     private static readonly TimeSpan RefusedPause = TimeSpan.FromMinutes(10);
 
@@ -116,14 +119,44 @@ public sealed class TelegramBotService : BackgroundService
 
         _logger.LogInformation("Telegram bot polling started.");
 
+        try
+        {
+            await LoopAsync(ct);
+        }
+        finally
+        {
+            // Let go at once rather than when the process ends, so another
+            // one can take the bot on its next look.
+            await _lease.LetGoAsync();
+        }
+    }
+
+    private async Task LoopAsync(CancellationToken ct)
+    {
         var pause = TimeSpan.Zero;
         string? lastFailure = null;
         var lastLogged = DateTime.MinValue;
+        var standing = false;
 
         while (!ct.IsCancellationRequested)
         {
             try
             {
+                if (!await _lease.HoldAsync(ct))
+                {
+                    if (!standing) _logger.LogInformation("Telegram bot is read by another process; this one stands by.");
+
+                    standing = true;
+
+                    await Task.Delay(StandbyPause, _clock.Time, ct);
+
+                    continue;
+                }
+
+                if (standing) _logger.LogInformation("Telegram bot is read by this process now.");
+
+                standing = false;
+
                 await PollAsync(ct);
 
                 pause = TimeSpan.Zero;
@@ -292,7 +325,11 @@ public sealed class TelegramBotService : BackgroundService
         // looked at, so trying more teaches nothing.
         if (!_misses.Open(chatId)) return new TelegramAnswer(null);
 
-        if (_codes.Find(presented) is not int userId)
+        using var scope = _scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+        var codes = scope.ServiceProvider.GetRequiredService<TelegramLinkCodes>();
+
+        if (await codes.FindAsync(presented, ct) is not int userId)
         {
             var counted = _misses.Count(chatId);
 
@@ -308,9 +345,6 @@ public sealed class TelegramBotService : BackgroundService
                 : WrongCode(unknown));
         }
 
-        using var scope = _scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
-
         // Where the person last said they are, read before anything moves: a
         // phone, else a browser, else the chat this account had until now.
         var zones = await UserZones.OfAsync(db, [userId], ct);
@@ -319,7 +353,7 @@ public sealed class TelegramBotService : BackgroundService
         // The page that asked for the code knows the language its person
         // reads; where it did not say, the sender's Telegram does; where
         // neither does, the bot speaks Russian, as it always has.
-        var language = _codes.LanguageOf(userId) ?? TelegramLanguage.Of(senderLanguage);
+        var language = await codes.LanguageOfAsync(userId, ct) ?? TelegramLanguage.Of(senderLanguage);
 
         long[]? left;
 
@@ -389,10 +423,11 @@ public sealed class TelegramBotService : BackgroundService
 
                 await db.SaveChangesAsync(ct);
 
-                // Asked again just before the binding counts, with the
-                // account held: signing out everywhere that got there first
-                // dropped the code, and then nothing is bound.
-                if (_codes.Find(presented) != userId)
+                // Spent just before the binding counts, with the account
+                // held: signing out everywhere that got there first dropped
+                // the code, and then nothing is bound. Of two processes given
+                // the same code, the second finds it spent.
+                if (!await codes.SpendAsync(userId, presented, ct))
                 {
                     await transaction.RollbackAsync(ct);
 
@@ -418,9 +453,6 @@ public sealed class TelegramBotService : BackgroundService
         }
 
         if (left is null) return new TelegramAnswer(WrongCode(unknown));
-
-        // Spent only now that the chat is bound.
-        _codes.Forget(userId);
 
         // Signing out everywhere that waited for this binding takes the chat
         // away the moment it is written, and then there is nothing to greet.

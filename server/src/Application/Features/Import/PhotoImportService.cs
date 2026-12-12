@@ -1,30 +1,31 @@
-using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Import;
 
 /// <summary>Sends the photographed rota to the model and returns the rows it read.</summary>
 public sealed class PhotoImportService
 {
-    private static readonly ConcurrentDictionary<string, int> Spent = new();
-
     private readonly ImportOptions _options;
     private readonly IHttpClientFactory _http;
     private readonly ILogger<PhotoImportService> _logger;
+    private readonly IPhotoReadingCount _count;
 
     public PhotoImportService(
         IOptions<ImportOptions> options,
         IHttpClientFactory http,
-        ILogger<PhotoImportService> logger)
+        ILogger<PhotoImportService> logger,
+        IPhotoReadingCount count)
     {
         _options = options.Value;
         _http = http;
         _logger = logger;
+        _count = count;
     }
 
     public bool Enabled => _options.Enabled;
@@ -111,28 +112,16 @@ public sealed class PhotoImportService
     /// <summary>What a person is told when the reader could not be had. The same words whatever the cause: none of the causes is theirs to fix.</summary>
     public const string Unavailable = "The reader is unavailable right now. Try again in a minute.";
 
-    /// <summary>Takes today's slot, or refuses. Hands back the key the slot was taken under, for giving it back.</summary>
-    private string Reserve(int userId)
+    /// <summary>Takes today's slot, or refuses. Hands back the day the slot was taken on, for giving it back.</summary>
+    private async Task<DateOnly> ReserveAsync(int userId, CancellationToken ct)
     {
-        var key = $"{userId}:{DateOnly.FromDateTime(DateTime.UtcNow.Date):yyyyMMdd}";
+        var day = DateOnly.FromDateTime(DateTime.UtcNow.Date);
 
-        int spent = Spent.AddOrUpdate(key, 1, (_, count) => count + 1);
-
-        if (spent > _options.DailyLimit)
-        {
-            Release(key);
-
+        if (!await _count.TakeAsync(userId, day, _options.DailyLimit, ct))
             throw new ValidationException("Daily limit for reading photos reached. Tomorrow it resets.");
-        }
 
-        Forget(key);
-
-        return key;
+        return day;
     }
-
-    /// <summary>Gives a slot back, under the key it was taken: a reading that never came is not one of the day's ten.</summary>
-    private static void Release(string key)
-        => Spent.AddOrUpdate(key, 0, (_, count) => Math.Max(0, count - 1));
 
     /// <summary>
     /// The call itself, which both readers make identically, under the day's count.
@@ -147,7 +136,7 @@ public sealed class PhotoImportService
     /// </remarks>
     private async Task<string> AskAsync(int userId, object payload, CancellationToken ct)
     {
-        var slot = Reserve(userId);
+        var slot = await ReserveAsync(userId, ct);
 
         string body;
 
@@ -157,7 +146,9 @@ public sealed class PhotoImportService
         }
         catch (UnavailableException)
         {
-            Release(slot);
+            // Not on the person's token: they may have gone, and the slot
+            // is still to be given back.
+            await _count.GiveBackAsync(userId, slot, CancellationToken.None);
 
             throw;
         }
@@ -237,14 +228,5 @@ public sealed class PhotoImportService
 
             throw new UnavailableException(Unavailable, "reader.unavailable");
         }
-    }
-
-    /// <summary>Drops every key that is not today's.</summary>
-    private static void Forget(string todayKey)
-    {
-        string today = todayKey[(todayKey.IndexOf(':') + 1)..];
-
-        foreach (string stale in Spent.Keys.Where(key => !key.EndsWith(today, StringComparison.Ordinal)))
-            Spent.TryRemove(stale, out _);
     }
 }

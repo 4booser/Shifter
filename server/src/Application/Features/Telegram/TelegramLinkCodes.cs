@@ -1,15 +1,22 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
+using System.Text;
+
+using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Time;
+using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Application.Features.Telegram;
 
 /// <summary>
-/// The codes that bind a chat to an account, held in memory for five minutes.
-/// Each issue hands out two secrets for one binding: a long one that rides in
-/// the bot link the account page opens, and a short one for a person to type
-/// when the link cannot be opened. An account has one live pair at a time.
+/// The codes that bind a chat to an account, five minutes each. Each issue
+/// hands out two secrets for one binding: a long one that rides in the bot
+/// link the account page opens, and a short one for a person to type when the
+/// link cannot be opened. An account has one live pair at a time. They are
+/// kept in the database, as hashes: the process that reads the bot need not
+/// be the one that gave the pair out, and a restart in between used to leave
+/// the person with a code nobody knew.
 /// </summary>
 public sealed class TelegramLinkCodes
 {
@@ -23,66 +30,88 @@ public sealed class TelegramLinkCodes
     /// <summary>Sixteen random bytes: 22 characters of base64url, which is what Telegram lets a bot link carry.</summary>
     private const int StartBytes = 16;
 
+    private readonly ShifterDbContext _db;
     private readonly AppClock _clock;
-    private readonly Lock _gate = new();
-    private readonly Dictionary<int, Pending> _byUser = [];
 
-    public TelegramLinkCodes(AppClock clock) => _clock = clock;
+    public TelegramLinkCodes(ShifterDbContext db, AppClock clock)
+    {
+        _db = db;
+        _clock = clock;
+    }
 
     /// <summary>A pair handed to the account page: <paramref name="Code"/> to type, <paramref name="Start"/> for the bot link.</summary>
     public sealed record Issued(string Code, string Start);
 
-    private sealed record Pending(string Code, string Start, DateTime Expires, string? Language);
-
-    /// <summary>A fresh pair for this account. Whatever pair it had before stops working here. <paramref name="language"/> is the one the page asking for it reads, for the bot to answer in once the chat is bound.</summary>
-    public Issued Issue(int userId, string? language = null)
+    /// <summary>A fresh pair for this account. Whatever pair it had before stops working. <paramref name="language"/> is the one the page asking for it reads, for the bot to answer in once the chat is bound.</summary>
+    public async Task<Issued> IssueAsync(int userId, string? language, CancellationToken ct)
     {
-        var pending = new Pending(
-            NewCode(),
-            Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(StartBytes)),
-            _clock.UtcNow + Lifetime,
-            TelegramLanguage.Of(language));
+        var issued = new Issued(NewCode(), Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(StartBytes)));
+        var now = _clock.UtcNow;
 
-        lock (_gate)
-        {
-            Sweep();
-            _byUser[userId] = pending;
-        }
+        // Housekeeping on the way through: nobody else reads a pair that
+        // has run out, so the table holds the last five minutes' at most.
+        await _db.TelegramLinkCodes.Where(row => row.ExpiresAt <= now).ExecuteDeleteAsync(ct);
 
-        return new Issued(pending.Code, pending.Start);
+        // One statement, so two pages asking at once leave one pair rather
+        // than a failed insert.
+        await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO "TelegramLinkCodes" ("UserId", "CodeHash", "StartHash", "ExpiresAt", "Language")
+            VALUES ({userId}, {Hash(issued.Code)}, {Hash(issued.Start)}, {now + Lifetime}, {TelegramLanguage.Of(language)})
+            ON CONFLICT ("UserId") DO UPDATE SET
+                "CodeHash" = excluded."CodeHash",
+                "StartHash" = excluded."StartHash",
+                "ExpiresAt" = excluded."ExpiresAt",
+                "Language" = excluded."Language"
+            """,
+            ct);
+
+        return issued;
     }
 
     /// <summary>The account a live code or link belongs to, or null. Nothing is spent here: a binding that does not get written leaves the code good for another try.</summary>
-    public int? Find(string presented)
+    public async Task<int?> FindAsync(string presented, CancellationToken ct)
+        => await Live(presented)
+            .Select(row => (int?)row.UserId)
+            .FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// Takes the pair, if it is still this account's and still live: true
+    /// when this call took it. Called inside the binding's transaction, so a
+    /// binding that is not written leaves the pair where it was, and of two
+    /// processes handed the same code only one binds with it.
+    /// </summary>
+    public async Task<bool> SpendAsync(int userId, string presented, CancellationToken ct)
+        => await Live(presented)
+            .Where(row => row.UserId == userId)
+            .ExecuteDeleteAsync(ct) == 1;
+
+    /// <summary>The language the page that asked for the account's pair reads, or null where it did not say or there is no pair.</summary>
+    public async Task<string?> LanguageOfAsync(int userId, CancellationToken ct)
+        => await _db.TelegramLinkCodes
+            .Where(row => row.UserId == userId)
+            .Select(row => row.Language)
+            .FirstOrDefaultAsync(ct);
+
+    /// <summary>Drops whatever pair the account holds: whenever everything that lets somebody into the account is taken back.</summary>
+    public async Task ForgetAsync(int userId, CancellationToken ct)
+        => await _db.TelegramLinkCodes.Where(row => row.UserId == userId).ExecuteDeleteAsync(ct);
+
+    private IQueryable<Domain.Entities.TelegramLinkCode> Live(string presented)
     {
-        var typed = LooksLikeCode(presented);
+        var now = _clock.UtcNow;
+        var start = Hash(presented);
 
-        lock (_gate)
-        {
-            var now = _clock.UtcNow;
+        // Something not shaped like a code can only be a bot link.
+        var code = LooksLikeCode(presented) is { } typed ? Hash(typed) : start;
 
-            foreach (var (user, pending) in _byUser)
-            {
-                if (pending.Expires <= now) continue;
-
-                if (presented == pending.Start || typed == pending.Code) return user;
-            }
-        }
-
-        return null;
+        return _db.TelegramLinkCodes
+            .Where(row => row.ExpiresAt > now && (row.StartHash == start || row.CodeHash == code));
     }
 
-    /// <summary>The language the page that asked for the account's live pair reads, or null where it did not say or there is no live pair.</summary>
-    public string? LanguageOf(int userId)
-    {
-        lock (_gate) return _byUser.TryGetValue(userId, out var pending) ? pending.Language : null;
-    }
-
-    /// <summary>Drops whatever pair the account holds: once it has bound a chat, and whenever everything that lets somebody into the account is taken back.</summary>
-    public void Forget(int userId)
-    {
-        lock (_gate) _byUser.Remove(userId);
-    }
+    /// <summary>What is kept of a secret: enough to know it again, nothing to use it with.</summary>
+    private static string Hash(string secret)
+        => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
 
     /// <summary>
     /// The code in what a person typed, written the way it was issued, or null
@@ -114,16 +143,6 @@ public sealed class TelegramLinkCodes
             });
 
             if (code.Any(char.IsAsciiDigit)) return code;
-        }
-    }
-
-    private void Sweep()
-    {
-        var now = _clock.UtcNow;
-
-        foreach (var (user, pending) in _byUser)
-        {
-            if (pending.Expires <= now) _byUser.Remove(user);
         }
     }
 }

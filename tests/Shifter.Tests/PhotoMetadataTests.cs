@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 using Shifter.Application.Common.Exceptions;
+using Shifter.Application.Common.Repositories;
 using Shifter.Application.Features.Import;
 
 using Xunit;
@@ -269,7 +270,16 @@ public class PhotoMetadataTests
         => new(
             Options.Create(new ImportOptions { ApiKey = "a key the reader is never asked to honour" }),
             outside,
-            NullLogger<PhotoImportService>.Instance);
+            NullLogger<PhotoImportService>.Instance,
+            new Uncounted());
+
+    /// <summary>No daily limit here: PhotoReaderOutageOverHttpTests counts against the database.</summary>
+    private sealed class Uncounted : IPhotoReadingCount
+    {
+        public Task<bool> TakeAsync(int userId, DateOnly day, int limit, CancellationToken ct) => Task.FromResult(true);
+
+        public Task GiveBackAsync(int userId, DateOnly day, CancellationToken ct) => Task.CompletedTask;
+    }
 
     /// <summary>The reader's answer, in the envelope it answers in.</summary>
     private static string Said(string text)

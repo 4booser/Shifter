@@ -63,6 +63,9 @@ public class ShifterDbContext : DbContext
     public DbSet<RosterPosition> RosterPositions => Set<RosterPosition>();
     public DbSet<RosterShift> RosterShifts => Set<RosterShift>();
     public DbSet<JwtToken> Tokens => Set<JwtToken>();
+    public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
+    public DbSet<SignInTicket> SignInTickets => Set<SignInTicket>();
+    public DbSet<PhotoReading> PhotoReadings => Set<PhotoReading>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -933,6 +936,38 @@ public class ShifterDbContext : DbContext
         // once, which the pair above cannot serve.
         modelBuilder.Entity<JwtToken>()
             .HasIndex(token => token.ExpiresAt);
+
+        // What used to live in one process for a few minutes or a day: link
+        // codes, sign-in tickets, the photo count. Each goes with its account.
+        modelBuilder.Entity<TelegramLinkCode>()
+            .HasKey(code => code.UserId);
+        modelBuilder.Entity<TelegramLinkCode>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(code => code.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<TelegramLinkCode>()
+            .HasIndex(code => code.CodeHash);
+        modelBuilder.Entity<TelegramLinkCode>()
+            .HasIndex(code => code.StartHash);
+
+        modelBuilder.Entity<SignInTicket>()
+            .HasKey(ticket => ticket.TicketHash);
+        modelBuilder.Entity<SignInTicket>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(ticket => ticket.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SignInTicket>()
+            .HasIndex(ticket => ticket.ExpiresAt);
+
+        modelBuilder.Entity<PhotoReading>()
+            .HasKey(reading => new { reading.UserId, reading.Day });
+        modelBuilder.Entity<PhotoReading>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(reading => reading.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         base.OnModelCreating(modelBuilder);
     }

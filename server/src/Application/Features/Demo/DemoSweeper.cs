@@ -73,7 +73,6 @@ public sealed class DemoSweeper : BackgroundService
         var users = services.GetRequiredService<IUserCommand>();
         var tokens = services.GetRequiredService<ITokenCommand>();
         var gate = services.GetRequiredService<SessionGate>();
-        var codes = services.GetRequiredService<TelegramLinkCodes>();
 
         var stale = await db.Users
             .AsNoTracking()
@@ -96,7 +95,6 @@ public sealed class DemoSweeper : BackgroundService
                 await users.DeleteAsync(user, ct);
 
                 gate.ForgetUser(user.Id);
-                codes.Forget(user.Id);
 
                 swept += 1;
             }

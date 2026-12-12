@@ -47,6 +47,7 @@ public static class DependencyInjection
         // live a moment ago, and everything that ends one tells it so.
         services.AddSingleton<SessionGate>();
         services.AddScoped<ITokenCommand, TokenCommand>();
+        services.AddScoped<IPhotoReadingCount, PhotoReadingCount>();
         services.AddScoped<ITokenQuery, TokenQuery>();
         
         services.AddScoped<IShifterCommand, ShifterCommand>();

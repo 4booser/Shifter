@@ -45,11 +45,11 @@ public class TelegramController : ControllerBase
     /// <summary>A code to type to the bot, and a longer one for the bot link; the account's earlier pair stops working. The page says which language it reads, and the bot answers the chat it binds in that one.</summary>
     [HttpPost("link-code")]
     [EnableRateLimiting(HardeningExtensions.TelegramPolicy)]
-    public ActionResult LinkCode([FromBody] LinkCodeRequest? request = null)
+    public async Task<ActionResult> LinkCode([FromBody] LinkCodeRequest? request = null, CancellationToken ct = default)
     {
         if (!_options.Enabled) return NotFound();
 
-        var issued = _codes.Issue(User.UserId(), request?.language);
+        var issued = await _codes.IssueAsync(User.UserId(), request?.language, ct);
 
         return Ok(new { code = issued.Code, start = issued.Start, bot = _options.BotName });
     }

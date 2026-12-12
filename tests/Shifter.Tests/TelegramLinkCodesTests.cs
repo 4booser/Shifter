@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Shifter.Tests;
 
-/// <summary>The codes that bind a chat, and the count of wrong ones.</summary>
+/// <summary>The count of wrong codes, and the bot's pauses. The codes themselves live in the database: TelegramLinkCodesOverDatabaseTests.</summary>
 public class TelegramLinkCodesTests
 {
     /// <summary>A clock a test moves by hand.</summary>
@@ -17,73 +17,6 @@ public class TelegramLinkCodesTests
     }
 
     private static readonly DateTime Noon = new(2026, 12, 7, 12, 0, 0, DateTimeKind.Utc);
-
-    [Fact]
-    public void A_pair_is_a_typed_code_and_a_long_link_code_for_the_same_account()
-    {
-        var codes = new TelegramLinkCodes(new AppClock(time: new Hands(Noon)));
-        var issued = codes.Issue(5);
-
-        Assert.Equal(TelegramLinkCodes.CodeLength, issued.Code.Length);
-        Assert.Contains(issued.Code, char.IsAsciiDigit);
-        Assert.Equal(issued.Code, TelegramLinkCodes.LooksLikeCode(issued.Code));
-
-        // At least 128 bits in the link: 22 characters of base64url, which
-        // is what Telegram carries in a bot link.
-        Assert.True(issued.Start.Length >= 22);
-        Assert.Matches("^[A-Za-z0-9_-]+$", issued.Start);
-
-        Assert.Equal(5, codes.Find(issued.Code));
-        Assert.Equal(5, codes.Find(issued.Code.ToLowerInvariant()));
-        Assert.Equal(5, codes.Find(issued.Start));
-        Assert.Null(codes.Find(issued.Start + "x"));
-        Assert.Null(codes.Find(issued.Start[..^1]));
-    }
-
-    [Fact]
-    public void A_second_code_for_the_same_account_ends_the_first()
-    {
-        var codes = new TelegramLinkCodes(new AppClock(time: new Hands(Noon)));
-        var first = codes.Issue(5);
-        var second = codes.Issue(5);
-
-        Assert.Null(codes.Find(first.Code));
-        Assert.Null(codes.Find(first.Start));
-        Assert.Equal(5, codes.Find(second.Code));
-
-        // Another account's code is its own business.
-        var other = codes.Issue(6);
-
-        Assert.Equal(5, codes.Find(second.Code));
-        Assert.Equal(6, codes.Find(other.Code));
-    }
-
-    [Fact]
-    public void A_code_lives_five_minutes_and_finding_it_does_not_spend_it()
-    {
-        var hands = new Hands(Noon);
-        var codes = new TelegramLinkCodes(new AppClock(time: hands));
-        var issued = codes.Issue(5);
-
-        Assert.Equal(5, codes.Find(issued.Code));
-        Assert.Equal(5, codes.Find(issued.Code));
-
-        hands.Now = Noon.AddMinutes(5);
-
-        Assert.Null(codes.Find(issued.Code));
-    }
-
-    [Fact]
-    public void Forgetting_an_account_drops_its_code()
-    {
-        var codes = new TelegramLinkCodes(new AppClock(time: new Hands(Noon)));
-        var issued = codes.Issue(5);
-
-        codes.Forget(5);
-
-        Assert.Null(codes.Find(issued.Code));
-        Assert.Null(codes.Find(issued.Start));
-    }
 
     [Fact]
     public void A_chat_closes_on_its_fifth_wrong_code_until_its_window_ends()

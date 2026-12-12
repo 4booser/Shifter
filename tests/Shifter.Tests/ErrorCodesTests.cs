@@ -105,6 +105,15 @@ public partial class ErrorCodesTests
     [GeneratedRegex(@"^(\w+)\s*:(?!:)")]
     private static partial Regex NamedArgument();
 
+    /// <summary>
+    /// The team checks that refuse on a route's behalf: the team and the caller come first, then the refusal and its
+    /// code, read here as if the route had thrown it itself.
+    /// </summary>
+    [GeneratedRegex(@"\bTeamRoles\.Require(Owner|Lead)\(")]
+    private static partial Regex TeamCheck();
+
+    private const string TeamRolesFile = "Application/Features/Teams/Services/TeamRoles.cs";
+
     private static IEnumerable<Thrown> RefusalsIn(string root)
     {
         var start = new Regex(@"\bnew (" + string.Join('|', Refusals) + @")Exception\(");
@@ -114,15 +123,24 @@ public partial class ErrorCodesTests
             if (file.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}")) continue;
 
             var source = File.ReadAllText(file);
+            var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
 
-            foreach (Match match in start.Matches(source))
+            // The checks only pass on what the route gave them; the routes are counted at the call.
+            if (relative != TeamRolesFile)
+            {
+                foreach (Match match in start.Matches(source))
+                {
+                    var line = source[..match.Index].Count(ch => ch == '\n') + 1;
+
+                    yield return new Thrown(relative, line, ArgumentsFrom(source, match.Index + match.Length));
+                }
+            }
+
+            foreach (Match match in TeamCheck().Matches(source))
             {
                 var line = source[..match.Index].Count(ch => ch == '\n') + 1;
 
-                yield return new Thrown(
-                    Path.GetRelativePath(root, file).Replace('\\', '/'),
-                    line,
-                    ArgumentsFrom(source, match.Index + match.Length));
+                yield return new Thrown(relative, line, ArgumentsFrom(source, match.Index + match.Length).Skip(2).ToList());
             }
         }
     }
@@ -139,6 +157,7 @@ public partial class ErrorCodesTests
 
         // Every file named is there to be looked at.
         Assert.All(Coded, file => Assert.True(File.Exists(Path.Combine(ServerSource, file)), file));
+        Assert.True(File.Exists(Path.Combine(ServerSource, TeamRolesFile)), TeamRolesFile);
     }
 
     [Fact]

@@ -75,7 +75,22 @@ public sealed class PasswordResetService
         var token = NewToken();
 
         _db.PasswordResets.Add(new PasswordReset { UserId = user.Id, TokenHash = HashToken(token) });
-        await _db.SaveChangesAsync(ct);
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException error) when (error.InnerException is Npgsql.PostgresException
+        {
+            SqlState: Npgsql.PostgresErrorCodes.ForeignKeyViolation,
+            ConstraintName: "FK_PasswordResets_Users_UserId",
+        })
+        {
+            // The account went while its letter was being made. There is
+            // nobody to write to, and the answer is the one an address nobody
+            // has gets: this form says nothing about which addresses exist.
+            return null;
+        }
 
         var link = $"{_mail.Origin}/reset?token={token}";
 

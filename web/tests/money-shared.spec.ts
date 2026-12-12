@@ -1,10 +1,13 @@
-/* The cases the server and both clients are held to, run through the web's own formatters. */
+/*
+ * The cases the server and both clients are held to, run through the web's own
+ * formatters. The rule itself runs on them once, in shared/tests/money.spec.ts.
+ */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_STYLE, fractionDigits, MoneyStyle, moneyText, styleIn } from '@/lib/money/money';
+import { DEFAULT_STYLE, MoneyStyle, moneyText, styleIn } from '@/lib/money/money';
 import { formatMoney, formatMoneyIn } from '@/lib/settings/money';
 import { moneyParams, moneyQuery } from '@/lib/settings/money-params';
 import { DEFAULT_SETTINGS, Settings } from '@/lib/settings/settings';
@@ -38,10 +41,7 @@ describe('the shared money cases', () => {
     const style = { ...DEFAULT_STYLE, ...entry.style };
     const own = styleIn(entry.currency, style, entry.base);
 
-    expect(moneyText(entry.value, own)).toBe(entry.text);
-
-    // And through the page's formatters: the person's own money by the
-    // settings, a currency of its own by its code.
+    // The person's own money by the settings, a currency of its own by its code.
     const shown = own === style
       ? formatMoney(settingsOf(style), entry.value)
       : formatMoneyIn(settingsOf(style), own.mark, entry.value);
@@ -51,15 +51,6 @@ describe('the shared money cases', () => {
 
   it('the default settings write money the way the default style does', () => {
     expect(formatMoney({ ...DEFAULT_SETTINGS, language: 'ru' }, 842.8)).toBe(moneyText(842.8, DEFAULT_STYLE));
-  });
-});
-
-describe('fractionDigits', () => {
-  it('gives the animated figure all the kopecks or none', () => {
-    expect(fractionDigits(842.8, 2)).toBe(2);
-    expect(fractionDigits(1495, 2)).toBe(0);
-    expect(fractionDigits(999.999, 2)).toBe(0);
-    expect(fractionDigits(842.8, 0)).toBe(0);
   });
 });
 

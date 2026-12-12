@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BATCH_MOST, CellEdit, RosterBatch } from '@/lib/roster';
+import { CellEdit, RosterBatch } from '@/lib/roster';
+import { BATCH_MAX } from '@/lib/roster-rules';
 import { createRosterSaver, createRosterSavers, readPast, RosterSaveState } from '@/lib/roster-saver';
 
 const stamp = (person: number, date: string, start = '11:00', end = '22:00'): CellEdit => ({
@@ -333,12 +334,12 @@ describe('saving a roster by itself', () => {
   it('splits what one request cannot carry, and sends the rest unasked', async () => {
     const { saver, sent, land, states } = rig();
 
-    for (let person = 1; person <= BATCH_MOST + 3; person++) saver.edit(stamp(person, '2026-11-02'));
+    for (let person = 1; person <= BATCH_MAX + 3; person++) saver.edit(stamp(person, '2026-11-02'));
 
     await vi.advanceTimersByTimeAsync(500);
 
     expect(sent).toHaveLength(1);
-    expect(sent[0].set).toHaveLength(BATCH_MOST);
+    expect(sent[0].set).toHaveLength(BATCH_MAX);
 
     await land();
 
@@ -353,26 +354,26 @@ describe('saving a roster by itself', () => {
   it('counts clears and sets together towards what a request can carry', async () => {
     const { saver, sent } = rig();
 
-    for (let person = 1; person <= BATCH_MOST; person++) {
+    for (let person = 1; person <= BATCH_MAX; person++) {
       saver.edit(person % 2 === 0 ? stamp(person, '2026-11-02') : blank(person, '2026-11-02'));
     }
 
-    saver.edit(stamp(BATCH_MOST + 1, '2026-11-02'));
+    saver.edit(stamp(BATCH_MAX + 1, '2026-11-02'));
     await vi.advanceTimersByTimeAsync(500);
 
-    expect(sent[0].set.length + sent[0].clear.length).toBe(BATCH_MOST);
+    expect(sent[0].set.length + sent[0].clear.length).toBe(BATCH_MAX);
   });
 
   it('stops at a failure rather than running through the rest of a long list', async () => {
     const { saver, sent, fail } = rig();
 
-    for (let person = 1; person <= BATCH_MOST + 3; person++) saver.edit(stamp(person, '2026-11-02'));
+    for (let person = 1; person <= BATCH_MAX + 3; person++) saver.edit(stamp(person, '2026-11-02'));
 
     await vi.advanceTimersByTimeAsync(500);
     await fail();
 
     expect(sent).toHaveLength(1);
-    expect(saver.unsent()).toHaveLength(BATCH_MOST + 3);
+    expect(saver.unsent()).toHaveLength(BATCH_MAX + 3);
   });
 
   it('knows what has not landed, whether it is out or still waiting', async () => {

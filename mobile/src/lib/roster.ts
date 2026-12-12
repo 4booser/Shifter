@@ -1,6 +1,7 @@
 import type * as Wire from '@/lib/api-schema';
 import {
   byPosition,
+  CYCLE_MAX,
   defaultHours,
   HoursPair,
   openOn,
@@ -113,16 +114,6 @@ export interface RosterBatch {
   set: RosterShift[];
   clear: { person_id: number; date: string }[];
 }
-
-export const TITLE_MAX = 60;
-export const NAME_MAX = 40;
-export const POSITION_MAX = 40;
-export const MOST_ROSTERS = 20;
-export const MOST_PEOPLE = 60;
-export const BATCH_MOST = 500;
-export const POSITIONS_MOST = 20;
-/** The longest run of days on, and of days off, a rhythm can have. */
-export const CYCLE_MOST = 28;
 
 /** A day with no set time. */
 export const NO_TIME: HourPair = { start_time: null, end_time: null };
@@ -535,7 +526,7 @@ export const patternProblem = (pattern: RosterPattern): string | null => {
 
   if (pattern.kind !== 'cycle') return null;
 
-  const fits = (days: number | null) => days !== null && Number.isInteger(days) && days >= 1 && days <= CYCLE_MOST;
+  const fits = (days: number | null) => days !== null && Number.isInteger(days) && days >= 1 && days <= CYCLE_MAX;
 
   if (!fits(pattern.on) || !fits(pattern.off) || pattern.from === null) {
     return 'В цикле от 1 до 28 рабочих дней и от 1 до 28 выходных.';

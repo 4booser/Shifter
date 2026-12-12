@@ -60,7 +60,15 @@ public sealed class LanguageOverHttpTests(Api api)
 
             await api.BriefWordingsAsync(host.Services);
 
-            return await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang={lang}", ct));
+            var worded = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang={lang}", ct));
+
+            // The model's words go into the row ours were written to, and the
+            // moment it was written is said the same way by the request that
+            // wrote it and by every read after: to the microsecond the table
+            // keeps, not to the finer tick of the clock that wrote it.
+            Assert.Equal(ours.GetProperty("written_at").GetString(), worded.GetProperty("written_at").GetString());
+
+            return worded;
         }
 
         var before = await WordedAsync(first);
@@ -83,14 +91,26 @@ public sealed class LanguageOverHttpTests(Api api)
         Assert.Equal(Words[second], again.GetProperty("body").GetString());
         Assert.Equal(2, model.Calls);
 
+        // Back to the first language: its words were kept beside the second's,
+        // so they are read back rather than written again.
+        var back = await Read(await client.GetAsync($"/shifter/v1/brief/today?date={Day}&lang={first}", ct));
+
+        await api.BriefWordingsAsync(host.Services);
+
+        Assert.Equal(Words[first], back.GetProperty("body").GetString());
+        Assert.Equal("model", back.GetProperty("source").GetString());
+        Assert.Equal(before.GetProperty("written_at").GetString(), back.GetProperty("written_at").GetString());
+        Assert.Equal(2, model.Calls);
+
         using var scope = host.Services.CreateScope();
 
         var kept = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().DailyBriefs
             .Where(row => row.User!.Login == login)
+            .OrderBy(row => row.Language)
             .Select(row => row.Language)
             .ToArrayAsync(ct);
 
-        Assert.Equal([second], kept);
+        Assert.Equal(["ru", "uk"], kept);
     }
 
     [Fact]
@@ -142,6 +162,60 @@ public sealed class LanguageOverHttpTests(Api api)
                 .ToArrayAsync(ct);
 
             Assert.Equal([Today], dates);
+        }
+    }
+
+    [Fact]
+    public async Task The_daily_sweep_clears_briefs_older_than_a_week_of_people_who_stopped_coming()
+    {
+        var (_, login) = await api.SignInAsync("briefswept");
+        var ct = TestContext.Current.CancellationToken;
+
+        using (var scope = api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+            var userId = await db.Users.Where(user => user.Login == login).Select(user => user.Id).SingleAsync(ct);
+
+            // A week ago is still kept, as the writer keeps it; a day more is not.
+            foreach (var (date, language) in new[]
+            {
+                (Today.AddDays(-30), "ru"),
+                (Today.AddDays(-8), "uk"),
+                (Today.AddDays(-7), "ru"),
+                (Today, "ru"),
+                (Today, "uk"),
+            })
+            {
+                db.DailyBriefs.Add(new Shifter.Domain.Entities.DailyBrief
+                {
+                    UserId = userId,
+                    Date = date,
+                    Headline = "Brief",
+                    Body = "Brief",
+                    Source = "local",
+                    Language = language,
+                });
+            }
+
+            await db.SaveChangesAsync(ct);
+        }
+
+        using (var scope = api.Services.CreateScope())
+        {
+            // Swept at noon of the day the rows were laid out by, whatever the
+            // clock has done since.
+            Assert.True(await Shifter.Application.Features.Brief.BriefSweeper.SweepAsync(
+                scope.ServiceProvider, Today.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc), ct) >= 2);
+
+            var left = await scope.ServiceProvider.GetRequiredService<ShifterDbContext>().DailyBriefs
+                .Where(row => row.User!.Login == login)
+                .OrderBy(row => row.Date).ThenBy(row => row.Language)
+                .Select(row => new { row.Date, row.Language })
+                .ToArrayAsync(ct);
+
+            Assert.Equal(
+                [(Today.AddDays(-7), "ru"), (Today, "ru"), (Today, "uk")],
+                left.Select(row => (row.Date, row.Language)));
         }
     }
 

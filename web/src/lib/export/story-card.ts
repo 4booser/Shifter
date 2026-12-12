@@ -13,6 +13,8 @@ export interface StoryCardData {
   rhythm: number[];
   /** Shown small at the bottom; the app's own name. */
   brand: string;
+  /** The language the card is drawn in: the rhythm strip's weekdays are named in it. */
+  lang: string;
 }
 
 const W = 1080;
@@ -81,7 +83,10 @@ export function drawStoryCard(data: StoryCardData, theme: CardTheme): Promise<Bl
 
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
   ctx.font = '600 30px system-ui, -apple-system, sans-serif';
-  ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].forEach((name, index) => {
+  // Monday first, named in the card's language: 1 January 2024 was a Monday.
+  const weekday = new Intl.DateTimeFormat(data.lang, { weekday: 'short' });
+
+  Array.from({ length: 7 }, (_, index) => weekday.format(new Date(2024, 0, 1 + index))).forEach((name, index) => {
     ctx.fillText(name, left + index * (barWidth + gap) + barWidth / 2, base + 52);
   });
 

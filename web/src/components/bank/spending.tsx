@@ -75,14 +75,14 @@ function useSpend(items: MonoStatementItem[], from: string, to: string) {
 }
 
 /** A sum said in worked hours: the unit this app exists to defend. */
-function inHours(value: number, hourWorth: number | null | undefined): string | null {
+function inHours(value: number, hourWorth: number | null | undefined, lang: string): string | null {
   if (hourWorth === null || hourWorth === undefined || hourWorth <= 0) return null;
 
   const hours = value / hourWorth;
 
   if (hours < 0.75) return null;
 
-  return hours >= 10 ? `${Math.round(hours)}` : `${(Math.round(hours * 2) / 2).toLocaleString('ru')}`;
+  return hours >= 10 ? `${Math.round(hours)}` : `${(Math.round(hours * 2) / 2).toLocaleString(lang)}`;
 }
 
 /** ==== The band's tile: what the stretch took ==== */
@@ -244,7 +244,7 @@ export function SpendCategories({
   /** What a worked hour is really worth, when the rota knows it. */
   hourWorth?: number | null;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { rules, deltas, limits, spentAll } = useSpend(items, from, to);
   const setRules = useMono((state) => state.setRules);
   const setBudget = useMono((state) => state.setBudget);
@@ -334,9 +334,9 @@ export function SpendCategories({
                     <span className="tabular block text-md font-bold">
                       <Money value={row.total} />
                     </span>
-                    {inHours(row.total, hourWorth) !== null && (
+                    {inHours(row.total, hourWorth, lang) !== null && (
                       <span className="tabular block text-micro leading-tight text-faint">
-                        ≈ {inHours(row.total, hourWorth)} {t('h of work')}
+                        ≈ {inHours(row.total, hourWorth, lang)} {t('h of work')}
                       </span>
                     )}
                   </span>
@@ -461,7 +461,7 @@ export function SpendStanding({
   to: string;
   hourWorth?: number | null;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { standing } = useSpend(items, from, to);
 
   if (items.length === 0) return null;
@@ -519,9 +519,9 @@ export function SpendStanding({
                     <Money value={yearly} />
                   </strong>
                 </div>
-                {inHours(yearly, hourWorth) !== null && (
+                {inHours(yearly, hourWorth, lang) !== null && (
                   <span className="field-hint text-right">
-                    ≈ <strong className="tabular">{inHours(yearly, hourWorth)}</strong> {t('h of work')}
+                    ≈ <strong className="tabular">{inHours(yearly, hourWorth, lang)}</strong> {t('h of work')}
                   </span>
                 )}
               </div>

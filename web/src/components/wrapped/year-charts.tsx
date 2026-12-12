@@ -267,7 +267,7 @@ export function CostOfWork({
 
 /** The room, counted: people served, what they left, what a bill came to. */
 export function RoomCounted({ summary }: { summary: DaysResponse }) {
-  const { t } = useI18n();
+  const { t, num } = useI18n();
 
   if (summary.guests_counted <= 0) return null;
 
@@ -281,7 +281,7 @@ export function RoomCounted({ summary }: { summary: DaysResponse }) {
       <div className="grid grid-cols-3 gap-3 text-center">
         <div>
           <span className="block text-2xl font-bold tabular">
-            {summary.guests_counted.toLocaleString()}
+            {num(summary.guests_counted)}
           </span>
           <span className="field-hint">{t('guests served')}</span>
         </div>

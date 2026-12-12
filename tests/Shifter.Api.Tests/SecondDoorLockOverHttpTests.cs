@@ -1,8 +1,11 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shifter.Application.Features.Auth.Services;
@@ -120,6 +123,105 @@ public sealed class SecondDoorLockOverHttpTests
         Assert.Equal(HttpStatusCode.Unauthorized, again.StatusCode);
         Assert.Equal("auth.ticket", (await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
         Assert.Equal(0, await TicketsAsync(signed.Login));
+    }
+
+    [Fact]
+    public async Task A_backup_code_given_at_once_on_several_processes_lets_exactly_one_in()
+    {
+        var signed = await _api.SignInAsync("backuponce");
+
+        var setup = await signed.Client.PostAsync("/shifter/v1/auth/2fa/setup", null);
+        var secret = (await setup.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("secret").GetString()!;
+
+        var enabled = await signed.Client.PostAsJsonAsync("/shifter/v1/auth/2fa/enable", new { code = CodeFor(secret) });
+        var backups = (await enabled.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("backup_codes").EnumerateArray().Select(code => code.GetString()!).ToArray();
+
+        // Each sign-in on its own process, each with its own ticket, all
+        // offering the same backup code at the same moment. The muster holds
+        // each one at the point where it gives up its ticket until all have
+        // read the account, so none of them can have seen another's answer.
+        const int Racers = 4;
+        var muster = new Muster(Racers);
+        var hosts = Enumerable.Range(0, Racers)
+            .Select(_ => _api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+                services.ConfigureDbContext<ShifterDbContext>(options => options.AddInterceptors(muster)))))
+            .ToArray();
+
+        try
+        {
+            var clients = hosts.Select(host => host.CreateClient()).ToArray();
+            var tickets = new string[Racers];
+
+            for (var i = 0; i < Racers; i++)
+            {
+                var challenge = await clients[i].PostAsJsonAsync(
+                    "/shifter/v1/auth/user/login", new { login = signed.Login, password = Password });
+
+                tickets[i] = (await challenge.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("ticket").GetString()!;
+            }
+
+            muster.Armed = true;
+
+            var answers = await Task.WhenAll(Enumerable.Range(0, Racers).Select(i =>
+                clients[i].PostAsJsonAsync("/shifter/v1/auth/user/login/2fa", new { ticket = tickets[i], code = backups[0] })));
+
+            Assert.Single(answers, answer => answer.StatusCode == HttpStatusCode.OK);
+
+            var refused = answers.Where(answer => answer.StatusCode != HttpStatusCode.OK).ToArray();
+
+            Assert.Equal(Racers - 1, refused.Length);
+
+            foreach (var answer in refused)
+            {
+                Assert.Equal(HttpStatusCode.Unauthorized, answer.StatusCode);
+                Assert.Equal("auth.code", (await answer.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+            }
+
+            // Struck off for good, and only that one: the others still open
+            // the door, and a turned-away sign-in kept its ticket for them.
+            var loser = Array.FindIndex(answers, answer => answer.StatusCode != HttpStatusCode.OK);
+
+            var spent = await clients[loser].PostAsJsonAsync(
+                "/shifter/v1/auth/user/login/2fa", new { ticket = tickets[loser], code = backups[0] });
+
+            Assert.Equal(HttpStatusCode.Unauthorized, spent.StatusCode);
+
+            var next = await clients[loser].PostAsJsonAsync(
+                "/shifter/v1/auth/user/login/2fa", new { ticket = tickets[loser], code = backups[1] });
+
+            Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+            Assert.Equal(Racers - 2, await TicketsAsync(signed.Login));
+        }
+        finally
+        {
+            foreach (var host in hosts) await host.DisposeAsync();
+        }
+    }
+
+    /// <summary>Holds the statement that spends a sign-in ticket until as many requests as asked for have reached it, then lets them all go.</summary>
+    private sealed class Muster(int count) : DbCommandInterceptor
+    {
+        private readonly TaskCompletionSource _all = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _arrived;
+
+        public volatile bool Armed;
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Armed
+                && command.CommandText.Contains("DELETE", StringComparison.Ordinal)
+                && command.CommandText.Contains("\"TicketHash\" =", StringComparison.Ordinal))
+            {
+                if (Interlocked.Increment(ref _arrived) == count) _all.TrySetResult();
+
+                await _all.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            }
+
+            return result;
+        }
     }
 
     private async Task<int> TicketsAsync(string login)

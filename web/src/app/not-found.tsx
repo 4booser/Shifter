@@ -20,7 +20,7 @@ export default function NotFound() {
           Shifter
         </a>
 
-        <p className="text-display leading-none font-black tabular text-muted-foreground">404</p>
+        <p className="text-display leading-none font-black tabular text-muted">404</p>
 
         <h1 className="mt-3 text-xl font-bold">{t('There is no such page')}</h1>
         <p className="field-hint mt-1.5">

@@ -1,16 +1,11 @@
 using System.Collections.Concurrent;
-using System.Security.Cryptography;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using Shifter.Application.Common.Exceptions;
-using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Auth.DTOs;
-using Shifter.Application.Features.Auth.Services.Interfaces;
 using Shifter.Application.Features.Demo;
-using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Api.Controllers;
 
@@ -19,22 +14,9 @@ namespace Shifter.Api.Controllers;
 [Route("shifter/v1/demo")]
 public sealed class DemoController : ControllerBase
 {
-    private readonly ShifterDbContext _db;
-    private readonly IAuthTokenIssuer _issuer;
-    private readonly AppClock _clock;
-    private readonly ILogger<DemoController> _logger;
+    private readonly DemoService _demo;
 
-    public DemoController(
-        ShifterDbContext db,
-        IAuthTokenIssuer issuer,
-        AppClock clock,
-        ILogger<DemoController> logger)
-    {
-        _db = db;
-        _issuer = issuer;
-        _clock = clock;
-        _logger = logger;
-    }
+    public DemoController(DemoService demo) => _demo = demo;
 
     /* Five a quarter of an hour from one address. */
     // Five rather than three: the suite that proves this works asks for
@@ -49,38 +31,8 @@ public sealed class DemoController : ControllerBase
     {
         Allow(HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
 
-        // Yesterday's visitors are not swept here any more: DemoSweeper does
-        // it every hour, through the account delete.
-
-        DateTime now = DateTime.UtcNow;
-
-        var user = new User
-        {
-            FirstName = "Аня",
-            LastName = "Пример",
-            // Deliberately impossible to log into: a demonstration account is
-            // reached by pressing the button, and a password would make it an
-            // account somebody could come back to and find swept.
-            Login = $"demo-{Slug()}",
-            PasswordHash = null,
-            CreatedAt = now,
-            LastLogin = now,
-            DemoUntil = now + DemoWorld.Lifetime,
-            MonthlyGoal = 32_000m,
-        };
-
-        _db.Users.Add(user);
-        await _db.SaveChangesAsync(ct);
-
-        await DemoWorld.SeedAsync(_db, user, _clock.Today, ct);
-
-        _logger.LogInformation("Demo account {UserId} seeded.", user.Id);
-
-        return Ok(await _issuer.IssueAsync(user.Id, user.Login, ct));
+        return Ok(await _demo.StartAsync(ct));
     }
-
-    private static string Slug()
-        => Convert.ToHexString(RandomNumberGenerator.GetBytes(5)).ToLowerInvariant();
 
     private static void Allow(string address)
     {

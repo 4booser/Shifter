@@ -3,14 +3,13 @@ using System.Text;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 using Shifter.Api.Extensions;
 using Shifter.Api.Pages;
 using Shifter.Application.Features.Gigs;
 using Shifter.Application.Features.Telegram;
+using Shifter.Application.Features.Share;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Text;
 
 namespace Shifter.Api.Controllers;
@@ -21,36 +20,9 @@ namespace Shifter.Api.Controllers;
 [Route("g")]
 public class ShareController : ControllerBase
 {
-    private readonly ShifterDbContext _db;
-    private readonly ModerationOptions _moderation;
+    private readonly SharedPages _pages;
 
-    public ShareController(ShifterDbContext db, Microsoft.Extensions.Options.IOptions<ModerationOptions> moderation)
-    {
-        _db = db;
-        _moderation = moderation.Value;
-    }
-
-    /// <summary>The listing behind a public link, when it may have a public page at all.</summary>
-    private Task<GigListing?> PublicAsync(string slug, CancellationToken ct)
-    {
-        // Nobody reviews a listing before it goes up, so a page anybody can
-        // open, with the text and the photos served from this domain, waits
-        // until the account behind it has been around for a while. Taken
-        // down, or posted by an account the board is closed to, it is not
-        // there either. Inside the app the board shows it from the start.
-        DateTime established = DateTime.UtcNow.AddDays(-Math.Max(0, _moderation.NewAccountDays));
-
-        return _db.GigListings
-            .AsNoTracking()
-            .FirstOrDefaultAsync(row => row.ShareSlug == slug
-                && row.Status != GigStatus.Closed
-                && row.HiddenAt == null
-                && row.Owner!.GigBannedAt == null
-                // A demonstration's listing is on nobody else's board, so it
-                // has no page for strangers either, whatever the wait above.
-                && row.Owner.DemoUntil == null
-                && row.Owner.CreatedAt <= established, ct);
-    }
+    public ShareController(SharedPages pages) => _pages = pages;
 
     /// <summary>A numeric link is no longer a preview.</summary>
     [HttpGet("{id:int}")]
@@ -59,7 +31,7 @@ public class ShareController : ControllerBase
     [HttpGet("{slug:length(12)}")]
     public async Task<IActionResult> Preview(string slug, CancellationToken ct)
     {
-        var gig = await PublicAsync(slug, ct);
+        var gig = await _pages.ListingAsync(slug, ct);
 
         if (gig is null) return Redirect("/gigs");
 
@@ -99,7 +71,7 @@ public class ShareController : ControllerBase
         // The card's first photo is the preview image, served from the sibling
         // endpoint because an og:image must be a URL, never a data URI.
         var origin = $"{Request.Scheme}://{Request.Host}";
-        var image = await _db.GigPhotos.AnyAsync(photo => photo.ListingId == gig.Id, ct)
+        var image = await _pages.HasPhotoAsync(gig.Id, ct)
             ? $"{origin}/g/{gig.ShareSlug}/photo"
             : $"{origin}/icon-512.png";
 
@@ -140,16 +112,11 @@ public class ShareController : ControllerBase
     [HttpGet("{slug:length(12)}/photo")]
     public async Task<IActionResult> Photo(string slug, CancellationToken ct)
     {
-        var gig = await PublicAsync(slug, ct);
+        var gig = await _pages.ListingAsync(slug, ct);
 
         if (gig is null) return NotFound();
 
-        var cover = await _db.GigPhotos
-            .AsNoTracking()
-            .Where(photo => photo.ListingId == gig.Id)
-            .OrderBy(photo => photo.Position).ThenBy(photo => photo.Id)
-            .Select(photo => new { photo.Key, photo.Data })
-            .FirstOrDefaultAsync(ct);
+        var cover = await _pages.CoverAsync(gig.Id, ct);
 
         if (cover is null) return NotFound();
 
@@ -172,9 +139,7 @@ public class ShareController : ControllerBase
         string slug,
         CancellationToken ct)
     {
-        var user = await _db.Users
-            .AsNoTracking()
-            .FirstOrDefaultAsync(row => row.CardSlug == slug, ct);
+        var user = await _pages.CardOwnerAsync(slug, ct);
 
         if (user is null) return Redirect("/");
 

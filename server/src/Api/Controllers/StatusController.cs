@@ -1,14 +1,10 @@
-using System.Diagnostics;
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
 
 using Shifter.Api.Extensions;
 using Shifter.Application.Common.Time;
 using Shifter.Application.Features.Diagnostics;
-using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Api.Controllers;
 
@@ -17,18 +13,18 @@ namespace Shifter.Api.Controllers;
 [Route("shifter/v1/status")]
 public class StatusController : ControllerBase
 {
-    private readonly ShifterDbContext _shifter;
+    private readonly StatusService _status;
     private readonly ILogger<StatusController> _log;
     private readonly AppClock _clock;
     private readonly ProcessStart _started;
 
     public StatusController(
-        ShifterDbContext shifter,
+        StatusService status,
         ILogger<StatusController> log,
         AppClock clock,
         ProcessStart started)
     {
-        _shifter = shifter;
+        _status = status;
         _log = log;
         _clock = clock;
         _started = started;
@@ -93,39 +89,7 @@ public class StatusController : ControllerBase
     [EnableRateLimiting(HardeningExtensions.SeenPolicy)]
     public async Task<IActionResult> Seen([FromBody] SeenDto request, CancellationToken ct)
     {
-        var screen = (request.screen ?? string.Empty).Trim().ToLowerInvariant();
-
-        if (!Screens.Contains(screen)) return NoContent();
-
-        var day = _clock.Today;
-
-        // An upsert rather than a row per open: a table of events is how a
-        // counter quietly becomes a log of who did what and when, even when
-        // nobody meant it to.
-        var rows = await _shifter.ScreenOpens
-            .Where(row => row.Day == day && row.Screen == screen)
-            .ExecuteUpdateAsync(set => set.SetProperty(row => row.Count, row => row.Count + 1), ct);
-
-        if (rows == 0)
-        {
-            _shifter.ScreenOpens.Add(new Shifter.Domain.Entities.ScreenOpen
-            {
-                Day = day,
-                Screen = screen,
-                Count = 1,
-            });
-
-            try
-            {
-                await _shifter.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException)
-            {
-                // Two opens in the same millisecond raced for the first row of
-                // the day. The other one won; the count is one short and
-                // nothing about that is worth an error page.
-            }
-        }
+        await _status.CountOpenAsync(request.screen, ct);
 
         return NoContent();
     }
@@ -142,30 +106,17 @@ public class StatusController : ControllerBase
         var start = from ?? today.AddDays(-29);
         var end = to ?? today;
 
-        var rows = await _shifter.ScreenOpens
-            .AsNoTracking()
-            .Where(row => row.Day >= start && row.Day <= end)
-            .GroupBy(row => row.Screen)
-            .Select(group => new { screen = group.Key, opens = group.Sum(row => row.Count) })
-            .OrderByDescending(row => row.opens)
-            .ToArrayAsync(ct);
+        var rows = await _status.OpensAsync(start, end, ct);
 
         return Ok(new { from = start, to = end, screens = rows });
     }
-
-    /// <summary>The screens this will count.</summary>
-    private static readonly HashSet<string> Screens =
-    [
-        "calendar", "schedule", "gigs", "payouts", "stats", "report", "assistant",
-        "bank", "account", "team", "day", "templates", "year", "cv", "payslip", "roster",
-    ];
 
     public record SeenDto(string? screen);
 
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
-        var (calendarUp, calendarMs) = await PingAsync(_shifter, ct);
+        var (calendarUp, calendarMs) = await _status.PingAsync(ct);
 
         var uptime = _started.Uptime;
 
@@ -188,22 +139,5 @@ public class StatusController : ControllerBase
                 new { name = "calendar-database", ok = calendarUp, latency_ms = (long?)calendarMs },
             },
         });
-    }
-
-    /// <summary>A round trip to the database, timed — the only honest liveness answer.</summary>
-    private static async Task<(bool Ok, long Ms)> PingAsync(DbContext context, CancellationToken ct)
-    {
-        var clock = Stopwatch.StartNew();
-
-        try
-        {
-            var ok = await context.Database.CanConnectAsync(ct);
-
-            return (ok, clock.ElapsedMilliseconds);
-        }
-        catch
-        {
-            return (false, clock.ElapsedMilliseconds);
-        }
     }
 }

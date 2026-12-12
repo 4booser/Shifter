@@ -1,17 +1,12 @@
-using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
 using Shifter.Api.Extensions;
-using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Time;
 using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Application.Features.Feed;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Persistence.DbContexts;
-using System.Linq;
 
 namespace Shifter.Api.Controllers;
 
@@ -19,21 +14,9 @@ namespace Shifter.Api.Controllers;
 [Route("")]
 public class FeedController : ControllerBase
 {
-    /// <summary>Two months back for context, six ahead for planning.</summary>
-    private static readonly (int Back, int Ahead) Range = (62, 186);
+    private readonly FeedService _feed;
 
-    private readonly ShifterDbContext _db;
-    private readonly IDayHandler _days;
-    private readonly IEventHandler _events;
-    private readonly AppClock _clock;
-
-    public FeedController(ShifterDbContext db, IDayHandler days, IEventHandler events, AppClock clock)
-    {
-        _db = db;
-        _days = days;
-        _events = events;
-        _clock = clock;
-    }
+    public FeedController(FeedService feed) => _feed = feed;
 
     [HttpGet("feed/{token}.ics")]
     [AllowAnonymous]
@@ -42,24 +25,12 @@ public class FeedController : ControllerBase
     {
         if (token.Length is < 24 or > 64) return NotFound();
 
-        var user = await _db.Users
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.FeedToken == token && u.IsActive, ct);
+        var feed = await _feed.ReadAsync(token, ct);
 
-        if (user is null) return NotFound();
-
-        // The window is counted from the person's own today, the zone that
-        // places every event in the feed being read first anyway.
-        var zone = await UserZones.OfAsync(_db, _clock, user.Id, ct);
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(_clock.UtcNow, zone));
-        var from = today.AddDays(-Range.Back);
-        var to = today.AddDays(Range.Ahead);
-
-        var days = await _days.ListAsync(user.Id, from, to, ct);
-        var events = await _events.ListAsync(user.Id, from, to, ct);
+        if (feed is null) return NotFound();
 
         return File(
-            Encoding.UTF8.GetBytes(Build(days.days, events, zone, _clock.UtcNow)),
+            Encoding.UTF8.GetBytes(Build(feed.Days, feed.Events, feed.Zone, feed.Now)),
             "text/calendar; charset=utf-8");
     }
 
@@ -174,36 +145,19 @@ public class FeedController : ControllerBase
     [Authorize]
     [HttpGet("shifter/v1/feed")]
     public async Task<ActionResult> Current(CancellationToken ct)
-    {
-        var token = await _db.Users
-            .Where(u => u.Id == User.UserId())
-            .Select(u => u.FeedToken)
-            .FirstOrDefaultAsync(ct);
-
-        return Ok(new { token });
-    }
+        => Ok(new { token = await _feed.CurrentAsync(User.UserId(), ct) });
 
     /// <summary>Creates or rotates: the previous link dies either way.</summary>
     [Authorize]
     [HttpPost("shifter/v1/feed")]
     public async Task<ActionResult> Rotate(CancellationToken ct)
-    {
-        var token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
-
-        await _db.Users
-            .Where(u => u.Id == User.UserId())
-            .ExecuteUpdateAsync(setters => setters.SetProperty(u => u.FeedToken, token), ct);
-
-        return Ok(new { token });
-    }
+        => Ok(new { token = await _feed.RotateAsync(User.UserId(), ct) });
 
     [Authorize]
     [HttpDelete("shifter/v1/feed")]
     public async Task<ActionResult> Disable(CancellationToken ct)
     {
-        await _db.Users
-            .Where(u => u.Id == User.UserId())
-            .ExecuteUpdateAsync(setters => setters.SetProperty(u => u.FeedToken, (string?)null), ct);
+        await _feed.DisableAsync(User.UserId(), ct);
 
         return NoContent();
     }

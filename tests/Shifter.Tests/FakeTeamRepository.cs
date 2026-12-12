@@ -35,6 +35,9 @@ public sealed class FakeTeamRepository : ITeamRepository
     public Task<CoverOffer[]> GetOffersForShiftAsync(int dayShiftId, CancellationToken ct)
         => Task.FromResult(Offers.Where(offer => offer.DayShiftId == dayShiftId).ToArray());
 
+    public Task<int> CountCoversTakenAsync(int userId, CancellationToken ct)
+        => Task.FromResult(Offers.Count(offer => offer.ClaimantUserId == userId && offer.AcceptedAt != null));
+
     public Task<CoverOffer?> GetOfferAsync(int offerId, int teamId, CancellationToken ct)
         => Task.FromResult(Offers.FirstOrDefault(offer =>
             offer.Id == offerId && offer.TeamId == teamId));

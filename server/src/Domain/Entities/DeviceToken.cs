@@ -18,7 +18,7 @@ public sealed class DeviceToken
     /// phone. Null for a row from an app that sent none: its owner's app binds
     /// the first secret it sends. "moved-without-secret" for such a row that
     /// passed to another account before that: it binds none and moves as rows
-    /// did before secrets (PushController).
+    /// did before secrets (PushDevices).
     /// </summary>
     public string? InstallSecretHash { get; set; }
 

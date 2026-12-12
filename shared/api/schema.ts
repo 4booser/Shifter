@@ -1325,6 +1325,7 @@ export type RotaEntryDto = {
   visibility: string | null;
   pay: number | null;
   offers: RotaOfferDto[];
+  in_swap: boolean;
 };
 
 export type RotaGigDto = {

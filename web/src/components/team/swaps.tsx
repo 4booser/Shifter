@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { apiErrorMessage } from '@/lib/api/http';
 import { todayKey } from '@/lib/calendar/calendar-date';
-import { answerable } from '@/lib/calendar/swaps';
+import { answerable, swapChoices } from '@/lib/calendar/swaps';
 import { Rota, RotaEntry, Swap, swapApi } from '@/lib/api/team';
 import { useI18n } from '@/lib/i18n';
 import { pushToast } from '@/lib/toast';
@@ -105,6 +105,9 @@ export function SwapsPanel({ teamId, rota, onChanged }: { teamId: number; rota: 
           onDone={() => {
             setProposing(false);
             refresh();
+            // The rota is read again too: the two shifts just offered are now
+            // held by this swap, and the next offer must not be made of them.
+            onChanged();
             pushToast({ icon: '🤝', title: t('Offer sent'), text: t('They decide now.') });
           }}
         />
@@ -137,11 +140,7 @@ function ProposeModal({
     [rota.members],
   );
 
-  // Only what is still ahead: trading yesterday helps nobody.
-  const today = todayKey();
-  const ahead = rota.entries.filter((entry) => entry.date >= today && !entry.worked);
-  const ours = ahead.filter((entry) => entry.member_id === you?.member_id);
-  const others = ahead.filter((entry) => entry.member_id !== you?.member_id);
+  const { ours, others } = swapChoices(rota.entries, you?.member_id ?? null, todayKey());
 
   const label = (entry: RotaEntry) =>
     `${new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${entry.date}T00:00:00`))} · ${entry.shift_name} ${entry.start_time.slice(0, 5)}–${entry.end_time.slice(0, 5)}`;

@@ -140,9 +140,13 @@ public class RotaPrivacyTests
         // visibility and pay are the two that carry a decision rather than a
         // fact: visibility is only ever populated on the caller's own shifts,
         // and pay only for people who agreed to publish it.
+        //
+        // in_swap says only that a pending swap holds the shift, not with
+        // whom: anybody in the team who asked to swap for it would be told as
+        // much by the refusal, and the flag spares them the asking.
         Assert.Equal(
             [
-                "colour", "date", "day_shift_id", "end_time", "hours", "is_mine",
+                "colour", "date", "day_shift_id", "end_time", "hours", "in_swap", "is_mine",
                 "member_colour", "member_id", "needs_cover", "offers", "pay",
                 "shift_name", "start_time", "symbol", "visibility", "worked",
             ],

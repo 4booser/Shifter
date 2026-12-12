@@ -1,49 +1,10 @@
-import { api, ApiError } from '@/lib/api';
 import { clockOf } from '@/lib/calendar';
-import { inTurn, tellDay } from '@/lib/day-writes';
+import { rewriteDay } from '@/lib/day-rewrite';
 import { shiftWindow, thrownAway, toldNo } from '@/lib/shift-window';
-import { CalendarDayData, DaySave, DaysResponse, DayShiftEntry, toSavePayload } from '@/lib/types';
+import { DayShiftEntry } from '@/lib/types';
 import { LiveShift, breakSeconds } from '@/store/live';
-import { useOutbox } from '@/store/outbox';
 
 /** Writing what a live clock did into its day. */
-
-/**
- * Reads a day, changes it, writes it back. `change` answers false to leave the
- * day as it is. A day that moved between the read and the write, as a server
- * closing the shift would move it, is read once more rather than given up on:
- * nobody is looking at this write to notice it failed.
- */
-const rewriteDay = (
-  date: string,
-  change: (payload: DaySave, day: CalendarDayData | undefined) => boolean,
-): Promise<boolean> =>
-  inTurn(date, async () => {
-    // Whatever is held for this day first: this write would move the version
-    // out from under it.
-    await useOutbox.getState().settle(date);
-
-    for (let attempt = 0; ; attempt += 1) {
-      const summary = await api<DaysResponse>(`/shifter/v1/days?from=${date}&to=${date}`);
-      const day: CalendarDayData | undefined = summary.days[0];
-      const payload = toSavePayload(day);
-
-      if (!change(payload, day)) return false;
-
-      try {
-        const answer = await api<CalendarDayData>(`/shifter/v1/days/${date}`, {
-          method: 'PUT',
-          body: payload,
-        });
-
-        tellDay(date, answer);
-
-        return true;
-      } catch (caught) {
-        if (attempt > 0 || !(caught instanceof ApiError) || caught.status !== 409) throw caught;
-      }
-    }
-  });
 
 const offClock = (edge: string | null, clock: string): boolean =>
   edge !== null && edge.slice(0, 5) !== clock.slice(0, 5);

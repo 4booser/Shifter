@@ -15733,6 +15733,9 @@
             "items": {
               "$ref": "#/components/schemas/RotaOfferDto"
             }
+          },
+          "in_swap": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

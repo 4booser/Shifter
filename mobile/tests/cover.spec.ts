@@ -16,7 +16,7 @@ const server = vi.hoisted(() => vi.fn(async (_path: string, _options?: unknown):
 
 vi.mock('@/lib/api', () => ({ api: server }));
 
-import { coverMove, CoverEntry, leaveProblem, swapChoices, teamMoves } from '@/lib/cover';
+import { coverMove, CoverEntry, leaveProblem, linkedTeam, swapChoices, teamMoves } from '@/lib/cover';
 
 const TODAY = '2031-06-10';
 
@@ -173,6 +173,20 @@ describe('a swap and a request for days off', () => {
     expect(theirs.map((row) => row.id)).toEqual([5]);
   });
 
+  it('leaves out a shift a pending swap already holds, on either side', () => {
+    const rows = [
+      { id: 1, date: '2031-06-12', worked: false, is_mine: true, in_swap: true },
+      { id: 2, date: '2031-06-13', worked: false, is_mine: true },
+      { id: 3, date: '2031-06-12', worked: false, is_mine: false, in_swap: true },
+      { id: 4, date: '2031-06-14', worked: false, is_mine: false, in_swap: false },
+    ];
+
+    const { ours, theirs } = swapChoices(rows, TODAY);
+
+    expect(ours.map((row) => row.id)).toEqual([2]);
+    expect(theirs.map((row) => row.id)).toEqual([4]);
+  });
+
   it('is asked for days set in order and not behind today', () => {
     expect(leaveProblem('2031-06-12', '2031-06-12', TODAY)).toBeNull();
     expect(leaveProblem('', '2031-06-12', TODAY)).toBe('Выберите дни');
@@ -195,5 +209,20 @@ describe('the schedule tab', () => {
     for (const call of ['offerCover', 'withdrawCover', 'acceptCover', 'proposeSwap', 'requestLeave']) {
       expect(screen, call).toMatch(new RegExp(`teamMoves\\.${call}[<(]`));
     }
+  });
+});
+
+describe('the team a push opens the rota on', () => {
+  const teams = [{ id: 3 }, { id: 12 }];
+
+  it('is the one the push named, when the reader is in it', () => {
+    expect(linkedTeam('12', teams)).toBe(12);
+    expect(linkedTeam(['12'], teams)).toBe(12);
+  });
+
+  it('is none for a team the reader is not in, or anything that is not a number', () => {
+    expect(linkedTeam('99', teams)).toBeNull();
+    expect(linkedTeam(undefined, teams)).toBeNull();
+    expect(linkedTeam('12abc', teams)).toBeNull();
   });
 });

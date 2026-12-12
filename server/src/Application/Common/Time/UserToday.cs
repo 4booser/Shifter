@@ -38,10 +38,6 @@ public sealed class UserToday
     public async Task<DateOnly> OfAsync(int userId, CancellationToken ct)
         => In(await ZoneAsync(userId, ct));
 
-    /// <summary>The wall clock where one person is, for a question that turns on the hour as well as the date.</summary>
-    public async Task<DateTime> NowAsync(int userId, CancellationToken ct)
-        => TimeZoneInfo.ConvertTimeFromUtc(_clock.UtcNow, await ZoneAsync(userId, ct));
-
     /// <summary>The date on each person's clock, in three reads however many people are asked about.</summary>
     public async Task<Dictionary<int, DateOnly>> OfAsync(IReadOnlyCollection<int> users, CancellationToken ct)
     {

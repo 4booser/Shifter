@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Shifter.Application.Common.Time;
 using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Push;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
@@ -938,5 +940,183 @@ public sealed class SwapsOverHttpTests(Api api)
 
         Assert.Equal(first, kept.Id);
         Assert.NotNull(kept.AcceptedAt);
+    }
+
+    // ==== What the rota says about a shift in a swap ====
+
+    /// <summary>Whether each placement on the rota, as this person reads it, is held by a pending swap.</summary>
+    private static async Task<Dictionary<int, bool>> HeldOnRotaAsync(HttpClient client, int team, DateOnly from, DateOnly to)
+        => (await Read(await client.GetAsync($"/shifter/v1/teams/{team}/rota?from={Iso(from)}&to={Iso(to)}")))
+            .GetProperty("entries")
+            .EnumerateArray()
+            .ToDictionary(
+                entry => entry.GetProperty("day_shift_id").GetInt32(),
+                entry => entry.GetProperty("in_swap").GetBoolean());
+
+    private static async Task<JsonElement> TeamOfAsync(HttpClient owner, int team)
+        => (await Read(await owner.GetAsync("/shifter/v1/teams")))
+            .EnumerateArray()
+            .Single(row => row.GetProperty("id").GetInt32() == team);
+
+    [Fact]
+    public async Task The_rota_tells_the_whole_crew_which_shifts_a_pending_swap_holds_and_lets_go_of_one_that_ran_out()
+    {
+        var date = Monday.AddDays(280);
+        var (host, clock) = HostAt(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        var crew = await CrewAsync("swaphold", date, date.AddDays(7), host, autoClock: false);
+        var (third, _) = await api.SignInAsync("swaphold3", host);
+
+        await JoinAsync(third, await TeamOfAsync(crew.Owner, crew.Team), "Ира");
+
+        var thirdShift = await TemplateAsync(third, autoClock: false);
+
+        await PlaceAsync(third, date.AddDays(3), thirdShift);
+
+        await SwapAsync(crew);
+
+        var ownerPlacement = await PlacementAsync(crew.OwnerShift);
+        var otherPlacement = await PlacementAsync(crew.OtherShift);
+        var thirdPlacement = await PlacementAsync(thirdShift);
+
+        // Somebody who is not in the swap reads it off the rota too: asking
+        // for either shift would only be refused.
+        var held = await HeldOnRotaAsync(third, crew.Team, date, date.AddDays(10));
+
+        Assert.True(held[ownerPlacement]);
+        Assert.True(held[otherPlacement]);
+        Assert.False(held[thirdPlacement]);
+
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "swap.busy"),
+            await RefusalAsync(await ProposeAsync(third, crew.Team, thirdShift, crew.OtherShift)));
+
+        // The owner's day goes by with no answer. The colleague's shift, a
+        // week on, is free again, and the rota says so before anybody opens
+        // the list of swaps.
+        clock.Now = Kyiv(date.AddDays(1), 9);
+
+        held = await HeldOnRotaAsync(third, crew.Team, date, date.AddDays(10));
+
+        Assert.False(held[otherPlacement]);
+
+        await Read(await ProposeAsync(third, crew.Team, thirdShift, crew.OtherShift));
+
+        Assert.True((await HeldOnRotaAsync(crew.Owner, crew.Team, date, date.AddDays(10)))[otherPlacement]);
+    }
+
+    [Fact]
+    public async Task A_shift_held_by_a_swap_in_another_team_is_held_on_this_rota_too_and_the_swap_stands()
+    {
+        var date = Monday.AddDays(287);
+        var (host, _) = HostAt(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        // The owner and Oleh trade in their crew; the owner is also in a
+        // second crew with somebody neither of the two swaps with.
+        var crew = await CrewAsync("swapelse", date, date.AddDays(2), host, autoClock: false);
+        var (stranger, _) = await api.SignInAsync("swapelse3", host);
+        var elsewhere = await Read(await stranger.PostAsJsonAsync("/shifter/v1/teams", new { name = "Бар" }));
+        int second = elsewhere.GetProperty("id").GetInt32();
+
+        await JoinAsync(crew.Owner, elsewhere, "Аня");
+
+        var strangerShift = await TemplateAsync(stranger, autoClock: false);
+
+        await PlaceAsync(stranger, date.AddDays(1), strangerShift);
+
+        int swap = await SwapAsync(crew);
+        var ownerPlacement = await PlacementAsync(crew.OwnerShift);
+
+        // The second crew sees the owner's shift as taken: the server would
+        // refuse a swap of it there for the swap in the first.
+        var held = await HeldOnRotaAsync(stranger, second, date, date.AddDays(3));
+
+        Assert.True(held[ownerPlacement]);
+        Assert.False(held[await PlacementAsync(strangerShift)]);
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "swap.busy"),
+            await RefusalAsync(await ProposeAsync(stranger, second, strangerShift, crew.OwnerShift)));
+
+        // Reading that rota calls off only what can no longer be agreed to:
+        // the swap in the first crew is still there to be answered.
+        Assert.Equal("pending", await StatusAsync(crew.Other, crew.Team, swap));
+    }
+
+    // ==== Which team a push is about ====
+
+    /// <summary>Stands where the push service does and keeps what would have been sent.</summary>
+    private sealed class Pushes : IPushNotifier
+    {
+        private readonly ConcurrentQueue<(string Title, string Ru, string Uk, string Url)> _sent = new();
+
+        public Task NotifyAsync(
+            int userId,
+            Func<string, (string Title, string Body)> text,
+            string url,
+            CancellationToken ct,
+            string? category = null)
+        {
+            _sent.Enqueue((text("ru").Title, text("ru").Body, text("uk").Body, url));
+
+            return Task.CompletedTask;
+        }
+
+        public (string Title, string Ru, string Uk, string Url) Titled(string title)
+            => _sent.Single(push => push.Title == title);
+    }
+
+    private (WebApplicationFactory<Program> Host, Pushes Pushes) HostWithPushes(DateTime utc)
+    {
+        var pushes = new Pushes();
+
+        return (
+            api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(new AppClock(time: new Hands(utc)));
+                services.AddSingleton<IPushNotifier>(pushes);
+            })),
+            pushes);
+    }
+
+    [Fact]
+    public async Task An_offer_to_cover_names_the_team_and_opens_its_rota()
+    {
+        var date = Monday.AddDays(294);
+        var (host, pushes) = HostWithPushes(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        var crew = await CrewAsync("covername", date, host: host, autoClock: false, needsCover: true);
+
+        await OfferAsync(crew.Other, crew.Team, await PlacementAsync(crew.OwnerShift));
+
+        var sent = pushes.Titled("Смену готовы забрать");
+
+        Assert.Equal($"/schedule?team={crew.Team}", sent.Url);
+        Assert.StartsWith("«Смена»: Олег берёт «Вечер»", sent.Ru);
+        Assert.StartsWith("«Смена»: Олег бере «Вечер»", sent.Uk);
+    }
+
+    [Fact]
+    public async Task An_offered_swap_names_the_team_and_opens_its_rota()
+    {
+        var date = Monday.AddDays(308);
+        var (host, pushes) = HostWithPushes(Kyiv(date.AddDays(-2), 12));
+
+        await using var _ = host;
+
+        var crew = await CrewAsync("swapname", date, host: host, autoClock: false);
+
+        await SwapAsync(crew);
+
+        var sent = pushes.Titled("Предлагают обмен");
+
+        Assert.Equal($"/schedule?team={crew.Team}", sent.Url);
+        Assert.StartsWith("«Смена», ", sent.Ru);
+        Assert.StartsWith("«Смена», ", sent.Uk);
     }
 }

@@ -47,13 +47,18 @@ export function coverMove(entry: CoverEntry, today: string): CoverMove {
   return yours === undefined ? { kind: 'take' } : { kind: 'take-back', offerId: yours.offer_id };
 }
 
-/** The shifts a swap can be made of: only what is still ahead, yours on one side and the crew's on the other. */
-export function swapChoices<T extends Pick<Wire.RotaEntryDto, 'date' | 'worked' | 'is_mine'>>(
+/**
+ * The shifts a swap can be made of: only what is still ahead, yours on one
+ * side and the crew's on the other, and nothing a pending swap already holds.
+ * The server refuses a shift promised twice, so offering one would only end
+ * in that refusal.
+ */
+export function swapChoices<T extends Pick<Wire.RotaEntryDto, 'date' | 'worked' | 'is_mine'> & { in_swap?: boolean }>(
   entries: T[],
   today: string,
 ): { ours: T[]; theirs: T[] } {
   const ahead = entries
-    .filter((entry) => entry.date >= today && !entry.worked)
+    .filter((entry) => entry.date >= today && !entry.worked && entry.in_swap !== true)
     .sort((a, b) => a.date.localeCompare(b.date));
 
   return { ours: ahead.filter((entry) => entry.is_mine), theirs: ahead.filter((entry) => !entry.is_mine) };
@@ -88,3 +93,18 @@ export const teamMoves = {
   requestLeave: <T>(teamId: number, body: Wire.LeaveSaveDto) =>
     api<T[]>(`${TEAMS}/${teamId}/planner/leave`, { method: 'POST', body }),
 };
+
+/**
+ * The team a link names, as a push about one team's rota carries it
+ * (`/schedule?team=12`), when the reader is in that team. Anything else is
+ * null, and the tab stays on the team it would have opened anyway.
+ */
+export function linkedTeam(param: unknown, teams: { id: number }[]): number | null {
+  const named = Array.isArray(param) ? param[0] : param;
+
+  if (typeof named !== 'string' || !/^\d+$/.test(named)) return null;
+
+  const id = Number(named);
+
+  return teams.some((team) => team.id === id) ? id : null;
+}

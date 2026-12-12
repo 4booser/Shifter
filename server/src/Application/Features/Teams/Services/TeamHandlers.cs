@@ -35,6 +35,14 @@ public static class TeamRules
 
     public const string ChangedCode = "team.changed";
 
+    /// <summary>
+    /// Where a push about one team's rota opens: that team's, not whichever
+    /// the reader last looked at. Somebody in two teams sees the offers of
+    /// the one picked, and would otherwise land on the other and find nothing.
+    /// A client from before the parameter opens the rota as it always did.
+    /// </summary>
+    public static string ScheduleOf(int teamId) => $"/schedule?team={teamId}";
+
     /// <summary>How long a code lets people in. Long enough to reach everybody it was meant for through a chat; short enough that a code left lying in one stops working on its own.</summary>
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromDays(7);
 
@@ -644,16 +652,21 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
 
     private readonly IUserQuery? _users;
 
+    private readonly SwapService? _swaps;
+
     // The context is optional the same way the audit writer is: unit tests
-    // build this handler on a fake repository and simply get no outings.
+    // build this handler on a fake repository and simply get no outings, and
+    // no swaps either.
     public GetRotaHandler(
         ITeamRepository teams,
         Shifter.Infrastructure.Persistence.DbContexts.ShifterDbContext? db = null,
-        IUserQuery? users = null)
+        IUserQuery? users = null,
+        SwapService? swaps = null)
     {
         _teams = teams;
         _db = db;
         _users = users;
+        _swaps = swaps;
     }
 
     public async Task<RotaDto> Handle(GetRotaDto request, CancellationToken ct)
@@ -718,7 +731,7 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
             .GroupBy(offer => offer.DayShiftId!.Value)
             .ToDictionary(group => group.Key, group => group.ToList());
 
-        RotaEntryDto[] entries = rows
+        RotaRow[] shown = rows
             .Where(row => byUser.ContainsKey(row.UserId))
             // The query has already left out what the crew may not see, so
             // that a hidden shift never leaves the database. The rule is
@@ -730,6 +743,21 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
             // And the place, put to every row the same way, the reader's own
             // included: a team bound to the bar shows nobody the café.
             .Where(row => TeamPlaces.Allows(byUser[row.UserId], row.LocationId))
+            .ToArray();
+
+        // Only a shift still to be worked can be put into a swap, so only
+        // those are asked about.
+        HashSet<int> promised = _swaps is null
+            ? []
+            : await _swaps.PromisedAsync(
+                shown
+                    .Where(row => !row.Worked)
+                    .Select(row => (row.DayShiftId, row.UserId, row.Date))
+                    .ToArray(),
+                team,
+                ct);
+
+        RotaEntryDto[] entries = shown
             .Select(row =>
             {
                 double hours = PaidHours(row);
@@ -761,7 +789,8 @@ public class GetRotaHandler : IRequestHandler<GetRotaDto, RotaDto>
                             offer,
                             byUser.GetValueOrDefault(offer.ClaimantUserId),
                             request.UserId))
-                        .ToArray());
+                        .ToArray(),
+                    promised.Contains(row.DayShiftId));
             })
             .OrderBy(entry => entry.date)
             .ThenBy(entry => entry.start_time)

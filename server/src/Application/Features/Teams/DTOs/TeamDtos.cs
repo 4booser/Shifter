@@ -59,7 +59,9 @@ public record RotaEntryDto(
     /// <summary>Null unless this person shares earnings. See the type remarks.</summary>
     decimal? pay,
     /// <summary>Who has offered to work it.</summary>
-    RotaOfferDto[] offers);
+    RotaOfferDto[] offers,
+    /// <summary>A pending swap already holds it, so a new swap cannot be made of it until that one is answered.</summary>
+    bool in_swap = false);
 
 public record RotaMemberDto(
     int member_id,

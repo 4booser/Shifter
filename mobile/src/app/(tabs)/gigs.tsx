@@ -21,7 +21,8 @@ import { GigReport } from '@/components/gig-report';
 import { Colors, Palette } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { addMonths, currentMonth, dayLabel, monthBounds, todayKey } from '@/lib/calendar';
-import { DaysResponse, ShiftTemplate, toSavePayload } from '@/lib/types';
+import { ShiftTemplate } from '@/lib/types';
+import { addShiftToDay } from '@/lib/day-rewrite';
 import { Gig, payLine, photosOf, postedAgo, templateFromGig, tradeOf } from '@/lib/gigs';
 import { plural, t, tf } from '@/lib/i18n';
 import { buzz } from '@/lib/haptics';
@@ -397,30 +398,9 @@ function GigSheet({
         body: templateFromGig(gig),
       });
 
-      // The day is sent whole, so whatever is already on it comes back with
-      // the new shift rather than being replaced by it.
-      const existing = await api<DaysResponse>(
-        `/shifter/v1/days?from=${gig.date}&to=${gig.date}`,
-      );
-      const payload = toSavePayload(existing.days[0]);
-
-      await api(`/shifter/v1/days/${gig.date}`, {
-        method: 'PUT',
-        body: {
-          ...payload,
-          shifts: [
-            ...payload.shifts,
-            {
-              shift_id: template.id,
-              worked: false,
-              needs_cover: false,
-              actual_start: null,
-              actual_end: null,
-              break_minutes: null,
-            },
-          ],
-        },
-      });
+      // The day is sent whole, so whatever is already on it stays next to the
+      // new shift, and one that moved meanwhile is read again rather than lost.
+      await addShiftToDay(template, gig.date);
 
       setAdded(true);
     } catch (caught) {

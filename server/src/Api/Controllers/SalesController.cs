@@ -12,7 +12,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>The sales positions a shift can carry a share of.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class SalesController : ControllerBase
 {
     private readonly ISalesHandler _salesHandler;

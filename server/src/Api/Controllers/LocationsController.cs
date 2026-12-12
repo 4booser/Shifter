@@ -12,7 +12,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>The places somebody works at, and their pay rules.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class LocationsController : ControllerBase
 {
     private readonly ILocationHandler _locationHandler;

@@ -8,7 +8,7 @@
 папки, и компилятор договорённость о них не проверяет. Серверную логику писали четырьмя способами сразу:
 
 1. обработчики MediatR — только вход, аккаунт и команды;
-2. сервисы на репозиториях `IShifterQuery`/`IShifterCommand` — денежное ядро (`business/Services/*Handler.cs`);
+2. сервисы на репозиториях `IShifterQuery`/`IShifterCommand` — денежное ядро (`Business/Services/*Handler.cs`);
 3. сервисы прямо на `ShifterDbContext` — графики, биржа, обмены, планировщик;
 4. контроллеры, которые сами ходят в базу.
 
@@ -35,8 +35,25 @@
   `ITeamRepository` и другие). На нём держатся юнит-тесты расчётов на подменах (`tests/Shifter.Tests/Fakes.cs`);
 - где логика — чтение и запись без расчётов, — `ShifterDbContext` прямо в сервисе. Отдельный репозиторий ради
   одного запроса — лишний слой;
-- в новом классе — один способ из двух. Классы, где уже смешаны оба (`PlannerService`, `TeamService`,
-  `SignInService` и другие), переписываются, когда их трогают по делу, а не отдельной правкой.
+- в одном классе — один способ из двух. Что классу нужно с другой стороны, он просит у сервиса, у которого это
+  есть, а не берёт второй способ себе. Так приведены все классы, где оба были смешаны:
+  - вход и сессии ходят в токены только через `ITokenQuery`/`ITokenCommand` — команда заодно сбрасывает кэш
+    сессий (`SessionGate`). `AccountSessions` перешёл на них целиком; `PasswordResetService` работает со своими
+    таблицами через контекст, а все входы аккаунта завершает через `AccountSessions`; `SessionService` снимает
+    телефоны и браузеры через `PushDevices` и `BrowserSubscriptions`; `SignInService` выдаёт билет второго шага
+    через `TwoFactorService`, а пригласившего ищет через `IUserQuery`;
+  - фоновые проходы: `DemoSweeper` и `MonthlyLetterService` читают и помечают аккаунты через `IUserQuery`/
+    `IUserCommand`, `SignInSweeper` чистит ссылки сброса через `PasswordResetService`, `PushScheduler` читает место
+    работы через контекст, как всё остальное в нём;
+  - деньги по календарю (`PapersService`, `ChronicleService`, `TaxService`) читаются через `IShifterQuery` —
+    дни там приводятся к поясу человека; выплаты по дню получения — `GetPayoutsReceivedAsync`. Налоговые профили
+    без расчётов вынесены в `TaxProfiles` на контексте;
+  - команды: заявки на вход, привязка к месту и проверка своего места — методы `ITeamRepository`, потому что на
+    нём уже стоят команда, подмены и их юнит-тесты; «сегодня» уходящего участника считает `UserToday`;
+    выходы на подработки команды (`GigOutings`) — сервис на контексте;
+  - смена, поставленная в день извне календаря (бот, принятое назначение планировщика), идёт через
+    `ShiftPlacer`: он сливает её в день через `IShifterCommand` и пишет строку истории, так что `PlannerService` и
+    бот остаются на контексте.
 
 От репозиториев не отказываемся: без них денежное ядро тестируется только через HTTP на Postgres. Если когда-нибудь
 отказываться, сначала нужен план переноса этих тестов (SQLite или `Shifter.Api.Tests`).
@@ -57,8 +74,21 @@
 контроллер делится без смены API. Бывший `BusinessController` (52 действия) разбит на `LocationsController`,
 `ShiftsController`, `SalesController`, `DaysController`, `PayoutsController`, `ExpensesController`,
 `DocumentsController`, `GoalsController`, `EventsController`, `EventTemplatesController`, `WorkHistoryController`.
-У всех тег `Business` в описании API (`BusinessApi.Tag`), чтобы сгенерированные для клиентов типы в `shared/api`
-не изменились.
+Так же разделены и остальные контроллеры больше пятнадцати действий:
+
+- `GigsController` (26) → `GigsController` (объявления), `GigMarketController`, `GigRepliesController`,
+  `GigReviewsController`, `GigSeekersController`, `GigReportsController`;
+- `PlannerController` (25) → `PlannerController` (неделя), `PlannerAssignmentsController`, `PlannerPoolController`,
+  `PlannerHandoverController`, `PlannerLeaveController`;
+- `TeamsController` (22) → `TeamsController` (команда), `TeamJoinRequestsController`, `TeamMembersController`,
+  `TeamRotaController`;
+- `AuthController` (20) → `AuthController` (вход и выход), `PasswordResetController`, `TwoFactorController`,
+  `AuthSettingsController`;
+- `RosterController` (18) → `RosterController` (графики), `RosterMonthController`, `RosterStaffController`.
+
+Тег в описании API остаётся тем, каким был у области, пока она была одним контроллером (`ApiTags`: `Business`,
+`Gigs`, `Planner`, `Teams`, `Auth`, `Roster`), поэтому `shared/api` и сгенерированные для клиентов типы не
+изменились.
 
 ## Что держат тесты
 
@@ -68,15 +98,20 @@
 - `ClaimTypes.NameIdentifier` в `Api` читает только `ClaimsPrincipalExtensions`;
 - `Domain` не ссылается на `Application`, `Infrastructure` и `Api` ни в исходниках, ни в типах членов;
 - в `Infrastructure` нет интерфейсов: швы объявляет Application;
-- ни один контроллер не принимает контекст EF ни в конструкторе, ни через `[FromServices]`.
+- ни один контроллер не принимает контекст EF ни в конструкторе, ни через `[FromServices]`;
+- ни в одном файле `Application` и `Api` контекст EF не встречается вместе с интерфейсом репозитория из
+  `Application/Common/Repositories` (комментарии не в счёт): класс, статический помощник и фоновый проход,
+  достающий зависимости из своего scope, ходят в базу одним способом;
+- ни у одного контроллера нет больше пятнадцати действий.
 
 `tests/Shifter.Tests/TeamRolesTests.cs` — правило ролей команды.
 
 ## Что ещё не приведено к решению
 
-- Действий больше пятнадцати у `GigsController` (26), `PlannerController` (25), `TeamsController` (22),
-  `AuthController` (20), `RosterController` (18). Делить их — так же, как `BusinessController`, без смены маршрутов.
-- Папка `Features/business` названа в нижнем регистре; переименование в `Business` — отдельной механической правкой.
+- Четыре контроллера берут репозиторий сами, мимо сервиса: `AuthSettingsController` (`IUserQuery`/`IUserCommand`
+  для цели, копилки, цветов и отдыха), `PayoutsController` (`IShifterCommand`), `WorkHistoryController` и
+  `ShareController` (`IShifterQuery`). Контекст EF они не берут, поэтому тест контроллеров их не ловит; вынести
+  это в сервисы фич — отдельной правкой.
 
 ## Отвергнутые варианты
 

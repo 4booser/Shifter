@@ -13,7 +13,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>Money goals and the ones already crossed.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class GoalsController : ControllerBase
 {
     private readonly IGoalHandler _goals;

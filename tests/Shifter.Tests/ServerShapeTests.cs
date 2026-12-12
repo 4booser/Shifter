@@ -173,4 +173,26 @@ public class ServerShapeTests
 
         Assert.Empty(both);
     }
+
+    /// <summary>How many routes one controller may serve before it is split by resource, the way the calendar's was.</summary>
+    private const int MostActions = 15;
+
+    [Fact]
+    public void No_controller_serves_more_than_fifteen_routes()
+    {
+        // A route is the action's attribute, not the class it sits in, so a controller is split without the API
+        // changing; past fifteen routes one class is several resources, and a reader looking for one has to page
+        // past the others.
+        string[] crowded = Server.GetTypes()
+            .Where(type => typeof(Microsoft.AspNetCore.Mvc.ControllerBase).IsAssignableFrom(type) && !type.IsAbstract)
+            .Select(type => (type.Name, Actions: type
+                .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Count(method => method.GetCustomAttributes<Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute>().Any())))
+            .Where(controller => controller.Actions > MostActions)
+            .Select(controller => $"{controller.Name}: {controller.Actions}")
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Empty(crowded);
+    }
 }

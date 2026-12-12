@@ -14,7 +14,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>Money that arrived, when more was due, and the line drawn under a shortfall.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class PayoutsController : ControllerBase
 {
     private readonly IPayoutHandler _payoutHandler;

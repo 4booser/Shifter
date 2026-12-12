@@ -12,7 +12,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>Shift templates: the palette the calendar is painted from.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class ShiftsController : ControllerBase
 {
     private readonly IShiftHandler _shiftHandler;

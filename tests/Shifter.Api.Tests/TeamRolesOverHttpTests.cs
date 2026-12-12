@@ -710,9 +710,14 @@ public sealed class TeamRolesOverHttpTests(Api api)
     public void The_table_names_every_route_of_the_three_controllers_that_changes_something()
     {
         // Read off the controllers themselves, so a route added to one of
-        // them without a row above fails here instead of going unasked.
+        // them without a row above fails here instead of going unasked. A
+        // team's routes are served by several controllers, a resource each:
+        // every controller under the team's path is in, whatever it is named.
         var written = typeof(Program).Assembly.GetTypes()
-            .Where(type => type.Name is "TeamsController" or "PlannerController" or "SwapsController")
+            .Where(type => typeof(Microsoft.AspNetCore.Mvc.ControllerBase).IsAssignableFrom(type)
+                && type.GetCustomAttributes(inherit: true)
+                    .OfType<Microsoft.AspNetCore.Mvc.RouteAttribute>()
+                    .Any(route => route.Template.StartsWith("shifter/v1/teams", StringComparison.Ordinal)))
             .SelectMany(type => type.GetMethods()
                 .SelectMany(method => method.GetCustomAttributes(inherit: true)
                     .OfType<Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute>()

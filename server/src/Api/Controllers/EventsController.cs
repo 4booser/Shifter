@@ -12,7 +12,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>The calendar's non-working side: leave, sick days, appointments.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class EventsController : ControllerBase
 {
     private readonly IEventHandler _eventHandler;

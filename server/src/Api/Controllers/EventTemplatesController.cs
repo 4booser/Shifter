@@ -12,7 +12,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>The palette for the calendar's non-working side.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class EventTemplatesController : ControllerBase
 {
     private readonly IEventTemplateHandler _eventTemplateHandler;

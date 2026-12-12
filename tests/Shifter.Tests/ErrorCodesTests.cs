@@ -24,6 +24,9 @@ public partial class ErrorCodesTests
     private static readonly string[] Coded =
     [
         "Api/Controllers/AuthController.cs",
+        "Api/Controllers/AuthSettingsController.cs",
+        "Api/Controllers/PasswordResetController.cs",
+        "Api/Controllers/TwoFactorController.cs",
         "Application/Features/Auth/Services/AuthTokenIssuer.cs",
         "Application/Features/Auth/Services/PasswordResetService.cs",
         "Application/Features/Auth/Services/PasswordRules.cs",

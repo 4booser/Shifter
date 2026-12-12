@@ -13,7 +13,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>What the work cost, once or every month.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class ExpensesController : ControllerBase
 {
     private readonly IExpenseHandler _expenses;

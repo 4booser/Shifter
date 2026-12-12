@@ -12,7 +12,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>The calendar's days, one or many at a time, and the figures read off them.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class DaysController : ControllerBase
 {
     private readonly IDayHandler _dayHandler;

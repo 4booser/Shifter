@@ -14,7 +14,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>A biography made of shifts.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class WorkHistoryController : ControllerBase
 {
     private readonly IShifterQuery _query;

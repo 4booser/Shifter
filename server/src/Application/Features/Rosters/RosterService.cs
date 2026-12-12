@@ -171,7 +171,7 @@ public sealed class RosterService
             return await _db.SaveChangesAsync(ct);
         }, ct);
 
-    // Compat (README, «Версия приложения и ветки совместимости»): the bare flag goes with the one in RosterController.
+    // Compat (README, «Версия приложения и ветки совместимости»): the bare flag goes with the one in RosterMonthController.
     /// <summary>A month as the owner's screens read it. A day with no set time goes out only to a caller that asks for bare days: a build from before them reads a null time and falls over.</summary>
     public async Task<RosterMonthDto> MonthAsync(int rosterId, int userId, string? month, bool bare, CancellationToken ct)
     {

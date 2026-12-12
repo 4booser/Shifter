@@ -12,7 +12,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>The papers without which somebody is not allowed on shift.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class DocumentsController : ControllerBase
 {
     private readonly DocumentHandler _documents;

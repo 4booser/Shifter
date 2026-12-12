@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { ApiError } from '@/lib/api';
 import { AssistantGap, AssistantMessage, AssistantReport, assistant } from '@/lib/assistant';
 import { Consents, consents } from '@/lib/consents';
@@ -284,7 +284,7 @@ export default function AssistantScreen() {
             disabled={busy || draft.trim() === ''}
             onPress={() => void ask(draft)}
           >
-            <Ionicons name="arrow-up" size={20} color="#fff" />
+            <Ionicons name="arrow-up" size={20} color={palette.accentInk} />
           </Press>
         </View>
       )}
@@ -365,7 +365,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 20,
       paddingBottom: 8,
     },
-    title: { color: palette.text, fontSize: 26, fontWeight: '800' },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
 
     tabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingBottom: 10 },
     tab: {
@@ -377,25 +377,25 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 8,
     },
     tabOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    tabText: { color: palette.text, fontSize: 13, fontWeight: '600' },
-    tabTextOn: { color: '#fff' },
+    tabText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600' },
+    tabTextOn: { color: palette.accentInk },
 
     body: { flex: 1 },
     bodyInner: { padding: 20, paddingTop: 4, paddingBottom: 28, gap: 10 },
-    lead: { color: palette.textSecondary, fontSize: 14, lineHeight: 20 },
-    error: { color: palette.danger, fontSize: 13 },
+    lead: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 20 },
+    error: { color: palette.danger, fontSize: FontSize.sm },
 
     bubble: { maxWidth: '88%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
     mine: { alignSelf: 'flex-end', backgroundColor: palette.accent },
-    mineText: { color: '#fff', fontSize: 15, lineHeight: 21 },
+    mineText: { color: palette.accentInk, fontSize: FontSize.base, lineHeight: 21 },
     theirs: {
       alignSelf: 'flex-start',
       backgroundColor: palette.backgroundElement,
       borderColor: palette.border,
       borderWidth: 1,
     },
-    theirsText: { color: palette.text, fontSize: 15, lineHeight: 21 },
-    stamp: { color: palette.textSecondary, fontSize: 11, marginTop: 5 },
+    theirsText: { color: palette.text, fontSize: FontSize.base, lineHeight: 21 },
+    stamp: { color: palette.textSecondary, fontSize: FontSize['2xs'], marginTop: 5 },
 
     openers: { gap: 8, marginTop: 8 },
     opener: {
@@ -405,7 +405,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 10,
     },
-    openerText: { color: palette.text, fontSize: 13.5 },
+    openerText: { color: palette.text, fontSize: FontSize.md },
 
     composer: {
       flexDirection: 'row',
@@ -426,7 +426,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 16,
       paddingVertical: 11,
       color: palette.text,
-      fontSize: 15,
+      fontSize: FontSize.base,
     },
     send: {
       width: 42,
@@ -445,7 +445,7 @@ const makeStyles = (palette: Palette) =>
       padding: 14,
       gap: 10,
     },
-    gapQuestion: { color: palette.text, fontSize: 14.5, lineHeight: 20 },
+    gapQuestion: { color: palette.text, fontSize: FontSize.base, lineHeight: 20 },
     gapRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     gapInput: { borderRadius: 12 },
     gapSave: {
@@ -454,7 +454,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 16,
       paddingVertical: 11,
     },
-    gapSaveText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+    gapSaveText: { color: palette.accentInk, fontSize: FontSize.sm, fontWeight: '700' },
 
     primary: {
       backgroundColor: palette.accent,
@@ -463,7 +463,7 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       marginTop: 4,
     },
-    primaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    primaryText: { color: palette.accentInk, fontSize: FontSize.base, fontWeight: '700' },
 
     reportCard: {
       backgroundColor: palette.backgroundElement,
@@ -474,7 +474,7 @@ const makeStyles = (palette: Palette) =>
       gap: 10,
       marginTop: 6,
     },
-    reportSummary: { color: palette.text, fontSize: 16, fontWeight: '700', lineHeight: 22 },
+    reportSummary: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700', lineHeight: 22 },
     statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     stat: {
       minWidth: '46%',
@@ -484,7 +484,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 9,
     },
-    statLabel: { color: palette.textSecondary, fontSize: 11 },
-    statValue: { color: palette.text, fontSize: 16, fontWeight: '800', marginTop: 2 },
-    paragraph: { color: palette.text, fontSize: 14, lineHeight: 21 },
+    statLabel: { color: palette.textSecondary, fontSize: FontSize['2xs'] },
+    statValue: { color: palette.text, fontSize: FontSize.lg, fontWeight: '800', marginTop: 2 },
+    paragraph: { color: palette.text, fontSize: FontSize.md, lineHeight: 21 },
   });

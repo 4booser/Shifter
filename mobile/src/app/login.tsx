@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/store/session';
 import { demoRefusal } from '@/lib/demo';
@@ -279,7 +279,7 @@ export default function LoginScreen() {
                 disabled={busy || email.trim() === ''}
                 onPress={() => void submitForgot()}
               >
-                {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t('Прислать письмо')}</Text>}
+                {busy ? <ActivityIndicator color={palette.accentInk} /> : <Text style={styles.buttonText}>{t('Прислать письмо')}</Text>}
               </Press>
             )}
 
@@ -318,7 +318,7 @@ export default function LoginScreen() {
               disabled={busy || code.trim().length < 6}
               onPress={() => void submitCode()}
             >
-              {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t('Подтвердить')}</Text>}
+              {busy ? <ActivityIndicator color={palette.accentInk} /> : <Text style={styles.buttonText}>{t('Подтвердить')}</Text>}
             </Press>
 
             <Press
@@ -389,7 +389,7 @@ export default function LoginScreen() {
             onPress={() => void submit()}
           >
             {busy ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={palette.accentInk} />
             ) : (
               <Text style={styles.buttonText}>{mode === 'in' ? t('Войти') : t('Создать аккаунт')}</Text>
             )}
@@ -455,21 +455,21 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    logoLetter: { color: '#fff', fontSize: 20, fontWeight: '800' },
-    brand: { fontSize: 24, fontWeight: '800', color: palette.text, letterSpacing: -0.5 },
-    lede: { color: palette.textSecondary, fontSize: 15, marginBottom: 6 },
+    logoLetter: { color: palette.accentInk, fontSize: FontSize['2xl'], fontWeight: '800' },
+    brand: { fontSize: FontSize['3xl'], fontWeight: '800', color: palette.text, letterSpacing: -0.5 },
+    lede: { color: palette.textSecondary, fontSize: FontSize.base, marginBottom: 6 },
     input: {
       borderWidth: 1,
       borderColor: palette.border,
       borderRadius: 14,
       paddingHorizontal: 14,
       paddingVertical: 12,
-      fontSize: 16,
+      fontSize: FontSize.lg,
       color: palette.text,
       backgroundColor: palette.background,
     },
-    hint: { color: palette.textSecondary, fontSize: 13, lineHeight: 18 },
-    error: { color: palette.danger, fontSize: 13.5 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18 },
+    error: { color: palette.danger, fontSize: FontSize.md },
     button: {
       backgroundColor: palette.accent,
       borderRadius: 14,
@@ -479,7 +479,7 @@ const makeStyles = (palette: Palette) =>
     },
     buttonOff: { opacity: 0.45 },
     pressed: { opacity: 0.85 },
-    buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+    buttonText: { color: palette.accentInk, fontSize: FontSize.lg, fontWeight: '700' },
     quietButton: {
       borderWidth: 1,
       borderColor: palette.border,
@@ -488,6 +488,6 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       backgroundColor: palette.background,
     },
-    quietButtonText: { color: palette.text, fontSize: 16, fontWeight: '600' },
+    quietButtonText: { color: palette.text, fontSize: FontSize.lg, fontWeight: '600' },
     switch: { color: palette.accent, textAlign: 'center', paddingVertical: 6, fontWeight: '600' },
   });

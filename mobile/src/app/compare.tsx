@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { addMonths, currentMonth, monthBounds, monthLabel, YearMonth } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
@@ -150,7 +150,7 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 20, paddingBottom: 48, gap: 12 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 22, fontWeight: '800' },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
     picker: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -160,8 +160,8 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 10,
     },
-    pickerLabel: { color: palette.text, fontSize: 14.5, fontWeight: '700' },
-    error: { color: palette.danger, fontSize: 13.5 },
+    pickerLabel: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    error: { color: palette.danger, fontSize: FontSize.md },
     card: {
       backgroundColor: palette.backgroundElement,
       borderRadius: 16,
@@ -175,10 +175,10 @@ const makeStyles = (palette: Palette) =>
       gap: 8,
     },
     rowBorder: { borderTopWidth: 1, borderTopColor: palette.border },
-    rowLabel: { color: palette.textSecondary, fontSize: 13.5, flexShrink: 1 },
+    rowLabel: { color: palette.textSecondary, fontSize: FontSize.md, flexShrink: 1 },
     rowValues: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    was: { color: palette.textSecondary, fontSize: 13.5 },
-    is: { color: palette.text, fontSize: 14.5, fontWeight: '700' },
-    delta: { fontSize: 12, fontWeight: '700' },
-    hint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 18 },
+    was: { color: palette.textSecondary, fontSize: FontSize.md },
+    is: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    delta: { fontSize: FontSize.xs, fontWeight: '700' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18 },
   });

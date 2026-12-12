@@ -1,7 +1,7 @@
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { money } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
@@ -160,20 +160,20 @@ const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     rows: { gap: 6 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    rowLabel: { width: 38, color: palette.textSecondary, fontSize: 12 },
+    rowLabel: { width: 38, color: palette.textSecondary, fontSize: FontSize.xs },
     rowLabelCurrent: { color: palette.text, fontWeight: '700' },
     track: { flex: 1, height: 18, borderRadius: 9, backgroundColor: palette.backgroundSelected, overflow: 'hidden' },
     fill: { height: '100%', borderRadius: 9 },
-    rowValue: { width: 74, textAlign: 'right', color: palette.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] },
+    rowValue: { width: 74, textAlign: 'right', color: palette.textSecondary, fontSize: FontSize.xs, fontVariant: ['tabular-nums'] },
     rowValuePeak: { color: palette.text, fontWeight: '700' },
     flow: { gap: 10 },
     legend: { gap: 4 },
     legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     dot: { width: 9, height: 9, borderRadius: 5 },
-    legendName: { flex: 1, color: palette.textSecondary, fontSize: 13 },
-    legendValue: { color: palette.text, fontWeight: '600', fontSize: 13, fontVariant: ['tabular-nums'] },
+    legendName: { flex: 1, color: palette.textSecondary, fontSize: FontSize.sm },
+    legendValue: { color: palette.text, fontWeight: '600', fontSize: FontSize.sm, fontVariant: ['tabular-nums'] },
     dial: { alignItems: 'center', justifyContent: 'center' },
     dialCentre: { position: 'absolute', alignItems: 'center' },
-    dialHour: { color: palette.text, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
-    dialLabel: { color: palette.textSecondary, fontSize: 11 },
+    dialHour: { color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800', fontVariant: ['tabular-nums'] },
+    dialLabel: { color: palette.textSecondary, fontSize: FontSize['2xs'] },
   });

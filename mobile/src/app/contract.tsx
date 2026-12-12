@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { contractToSend } from '@/lib/contract';
 import { t } from '@/lib/i18n';
@@ -143,12 +143,12 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 20, paddingBottom: 48, gap: 12 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 22, fontWeight: '800' },
-    lead: { color: palette.textSecondary, fontSize: 13, lineHeight: 19 },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
+    lead: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 19 },
     input: {
       minHeight: 140,
       color: palette.text,
-      fontSize: 13.5,
+      fontSize: FontSize.md,
       backgroundColor: palette.backgroundElement,
       borderRadius: 14,
       borderWidth: 1,
@@ -162,14 +162,14 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 13,
       alignItems: 'center',
     },
-    primaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    primaryText: { color: palette.accentInk, fontSize: FontSize.base, fontWeight: '700' },
     card: {
       backgroundColor: palette.backgroundElement,
       borderRadius: 16,
       padding: 14,
       gap: 8,
     },
-    cardTitle: { color: palette.text, fontSize: 14.5, fontWeight: '700' },
-    question: { color: palette.text, fontSize: 13.5, lineHeight: 19 },
-    hint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 18 },
+    cardTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    question: { color: palette.text, fontSize: FontSize.md, lineHeight: 19 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18 },
   });

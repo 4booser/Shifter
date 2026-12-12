@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { money } from '@/lib/types';
@@ -118,12 +118,12 @@ const makeStyles = (palette: Palette) =>
       padding: 14,
       gap: 6,
     },
-    cardTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    hint: { color: palette.textSecondary, fontSize: 12, marginBottom: 4 },
+    cardTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, marginBottom: 4 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    when: { color: palette.textSecondary, fontSize: 11.5, width: 92, fontVariant: ['tabular-nums'] },
+    when: { color: palette.textSecondary, fontSize: FontSize.xs, width: 92, fontVariant: ['tabular-nums'] },
     track: { flex: 1, height: 12, borderRadius: 6, backgroundColor: palette.background, overflow: 'hidden' },
     bar: { height: '100%', borderRadius: 6 },
-    hours: { color: palette.text, fontSize: 12, fontWeight: '600', width: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
-    summary: { color: palette.text, fontSize: 12.5, marginTop: 4, lineHeight: 17 },
+    hours: { color: palette.text, fontSize: FontSize.xs, fontWeight: '600', width: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
+    summary: { color: palette.text, fontSize: FontSize.sm, marginTop: 4, lineHeight: 17 },
   });

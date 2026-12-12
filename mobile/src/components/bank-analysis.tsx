@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Appear, Roll } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { monthBounds, shortDate, YearMonth } from '@/lib/calendar';
 import { moneyLasted, MonoStatementItem, periodTotals, spendingByCategory } from '@/lib/mono';
 import {
@@ -259,7 +259,7 @@ export function BankAnalysis({
 const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     list: { gap: 10 },
-    empty: { color: palette.textSecondary, fontSize: 13.5, paddingVertical: 12 },
+    empty: { color: palette.textSecondary, fontSize: FontSize.md, paddingVertical: 12 },
 
     twin: {
       flexDirection: 'row',
@@ -274,20 +274,20 @@ const makeStyles = (palette: Palette) =>
     rule: { width: 1, alignSelf: 'stretch', backgroundColor: palette.border },
     halfLabel: {
       color: palette.textSecondary,
-      fontSize: 10.5,
+      fontSize: FontSize['2xs'],
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.5,
     },
     halfValue: {
       color: palette.text,
-      fontSize: 21,
+      fontSize: FontSize['2xl'],
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
       letterSpacing: -0.4,
       textAlign: 'center',
     },
-    halfWho: { color: palette.textSecondary, fontSize: 11 },
+    halfWho: { color: palette.textSecondary, fontSize: FontSize['2xs'] },
 
     strip: {
       flexDirection: 'row',
@@ -302,19 +302,19 @@ const makeStyles = (palette: Palette) =>
     cellRule: { width: 1, alignSelf: 'stretch', backgroundColor: palette.border },
     cellValue: {
       color: palette.text,
-      fontSize: 16.5,
+      fontSize: FontSize.lg,
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
       textAlign: 'center',
     },
     cellLabel: {
       color: palette.textSecondary,
-      fontSize: 10,
+      fontSize: FontSize.micro,
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.4,
     },
-    note: { color: palette.textSecondary, fontSize: 12.5, textAlign: 'center', lineHeight: 17 },
+    note: { color: palette.textSecondary, fontSize: FontSize.sm, textAlign: 'center', lineHeight: 17 },
 
     card: {
       backgroundColor: palette.backgroundElement,
@@ -324,25 +324,25 @@ const makeStyles = (palette: Palette) =>
       padding: 13,
       gap: 8,
     },
-    cardTitle: { color: palette.text, fontSize: 15, fontWeight: '800' },
-    cardNote: { color: palette.text, fontSize: 13, lineHeight: 19 },
-    cardFaint: { color: palette.textSecondary, fontSize: 12 },
+    cardTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '800' },
+    cardNote: { color: palette.text, fontSize: FontSize.sm, lineHeight: 19 },
+    cardFaint: { color: palette.textSecondary, fontSize: FontSize.xs },
     rateRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
     rateHalf: { flex: 1, alignItems: 'center', gap: 2 },
     rateBig: {
       color: palette.text,
-      fontSize: 24,
+      fontSize: FontSize['3xl'],
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
     },
-    rateLabel: { color: palette.textSecondary, fontSize: 11.5, textAlign: 'center' },
+    rateLabel: { color: palette.textSecondary, fontSize: FontSize.xs, textAlign: 'center' },
     bar: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-    barName: { color: palette.text, fontSize: 12.5, width: 132 },
+    barName: { color: palette.text, fontSize: FontSize.sm, width: 132 },
     track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: palette.backgroundSelected },
     fill: { height: 8, borderRadius: 4, backgroundColor: palette.accent },
     barValue: {
       color: palette.text,
-      fontSize: 12.5,
+      fontSize: FontSize.sm,
       fontWeight: '700',
       fontVariant: ['tabular-nums'],
       minWidth: 66,

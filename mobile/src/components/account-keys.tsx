@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Linking, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { passwordProblem } from '@/lib/password-rules';
@@ -124,7 +124,7 @@ function PasswordCard({ palette, hasPassword }: { palette: Palette; hasPassword:
         onPress={() => void submit()}
       >
         {busy ? (
-          <ActivityIndicator color="#fff" />
+          <ActivityIndicator color={palette.accentInk} />
         ) : (
           <Text style={styles.buttonText}>{t('Сменить пароль')}</Text>
         )}
@@ -219,7 +219,7 @@ function TwoFactorCard({
             disabled={busy || code.trim().length < 6}
             onPress={() => void disable()}
           >
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t('Выключить')}</Text>}
+            {busy ? <ActivityIndicator color={palette.accentInk} /> : <Text style={styles.buttonText}>{t('Выключить')}</Text>}
           </Press>
         </>
       )}
@@ -231,7 +231,7 @@ function TwoFactorCard({
           </Text>
           {said !== null && <Text style={[styles.note, { color: palette.danger }]}>{said}</Text>}
           <Press style={styles.button} disabled={busy} onPress={() => void begin()}>
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t('Включить')}</Text>}
+            {busy ? <ActivityIndicator color={palette.accentInk} /> : <Text style={styles.buttonText}>{t('Включить')}</Text>}
           </Press>
         </>
       )}
@@ -262,7 +262,7 @@ function TwoFactorCard({
             disabled={busy || code.trim().length !== 6}
             onPress={() => void enable()}
           >
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t('Подтвердить')}</Text>}
+            {busy ? <ActivityIndicator color={palette.accentInk} /> : <Text style={styles.buttonText}>{t('Подтвердить')}</Text>}
           </Press>
         </>
       )}
@@ -302,7 +302,7 @@ const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     section: {
       color: palette.textSecondary,
-      fontSize: 13,
+      fontSize: FontSize.sm,
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.4,
@@ -317,8 +317,8 @@ const makeStyles = (palette: Palette) =>
       padding: 14,
       marginBottom: 10,
     },
-    cardTitle: { color: palette.text, fontSize: 15, fontWeight: '700', marginBottom: 6 },
-    hint: { color: palette.textSecondary, fontSize: 13, lineHeight: 18, marginBottom: 10 },
+    cardTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700', marginBottom: 6 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18, marginBottom: 10 },
     input: {
       borderWidth: 1,
       borderColor: palette.border,
@@ -329,12 +329,12 @@ const makeStyles = (palette: Palette) =>
       marginBottom: 8,
       backgroundColor: palette.background,
     },
-    note: { fontSize: 13, marginBottom: 8 },
+    note: { fontSize: FontSize.sm, marginBottom: 8 },
     link: { color: palette.accent, fontWeight: '600', marginBottom: 8 },
     secret: {
       color: palette.text,
       fontFamily: 'Menlo',
-      fontSize: 13,
+      fontSize: FontSize.sm,
       lineHeight: 20,
       marginBottom: 10,
     },
@@ -349,5 +349,5 @@ const makeStyles = (palette: Palette) =>
     // Not opacity: Press's own animated style sets opacity at rest and
     // would win the merge. A colour reads as "not yet" just as well.
     buttonOff: { backgroundColor: palette.border },
-    buttonText: { color: '#fff', fontWeight: '700' },
+    buttonText: { color: palette.accentInk, fontWeight: '700' },
   });

@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { buzz } from '@/lib/haptics';
 
 const PILL_HEIGHT = 30;
@@ -120,6 +120,6 @@ const makeStyles = (palette: Palette) =>
       backgroundColor: palette.accentSoft,
     },
     tab: { flex: 1, alignItems: 'center', gap: 3, paddingHorizontal: 2 },
-    label: { color: palette.textSecondary, fontSize: 10, fontWeight: '600' },
+    label: { color: palette.textSecondary, fontSize: FontSize.micro, fontWeight: '600' },
     labelOn: { color: palette.accent, fontWeight: '800' },
   });

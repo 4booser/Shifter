@@ -5,7 +5,7 @@ import { Circle } from '@shopify/react-native-skia';
 import type { SharedValue } from 'react-native-reanimated';
 import { runOnJS, useAnimatedReaction } from 'react-native-reanimated';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { BriefFacts, assistant } from '@/lib/assistant';
 import { todayKey } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
@@ -142,8 +142,8 @@ const makeStyles = (palette: Palette) =>
       padding: 16,
       marginTop: 12,
     },
-    title: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    hint: { color: palette.textSecondary, fontSize: 12, marginTop: 3, marginBottom: 10 },
+    title: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 3, marginBottom: 10 },
     plot: { height: 190 },
-    answer: { color: palette.text, fontSize: 13, fontWeight: '600', marginTop: 8 },
+    answer: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600', marginTop: 8 },
   });

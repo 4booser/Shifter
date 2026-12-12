@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 import { FlowBand, balance, spareNames } from '@/lib/mono-flow';
 import { money } from '@/lib/types';
@@ -237,11 +237,11 @@ const OUTWARD = '#a8761b';
 
 const sheet = (palette: Palette) =>
   StyleSheet.create({
-    title: { color: palette.text, fontSize: 13, fontWeight: '700', marginBottom: 8 },
+    title: { color: palette.text, fontSize: FontSize.sm, fontWeight: '700', marginBottom: 8 },
     legend: { flexDirection: 'row', gap: 12, marginTop: 10 },
     legendSide: { flex: 1, gap: 4 },
     legendRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     dot: { width: 8, height: 8, borderRadius: 3 },
-    legendName: { color: palette.textSecondary, fontSize: 11.5, flex: 1 },
-    legendValue: { color: palette.text, fontSize: 11.5, fontWeight: '700' },
+    legendName: { color: palette.textSecondary, fontSize: FontSize.xs, flex: 1 },
+    legendValue: { color: palette.text, fontSize: FontSize.xs, fontWeight: '700' },
   });

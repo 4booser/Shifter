@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { IcsOccurrence, readIcs, splitAtToday } from '@/lib/ics';
 import { IcsEvent, IcsShift, Placed, placeIcs } from '@/lib/ics-placing';
@@ -167,7 +167,7 @@ export default function ImportIcsScreen() {
       </Text>
 
       <Press style={styles.pickButton} onPress={() => void pick()}>
-        <Ionicons name="document-outline" size={18} color="#fff" />
+        <Ionicons name="document-outline" size={18} color={palette.accentInk} />
         <Text style={styles.pickText}>{t('Выбрать .ics файл')}</Text>
       </Press>
 
@@ -270,7 +270,7 @@ export default function ImportIcsScreen() {
       {groups.length > 0 && (
         <Press style={styles.applyButton} disabled={busy} onPress={() => void apply()}>
           {busy ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={palette.accentInk} />
           ) : (
             <Text style={styles.applyText}>{t('Разложить по календарю')}</Text>
           )}
@@ -285,10 +285,10 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 16, paddingBottom: 48, gap: 10 },
     headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    title: { color: palette.text, fontSize: 22, fontWeight: '800' },
-    hint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 17 },
-    error: { color: palette.danger, fontSize: 13 },
-    done: { color: palette.good, fontSize: 13, fontWeight: '700' },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 17 },
+    error: { color: palette.danger, fontSize: FontSize.sm },
+    done: { color: palette.good, fontSize: FontSize.sm, fontWeight: '700' },
     pickButton: {
       flexDirection: 'row',
       gap: 8,
@@ -298,23 +298,23 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    pickText: { color: '#fff', fontSize: 14.5, fontWeight: '700' },
+    pickText: { color: palette.accentInk, fontSize: FontSize.base, fontWeight: '700' },
     group: { backgroundColor: palette.backgroundElement, borderRadius: 14, padding: 12, gap: 8 },
     groupHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-    groupName: { color: palette.text, fontSize: 14.5, fontWeight: '700', flex: 1 },
+    groupName: { color: palette.text, fontSize: FontSize.base, fontWeight: '700', flex: 1 },
     pastRow: { flexDirection: 'row', alignItems: 'flex-start' },
     pastText: { flex: 1, gap: 2 },
-    groupMeta: { color: palette.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] },
+    groupMeta: { color: palette.textSecondary, fontSize: FontSize.xs, fontVariant: ['tabular-nums'] },
     fates: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     fate: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: palette.background },
     fateOn: { backgroundColor: palette.accent },
-    fateText: { color: palette.textSecondary, fontSize: 12.5 },
-    fateTextOn: { color: '#fff', fontWeight: '700' },
+    fateText: { color: palette.textSecondary, fontSize: FontSize.sm },
+    fateTextOn: { color: palette.accentInk, fontWeight: '700' },
     applyButton: {
       backgroundColor: palette.accent,
       borderRadius: 12,
       paddingVertical: 13,
       alignItems: 'center',
     },
-    applyText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    applyText: { color: palette.accentInk, fontSize: FontSize.base, fontWeight: '700' },
   });

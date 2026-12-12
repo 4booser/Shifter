@@ -4,7 +4,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, Text
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { categoryOf, dayOf, fromMinor, payerName } from '@/lib/mono';
 import { useMono } from '@/store/mono';
 import { covers, dayLabel } from '@/lib/calendar';
@@ -369,10 +369,10 @@ export function DayPeek({
               }
             >
               {busy === 'worked' ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={palette.accentInk} />
               ) : (
                 <>
-                  <Ionicons name="checkmark" size={17} color="#fff" />
+                  <Ionicons name="checkmark" size={17} color={palette.accentInk} />
                   <Text style={styles.primaryText}>{t('Отработана')}</Text>
                 </>
               )}
@@ -433,9 +433,9 @@ const makeStyles = (palette: Palette) =>
       backgroundColor: palette.border,
     },
     head: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-    title: { flex: 1, fontSize: 20, fontWeight: '800', color: palette.text, letterSpacing: -0.4 },
-    earned: { fontSize: 20, fontWeight: '800', color: palette.text, fontVariant: ['tabular-nums'] },
-    plannedMoney: { fontSize: 14, fontWeight: '700', color: palette.textSecondary },
+    title: { flex: 1, fontSize: FontSize['2xl'], fontWeight: '800', color: palette.text, letterSpacing: -0.4 },
+    earned: { fontSize: FontSize['2xl'], fontWeight: '800', color: palette.text, fontVariant: ['tabular-nums'] },
+    plannedMoney: { fontSize: FontSize.md, fontWeight: '700', color: palette.textSecondary },
 
     body: { flexGrow: 0 },
     bodyInner: { gap: 8, paddingBottom: 4 },
@@ -458,13 +458,13 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 10,
     },
-    shiftMark: { fontSize: 20 },
+    shiftMark: { fontSize: FontSize['2xl'] },
     shiftText: { flex: 1, gap: 2 },
-    shiftName: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    shiftMeta: { color: palette.textSecondary, fontSize: 12.5, fontVariant: ['tabular-nums'] },
+    shiftName: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    shiftMeta: { color: palette.textSecondary, fontSize: FontSize.sm, fontVariant: ['tabular-nums'] },
     state: {
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.4,
@@ -472,7 +472,7 @@ const makeStyles = (palette: Palette) =>
     stateWorked: { color: palette.good },
     stateCover: { color: palette.danger },
 
-    extras: { color: palette.textSecondary, fontSize: 13.5, paddingHorizontal: 2 },
+    extras: { color: palette.textSecondary, fontSize: FontSize.md, paddingHorizontal: 2 },
     quick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     mic: {
       width: 38,
@@ -488,7 +488,7 @@ const makeStyles = (palette: Palette) =>
     quickInput: {
       flex: 1,
       color: palette.text,
-      fontSize: 14,
+      fontSize: FontSize.md,
       paddingVertical: 9,
       paddingHorizontal: 12,
       borderRadius: 12,
@@ -496,18 +496,18 @@ const makeStyles = (palette: Palette) =>
       borderColor: palette.border,
       backgroundColor: palette.backgroundElement,
     },
-    quickHint: { color: palette.textSecondary, fontSize: 12 },
+    quickHint: { color: palette.textSecondary, fontSize: FontSize.xs },
     quickGo: {
       paddingVertical: 9,
       paddingHorizontal: 12,
       borderRadius: 12,
       backgroundColor: palette.accent,
     },
-    quickGoText: { color: '#ffffff', fontSize: 13, fontWeight: '700' },
+    quickGoText: { color: palette.accentInk, fontSize: FontSize.sm, fontWeight: '700' },
 
     note: {
       color: palette.text,
-      fontSize: 13.5,
+      fontSize: FontSize.md,
       fontStyle: 'italic',
       backgroundColor: palette.backgroundElement,
       borderRadius: 12,
@@ -516,13 +516,13 @@ const makeStyles = (palette: Palette) =>
 
     emptyHead: {
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       fontWeight: '800',
       textTransform: 'uppercase',
       letterSpacing: 0.8,
       marginTop: 2,
     },
-    emptyText: { color: palette.textSecondary, fontSize: 13.5 },
+    emptyText: { color: palette.textSecondary, fontSize: FontSize.md },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     chip: {
       flexDirection: 'row',
@@ -534,15 +534,15 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 10,
       minHeight: 42,
     },
-    chipMark: { fontSize: 16 },
-    chipName: { color: palette.text, fontSize: 14, fontWeight: '700' },
+    chipMark: { fontSize: FontSize.lg },
+    chipName: { color: palette.text, fontSize: FontSize.md, fontWeight: '700' },
 
     bankRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },
-    bankWho: { flex: 1, color: palette.text, fontSize: 13.5 },
-    bankWhat: { color: palette.textSecondary, fontSize: 11, maxWidth: 110 },
+    bankWho: { flex: 1, color: palette.text, fontSize: FontSize.md },
+    bankWhat: { color: palette.textSecondary, fontSize: FontSize['2xs'], maxWidth: 110 },
     bankSum: {
       color: palette.text,
-      fontSize: 13.5,
+      fontSize: FontSize.md,
       fontWeight: '700',
       fontVariant: ['tabular-nums'],
       minWidth: 70,
@@ -561,7 +561,7 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 16,
       paddingVertical: 14,
     },
-    primaryText: { color: '#fff', fontWeight: '800', fontSize: 14.5 },
+    primaryText: { color: palette.accentInk, fontWeight: '800', fontSize: FontSize.base },
     ghost: {
       flex: 1,
       alignItems: 'center',
@@ -572,5 +572,5 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 16,
       paddingVertical: 14,
     },
-    ghostText: { color: palette.text, fontWeight: '700', fontSize: 14.5 },
+    ghostText: { color: palette.text, fontWeight: '700', fontSize: FontSize.base },
   });

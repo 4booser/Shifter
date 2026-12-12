@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, API_BASE } from '@/lib/api';
 import { APP_BUILD, APP_VERSION } from '@/lib/build-info';
 import { useUpdateGate } from '@/lib/update-gate';
@@ -338,9 +338,9 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 20, paddingBottom: 48, gap: 10 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 26, fontWeight: '800' },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
     grow: { flex: 1 },
-    error: { color: palette.danger, fontSize: 13 },
+    error: { color: palette.danger, fontSize: FontSize.sm },
 
     card: {
       backgroundColor: palette.backgroundElement,
@@ -350,8 +350,8 @@ const makeStyles = (palette: Palette) =>
       padding: 16,
       gap: 4,
     },
-    name: { color: palette.text, fontSize: 18, fontWeight: '700' },
-    meta: { color: palette.textSecondary, fontSize: 13 },
+    name: { color: palette.text, fontSize: FontSize.xl, fontWeight: '700' },
+    meta: { color: palette.textSecondary, fontSize: FontSize.sm },
 
     langRow: { flexDirection: 'row', gap: 8 },
     lang: {
@@ -364,13 +364,13 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 13,
     },
     langOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    langText: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    langTextOn: { color: '#fff' },
+    langText: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    langTextOn: { color: palette.accentInk },
 
-    section: { color: palette.text, fontSize: 16, fontWeight: '700', marginTop: 10 },
+    section: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700', marginTop: 10 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    rowTitle: { color: palette.text, fontSize: 15, fontWeight: '600' },
-    rowHint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 18, marginTop: 3 },
+    rowTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
+    rowHint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18, marginTop: 3 },
 
     restRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
     restChip: {
@@ -382,8 +382,8 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 10,
     },
     restChipOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    restChipText: { color: palette.text, fontSize: 14, fontWeight: '600' },
-    restChipTextOn: { color: '#fff' },
+    restChipText: { color: palette.text, fontSize: FontSize.md, fontWeight: '600' },
+    restChipTextOn: { color: palette.accentInk },
 
     linkRow: {
       flexDirection: 'row',
@@ -396,7 +396,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 13,
     },
-    linkText: { color: palette.text, fontSize: 14, flex: 1 },
+    linkText: { color: palette.text, fontSize: FontSize.md, flex: 1 },
 
     signOut: {
       flexDirection: 'row',
@@ -409,6 +409,6 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 14,
       marginTop: 16,
     },
-    signOutText: { color: palette.danger, fontSize: 15, fontWeight: '600' },
-    build: { color: palette.textSecondary, fontSize: 11, textAlign: 'center', marginTop: 14 },
+    signOutText: { color: palette.danger, fontSize: FontSize.base, fontWeight: '600' },
+    build: { color: palette.textSecondary, fontSize: FontSize['2xs'], textAlign: 'center', marginTop: 14 },
   });

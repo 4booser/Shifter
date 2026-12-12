@@ -27,7 +27,7 @@ import { TrophyShelf } from '@/components/trophy-shelf';
 import { Weekdays } from '@/components/weekdays';
 import { byWeekday } from '@/lib/rhythm';
 
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import {
   addMonths,
@@ -593,14 +593,14 @@ const makeStyles = (palette: Palette) =>
     // The last card ended flush against the tab bar; every other screen
     // leaves room for it.
     content: { padding: 14, gap: 10, paddingBottom: 44 },
-    title: { fontSize: 24, fontWeight: '800', color: palette.text, letterSpacing: -0.5 },
+    title: { fontSize: FontSize['3xl'], fontWeight: '800', color: palette.text, letterSpacing: -0.5 },
     titleRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
       justifyContent: 'space-between',
       gap: 8,
     },
-    compareLink: { color: palette.accent, fontSize: 12.5, fontWeight: '600' },
+    compareLink: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '600' },
     toolbar: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     segment: {
       paddingHorizontal: 12,
@@ -611,8 +611,8 @@ const makeStyles = (palette: Palette) =>
       borderColor: palette.border,
     },
     segmentOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    segmentText: { color: palette.text, fontSize: 13, fontWeight: '600' },
-    segmentTextOn: { color: '#fff' },
+    segmentText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600' },
+    segmentTextOn: { color: palette.accentInk },
     spacer: { flex: 1 },
     navButton: {
       width: 30,
@@ -624,12 +624,12 @@ const makeStyles = (palette: Palette) =>
       borderWidth: 1,
       borderColor: palette.border,
     },
-    navText: { color: palette.text, fontSize: 17, lineHeight: 20 },
-    period: { color: palette.text, fontSize: 13, fontWeight: '600', textTransform: 'capitalize', minWidth: 92, textAlign: 'center' },
+    navText: { color: palette.text, fontSize: FontSize.xl, lineHeight: 20 },
+    period: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600', textTransform: 'capitalize', minWidth: 92, textAlign: 'center' },
     error: { color: palette.danger },
     against: {
       color: palette.textSecondary,
-      fontSize: 12.5,
+      fontSize: FontSize.sm,
       textAlign: 'center',
       marginTop: -2,
     },
@@ -646,14 +646,14 @@ const makeStyles = (palette: Palette) =>
     },
     kpiChange: {
       color: palette.textSecondary,
-      fontSize: 11.5,
+      fontSize: FontSize.xs,
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
       marginTop: 1,
     },
-    kpiLabel: { color: palette.textSecondary, fontSize: 12, fontWeight: '600' },
-    kpiValue: { color: palette.text, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
-    kpiValueStrong: { color: palette.good, fontSize: 24 },
+    kpiLabel: { color: palette.textSecondary, fontSize: FontSize.xs, fontWeight: '600' },
+    kpiValue: { color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800', fontVariant: ['tabular-nums'] },
+    kpiValueStrong: { color: palette.good, fontSize: FontSize['3xl'] },
     reportDoor: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -665,7 +665,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 13,
     },
-    reportDoorText: { color: palette.text, fontSize: 14, flex: 1 },
+    reportDoorText: { color: palette.text, fontSize: FontSize.md, flex: 1 },
 
     card: {
       backgroundColor: palette.backgroundElement,
@@ -675,22 +675,22 @@ const makeStyles = (palette: Palette) =>
       padding: 14,
       gap: 10,
     },
-    convertedTotal: { color: palette.good, fontSize: 24, fontWeight: '800', marginTop: 4 },
+    convertedTotal: { color: palette.good, fontSize: FontSize['3xl'], fontWeight: '800', marginTop: 4 },
     placeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
     placeDot: { width: 9, height: 9, borderRadius: 999 },
     grow: { flex: 1, minWidth: 0 },
-    placeName: { color: palette.text, fontSize: 15, fontWeight: '600' },
-    placeMeta: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
+    placeName: { color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
+    placeMeta: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
     placeMoney: { alignItems: 'flex-end' },
-    placeHour: { color: palette.text, fontSize: 16, fontWeight: '800' },
-    placeHourUnit: { color: palette.textSecondary, fontSize: 12, fontWeight: '600' },
-    placeWas: { color: palette.textSecondary, fontSize: 11, marginTop: 2 },
+    placeHour: { color: palette.text, fontSize: FontSize.lg, fontWeight: '800' },
+    placeHourUnit: { color: palette.textSecondary, fontSize: FontSize.xs, fontWeight: '600' },
+    placeWas: { color: palette.textSecondary, fontSize: FontSize['2xs'], marginTop: 2 },
     convertRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginTop: 6 },
-    convertPlace: { color: palette.textSecondary, fontSize: 13, flexShrink: 1 },
-    convertCode: { color: palette.textSecondary, fontSize: 11 },
-    convertValue: { color: palette.text, fontSize: 13 },
+    convertPlace: { color: palette.textSecondary, fontSize: FontSize.sm, flexShrink: 1 },
+    convertCode: { color: palette.textSecondary, fontSize: FontSize['2xs'] },
+    convertValue: { color: palette.text, fontSize: FontSize.sm },
     convertStrong: { color: palette.text, fontWeight: '700' },
-    convertRate: { color: palette.textSecondary, fontSize: 11, marginTop: 10 },
-    convertMissing: { color: palette.danger, fontSize: 12, marginTop: 6, lineHeight: 17 },
-    cardTitle: { color: palette.text, fontSize: 15, fontWeight: '800' },
+    convertRate: { color: palette.textSecondary, fontSize: FontSize['2xs'], marginTop: 10 },
+    convertMissing: { color: palette.danger, fontSize: FontSize.xs, marginTop: 6, lineHeight: 17 },
+    cardTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '800' },
   });

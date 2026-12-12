@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DateField } from '@/components/date-field';
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { todayKey } from '@/lib/calendar';
 import { Gig, GIG_DRAFT_KEY, TRADES } from '@/lib/gigs';
@@ -346,7 +346,7 @@ export default function CreateGigScreen() {
         {error !== null && <Text style={styles.error}>{error}</Text>}
 
         <Press style={[styles.submit, !ready && styles.submitOff]} disabled={busy || !ready} onPress={() => void submit()}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{editId !== null ? t('Сохранить') : t('Опубликовать')}</Text>}
+          {busy ? <ActivityIndicator color={palette.accentInk} /> : <Text style={styles.submitText}>{editId !== null ? t('Сохранить') : t('Опубликовать')}</Text>}
         </Press>
         {sourceId === null && (
           <Press
@@ -368,8 +368,8 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 16, paddingBottom: 48 },
     head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-    title: { color: palette.text, fontSize: 24, fontWeight: '800' },
-    label: { color: palette.textSecondary, fontSize: 12.5, fontWeight: '700', marginTop: 12, marginBottom: 5, textTransform: 'uppercase', letterSpacing: 0.3 },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
+    label: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '700', marginTop: 12, marginBottom: 5, textTransform: 'uppercase', letterSpacing: 0.3 },
     input: {
       borderWidth: 1,
       borderColor: palette.border,
@@ -393,7 +393,7 @@ const makeStyles = (palette: Palette) =>
       backgroundColor: palette.backgroundElement,
     },
     chipOn: { borderColor: palette.accent, backgroundColor: palette.accentSoft },
-    chipText: { color: palette.text, fontSize: 13 },
+    chipText: { color: palette.text, fontSize: FontSize.sm },
     chipTextOn: { color: palette.accent, fontWeight: '700' },
     urgentRow: {
       flexDirection: 'row',
@@ -405,8 +405,8 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 12,
       padding: 12,
     },
-    rowTitle: { color: palette.text, fontSize: 14, fontWeight: '700' },
-    rowHint: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
+    rowTitle: { color: palette.text, fontSize: FontSize.md, fontWeight: '700' },
+    rowHint: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
     photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
     photo: { width: 72, height: 72, borderRadius: 10 },
     photoAdd: {
@@ -419,7 +419,7 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    error: { color: palette.danger, fontSize: 13, marginTop: 10 },
+    error: { color: palette.danger, fontSize: FontSize.sm, marginTop: 10 },
     submit: {
       backgroundColor: palette.accent,
       borderRadius: 14,
@@ -428,6 +428,6 @@ const makeStyles = (palette: Palette) =>
       marginTop: 16,
     },
     submitOff: { backgroundColor: palette.border },
-    submitText: { color: '#fff', fontWeight: '800', fontSize: 15.5 },
-    wipe: { color: palette.textSecondary, textAlign: 'center', marginTop: 12, fontSize: 13 },
+    submitText: { color: palette.accentInk, fontWeight: '800', fontSize: FontSize.lg },
+    wipe: { color: palette.textSecondary, textAlign: 'center', marginTop: 12, fontSize: FontSize.sm },
   });

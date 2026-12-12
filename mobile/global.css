@@ -2,32 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
-/* The palette from constants/theme.ts, spoken once as variables so Tailwind
-   classes and StyleSheet screens keep quoting the same book. */
+/* The palette from shared/tokens, spoken once as variables so Tailwind
+   classes and StyleSheet screens keep quoting the same book. NativeWind reads
+   this file as it is, so the values are written out; tests/tokens.spec.ts
+   holds them to shared/tokens. */
 :root {
-  --ink: #26221a;
-  --muted: #6f6a5e;
-  --canvas: #f6f1e7;
-  --element: #fdfaf3;
-  --chosen: #efe8d8;
-  --line: #e4dcc9;
+  --ink: #1c1b18;
+  --muted: #6d6a61;
+  --canvas: #f4f2ed;
+  --element: #fdfcfa;
+  --chosen: #f1efe9;
+  --line: #e2ded4;
   --accent: #4f46e5;
-  --accent-soft: rgba(79, 70, 229, 0.1);
-  --good: #177a4b;
-  --danger: #b3372f;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(79, 70, 229, 0.12);
+  --good: #1b7f4d;
+  --danger: #c73e4e;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ink: #ece9e2;
-    --muted: #a09b8f;
-    --canvas: #16140f;
-    --element: #1f1c15;
-    --chosen: #2a2619;
-    --line: #332f22;
-    --accent: #7b7ef5;
-    --accent-soft: rgba(123, 126, 245, 0.14);
-    --good: #4fc98d;
-    --danger: #e06a63;
+    --ink: #eceef2;
+    --muted: #9aa0ac;
+    --canvas: #17181c;
+    --element: #1f2126;
+    --chosen: #26282e;
+    --line: #30333b;
+    --accent: #8b8ef7;
+    --accent-ink: #111319;
+    --accent-soft: rgba(139, 142, 247, 0.14);
+    --good: #52c98a;
+    --danger: #f07884;
   }
 }

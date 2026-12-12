@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
 import { buzz } from '@/lib/haptics';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { currentMonth, monthBounds, monthLabel } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
@@ -146,8 +146,8 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 20, paddingBottom: 48, gap: 12 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 26, fontWeight: '800' },
-    lead: { color: palette.textSecondary, fontSize: 13, lineHeight: 18 },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
+    lead: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18 },
 
     monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     stepper: {
@@ -157,7 +157,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 8,
     },
-    monthLabel: { color: palette.text, fontSize: 16, fontWeight: '700', textTransform: 'capitalize' },
+    monthLabel: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700', textTransform: 'capitalize' },
 
     totals: { flexDirection: 'row', gap: 8 },
     totalCell: {
@@ -169,8 +169,8 @@ const makeStyles = (palette: Palette) =>
       padding: 12,
       alignItems: 'center',
     },
-    totalValue: { color: palette.text, fontSize: 18, fontWeight: '800' },
-    totalLabel: { color: palette.textSecondary, fontSize: 11, marginTop: 2 },
+    totalValue: { color: palette.text, fontSize: FontSize.xl, fontWeight: '800' },
+    totalLabel: { color: palette.textSecondary, fontSize: FontSize['2xs'], marginTop: 2 },
 
     card: {
       backgroundColor: palette.backgroundElement,
@@ -187,7 +187,7 @@ const makeStyles = (palette: Palette) =>
       borderBottomWidth: 1,
       borderBottomColor: palette.border,
     },
-    headText: { color: palette.textSecondary, fontSize: 11, textTransform: 'uppercase' },
+    headText: { color: palette.textSecondary, fontSize: FontSize['2xs'], textTransform: 'uppercase' },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -196,11 +196,11 @@ const makeStyles = (palette: Palette) =>
       borderBottomColor: palette.border,
     },
     cellDay: { flex: 1 },
-    dayNumber: { color: palette.text, fontSize: 14, fontWeight: '700' },
-    dayShifts: { color: palette.textSecondary, fontSize: 11, marginTop: 1 },
-    cellHours: { width: 44, textAlign: 'right', color: palette.text, fontSize: 13 },
-    cellTips: { width: 78, textAlign: 'right', color: palette.textSecondary, fontSize: 13 },
-    cellEarned: { width: 90, textAlign: 'right', color: palette.text, fontSize: 13 },
+    dayNumber: { color: palette.text, fontSize: FontSize.md, fontWeight: '700' },
+    dayShifts: { color: palette.textSecondary, fontSize: FontSize['2xs'], marginTop: 1 },
+    cellHours: { width: 44, textAlign: 'right', color: palette.text, fontSize: FontSize.sm },
+    cellTips: { width: 78, textAlign: 'right', color: palette.textSecondary, fontSize: FontSize.sm },
+    cellEarned: { width: 90, textAlign: 'right', color: palette.text, fontSize: FontSize.sm },
     earnedText: { fontWeight: '700' },
 
     paper: {
@@ -213,5 +213,5 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 14,
       paddingVertical: 13,
     },
-    paperText: { color: palette.accent, fontSize: 14, fontWeight: '700' },
+    paperText: { color: palette.accent, fontSize: FontSize.md, fontWeight: '700' },
   });

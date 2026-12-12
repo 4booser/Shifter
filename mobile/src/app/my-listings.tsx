@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Loading, Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { Gig, payLine, tradeOf } from '@/lib/gigs';
 import { plural, t } from '@/lib/i18n';
@@ -127,7 +127,7 @@ export default function MyListingsScreen() {
       }
     >
       <View className="mb-1.5 flex-row items-center justify-between">
-        <Text className="text-2xl font-extrabold text-ink">{t('Мои объявления')}</Text>
+        <Text className="text-3xl font-extrabold text-ink">{t('Мои объявления')}</Text>
         <View style={styles.headActions}>
           <Press accessibilityLabel={t('Новое объявление')} hitSlop={10} onPress={() => router.push('/create-gig')}>
             <Ionicons name="add-circle-outline" size={26} color={palette.accent} />
@@ -141,15 +141,15 @@ export default function MyListingsScreen() {
       {rows === null && error === null && (
         <Loading colour={palette.backgroundElement} rows={3} height={104} />
       )}
-      {error !== null && <Text className="text-sm text-danger">{error}</Text>}
+      {error !== null && <Text className="text-md text-danger">{error}</Text>}
 
       {rows !== null && rows.length === 0 && (
         <Press
           className="flex-row items-center justify-center gap-2 rounded-2xl bg-accent py-3.5"
           onPress={() => router.push('/create-gig')}
         >
-          <Ionicons name="add" size={20} color="#fff" />
-          <Text className="text-[15px] font-extrabold text-white">{t('Создать объявление')}</Text>
+          <Ionicons name="add" size={20} color={palette.accentInk} />
+          <Text className="text-base font-extrabold text-accent-ink">{t('Создать объявление')}</Text>
         </Press>
       )}
 
@@ -272,10 +272,10 @@ const makeStyles = (palette: Palette) =>
     head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
     headActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     emptyCreate: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.accent, borderRadius: 14, paddingVertical: 13 },
-    emptyCreateText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-    title: { color: palette.text, fontSize: 24, fontWeight: '800' },
-    lead: { color: palette.textSecondary, fontSize: 14, lineHeight: 20 },
-    error: { color: palette.danger, fontSize: 14 },
+    emptyCreateText: { color: palette.accentInk, fontWeight: '800', fontSize: FontSize.base },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
+    lead: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 20 },
+    error: { color: palette.danger, fontSize: FontSize.md },
     card: {
       backgroundColor: palette.backgroundElement,
       borderRadius: 16,
@@ -284,9 +284,9 @@ const makeStyles = (palette: Palette) =>
       padding: 14,
     },
     rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-    gigTitle: { color: palette.text, fontSize: 15.5, fontWeight: '700', flex: 1 },
-    status: { fontSize: 12.5, fontWeight: '700', color: palette.textSecondary },
-    meta: { color: palette.textSecondary, fontSize: 12.5, marginTop: 2 },
+    gigTitle: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700', flex: 1 },
+    status: { fontSize: FontSize.sm, fontWeight: '700', color: palette.textSecondary },
+    meta: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 2 },
     statusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
     smallButton: {
       borderWidth: 1,
@@ -297,8 +297,8 @@ const makeStyles = (palette: Palette) =>
       backgroundColor: palette.background,
     },
     smallDanger: { borderColor: palette.danger },
-    smallButtonText: { color: palette.text, fontSize: 13, fontWeight: '600' },
-    quietLine: { color: palette.textSecondary, fontSize: 13, marginTop: 10 },
+    smallButtonText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600' },
+    quietLine: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 10 },
     reply: {
       borderTopWidth: 1,
       borderTopColor: palette.border,
@@ -306,12 +306,12 @@ const makeStyles = (palette: Palette) =>
       paddingTop: 10,
     },
     replyTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-    replyName: { color: palette.text, fontSize: 14, fontWeight: '700', flex: 1 },
-    rating: { color: palette.textSecondary, fontSize: 12.5, fontWeight: '400' },
-    stage: { color: palette.textSecondary, fontSize: 12.5, fontWeight: '600' },
-    message: { color: palette.textSecondary, fontSize: 13, marginTop: 4, fontStyle: 'italic' },
+    replyName: { color: palette.text, fontSize: FontSize.md, fontWeight: '700', flex: 1 },
+    rating: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '400' },
+    stage: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
+    message: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 4, fontStyle: 'italic' },
     replyActions: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 },
-    contact: { color: palette.accent, fontSize: 13.5, fontWeight: '600' },
+    contact: { color: palette.accent, fontSize: FontSize.md, fontWeight: '600' },
     takeButton: {
       marginLeft: 'auto',
       backgroundColor: palette.accent,
@@ -319,5 +319,5 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 8,
     },
-    takeText: { color: '#fff', fontWeight: '700', fontSize: 13.5 },
+    takeText: { color: palette.accentInk, fontWeight: '700', fontSize: FontSize.md },
   });

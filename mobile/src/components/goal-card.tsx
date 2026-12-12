@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-nati
 
 import { Press } from '@/components/motion';
 import { buzz } from '@/lib/haptics';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { Goal, monthGoal } from '@/lib/goals';
@@ -117,7 +117,7 @@ export function GoalCard({
             autoFocus
           />
           <Press style={styles.save} disabled={busy} onPress={() => void save()}>
-            {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveText}>{t('Сохранить')}</Text>}
+            {busy ? <ActivityIndicator color={palette.accentInk} size="small" /> : <Text style={styles.saveText}>{t('Сохранить')}</Text>}
           </Press>
           {goal !== null && (
             <Press hitSlop={8} disabled={busy} onPress={() => void clear()}>
@@ -155,10 +155,10 @@ const makeStyles = (palette: Palette) =>
       gap: 10,
     },
     headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    cardTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
-    editLink: { color: palette.accent, fontSize: 13, fontWeight: '700' },
+    cardTitle: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700' },
+    editLink: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '700' },
     invite: { paddingVertical: 4 },
-    inviteText: { color: palette.textSecondary, fontSize: 13, lineHeight: 18 },
+    inviteText: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18 },
     editRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     input: {
       flex: 1,
@@ -177,9 +177,9 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 10,
       alignItems: 'center',
     },
-    saveText: { color: '#fff', fontWeight: '700' },
-    clearLink: { color: palette.danger, fontSize: 13, fontWeight: '700' },
+    saveText: { color: palette.accentInk, fontWeight: '700' },
+    clearLink: { color: palette.danger, fontSize: FontSize.sm, fontWeight: '700' },
     track: { height: 10, borderRadius: 999, backgroundColor: palette.border, overflow: 'hidden' },
     fill: { height: '100%', borderRadius: 999 },
-    meta: { color: palette.textSecondary, fontSize: 12.5 },
+    meta: { color: palette.textSecondary, fontSize: FontSize.sm },
   });

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Appear, Press, Roll } from '@/components/motion';
 import { Ring } from '@/components/ring';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { clockOf as clock, pad } from '@/lib/calendar';
 import { stopwatch } from '@/lib/format';
 import { writeDiscardedShift, writeFinishedShift } from '@/lib/live-finish';
@@ -283,10 +283,10 @@ export default function LiveScreen() {
 
           <Press style={styles.finish} disabled={busy} onPress={() => void finish()}>
             {busy ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={palette.accentInk} />
             ) : (
               <>
-                <Ionicons name="checkmark" size={18} color="#fff" />
+                <Ionicons name="checkmark" size={18} color={palette.accentInk} />
                 <Text style={styles.finishText}>{t('Закончил')}</Text>
               </>
             )}
@@ -320,12 +320,12 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 22,
     },
     head: { alignItems: 'center', gap: 3 },
-    title: { fontSize: 22, fontWeight: '800', color: palette.text, letterSpacing: -0.4 },
-    since: { color: palette.textSecondary, fontVariant: ['tabular-nums'], fontSize: 13.5 },
-    hint: { color: palette.textSecondary, fontSize: 15 },
+    title: { fontSize: FontSize['3xl'], fontWeight: '800', color: palette.text, letterSpacing: -0.4 },
+    since: { color: palette.textSecondary, fontVariant: ['tabular-nums'], fontSize: FontSize.md },
+    hint: { color: palette.textSecondary, fontSize: FontSize.base },
 
     ticker: {
-      fontSize: 46,
+      fontSize: FontSize.display,
       fontWeight: '800',
       color: palette.text,
       fontVariant: ['tabular-nums'],
@@ -333,15 +333,15 @@ const makeStyles = (palette: Palette) =>
     },
     tickerResting: { color: palette.textSecondary },
     earned: {
-      fontSize: 27,
+      fontSize: FontSize['4xl'],
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
       textAlign: 'center',
       letterSpacing: -0.6,
       marginTop: 2,
     },
-    noRate: { color: palette.textSecondary, fontSize: 13, marginTop: 4 },
-    left: { color: palette.textSecondary, fontSize: 13, marginTop: 6, fontVariant: ['tabular-nums'] },
+    noRate: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 4 },
+    left: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 6, fontVariant: ['tabular-nums'] },
 
     facts: {
       flexDirection: 'row',
@@ -357,13 +357,13 @@ const makeStyles = (palette: Palette) =>
     factRule: { width: 1, alignSelf: 'stretch', backgroundColor: palette.border },
     factValue: {
       color: palette.text,
-      fontSize: 17,
+      fontSize: FontSize.xl,
       fontWeight: '800',
       fontVariant: ['tabular-nums'],
     },
     factLabel: {
       color: palette.textSecondary,
-      fontSize: 10,
+      fontSize: FontSize.micro,
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.5,
@@ -385,8 +385,8 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 16,
     },
     breakOn: { backgroundColor: palette.textSecondary, borderColor: palette.textSecondary },
-    breakText: { color: palette.text, fontWeight: '700', fontSize: 15.5 },
-    breakTextOn: { color: '#fff' },
+    breakText: { color: palette.text, fontWeight: '700', fontSize: FontSize.lg },
+    breakTextOn: { color: palette.accentInk },
     finish: {
       flex: 1.2,
       flexDirection: 'row',
@@ -397,7 +397,7 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 18,
       paddingVertical: 16,
     },
-    finishText: { color: '#fff', fontWeight: '800', fontSize: 15.5 },
+    finishText: { color: palette.accentInk, fontWeight: '800', fontSize: FontSize.lg },
     overdue: {
       borderWidth: 1,
       borderColor: palette.danger,
@@ -406,7 +406,7 @@ const makeStyles = (palette: Palette) =>
       padding: 12,
       marginTop: 12,
     },
-    overdueText: { color: palette.text, fontWeight: '700', fontSize: 14 },
+    overdueText: { color: palette.text, fontWeight: '700', fontSize: FontSize.md },
     overdueButton: {
       backgroundColor: palette.danger,
       borderRadius: 10,
@@ -414,19 +414,19 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 10,
       marginTop: 10,
     },
-    overdueButtonText: { color: '#fff', fontWeight: '700' },
-    overdueHint: { color: palette.textSecondary, fontSize: 12, marginTop: 8, lineHeight: 16 },
+    overdueButtonText: { color: palette.accentInk, fontWeight: '700' },
+    overdueHint: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 8, lineHeight: 16 },
     quiet: { paddingVertical: 9 },
-    quietText: { color: palette.textSecondary, fontWeight: '600', fontSize: 13.5 },
+    quietText: { color: palette.textSecondary, fontWeight: '600', fontSize: FontSize.md },
 
     // Centred rather than pushed apart: there is one thing to say here and
     // one thing to press.
     empty: { justifyContent: 'center', gap: 10 },
-    emptyMark: { fontSize: 40 },
-    emptyTitle: { fontSize: 20, fontWeight: '800', color: palette.text, letterSpacing: -0.3 },
+    emptyMark: { fontSize: FontSize.display },
+    emptyTitle: { fontSize: FontSize['2xl'], fontWeight: '800', color: palette.text, letterSpacing: -0.3 },
     emptyHint: {
       color: palette.textSecondary,
-      fontSize: 14.5,
+      fontSize: FontSize.base,
       lineHeight: 21,
       textAlign: 'center',
       maxWidth: 320,
@@ -438,5 +438,5 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 26,
       marginTop: 6,
     },
-    emptyButtonText: { color: '#fff', fontWeight: '800', fontSize: 15.5 },
+    emptyButtonText: { color: palette.accentInk, fontWeight: '800', fontSize: FontSize.lg },
   });

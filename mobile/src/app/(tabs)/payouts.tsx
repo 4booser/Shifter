@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Loading, Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { addMonths, currentMonth, monthBounds, shortDate, todayKey } from '@/lib/calendar';
 import { MonoStatementItem, wageCandidates } from '@/lib/mono';
@@ -727,10 +727,10 @@ const makeStyles = (palette: Palette) =>
       borderWidth: 1,
       borderColor: palette.border,
     },
-    costsButtonText: { color: palette.accent, fontSize: 13, fontWeight: '700' },
-    title: { color: palette.text, fontSize: 30, fontWeight: '800' },
-    error: { color: palette.danger, fontSize: 13 },
-    empty: { color: palette.textSecondary, fontSize: 14, lineHeight: 20 },
+    costsButtonText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '700' },
+    title: { color: palette.text, fontSize: FontSize['4xl'], fontWeight: '800' },
+    error: { color: palette.danger, fontSize: FontSize.sm },
+    empty: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 20 },
     grow: { flex: 1 },
 
     heroRow: { flexDirection: 'row', gap: 10 },
@@ -743,8 +743,8 @@ const makeStyles = (palette: Palette) =>
       padding: 14,
       gap: 4,
     },
-    heroLabel: { color: palette.textSecondary, fontSize: 13 },
-    heroValue: { color: palette.text, fontSize: 24, fontWeight: '800' },
+    heroLabel: { color: palette.textSecondary, fontSize: FontSize.sm },
+    heroValue: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
 
     warning: {
       backgroundColor: palette.backgroundElement,
@@ -754,8 +754,8 @@ const makeStyles = (palette: Palette) =>
       padding: 14,
       gap: 6,
     },
-    warningTitle: { color: palette.danger, fontSize: 15, fontWeight: '700' },
-    warningLine: { color: palette.text, fontSize: 13, lineHeight: 19 },
+    warningTitle: { color: palette.danger, fontSize: FontSize.base, fontWeight: '700' },
+    warningLine: { color: palette.text, fontSize: FontSize.sm, lineHeight: 19 },
 
     invite: {
       backgroundColor: palette.backgroundElement,
@@ -765,11 +765,11 @@ const makeStyles = (palette: Palette) =>
       padding: 14,
       gap: 6,
     },
-    inviteTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    inviteLine: { color: palette.text, fontSize: 13, lineHeight: 19 },
+    inviteTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    inviteLine: { color: palette.text, fontSize: FontSize.sm, lineHeight: 19 },
 
     section: { gap: 10 },
-    sectionTitle: { color: palette.text, fontSize: 17, fontWeight: '700', marginTop: 6 },
+    sectionTitle: { color: palette.text, fontSize: FontSize.xl, fontWeight: '700', marginTop: 6 },
 
     card: {
       backgroundColor: palette.backgroundElement,
@@ -781,9 +781,9 @@ const makeStyles = (palette: Palette) =>
     },
     cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     dot: { width: 10, height: 10, borderRadius: 5 },
-    cardPlace: { color: palette.text, fontSize: 15, fontWeight: '700', flex: 1 },
+    cardPlace: { color: palette.text, fontSize: FontSize.base, fontWeight: '700', flex: 1 },
     pill: {
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       fontWeight: '700',
       borderWidth: 1,
       borderRadius: 999,
@@ -792,8 +792,8 @@ const makeStyles = (palette: Palette) =>
       overflow: 'hidden',
     },
     periodRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    checkLink: { color: palette.accent, fontSize: 12, fontWeight: '600' },
-    cardPeriod: { color: palette.textSecondary, fontSize: 13 },
+    checkLink: { color: palette.accent, fontSize: FontSize.xs, fontWeight: '600' },
+    cardPeriod: { color: palette.textSecondary, fontSize: FontSize.sm },
     connect: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -803,7 +803,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 12,
     },
-    connectText: { flex: 1, color: palette.accent, fontSize: 13, fontWeight: '700', lineHeight: 18 },
+    connectText: { flex: 1, color: palette.accent, fontSize: FontSize.sm, fontWeight: '700', lineHeight: 18 },
 
     bankLine: {
       flexDirection: 'row',
@@ -816,11 +816,11 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 8,
       marginTop: 6,
     },
-    bankText: { flex: 1, color: palette.good, fontSize: 12.5, fontWeight: '700' },
+    bankText: { flex: 1, color: palette.good, fontSize: FontSize.sm, fontWeight: '700' },
 
     cardFoot: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-    cardExpected: { color: palette.text, fontSize: 20, fontWeight: '800' },
-    cardDue: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
+    cardExpected: { color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800' },
+    cardDue: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
     markButton: {
       backgroundColor: palette.accentSoft,
       borderColor: palette.accent,
@@ -839,7 +839,7 @@ const makeStyles = (palette: Palette) =>
       justifyContent: 'center',
       marginLeft: 6,
     },
-    markText: { color: palette.accent, fontSize: 13, fontWeight: '700' },
+    markText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '700' },
 
     payoutRow: {
       flexDirection: 'row',
@@ -852,11 +852,11 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 10,
     },
-    payoutAmount: { color: palette.text, fontSize: 16, fontWeight: '700' },
-    payoutMeta: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
-    remove: { color: palette.danger, fontSize: 13 },
+    payoutAmount: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700' },
+    payoutMeta: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
+    remove: { color: palette.danger, fontSize: FontSize.sm },
     wipeAll: { marginTop: 10, paddingVertical: 6 },
-    wipeAllText: { color: palette.danger, fontSize: 13, opacity: 0.8 },
+    wipeAllText: { color: palette.danger, fontSize: FontSize.sm, opacity: 0.8 },
 
     backdrop: {
       position: 'absolute',
@@ -878,9 +878,9 @@ const makeStyles = (palette: Palette) =>
       paddingBottom: 36,
       gap: 8,
     },
-    sheetTitle: { color: palette.text, fontSize: 20, fontWeight: '800' },
-    sheetMeta: { color: palette.textSecondary, fontSize: 13, marginBottom: 6 },
-    fieldLabel: { color: palette.textSecondary, fontSize: 13, marginTop: 6 },
+    sheetTitle: { color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800' },
+    sheetMeta: { color: palette.textSecondary, fontSize: FontSize.sm, marginBottom: 6 },
+    fieldLabel: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 6 },
     input: {
       backgroundColor: palette.backgroundElement,
       borderColor: palette.border,
@@ -889,7 +889,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
       color: palette.text,
-      fontSize: 16,
+      fontSize: FontSize.lg,
     },
     kindRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
     kindChip: {
@@ -900,13 +900,13 @@ const makeStyles = (palette: Palette) =>
       borderColor: palette.border,
     },
     kindChipOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    kindText: { color: palette.textSecondary, fontSize: 13, fontWeight: '600' },
-    kindTextOn: { color: '#fff' },
-    kindHint: { color: palette.textSecondary, fontSize: 12, marginTop: 8, lineHeight: 17 },
+    kindText: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
+    kindTextOn: { color: palette.accentInk },
+    kindHint: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 8, lineHeight: 17 },
     sheetButtons: { flexDirection: 'row', gap: 10, marginTop: 14 },
     sheetButton: { flex: 1, borderRadius: 999, paddingVertical: 14, alignItems: 'center' },
     sheetGhost: { borderColor: palette.border, borderWidth: 1 },
-    sheetGhostText: { color: palette.text, fontSize: 15, fontWeight: '600' },
+    sheetGhostText: { color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
     sheetPrimary: { backgroundColor: palette.accent },
-    sheetPrimaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    sheetPrimaryText: { color: palette.accentInk, fontSize: FontSize.base, fontWeight: '700' },
   });

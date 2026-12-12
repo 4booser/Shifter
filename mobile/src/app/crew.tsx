@@ -12,7 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Loading, Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { dayLabel, todayKey } from '@/lib/calendar';
 import { money, plural } from '@/lib/types';
@@ -319,9 +319,9 @@ const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: palette.background },
     head: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-    title: { color: palette.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.4 },
+    title: { color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800', letterSpacing: -0.4 },
     content: { padding: 14, gap: 12, paddingBottom: 44 },
-    error: { color: palette.danger, fontSize: 14 },
+    error: { color: palette.danger, fontSize: FontSize.md },
     card: {
       backgroundColor: palette.backgroundElement,
       borderRadius: 16,
@@ -330,8 +330,8 @@ const makeStyles = (palette: Palette) =>
       padding: 14,
       gap: 8,
     },
-    cardTitle: { color: palette.text, fontSize: 16, fontWeight: '800' },
-    cardHint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 17 },
+    cardTitle: { color: palette.text, fontSize: FontSize.lg, fontWeight: '800' },
+    cardHint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 17 },
     input: {
       backgroundColor: palette.background,
       borderRadius: 12,
@@ -340,7 +340,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 10,
       color: palette.text,
-      fontSize: 16,
+      fontSize: FontSize.lg,
     },
     note: { minHeight: 96, textAlignVertical: 'top' },
     grow: { flex: 1 },
@@ -352,7 +352,7 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 11,
       alignItems: 'center',
     },
-    primaryText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+    primaryText: { color: palette.accentInk, fontWeight: '700', fontSize: FontSize.md },
     shareRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
@@ -362,9 +362,9 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 10,
     },
     shareMine: { backgroundColor: palette.accentSoft },
-    shareName: { flex: 1, color: palette.text, fontSize: 15, fontWeight: '600' },
-    sharePercent: { color: palette.textSecondary, fontSize: 12 },
-    shareAmount: { color: palette.text, fontSize: 15, fontWeight: '800' },
+    shareName: { flex: 1, color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
+    sharePercent: { color: palette.textSecondary, fontSize: FontSize.xs },
+    shareAmount: { color: palette.text, fontSize: FontSize.base, fontWeight: '800' },
     kindRow: { flexDirection: 'row', gap: 8 },
     chip: {
       paddingHorizontal: 12,
@@ -374,16 +374,16 @@ const makeStyles = (palette: Palette) =>
       borderColor: palette.border,
     },
     chipOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    chipText: { color: palette.textSecondary, fontSize: 13, fontWeight: '600' },
-    chipTextOn: { color: '#fff' },
+    chipText: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
+    chipTextOn: { color: palette.accentInk },
     stopRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
     stopKind: {
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       fontWeight: '700',
       textTransform: 'uppercase',
     },
     stopBroken: { color: palette.danger },
-    stopName: { flex: 1, color: palette.text, fontSize: 15, fontWeight: '600' },
-    stopMeta: { color: palette.textSecondary, fontSize: 12 },
+    stopName: { flex: 1, color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
+    stopMeta: { color: palette.textSecondary, fontSize: FontSize.xs },
   });

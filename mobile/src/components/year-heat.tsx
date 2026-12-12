@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { longDate, monthShort, todayKey } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
@@ -126,17 +126,17 @@ const makeStyles = (palette: Palette) =>
       padding: 16,
       marginTop: 12,
     },
-    title: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    hint: { color: palette.textSecondary, fontSize: 12, marginTop: 3, marginBottom: 10, lineHeight: 16 },
+    title: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 3, marginBottom: 10, lineHeight: 16 },
     monthRow: { height: 14, marginBottom: 2 },
-    monthLabel: { position: 'absolute', top: 0, fontSize: 9, color: palette.textSecondary, width: 40 },
+    monthLabel: { position: 'absolute', top: 0, fontSize: FontSize.micro, color: palette.textSecondary, width: 40 },
     strip: { flexDirection: 'row', gap: 3 },
     week: { gap: 3 },
     cell: { width: 11, height: 11, borderRadius: 3 },
     answerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
-    answer: { color: palette.text, fontSize: 13, fontWeight: '600' },
-    openDay: { color: palette.accent, fontSize: 13, fontWeight: '700' },
+    answer: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600' },
+    openDay: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '700' },
     legendRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 8, justifyContent: 'flex-end' },
-    legend: { color: palette.textSecondary, fontSize: 11, marginHorizontal: 3 },
+    legend: { color: palette.textSecondary, fontSize: FontSize['2xs'], marginHorizontal: 3 },
     legendCell: { width: 9, height: 9, borderRadius: 2 },
   });

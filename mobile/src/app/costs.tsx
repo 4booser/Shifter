@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 
 import { Loading, Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError, upload } from '@/lib/api';
 import { askPhotoConsent, needsPhotoConsent } from '@/lib/consents';
 import { todayKey } from '@/lib/calendar';
@@ -396,9 +396,9 @@ const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: palette.background },
     head: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-    title: { color: palette.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.4 },
+    title: { color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800', letterSpacing: -0.4 },
     content: { padding: 14, gap: 12, paddingBottom: 44 },
-    error: { color: palette.danger, fontSize: 14 },
+    error: { color: palette.danger, fontSize: FontSize.md },
     card: {
       backgroundColor: palette.backgroundElement,
       borderRadius: 16,
@@ -408,11 +408,11 @@ const makeStyles = (palette: Palette) =>
       gap: 8,
     },
     alarm: { borderColor: palette.danger },
-    alarmText: { color: palette.danger, fontSize: 14, fontWeight: '600' },
+    alarmText: { color: palette.danger, fontSize: FontSize.md, fontWeight: '600' },
     cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    cardTitle: { color: palette.text, fontSize: 16, fontWeight: '800' },
-    cardHint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 17 },
-    link: { color: palette.accent, fontSize: 14, fontWeight: '700' },
+    cardTitle: { color: palette.text, fontSize: FontSize.lg, fontWeight: '800' },
+    cardHint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 17 },
+    link: { color: palette.accent, fontSize: FontSize.md, fontWeight: '700' },
     scanRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -424,7 +424,7 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 10,
       marginBottom: 10,
     },
-    scanText: { color: palette.accent, fontSize: 13.5, fontWeight: '600' },
+    scanText: { color: palette.accent, fontSize: FontSize.md, fontWeight: '600' },
 
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     chip: {
@@ -435,8 +435,8 @@ const makeStyles = (palette: Palette) =>
       borderColor: palette.border,
     },
     chipOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    chipText: { color: palette.textSecondary, fontSize: 13, fontWeight: '600' },
-    chipTextOn: { color: '#fff' },
+    chipText: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
+    chipTextOn: { color: palette.accentInk },
     row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
     grow: { flex: 1 },
     input: {
@@ -447,7 +447,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 10,
       color: palette.text,
-      fontSize: 15,
+      fontSize: FontSize.base,
     },
     primary: {
       backgroundColor: palette.accent,
@@ -455,12 +455,12 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 10,
     },
-    primaryText: { color: '#fff', fontWeight: '800', fontSize: 16 },
-    total: { color: palette.danger, fontSize: 22, fontWeight: '800' },
+    primaryText: { color: palette.accentInk, fontWeight: '800', fontSize: FontSize.lg },
+    total: { color: palette.danger, fontSize: FontSize['3xl'], fontWeight: '800' },
     itemRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingVertical: 5 },
-    itemDate: { color: palette.textSecondary, fontSize: 12, minWidth: 22 },
-    itemKind: { color: palette.textSecondary, fontSize: 12 },
+    itemDate: { color: palette.textSecondary, fontSize: FontSize.xs, minWidth: 22 },
+    itemKind: { color: palette.textSecondary, fontSize: FontSize.xs },
     bad: { color: palette.danger, fontWeight: '700' },
-    itemNote: { flex: 1, color: palette.text, fontSize: 14 },
-    itemAmount: { color: palette.text, fontSize: 14, fontWeight: '700' },
+    itemNote: { flex: 1, color: palette.text, fontSize: FontSize.md },
+    itemAmount: { color: palette.text, fontSize: FontSize.md, fontWeight: '700' },
   });

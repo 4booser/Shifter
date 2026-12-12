@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { ShiftTemplate } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -273,10 +273,10 @@ export function FirstShift({
 
           <Press style={styles.done} disabled={busy} onPress={() => void save()}>
             {busy ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={palette.accentInk} />
             ) : (
               <>
-                <Ionicons name="pencil" size={17} color="#fff" />
+                <Ionicons name="pencil" size={17} color={palette.accentInk} />
                 <Text style={styles.doneText}>{t('Создать и закрасить месяц')}</Text>
               </>
             )}
@@ -307,7 +307,7 @@ const makeStyles = (palette: Palette) =>
       backgroundColor: palette.border,
     },
     head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    title: { flex: 1, fontSize: 20, fontWeight: '800', color: palette.text, letterSpacing: -0.4 },
+    title: { flex: 1, fontSize: FontSize['2xl'], fontWeight: '800', color: palette.text, letterSpacing: -0.4 },
     body: { gap: 6, paddingBottom: 6 },
 
     shapes: { flexDirection: 'row', gap: 8 },
@@ -322,16 +322,16 @@ const makeStyles = (palette: Palette) =>
       backgroundColor: palette.backgroundElement,
     },
     shapeOn: { borderColor: palette.accent, backgroundColor: palette.accentSoft },
-    shapeMark: { fontSize: 19 },
-    shapeName: { color: palette.text, fontSize: 13, fontWeight: '700' },
+    shapeMark: { fontSize: FontSize['2xl'] },
+    shapeName: { color: palette.text, fontSize: FontSize.sm, fontWeight: '700' },
     shapeNameOn: { color: palette.accent },
-    shapeTime: { color: palette.textSecondary, fontSize: 10.5, fontVariant: ['tabular-nums'] },
+    shapeTime: { color: palette.textSecondary, fontSize: FontSize['2xs'], fontVariant: ['tabular-nums'] },
 
     row: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
     grow: { flex: 1 },
     label: {
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       fontWeight: '800',
       textTransform: 'uppercase',
       letterSpacing: 0.7,
@@ -346,7 +346,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 11,
       color: palette.text,
-      fontSize: 15.5,
+      fontSize: FontSize.lg,
     },
     periods: { flexDirection: 'row', gap: 5 },
     period: {
@@ -357,10 +357,10 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 11,
     },
     periodOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    periodText: { color: palette.textSecondary, fontSize: 12.5, fontWeight: '700' },
-    periodTextOn: { color: '#fff' },
+    periodText: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '700' },
+    periodTextOn: { color: palette.accentInk },
 
-    error: { color: palette.danger, fontSize: 13.5, marginTop: 6 },
+    error: { color: palette.danger, fontSize: FontSize.md, marginTop: 6 },
     done: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -370,5 +370,5 @@ const makeStyles = (palette: Palette) =>
       borderRadius: 16,
       paddingVertical: 14,
     },
-    doneText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+    doneText: { color: palette.accentInk, fontWeight: '800', fontSize: FontSize.base },
   });

@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { monthShort } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
@@ -263,10 +263,10 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 16, paddingBottom: 48, gap: 12 },
     headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    title: { color: palette.text, fontSize: 22, fontWeight: '800' },
-    lead: { color: palette.textSecondary, fontSize: 13, lineHeight: 18 },
-    error: { color: palette.danger, fontSize: 13 },
-    hint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 17 },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
+    lead: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18 },
+    error: { color: palette.danger, fontSize: FontSize.sm },
+    hint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 17 },
     figures: { flexDirection: 'row', gap: 8 },
     figure: {
       flex: 1,
@@ -275,19 +275,19 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 12,
       alignItems: 'center',
     },
-    figureValue: { color: palette.text, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
-    figureLabel: { color: palette.textSecondary, fontSize: 11 },
+    figureValue: { color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800', fontVariant: ['tabular-nums'] },
+    figureLabel: { color: palette.textSecondary, fontSize: FontSize['2xs'] },
     card: { backgroundColor: palette.backgroundElement, borderRadius: 16, padding: 14, gap: 8 },
-    cardTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
+    cardTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
     placeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     grow: { flex: 1 },
-    placeName: { color: palette.text, fontSize: 14, fontWeight: '600' },
-    placeMeta: { color: palette.textSecondary, fontSize: 12 },
-    placeFigures: { color: palette.textSecondary, fontSize: 12, fontVariant: ['tabular-nums'] },
+    placeName: { color: palette.text, fontSize: FontSize.md, fontWeight: '600' },
+    placeMeta: { color: palette.textSecondary, fontSize: FontSize.xs },
+    placeFigures: { color: palette.textSecondary, fontSize: FontSize.xs, fontVariant: ['tabular-nums'] },
     roles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     role: {
       color: palette.text,
-      fontSize: 12.5,
+      fontSize: FontSize.sm,
       backgroundColor: palette.backgroundSelected,
       borderRadius: 999,
       paddingHorizontal: 10,
@@ -295,19 +295,19 @@ const makeStyles = (palette: Palette) =>
     },
     chapter: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border, paddingTop: 8, gap: 3 },
     chapterHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-    note: { color: palette.text, fontSize: 13, fontStyle: 'italic', marginTop: 2 },
-    noteAdd: { color: palette.accent, fontSize: 12.5, marginTop: 2 },
+    note: { color: palette.text, fontSize: FontSize.sm, fontStyle: 'italic', marginTop: 2 },
+    noteAdd: { color: palette.accent, fontSize: FontSize.sm, marginTop: 2 },
     noteInput: {
       color: palette.text,
       backgroundColor: palette.background,
       borderRadius: 10,
       padding: 10,
       minHeight: 60,
-      fontSize: 13,
+      fontSize: FontSize.sm,
       textAlignVertical: 'top',
     },
     noteButtons: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     noteSave: { backgroundColor: palette.accent, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 7 },
-    noteSaveText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-    noteCancel: { color: palette.textSecondary, fontSize: 13 },
+    noteSaveText: { color: palette.accentInk, fontSize: FontSize.sm, fontWeight: '700' },
+    noteCancel: { color: palette.textSecondary, fontSize: FontSize.sm },
   });

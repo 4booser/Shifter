@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SkiaClimb } from '@/components/skia-climb';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { running } from '@/lib/pace';
 import { t } from '@/lib/i18n';
 import { CalendarDayData, money } from '@/lib/types';
@@ -65,5 +65,5 @@ export function SkiaEarnedChart({
 
 const makeStyles = (palette: Palette) =>
   StyleSheet.create({
-    hint: { color: palette.textSecondary, fontSize: 12, lineHeight: 16, marginBottom: 8 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 16, marginBottom: 8 },
   });

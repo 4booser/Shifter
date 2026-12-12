@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { money } from '@/lib/types';
@@ -60,12 +60,12 @@ export function CitiesCard({ palette }: { palette: Palette }) {
 const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     card: { backgroundColor: palette.backgroundElement, borderRadius: 16, padding: 14, gap: 6 },
-    cardTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    hint: { color: palette.textSecondary, fontSize: 12, marginBottom: 2 },
+    cardTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, marginBottom: 2 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    city: { color: palette.text, fontSize: 13, fontWeight: '600', width: 84 },
+    city: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600', width: 84 },
     track: { flex: 1, height: 12, borderRadius: 6, backgroundColor: palette.background, overflow: 'hidden' },
     bar: { height: '100%', borderRadius: 6, backgroundColor: palette.accent, opacity: 0.55 },
-    rate: { color: palette.text, fontSize: 12.5, fontWeight: '700', width: 76, textAlign: 'right', fontVariant: ['tabular-nums'] },
-    market: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
+    rate: { color: palette.text, fontSize: FontSize.sm, fontWeight: '700', width: 76, textAlign: 'right', fontVariant: ['tabular-nums'] },
+    market: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 2 },
   });

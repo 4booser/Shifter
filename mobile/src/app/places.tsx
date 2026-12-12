@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Appear, Loading, Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import {
   numberOf,
@@ -450,7 +450,7 @@ function PlaceForm({
 
         <Press style={styles.save} disabled={busy} onPress={() => void save()}>
           {busy ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={palette.accentInk} />
           ) : (
             <Text style={styles.saveText}>
               {form.id === 0 ? t('Создать место') : t('Сохранить')}
@@ -506,10 +506,10 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 14, paddingBottom: 48, gap: 8 },
     headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    title: { flex: 1, fontSize: 24, fontWeight: '800', color: palette.text, letterSpacing: -0.5 },
-    lede: { color: palette.textSecondary, fontSize: 13.5, lineHeight: 19, marginBottom: 4 },
+    title: { flex: 1, fontSize: FontSize['3xl'], fontWeight: '800', color: palette.text, letterSpacing: -0.5 },
+    lede: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 19, marginBottom: 4 },
     error: { color: palette.danger },
-    empty: { color: palette.textSecondary, fontSize: 13.5, lineHeight: 19, paddingVertical: 8 },
+    empty: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 19, paddingVertical: 8 },
 
     card: {
       flexDirection: 'row',
@@ -524,8 +524,8 @@ const makeStyles = (palette: Palette) =>
     },
     dot: { width: 12, height: 12, borderRadius: 6 },
     cardText: { flex: 1, gap: 2 },
-    cardName: { color: palette.text, fontSize: 16, fontWeight: '700' },
-    cardMeta: { color: palette.textSecondary, fontSize: 12.5 },
+    cardName: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700' },
+    cardMeta: { color: palette.textSecondary, fontSize: FontSize.sm },
 
     add: {
       flexDirection: 'row',
@@ -539,25 +539,25 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 15,
       marginTop: 4,
     },
-    addText: { color: palette.accent, fontWeight: '700', fontSize: 15 },
+    addText: { color: palette.accent, fontWeight: '700', fontSize: FontSize.base },
 
     section: {
       color: palette.text,
-      fontSize: 15.5,
+      fontSize: FontSize.lg,
       fontWeight: '800',
       marginTop: 16,
       letterSpacing: -0.2,
     },
     label: {
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       fontWeight: '800',
       textTransform: 'uppercase',
       letterSpacing: 0.7,
       marginTop: 8,
       marginBottom: 3,
     },
-    hint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 17, marginTop: 4 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 17, marginTop: 4 },
     input: {
       backgroundColor: palette.backgroundElement,
       borderWidth: 1,
@@ -566,7 +566,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 11,
       color: palette.text,
-      fontSize: 15.5,
+      fontSize: FontSize.lg,
     },
     field: { flex: 1 },
     pair: { flexDirection: 'row', gap: 8 },
@@ -594,8 +594,8 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 9,
     },
     chipOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    chipText: { color: palette.text, fontSize: 13.5, fontWeight: '700' },
-    chipTextOn: { color: '#fff' },
+    chipText: { color: palette.text, fontSize: FontSize.md, fontWeight: '700' },
+    chipTextOn: { color: palette.accentInk },
 
     switchRow: {
       flexDirection: 'row',
@@ -604,7 +604,7 @@ const makeStyles = (palette: Palette) =>
       gap: 12,
       marginTop: 10,
     },
-    switchLabel: { color: palette.text, fontSize: 15, fontWeight: '600' },
+    switchLabel: { color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
     switchText: { flex: 1 },
 
     save: {
@@ -614,7 +614,7 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       marginTop: 22,
     },
-    saveText: { color: '#fff', fontWeight: '800', fontSize: 15.5 },
+    saveText: { color: palette.accentInk, fontWeight: '800', fontSize: FontSize.lg },
     archive: { alignItems: 'center', paddingVertical: 12 },
-    archiveText: { color: palette.danger, fontWeight: '600', fontSize: 14 },
+    archiveText: { color: palette.danger, fontWeight: '600', fontSize: FontSize.md },
   });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
 
@@ -66,8 +66,8 @@ export function RecordsHealthCard({ palette }: { palette: Palette }) {
 const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     card: { backgroundColor: palette.backgroundElement, borderRadius: 16, padding: 14, gap: 8 },
-    cardTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    hint: { color: palette.textSecondary, fontSize: 12, lineHeight: 16 },
+    cardTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 16 },
     row: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
     badge: {
       minWidth: 24,
@@ -78,7 +78,7 @@ const makeStyles = (palette: Palette) =>
       justifyContent: 'center',
       paddingHorizontal: 6,
     },
-    badgeText: { color: palette.accent, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
-    rowTitle: { color: palette.text, fontSize: 13.5, fontWeight: '600' },
-    rowHurts: { color: palette.textSecondary, fontSize: 12, lineHeight: 16 },
+    badgeText: { color: palette.accent, fontSize: FontSize.xs, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    rowTitle: { color: palette.text, fontSize: FontSize.md, fontWeight: '600' },
+    rowHurts: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 16 },
   });

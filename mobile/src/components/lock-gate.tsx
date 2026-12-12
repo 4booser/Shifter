@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, AppStateStatus, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { Colors, FontSize } from '@/constants/theme';
 import { lockKind, LockKind, lockNameBy, lockStore, unlock } from '@/lib/lock';
 import { t, tf } from '@/lib/i18n';
 
@@ -117,8 +117,8 @@ const makeStyles = (palette: (typeof Colors)['light']) =>
       gap: 12,
       padding: 32,
     },
-    title: { color: palette.text, fontSize: 24, fontWeight: '800' },
-    lead: { color: palette.textSecondary, fontSize: 15, lineHeight: 21, textAlign: 'center' },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
+    lead: { color: palette.textSecondary, fontSize: FontSize.base, lineHeight: 21, textAlign: 'center' },
     button: {
       backgroundColor: palette.accent,
       borderRadius: 999,
@@ -126,5 +126,5 @@ const makeStyles = (palette: (typeof Colors)['light']) =>
       paddingVertical: 14,
       marginTop: 10,
     },
-    buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+    buttonText: { color: palette.accentInk, fontSize: FontSize.lg, fontWeight: '700' },
   });

@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Loading, Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { dayLabel, pad, todayKey } from '@/lib/calendar';
 import { hoursOn, ShiftTemplate } from '@/lib/types';
@@ -755,11 +755,11 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 16, paddingBottom: 44, gap: 10 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 26, fontWeight: '800' },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
     grow: { flex: 1 },
-    error: { color: palette.danger, fontSize: 13 },
-    lead: { color: palette.textSecondary, fontSize: 13.5, lineHeight: 19 },
-    hint: { color: palette.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 6 },
+    error: { color: palette.danger, fontSize: FontSize.sm },
+    lead: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 19 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 17, marginTop: 6 },
 
     teamRow: { gap: 8, paddingVertical: 2 },
     chip: {
@@ -770,12 +770,12 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 7,
     },
     chipOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    chipText: { color: palette.text, fontSize: 12.5 },
-    chipTextOn: { color: '#fff' },
+    chipText: { color: palette.text, fontSize: FontSize.sm },
+    chipTextOn: { color: palette.accentInk },
 
     weekNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
     navButton: { borderColor: palette.border, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-    weekLabel: { color: palette.text, fontSize: 15, fontWeight: '700', minWidth: 120, textAlign: 'center' },
+    weekLabel: { color: palette.text, fontSize: FontSize.base, fontWeight: '700', minWidth: 120, textAlign: 'center' },
 
     row: { flexDirection: 'row', alignItems: 'stretch' },
     nameCell: {
@@ -787,19 +787,19 @@ const makeStyles = (palette: Palette) =>
       paddingRight: 6,
     },
     dot: { width: 8, height: 8, borderRadius: 4 },
-    nameText: { color: palette.text, fontSize: 13, flex: 1 },
+    nameText: { color: palette.text, fontSize: FontSize.sm, flex: 1 },
 
     whoPanel: { backgroundColor: palette.backgroundElement, borderRadius: 12, padding: 10, gap: 6, marginTop: 6 },
-    whoTitle: { color: palette.text, fontSize: 13, fontWeight: '700' },
+    whoTitle: { color: palette.text, fontSize: FontSize.sm, fontWeight: '700' },
     whoRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
-    whoLabel: { color: palette.textSecondary, fontSize: 11, width: 74, textTransform: 'uppercase', marginTop: 3 },
+    whoLabel: { color: palette.textSecondary, fontSize: FontSize['2xs'], width: 74, textTransform: 'uppercase', marginTop: 3 },
     whoChips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
     whoChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: palette.background, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4, maxWidth: 220 },
-    whoName: { color: palette.text, fontSize: 12 },
+    whoName: { color: palette.text, fontSize: FontSize.xs },
     dayHead: { width: CELL, alignItems: 'center', paddingBottom: 4 },
-    dayName: { color: palette.textSecondary, fontSize: 11, textTransform: 'uppercase' },
-    dayNumber: { color: palette.text, fontSize: 15, fontWeight: '800' },
-    dayCover: { color: palette.textSecondary, fontSize: 10.5, marginTop: 1 },
+    dayName: { color: palette.textSecondary, fontSize: FontSize['2xs'], textTransform: 'uppercase' },
+    dayNumber: { color: palette.text, fontSize: FontSize.base, fontWeight: '800' },
+    dayCover: { color: palette.textSecondary, fontSize: FontSize['2xs'], marginTop: 1 },
     today: { color: palette.accent },
 
     cell: {
@@ -823,8 +823,8 @@ const makeStyles = (palette: Palette) =>
     chipDraft: { borderStyle: 'dashed' },
     chipDeclined: { borderColor: palette.danger, opacity: 0.6 },
     chipAccepted: { borderColor: palette.good },
-    chipCellText: { color: palette.text, fontSize: 11, fontWeight: '600' },
-    chipCellTime: { color: palette.textSecondary, fontSize: 10 },
+    chipCellText: { color: palette.text, fontSize: FontSize['2xs'], fontWeight: '600' },
+    chipCellTime: { color: palette.textSecondary, fontSize: FontSize.micro },
 
     backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
     sheet: {
@@ -839,7 +839,7 @@ const makeStyles = (palette: Palette) =>
       paddingBottom: 34,
       gap: 8,
     },
-    sheetTitle: { color: palette.text, fontSize: 20, fontWeight: '800' },
+    sheetTitle: { color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800' },
     tallSheet: {
       position: 'absolute',
       left: 0,
@@ -851,7 +851,7 @@ const makeStyles = (palette: Palette) =>
       borderTopRightRadius: 24,
     },
     sheetInner: { padding: 20, paddingBottom: 36, gap: 8 },
-    fieldLabel: { color: palette.textSecondary, fontSize: 13, marginTop: 6 },
+    fieldLabel: { color: palette.textSecondary, fontSize: FontSize.sm, marginTop: 6 },
     input: {
       backgroundColor: palette.backgroundElement,
       borderColor: palette.border,
@@ -860,7 +860,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 11,
       color: palette.text,
-      fontSize: 16,
+      fontSize: FontSize.lg,
     },
     timeRow: { flexDirection: 'row', gap: 10 },
     roleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -872,7 +872,7 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       marginTop: 14,
     },
-    primaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    primaryText: { color: palette.accentInk, fontSize: FontSize.base, fontWeight: '700' },
     ghost: {
       borderColor: palette.border,
       borderWidth: 1,
@@ -881,5 +881,5 @@ const makeStyles = (palette: Palette) =>
       alignItems: 'center',
       marginTop: 10,
     },
-    ghostText: { color: palette.text, fontSize: 14, fontWeight: '600' },
+    ghostText: { color: palette.text, fontSize: FontSize.md, fontWeight: '600' },
   });

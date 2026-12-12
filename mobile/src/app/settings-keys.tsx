@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccountKeys } from '@/components/account-keys';
 import { Press } from '@/components/motion';
-import { Colors, Palette } from '@/constants/theme';
+import { Colors, Palette, FontSize } from '@/constants/theme';
 import { ApiError, NoAnswer, api } from '@/lib/api';
 import { askBeforeLeaving } from '@/lib/leaving';
 import { useSession } from '@/store/session';
@@ -158,7 +158,7 @@ export default function SettingsKeysScreen() {
                 onPress={() => void saveEmail()}
               >
                 {emailBusy ? (
-                  <ActivityIndicator color="#fff" size="small" />
+                  <ActivityIndicator color={palette.accentInk} size="small" />
                 ) : (
                   <Text style={styles.emailSaveText}>{t('Сохранить')}</Text>
                 )}
@@ -253,7 +253,7 @@ export default function SettingsKeysScreen() {
                   }}
                 >
                   {removing ? (
-                    <ActivityIndicator color="#fff" size="small" />
+                    <ActivityIndicator color={palette.accentInk} size="small" />
                   ) : (
                     <Text style={styles.dangerGoText}>{t('Удалить навсегда')}</Text>
                   )}
@@ -273,8 +273,8 @@ const makeStyles = (palette: Palette) =>
     screen: { flex: 1, backgroundColor: palette.background },
     content: { padding: 20, paddingBottom: 48, gap: 10 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    title: { color: palette.text, fontSize: 26, fontWeight: '800' },
-    error: { color: palette.danger, fontSize: 13 },
+    title: { color: palette.text, fontSize: FontSize['3xl'], fontWeight: '800' },
+    error: { color: palette.danger, fontSize: FontSize.sm },
 
     card: {
       backgroundColor: palette.backgroundElement,
@@ -284,8 +284,8 @@ const makeStyles = (palette: Palette) =>
       padding: 16,
       gap: 4,
     },
-    section: { color: palette.text, fontSize: 16, fontWeight: '700', marginTop: 10 },
-    rowHint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 18, marginTop: 3 },
+    section: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700', marginTop: 10 },
+    rowHint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18, marginTop: 3 },
     emailRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
     emailInput: {
       flex: 1,
@@ -305,7 +305,7 @@ const makeStyles = (palette: Palette) =>
       justifyContent: 'center',
     },
     emailSaveOff: { backgroundColor: palette.border },
-    sectionDanger: { color: palette.danger, fontSize: 16, fontWeight: '700', marginTop: 18 },
+    sectionDanger: { color: palette.danger, fontSize: FontSize.lg, fontWeight: '700', marginTop: 18 },
     dangerDoor: {
       alignItems: 'center',
       borderColor: palette.danger,
@@ -314,7 +314,7 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 11,
       marginTop: 10,
     },
-    dangerDoorText: { color: palette.danger, fontSize: 14, fontWeight: '700' },
+    dangerDoorText: { color: palette.danger, fontSize: FontSize.md, fontWeight: '700' },
     dangerGo: {
       backgroundColor: palette.danger,
       borderRadius: 12,
@@ -323,6 +323,6 @@ const makeStyles = (palette: Palette) =>
       marginTop: 10,
     },
     dangerGoOff: { opacity: 0.4 },
-    dangerGoText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-    emailSaveText: { color: '#fff', fontWeight: '700' },
+    dangerGoText: { color: palette.accentInk, fontSize: FontSize.base, fontWeight: '700' },
+    emailSaveText: { color: palette.accentInk, fontWeight: '700' },
   });

@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 
 import { Press } from '@/components/motion';
 import { buzz } from '@/lib/haptics';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { todayKey } from '@/lib/calendar';
 import { eyeShut } from '@/lib/eye';
@@ -192,16 +192,16 @@ const face = StyleSheet.create({
     padding: 32,
     justifyContent: 'flex-end',
   },
-  eyebrow: { color: '#8B8EF7', fontSize: 13, fontWeight: '800', letterSpacing: 2 },
-  range: { color: '#9DA0A8', fontSize: 15, marginTop: 4 },
-  big: { color: '#FFFFFF', fontSize: 96, fontWeight: '800', lineHeight: 100, marginTop: 18 },
-  bigLabel: { color: '#9DA0A8', fontSize: 17, marginTop: 2 },
-  meta: { color: '#FFFFFF', fontSize: 17, fontWeight: '600', marginTop: 14 },
+  eyebrow: { color: '#8B8EF7', fontSize: FontSize.sm, fontWeight: '800', letterSpacing: 2 },
+  range: { color: '#9DA0A8', fontSize: FontSize.base, marginTop: 4 },
+  big: { color: '#FFFFFF', fontSize: FontSize.display * 2, fontWeight: '800', lineHeight: 100, marginTop: 18 },
+  bigLabel: { color: '#9DA0A8', fontSize: FontSize.xl, marginTop: 2 },
+  meta: { color: '#FFFFFF', fontSize: FontSize.xl, fontWeight: '600', marginTop: 14 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 28 },
   barSlot: { flex: 1, alignItems: 'center', gap: 6 },
   bar: { width: '100%', borderRadius: 6 },
-  barLabel: { color: '#6E7178', fontSize: 11 },
-  brand: { color: '#4A4C55', fontSize: 13, fontWeight: '700', marginTop: 26 },
+  barLabel: { color: '#6E7178', fontSize: FontSize['2xs'] },
+  brand: { color: '#4A4C55', fontSize: FontSize.sm, fontWeight: '700', marginTop: 26 },
 });
 
 const makeStyles = (palette: Palette) =>
@@ -214,8 +214,8 @@ const makeStyles = (palette: Palette) =>
       padding: 16,
       gap: 10,
     },
-    cardTitle: { color: palette.text, fontSize: 16, fontWeight: '700' },
-    hint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 17 },
+    cardTitle: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 17 },
     offstage: { position: 'absolute', left: -9999, top: 0 },
     previewBox: {
       width: 360 * 0.45,
@@ -234,13 +234,13 @@ const makeStyles = (palette: Palette) =>
     },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     grow: { flex: 1 },
-    rowTitle: { color: palette.text, fontSize: 15, fontWeight: '600' },
-    rowHint: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 18, marginTop: 3 },
+    rowTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
+    rowHint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18, marginTop: 3 },
     share: {
       backgroundColor: palette.accent,
       borderRadius: 12,
       paddingVertical: 12,
       alignItems: 'center',
     },
-    shareText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    shareText: { color: '#fff', fontSize: FontSize.base, fontWeight: '700' },
   });

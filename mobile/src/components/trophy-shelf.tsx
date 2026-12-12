@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { shortDate } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
@@ -74,9 +74,9 @@ const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     card: { backgroundColor: palette.backgroundElement, borderRadius: 16, padding: 14, gap: 6 },
     head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-    cardTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    streak: { color: palette.good, fontSize: 12.5, fontWeight: '700' },
-    hint: { color: palette.textSecondary, fontSize: 12, lineHeight: 16 },
+    cardTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    streak: { color: palette.good, fontSize: FontSize.sm, fontWeight: '700' },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 16 },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
     chip: {
       backgroundColor: palette.background,
@@ -84,6 +84,6 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 10,
       paddingVertical: 5,
     },
-    chipText: { color: palette.text, fontSize: 12.5, fontVariant: ['tabular-nums'] },
-    chipMeta: { color: palette.textSecondary, fontSize: 11.5 },
+    chipText: { color: palette.text, fontSize: FontSize.sm, fontVariant: ['tabular-nums'] },
+    chipMeta: { color: palette.textSecondary, fontSize: FontSize.xs },
   });

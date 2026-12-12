@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Appear, Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 import { MonoStatementItem, dayOf } from '@/lib/mono';
 import {
@@ -367,7 +367,7 @@ export function BankSpending({
                       setLimitText(`${budgets.find((one) => one.category === row.name)?.limit ?? ''}`);
                     }}
                   >
-                    <Text style={{ color: palette.accent, fontSize: 12.5 }}>
+                    <Text style={{ color: palette.accent, fontSize: FontSize.sm }}>
                       {budgets.some((one) => one.category === row.name) ? t('Изменить лимит') : t('Поставить лимит на месяц')}
                     </Text>
                   </Press>
@@ -612,19 +612,19 @@ export function BankSpending({
 const makeStyles = (palette: Palette) =>
   StyleSheet.create({
     list: { gap: 12 },
-    empty: { color: palette.textSecondary, fontSize: 14, textAlign: 'center', paddingVertical: 24 },
+    empty: { color: palette.textSecondary, fontSize: FontSize.md, textAlign: 'center', paddingVertical: 24 },
     grow: { flex: 1, minWidth: 0 },
 
     headline: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-    headlineValue: { fontSize: 26, fontWeight: '800', fontVariant: ['tabular-nums'] },
-    headlineDelta: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    headlineValue: { fontSize: FontSize['3xl'], fontWeight: '800', fontVariant: ['tabular-nums'] },
+    headlineDelta: { fontSize: FontSize.xs, fontWeight: '600', fontVariant: ['tabular-nums'] },
     stack: { flexDirection: 'row', height: 26, borderRadius: 9, overflow: 'hidden', gap: 2, marginTop: 10 },
-    stackLabel: { color: 'rgba(255,255,255,0.95)', fontSize: 10.5, fontWeight: '700', textAlign: 'center', lineHeight: 26 },
+    stackLabel: { color: 'rgba(255,255,255,0.95)', fontSize: FontSize['2xs'], fontWeight: '700', textAlign: 'center', lineHeight: 26 },
     catDot: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-    catMark: { fontSize: 13 },
+    catMark: { fontSize: FontSize.sm },
     inside: { marginTop: 8, borderRadius: 10, backgroundColor: palette.background, padding: 10, gap: 4 },
-    insideName: { color: palette.text, fontSize: 12.5, flex: 1 },
-    insideValue: { color: palette.text, fontSize: 12.5, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    insideName: { color: palette.text, fontSize: FontSize.sm, flex: 1 },
+    insideValue: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600', fontVariant: ['tabular-nums'] },
     limitLink: { marginTop: 4 },
     rhythm: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 72, marginTop: 6 },
     rhythmBar: { flex: 1, borderTopLeftRadius: 2, borderTopRightRadius: 2 },
@@ -636,15 +636,15 @@ const makeStyles = (palette: Palette) =>
       paddingVertical: 12,
       paddingHorizontal: 12,
     },
-    flowLabel: { color: palette.textSecondary, fontSize: 11.5, marginBottom: 3 },
-    flowValue: { color: palette.text, fontSize: 17, fontWeight: '800' },
+    flowLabel: { color: palette.textSecondary, fontSize: FontSize.xs, marginBottom: 3 },
+    flowValue: { color: palette.text, fontSize: FontSize.xl, fontWeight: '800' },
     picture: {
       backgroundColor: palette.backgroundElement,
       borderRadius: 16,
       padding: 12,
       marginTop: 10,
     },
-    note: { color: palette.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 8 },
+    note: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 17, marginTop: 8 },
 
     export: {
       flexDirection: 'row',
@@ -657,7 +657,7 @@ const makeStyles = (palette: Palette) =>
       borderWidth: 1,
       borderColor: palette.border,
     },
-    exportText: { color: palette.textSecondary, fontSize: 12.5, fontWeight: '600' },
+    exportText: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
 
     tabs: { flexDirection: 'row', gap: 6, marginTop: 4 },
     tab: {
@@ -668,10 +668,10 @@ const makeStyles = (palette: Palette) =>
       backgroundColor: palette.backgroundElement,
     },
     tabOn: { backgroundColor: palette.accentSoft },
-    tabText: { color: palette.textSecondary, fontSize: 13, fontWeight: '600' },
+    tabText: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
     tabTextOn: { color: palette.accent, fontWeight: '800' },
 
-    total: { color: palette.text, fontSize: 14, fontWeight: '700', marginTop: 2 },
+    total: { color: palette.text, fontSize: FontSize.md, fontWeight: '700', marginTop: 2 },
     row: {
       backgroundColor: palette.backgroundElement,
       borderRadius: 14,
@@ -679,10 +679,10 @@ const makeStyles = (palette: Palette) =>
       gap: 6,
     },
     rowTop: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-    rowName: { flex: 1, color: palette.text, fontSize: 14.5, fontWeight: '600' },
-    rowValue: { color: palette.text, fontSize: 14.5, fontWeight: '800' },
-    rowMeta: { color: palette.textSecondary, fontSize: 12 },
-    fresh: { color: palette.accent, fontSize: 12, fontWeight: '700' },
+    rowName: { flex: 1, color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
+    rowValue: { color: palette.text, fontSize: FontSize.base, fontWeight: '800' },
+    rowMeta: { color: palette.textSecondary, fontSize: FontSize.xs },
+    fresh: { color: palette.accent, fontSize: FontSize.xs, fontWeight: '700' },
 
     track: { height: 5, borderRadius: 999, backgroundColor: palette.border },
     fill: { height: '100%', borderRadius: 999 },
@@ -698,7 +698,7 @@ const makeStyles = (palette: Palette) =>
     limitInput: {
       flex: 1,
       color: palette.text,
-      fontSize: 14,
+      fontSize: FontSize.md,
       borderWidth: 1,
       borderColor: palette.border,
       borderRadius: 10,
@@ -711,7 +711,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 16,
       justifyContent: 'center',
     },
-    limitSaveText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+    limitSaveText: { color: palette.accentInk, fontSize: FontSize.md, fontWeight: '700' },
 
     searchBox: {
       flexDirection: 'row',
@@ -722,7 +722,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       marginBottom: 4,
     },
-    search: { flex: 1, color: palette.text, fontSize: 14, paddingVertical: 10 },
+    search: { flex: 1, color: palette.text, fontSize: FontSize.md, paddingVertical: 10 },
 
     rules: {
       backgroundColor: palette.backgroundElement,
@@ -731,10 +731,10 @@ const makeStyles = (palette: Palette) =>
       gap: 8,
       marginTop: 4,
     },
-    rulesHead: { color: palette.textSecondary, fontSize: 12, fontWeight: '700' },
+    rulesHead: { color: palette.textSecondary, fontSize: FontSize.xs, fontWeight: '700' },
     ruleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    ruleName: { color: palette.text, fontSize: 13.5 },
-    ruleMeta: { color: palette.textSecondary, fontSize: 11.5, marginTop: 1 },
+    ruleName: { color: palette.text, fontSize: FontSize.md },
+    ruleMeta: { color: palette.textSecondary, fontSize: FontSize.xs, marginTop: 1 },
 
     sheet: {
       backgroundColor: palette.backgroundElement,
@@ -744,8 +744,8 @@ const makeStyles = (palette: Palette) =>
       borderWidth: 1,
       borderColor: palette.accent,
     },
-    sheetHead: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    sheetSub: { color: palette.textSecondary, fontSize: 13 },
+    sheetHead: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    sheetSub: { color: palette.textSecondary, fontSize: FontSize.sm },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     chip: {
       borderWidth: 1,
@@ -754,7 +754,7 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 7,
     },
-    chipText: { color: palette.text, fontSize: 13 },
+    chipText: { color: palette.text, fontSize: FontSize.sm },
     cancel: { alignItems: 'center', paddingVertical: 8 },
-    cancelText: { color: palette.textSecondary, fontSize: 14 },
+    cancelText: { color: palette.textSecondary, fontSize: FontSize.md },
   });

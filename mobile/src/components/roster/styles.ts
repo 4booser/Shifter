@@ -1,13 +1,13 @@
 import { StyleSheet } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 
 /** The roster's look, one sheet for its screen and every sheet that rises over it. */
 export const makeRosterStyles = (palette: Palette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: palette.background },
     head: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-    title: { flex: 1, color: palette.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.4 },
+    title: { flex: 1, color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800', letterSpacing: -0.4 },
     newButton: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -19,14 +19,14 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingHorizontal: 11,
       paddingVertical: 6,
     },
-    newButtonText: { color: palette.accent, fontSize: 13, fontWeight: '700' },
+    newButtonText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '700' },
     grow: { flex: 1 },
     pad: { marginHorizontal: 14 },
-    problem: { color: palette.danger, fontSize: 13, paddingHorizontal: 14, paddingBottom: 6 },
-    note: { color: palette.textSecondary, fontSize: 13, lineHeight: 18 },
-    error: { color: palette.danger, fontSize: 13 },
-    lead: { color: palette.textSecondary, fontSize: 14, lineHeight: 20 },
-    hint: { color: palette.textSecondary, fontSize: 12, lineHeight: 17 },
+    problem: { color: palette.danger, fontSize: FontSize.sm, paddingHorizontal: 14, paddingBottom: 6 },
+    note: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18 },
+    error: { color: palette.danger, fontSize: FontSize.sm },
+    lead: { color: palette.textSecondary, fontSize: FontSize.md, lineHeight: 20 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 17 },
 
     rosterRow: { gap: 8, paddingHorizontal: 14, paddingBottom: 10 },
     chip: {
@@ -38,8 +38,8 @@ export const makeRosterStyles = (palette: Palette) =>
       maxWidth: 220,
     },
     chipOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    chipText: { color: palette.text, fontSize: 13, fontWeight: '600' },
-    chipTextOn: { color: '#fff' },
+    chipText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600' },
+    chipTextOn: { color: palette.accentInk },
 
     card: {
       backgroundColor: palette.backgroundElement,
@@ -49,18 +49,18 @@ export const makeRosterStyles = (palette: Palette) =>
       padding: 16,
       gap: 8,
     },
-    cardTitle: { color: palette.text, fontSize: 17, fontWeight: '700' },
+    cardTitle: { color: palette.text, fontSize: FontSize.xl, fontWeight: '700' },
 
     bookHead: { paddingHorizontal: 14, paddingBottom: 8, gap: 8 },
     bookTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
     bookTitlePress: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
-    bookTitle: { color: palette.text, fontSize: 16, fontWeight: '700', flexShrink: 1 },
+    bookTitle: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700', flexShrink: 1 },
     saveMark: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
-    saveWord: { color: palette.textSecondary, fontSize: 12.5 },
+    saveWord: { color: palette.textSecondary, fontSize: FontSize.sm },
     saveWordFailed: { color: palette.danger, fontWeight: '600' },
     monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     arrow: { padding: 6 },
-    monthName: { color: palette.text, fontSize: 16, fontWeight: '700' },
+    monthName: { color: palette.text, fontSize: FontSize.lg, fontWeight: '700' },
 
     list: { flex: 1 },
     listInner: { paddingHorizontal: 14 },
@@ -77,7 +77,7 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
-    actionText: { color: palette.accent, fontSize: 13, fontWeight: '600' },
+    actionText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '600' },
 
     dayCard: {
       backgroundColor: palette.backgroundElement,
@@ -92,14 +92,14 @@ export const makeRosterStyles = (palette: Palette) =>
     dayCardWeekend: { backgroundColor: palette.backgroundSelected },
     dayCardToday: { borderColor: palette.accent },
     dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    dayName: { color: palette.text, fontSize: 14, fontWeight: '700' },
+    dayName: { color: palette.text, fontSize: FontSize.md, fontWeight: '700' },
     dayNameToday: { color: palette.accent },
-    dayToday: { color: palette.accent, fontSize: 12, fontWeight: '700' },
+    dayToday: { color: palette.accent, fontSize: FontSize.xs, fontWeight: '700' },
     personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 3 },
     dot: { width: 10, height: 10, borderRadius: 5 },
-    personName: { color: palette.text, fontSize: 15, fontWeight: '600' },
-    personPosition: { color: palette.textSecondary, fontSize: 12 },
-    personHours: { color: palette.text, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    personName: { color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
+    personPosition: { color: palette.textSecondary, fontSize: FontSize.xs },
+    personHours: { color: palette.text, fontSize: FontSize.md, fontWeight: '700', fontVariant: ['tabular-nums'] },
     freeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     freeChip: {
       flexDirection: 'row',
@@ -112,7 +112,7 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingVertical: 5,
       maxWidth: 160,
     },
-    freeName: { color: palette.textSecondary, fontSize: 12.5 },
+    freeName: { color: palette.textSecondary, fontSize: FontSize.sm },
     fold: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -121,7 +121,7 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingVertical: 10,
       marginBottom: 10,
     },
-    foldText: { color: palette.textSecondary, fontSize: 13, fontWeight: '600' },
+    foldText: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '600' },
 
     backdrop: {
       position: 'absolute',
@@ -140,10 +140,10 @@ export const makeRosterStyles = (palette: Palette) =>
       borderTopRightRadius: 24,
     },
     sheetInner: { padding: 20, gap: 10 },
-    sheetTitle: { flexShrink: 1, color: palette.text, fontSize: 20, fontWeight: '800' },
+    sheetTitle: { flexShrink: 1, color: palette.text, fontSize: FontSize['2xl'], fontWeight: '800' },
     pairRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     timeRow: { flexDirection: 'row', gap: 10 },
-    fieldLabel: { color: palette.textSecondary, fontSize: 13, marginBottom: 4 },
+    fieldLabel: { color: palette.textSecondary, fontSize: FontSize.sm, marginBottom: 4 },
     input: {
       backgroundColor: palette.backgroundElement,
       borderColor: palette.border,
@@ -152,9 +152,9 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
       color: palette.text,
-      fontSize: 16,
+      fontSize: FontSize.lg,
     },
-    url: { color: palette.textSecondary, fontFamily: 'Menlo', fontSize: 12 },
+    url: { color: palette.textSecondary, fontFamily: 'Menlo', fontSize: FontSize.xs },
 
     editor: { padding: 16, gap: 8 },
     editorHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
@@ -184,7 +184,7 @@ export const makeRosterStyles = (palette: Palette) =>
       alignItems: 'center',
       marginTop: 6,
     },
-    primaryText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    primaryText: { color: palette.accentInk, fontSize: FontSize.base, fontWeight: '700' },
     dimmed: { opacity: 0.5 },
     ghost: {
       alignItems: 'center',
@@ -194,17 +194,17 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingHorizontal: 16,
       paddingVertical: 12,
     },
-    ghostText: { color: palette.text, fontSize: 14, fontWeight: '600', textAlign: 'center' },
+    ghostText: { color: palette.text, fontSize: FontSize.md, fontWeight: '600', textAlign: 'center' },
     dangerText: { color: palette.danger },
 
     /* Positions, venue hours, usual days. */
     venueLine: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
-    venueText: { color: palette.textSecondary, fontSize: 12.5, flexShrink: 1 },
+    venueText: { color: palette.textSecondary, fontSize: FontSize.sm, flexShrink: 1 },
     dayCardClosed: { opacity: 0.6 },
     dayTags: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     closedTag: {
       color: palette.textSecondary,
-      fontSize: 11,
+      fontSize: FontSize['2xs'],
       fontWeight: '600',
       borderColor: palette.border,
       borderWidth: 1,
@@ -213,8 +213,8 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingVertical: 1,
       overflow: 'hidden',
     },
-    groupLabel: { color: palette.textSecondary, fontSize: 11.5, fontWeight: '700', marginTop: 2 },
-    undo: { color: palette.accent, fontSize: 12.5, fontWeight: '700' },
+    groupLabel: { color: palette.textSecondary, fontSize: FontSize.xs, fontWeight: '700', marginTop: 2 },
+    undo: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '700' },
     noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
     newsCard: {
       flexDirection: 'row',
@@ -226,8 +226,8 @@ export const makeRosterStyles = (palette: Palette) =>
       borderRadius: 16,
       padding: 14,
     },
-    newsText: { color: palette.text, fontSize: 14, lineHeight: 20 },
-    newsGo: { color: palette.accent, fontSize: 14, fontWeight: '700', marginTop: 6 },
+    newsText: { color: palette.text, fontSize: FontSize.md, lineHeight: 20 },
+    newsGo: { color: palette.accent, fontSize: FontSize.md, fontWeight: '700', marginTop: 6 },
     quietRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     quiet: {
       borderColor: palette.border,
@@ -236,7 +236,7 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingHorizontal: 12,
       paddingVertical: 7,
     },
-    quietText: { color: palette.accent, fontSize: 13, fontWeight: '600' },
+    quietText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '600' },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     chipScroll: { flexDirection: 'row', gap: 8 },
     chipLine: { gap: 8 },
@@ -248,7 +248,7 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingVertical: 6,
       maxWidth: 200,
     },
-    chipSmallText: { color: palette.text, fontSize: 12.5, fontWeight: '600' },
+    chipSmallText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600' },
     sectionHead: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -257,8 +257,8 @@ export const makeRosterStyles = (palette: Palette) =>
       marginTop: 10,
       paddingVertical: 6,
     },
-    sectionTitle: { color: palette.text, fontSize: 15, fontWeight: '700' },
-    sectionSummary: { color: palette.textSecondary, fontSize: 13, flexShrink: 1, textAlign: 'right' },
+    sectionTitle: { color: palette.text, fontSize: FontSize.base, fontWeight: '700' },
+    sectionSummary: { color: palette.textSecondary, fontSize: FontSize.sm, flexShrink: 1, textAlign: 'right' },
     foldSide: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
     segmentRow: { flexDirection: 'row', gap: 6 },
     segment: {
@@ -272,8 +272,8 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingHorizontal: 4,
     },
     segmentOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    segmentText: { color: palette.text, fontSize: 13, fontWeight: '600', textAlign: 'center' },
-    segmentTextOn: { color: '#fff' },
+    segmentText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600', textAlign: 'center' },
+    segmentTextOn: { color: palette.accentInk },
     weekRow: {
       gap: 8,
       backgroundColor: palette.backgroundElement,
@@ -292,11 +292,11 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingVertical: 9,
     },
     weekDayOn: { backgroundColor: palette.accent, borderColor: palette.accent },
-    weekDayText: { color: palette.text, fontSize: 12.5, fontWeight: '600' },
-    weekDayTextOn: { color: '#fff' },
+    weekDayText: { color: palette.text, fontSize: FontSize.sm, fontWeight: '600' },
+    weekDayTextOn: { color: palette.accentInk },
     weekTimes: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     weekAdd: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
-    weekAddText: { color: palette.accent, fontSize: 13, fontWeight: '600' },
+    weekAddText: { color: palette.accent, fontSize: FontSize.sm, fontWeight: '600' },
     gridWeek: { flexDirection: 'row', gap: 4 },
     gridDay: {
       flex: 1,
@@ -308,12 +308,12 @@ export const makeRosterStyles = (palette: Palette) =>
     },
     gridDayOn: { backgroundColor: palette.accentSoft },
     gridDayFrom: { borderColor: palette.accent, borderWidth: 2 },
-    gridDayText: { color: palette.textSecondary, fontSize: 13, fontVariant: ['tabular-nums'] },
+    gridDayText: { color: palette.textSecondary, fontSize: FontSize.sm, fontVariant: ['tabular-nums'] },
     gridDayTextOn: { color: palette.text, fontWeight: '800' },
-    gridHead: { flex: 1, textAlign: 'center', color: palette.textSecondary, fontSize: 11, fontWeight: '600' },
+    gridHead: { flex: 1, textAlign: 'center', color: palette.textSecondary, fontSize: FontSize['2xs'], fontWeight: '600' },
     radio: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 6 },
-    radioText: { color: palette.text, fontSize: 14, fontWeight: '600' },
-    radioSub: { color: palette.textSecondary, fontSize: 12, lineHeight: 16, marginTop: 2 },
+    radioText: { color: palette.text, fontSize: FontSize.md, fontWeight: '600' },
+    radioSub: { color: palette.textSecondary, fontSize: FontSize.xs, lineHeight: 16, marginTop: 2 },
     tabBody: { gap: 10, marginTop: 6 },
     crewRow: {
       gap: 8,
@@ -331,7 +331,7 @@ export const makeRosterStyles = (palette: Palette) =>
       paddingVertical: 12,
     },
     menuRow: { paddingVertical: 12, gap: 2 },
-    menuText: { color: palette.text, fontSize: 16, fontWeight: '600' },
-    menuSub: { color: palette.textSecondary, fontSize: 12.5, lineHeight: 17 },
+    menuText: { color: palette.text, fontSize: FontSize.lg, fontWeight: '600' },
+    menuSub: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 17 },
     divider: { height: StyleSheet.hairlineWidth, backgroundColor: palette.border, marginVertical: 4 },
   });

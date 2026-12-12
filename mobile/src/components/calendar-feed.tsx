@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Press } from '@/components/motion';
-import { Palette } from '@/constants/theme';
+import { Palette, FontSize } from '@/constants/theme';
 import { api, API_BASE } from '@/lib/api';
 import { t } from '@/lib/i18n';
 
@@ -64,7 +64,7 @@ export function CalendarFeedCard({ palette }: { palette: Palette }) {
 
       {url === null ? (
         <Press style={styles.button} disabled={busy} onPress={() => void turnOn()}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t('Включить фид')}</Text>}
+          {busy ? <ActivityIndicator color={palette.accentInk} /> : <Text style={styles.buttonText}>{t('Включить фид')}</Text>}
         </Press>
       ) : (
         <>
@@ -99,12 +99,12 @@ const makeStyles = (palette: Palette) =>
       padding: 14,
       marginBottom: 10,
     },
-    title: { color: palette.text, fontSize: 15, fontWeight: '700', marginBottom: 4 },
-    hint: { color: palette.textSecondary, fontSize: 13, lineHeight: 18, marginBottom: 10 },
+    title: { color: palette.text, fontSize: FontSize.base, fontWeight: '700', marginBottom: 4 },
+    hint: { color: palette.textSecondary, fontSize: FontSize.sm, lineHeight: 18, marginBottom: 10 },
     url: {
       color: palette.textSecondary,
       fontFamily: 'Menlo',
-      fontSize: 11.5,
+      fontSize: FontSize.xs,
       marginBottom: 10,
     },
     rowButtons: { flexDirection: 'row', gap: 8 },
@@ -118,5 +118,5 @@ const makeStyles = (palette: Palette) =>
       paddingHorizontal: 14,
     },
     ghost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: palette.danger },
-    buttonText: { color: '#fff', fontWeight: '700' },
+    buttonText: { color: palette.accentInk, fontWeight: '700' },
   });

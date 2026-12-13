@@ -378,7 +378,7 @@ public sealed class SwapsOverHttpTests(Api api)
         // One answer for all of them, word for word: nothing in it says
         // whether there was a shift behind the number, whose, or in what state.
         Assert.Equal(
-            ["404 {\"status\":404,\"error\":\"Not Found\",\"code\":null,\"message\":\"That shift does not exist.\"}"],
+            ["404 {\"status\":404,\"error\":\"Not Found\",\"code\":\"shift.missing\",\"message\":\"That shift does not exist.\"}"],
             answers.Distinct().ToArray());
 
         // And the pair the caller can see goes through.

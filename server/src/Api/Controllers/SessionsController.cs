@@ -15,8 +15,8 @@ public class SessionsController : ControllerBase
     public SessionsController(AccountSessions sessions) => _sessions = sessions;
 
     [HttpGet]
-    public async Task<ActionResult> List(CancellationToken ct)
-        => Ok(new { sessions = await _sessions.ListAsync(User.UserId(), ct) });
+    public async Task<ActionResult<SessionsDto>> List(CancellationToken ct)
+        => Ok(new SessionsDto(await _sessions.ListAsync(User.UserId(), ct)));
 
     [HttpDelete("{id:int}")]
     public async Task<ActionResult> Revoke(int id, CancellationToken ct)
@@ -26,3 +26,6 @@ public class SessionsController : ControllerBase
         return NoContent();
     }
 }
+
+/// <summary>Every device holding a key to this account.</summary>
+public record SessionsDto(AccountSession[] sessions);

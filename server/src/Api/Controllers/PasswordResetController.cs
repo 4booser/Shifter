@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -29,12 +31,12 @@ public class PasswordResetController : ControllerBase
     [AllowAnonymous]
     [Route("password/forgot")]
     [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
-    [ProducesResponseType(StatusCodes.Status202Accepted)]
-    public async Task<IActionResult> Forgot([FromBody] ForgotBody request, CancellationToken ct)
+    [ProducesResponseType(typeof(ForgotAnswerDto), StatusCodes.Status202Accepted)]
+    public async Task<ActionResult<ForgotAnswerDto>> Forgot([FromBody] ForgotBody request, CancellationToken ct)
     {
         var token = await _resets.RequestAsync(request.email, _environment.IsDevelopment(), ct);
 
-        return Accepted(token is null ? new { } : new { dev_token = token } as object);
+        return Accepted(new ForgotAnswerDto(token));
     }
 
     [HttpPost]
@@ -53,3 +55,7 @@ public class PasswordResetController : ControllerBase
 public record ForgotBody(string? email);
 
 public record ResetBody(string? token, string? password);
+
+/// <summary>The answer to a lost password: empty, except in development, where it carries the reset token so the flow can be tried without a mailbox.</summary>
+public record ForgotAnswerDto(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? dev_token);

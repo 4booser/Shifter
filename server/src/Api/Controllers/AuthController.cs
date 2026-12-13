@@ -55,6 +55,7 @@ public class AuthController : Controller
     [AllowAnonymous]
     [Route("user/login")]
     [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
+    [AlsoAnswers(typeof(TwoFactorChallengeDto))]
     public async Task<ActionResult<AuthResponseDto>> Login(
         [FromBody] LoginDto request,
         CancellationToken ct)

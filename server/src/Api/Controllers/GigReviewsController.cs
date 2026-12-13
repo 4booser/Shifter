@@ -20,15 +20,15 @@ public class GigReviewsController : ControllerBase
 
     [HttpPost("{id:int}/reviews")]
     [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
-    public async Task<IActionResult> Review(int id, [FromBody] ReviewSaveDto request, CancellationToken ct)
+    public async Task<ActionResult<ReviewDto>> Review(int id, [FromBody] ReviewSaveDto request, CancellationToken ct)
         => Ok(await _gigs.ReviewAsync(User.UserId(), id, request, ct));
 
     /// <summary>Somebody's standing on the board.</summary>
     [HttpGet("reputation/{userId:int}")]
-    public async Task<IActionResult> Reputation(int userId, CancellationToken ct)
+    public async Task<ActionResult<ReputationDto>> Reputation(int userId, CancellationToken ct)
         => Ok(await _gigs.ReputationAsync(userId, User.UserId(), ct));
 
     [HttpGet("reviews/pending")]
-    public async Task<IActionResult> PendingReviews(CancellationToken ct)
+    public async Task<ActionResult<PendingReviewDto[]>> PendingReviews(CancellationToken ct)
         => Ok(await _gigs.PendingReviewsAsync(User.UserId(), ct));
 }

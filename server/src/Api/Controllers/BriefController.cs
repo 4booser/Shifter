@@ -23,7 +23,7 @@ public class BriefController : ControllerBase
     // counted where the model is called, one account's hour at a time. Past
     // the count the words are our own, which is a brief all the same.
     [HttpGet("today")]
-    public async Task<IActionResult> Today(
+    public async Task<ActionResult<BriefTodayDto>> Today(
         [FromQuery] DateOnly? date,
         [FromQuery] string? lang,
         [FromQuery] MoneyQuery money,
@@ -46,25 +46,15 @@ public class BriefController : ControllerBase
             ? await _briefs.ForTodayAsync(User.UserId(), today, ct, lang, money.ToStyle(lang))
             : new TodaysBrief(await _briefs.InOurWordsAsync(User.UserId(), today, ct, lang, money.ToStyle(lang)), false);
 
-        return Ok(new
-        {
-            date = brief.Date.ToString("yyyy-MM-dd"),
-            headline = brief.Headline,
-            body = brief.Body,
-            tip = brief.Tip,
-            mood = brief.Mood,
-            source = brief.Source,
-            // When these words were put in the table: the same moment on every
-            // visit while they stand, a new one once they are written again.
-            // A language switch and back reads the first language's own words
-            // rather than writing them a second time, and this says so.
-            written_at = brief.CreatedAt,
-            // Whether this account's figures go to the outside model to be
-            // worded. Words of our own beside it are ours only until the
-            // model's are in, and saying "nothing was sent" under them would
-            // not be true.
-            model_wording = wording,
-        });
+        return Ok(new BriefTodayDto(
+            brief.Date.ToString("yyyy-MM-dd"),
+            brief.Headline,
+            brief.Body,
+            brief.Tip,
+            brief.Mood,
+            brief.Source,
+            brief.CreatedAt,
+            wording));
     }
 
     /// <summary>The day page under the calendar: today, the month, what the figures noticed, and what is coming.</summary>
@@ -74,7 +64,8 @@ public class BriefController : ControllerBase
     /// were, for the builds that ask for the facts on their own.
     /// </remarks>
     [HttpGet("blocks")]
-    public async Task<IActionResult> Blocks(
+    [AlsoAnswers(typeof(BriefPageDto))]
+    public async Task<ActionResult<BriefBlockDto[]>> Blocks(
         [FromQuery] DateOnly? date,
         [FromQuery] string? lang,
         [FromQuery] MoneyQuery money,
@@ -86,13 +77,31 @@ public class BriefController : ControllerBase
             User.UserId(), date ?? await userToday.OfAsync(User.UserId(), ct), ct, lang, money.ToStyle(lang));
 
         return string.Equals(with, "facts", StringComparison.OrdinalIgnoreCase)
-            ? Ok(new { blocks = page.Blocks, facts = page.Facts })
+            ? Ok(new BriefPageDto(page.Blocks, page.Facts))
             : Ok(page.Blocks);
     }
 
     /// <summary>The facts the brief was written from — the "show your work" button.</summary>
     [HttpGet("facts")]
-    public async Task<IActionResult> Facts(
+    public async Task<ActionResult<BriefFacts>> Facts(
         [FromQuery] DateOnly? date, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
         => Ok(await _briefs.GatherAsync(User.UserId(), date ?? await userToday.OfAsync(User.UserId(), ct), ct));
 }
+
+/// <summary>The day's brief: a headline, a paragraph and a tip, and where the words came from.</summary>
+public record BriefTodayDto(
+    /// <summary>"yyyy-MM-dd".</summary>
+    string date,
+    string headline,
+    string body,
+    string? tip,
+    string? mood,
+    /// <summary>"model" or "local".</summary>
+    string source,
+    /// <summary>When these words were put in the table: the same moment on every visit while they stand, a new one once they are written again. A language switch and back reads the first language's own words rather than writing them a second time, and this says so.</summary>
+    DateTime written_at,
+    /// <summary>Whether this account's figures go to the outside model to be worded. Words of our own beside it are ours only until the model's are in, and saying "nothing was sent" under them would not be true.</summary>
+    bool model_wording);
+
+/// <summary>The day page's blocks together with the facts the chart beside them draws, answered with <c>with=facts</c>.</summary>
+public record BriefPageDto(BriefBlockDto[] blocks, BriefFacts facts);

@@ -19,7 +19,7 @@ public class DraftController : ControllerBase
     public record DraftDto(int shift_id, string[] dates);
 
     [HttpPost]
-    public async Task<IActionResult> Price([FromBody] DraftDto request, CancellationToken ct)
+    public async Task<ActionResult<DraftPriceDto>> Price([FromBody] DraftDto request, CancellationToken ct)
     {
         var dates = (request.dates ?? [])
             .Select(text => DateOnly.TryParse(text, out var date) ? date : (DateOnly?)null)
@@ -30,13 +30,20 @@ public class DraftController : ControllerBase
 
         var priced = await _pricer.PriceAsync(User.UserId(), request.shift_id, dates, ct);
 
-        return Ok(new
-        {
-            base_pay = priced.Base,
-            hours = priced.Hours,
-            overtime_extra = priced.OvertimeExtra,
-            overtime_hours = priced.OvertimeHours,
-            total = priced.Total,
-        });
+        return Ok(new DraftPriceDto(
+            priced.Base,
+            priced.Hours,
+            priced.OvertimeExtra,
+            priced.OvertimeHours,
+            priced.Total));
     }
 }
+
+/// <summary>What a hypothetical set of shifts would pay.</summary>
+public record DraftPriceDto(
+    decimal base_pay,
+    double hours,
+    /// <summary>The premium the draft adds, given the real week around it.</summary>
+    decimal overtime_extra,
+    double overtime_hours,
+    decimal total);

@@ -28,12 +28,12 @@ public class AssistantController : ControllerBase
         => Ok(await raises.ForAsync(User.UserId(), lang, ct));
 
     [HttpGet("messages")]
-    public async Task<IActionResult> Messages(CancellationToken ct)
+    public async Task<ActionResult<AssistantMessageDto[]>> Messages(CancellationToken ct)
         => Ok((await _assistant.ThreadAsync(User.UserId(), ct)).Select(Shape));
 
     [HttpPost("ask")]
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
-    public async Task<IActionResult> Ask(
+    public async Task<ActionResult<AssistantMessageDto>> Ask(
         [FromBody] AskDto request, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
     {
         // The client sends its own dates: a month is a local idea, and asking
@@ -63,12 +63,12 @@ public class AssistantController : ControllerBase
 
     [HttpGet("report")]
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
-    public async Task<IActionResult> Report(
+    public async Task<ActionResult<AssistantReportDto>> Report(
         [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] MoneyQuery money, [FromQuery] string? lang, CancellationToken ct)
         => Ok(await _assistant.ReportAsync(User.UserId(), from, to, ct, money.ToStyle(lang), lang));
 
     [HttpGet("gaps")]
-    public async Task<IActionResult> Gaps(
+    public async Task<ActionResult<AssistantGaps.Gap[]>> Gaps(
         [FromQuery] DateOnly? today, [FromQuery] string? lang, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
         => Ok(await _assistant.GapsAsync(
             User.UserId(), today ?? await userToday.OfAsync(User.UserId(), ct), ct, lang));
@@ -85,17 +85,25 @@ public class AssistantController : ControllerBase
         return NoContent();
     }
 
-    private static object Shape(Shifter.Domain.Entities.AssistantMessage message) => new
-    {
-        id = message.Id,
-        role = message.Role,
-        text = message.Text,
-        source = message.Source,
-        created_at = message.CreatedAt,
-    };
+    private static AssistantMessageDto Shape(Shifter.Domain.Entities.AssistantMessage message) => new(
+        message.Id,
+        message.Role,
+        message.Text,
+        message.Source,
+        message.CreatedAt);
 }
 
 /// <param name="lang">The page's language: the answer is written in it where the app writes it (Russian or Ukrainian; anything else gets Russian), and its sums take the page's comma and spaces.</param>
 public record AskDto(string? text, DateOnly? from, DateOnly? to, DateOnly? today, MoneyQuery? money = null, string? lang = null);
 
 public record GapAnswerDto(string kind, DateOnly date, int? shift_id, decimal value);
+
+/// <summary>One turn of the conversation with the assistant, the person's or its own.</summary>
+public record AssistantMessageDto(
+    int id,
+    /// <summary>"user" or "assistant".</summary>
+    string role,
+    string text,
+    /// <summary>"model" or "local" on an answer, null on a person's own message.</summary>
+    string? source,
+    DateTime created_at);

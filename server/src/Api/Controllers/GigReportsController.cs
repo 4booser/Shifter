@@ -21,7 +21,7 @@ public class GigReportsController : ControllerBase
     /// <summary>A complaint about a listing, a card or a review, and with it, if asked, a block on whoever posted it.</summary>
     [HttpPost("reports")]
     [EnableRateLimiting(HardeningExtensions.ReportPolicy)]
-    public async Task<IActionResult> Report([FromBody] GigReportSaveDto request, CancellationToken ct)
+    public async Task<ActionResult<GigReportAnswerDto>> Report([FromBody] GigReportSaveDto request, CancellationToken ct)
         => Ok(await _moderation.ReportAsync(User.UserId(), request, ct));
 
     /// <summary>Stops seeing whoever posted a listing or a card, and stops them seeing the caller.</summary>
@@ -35,7 +35,7 @@ public class GigReportsController : ControllerBase
     }
 
     [HttpGet("blocks")]
-    public async Task<IActionResult> Blocks(CancellationToken ct)
+    public async Task<ActionResult<GigBlockDto[]>> Blocks(CancellationToken ct)
         => Ok(await _moderation.BlocksAsync(User.UserId(), ct));
 
     [HttpDelete("blocks/{id:int}")]

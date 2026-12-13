@@ -19,7 +19,7 @@ public class GigAdminController : ControllerBase
 
     /// <summary>The newest complaints first; the open ones only unless all is asked for.</summary>
     [HttpGet("reports")]
-    public async Task<IActionResult> Reports([FromQuery] bool all, CancellationToken ct)
+    public async Task<ActionResult<GigReportRowDto[]>> Reports([FromQuery] bool all, CancellationToken ct)
         => Ok(await _moderation.ReportsAsync(User.UserId(), all, ct));
 
     /// <summary>Looked at, and nothing to do.</summary>

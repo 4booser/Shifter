@@ -25,7 +25,7 @@ public class TelegramController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult> Status(CancellationToken ct)
+    public async Task<ActionResult<TelegramStatusDto>> Status(CancellationToken ct)
     {
         if (!_options.Enabled) return NotFound();
 
@@ -33,25 +33,23 @@ public class TelegramController : ControllerBase
 
         // Which chat and since when, so the owner can tell their own chat
         // from one they never bound.
-        return Ok(new
-        {
-            linked = link is not null,
-            bot = _options.BotName,
-            chat = link?.ChatName,
-            linked_at = link is null ? (DateTime?)null : DateTime.SpecifyKind(link.LinkedAt, DateTimeKind.Utc),
-        });
+        return Ok(new TelegramStatusDto(
+            link is not null,
+            _options.BotName,
+            link?.ChatName,
+            link is null ? null : DateTime.SpecifyKind(link.LinkedAt, DateTimeKind.Utc)));
     }
 
     /// <summary>A code to type to the bot, and a longer one for the bot link; the account's earlier pair stops working. The page says which language it reads, and the bot answers the chat it binds in that one.</summary>
     [HttpPost("link-code")]
     [EnableRateLimiting(HardeningExtensions.TelegramPolicy)]
-    public async Task<ActionResult> LinkCode([FromBody] LinkCodeRequest? request = null, CancellationToken ct = default)
+    public async Task<ActionResult<TelegramLinkCodeDto>> LinkCode([FromBody] LinkCodeRequest? request = null, CancellationToken ct = default)
     {
         if (!_options.Enabled) return NotFound();
 
         var issued = await _codes.IssueAsync(User.UserId(), request?.language, ct);
 
-        return Ok(new { code = issued.Code, start = issued.Start, bot = _options.BotName });
+        return Ok(new TelegramLinkCodeDto(issued.Code, issued.Start, _options.BotName));
     }
 
     [HttpDelete]
@@ -65,3 +63,9 @@ public class TelegramController : ControllerBase
 
 /// <summary>What the account page sends with a request for a link code.</summary>
 public sealed record LinkCodeRequest(string? language = null);
+
+/// <summary>Whether the account is linked to the bot, and to which chat since when.</summary>
+public record TelegramStatusDto(bool linked, string bot, string? chat, DateTime? linked_at);
+
+/// <summary>A code to type to the bot, a longer one for the bot link, and the bot's name.</summary>
+public record TelegramLinkCodeDto(string code, string start, string bot);

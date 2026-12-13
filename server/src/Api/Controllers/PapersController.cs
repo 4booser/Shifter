@@ -23,22 +23,20 @@ public class PapersController : ControllerBase
 
     /// <summary>The private chronicle — the reader's own eyes only, by construction.</summary>
     [HttpGet("chronicle")]
-    public async Task<IActionResult> Chronicle(CancellationToken ct)
-        => Ok((await _chronicle.ReadAsync(User.UserId(), ct)).Select(chapter => new
-        {
-            location_id = chapter.LocationId,
-            name = chapter.Name,
-            first_day = chapter.FirstDay,
-            last_day = chapter.LastDay,
-            days = chapter.DaysWorked,
-            hours = chapter.Hours,
-            earned = chapter.Earned,
-            rate_first = chapter.RateFirst,
-            rate_last = chapter.RateLast,
-            current = chapter.Current,
-            note = chapter.PrivateNote,
-            currency = chapter.Currency,
-        }));
+    public async Task<ActionResult<ChronicleChapterDto[]>> Chronicle(CancellationToken ct)
+        => Ok((await _chronicle.ReadAsync(User.UserId(), ct)).Select(chapter => new ChronicleChapterDto(
+            chapter.LocationId,
+            chapter.Name,
+            chapter.FirstDay,
+            chapter.LastDay,
+            chapter.DaysWorked,
+            chapter.Hours,
+            chapter.Earned,
+            chapter.RateFirst,
+            chapter.RateLast,
+            chapter.Current,
+            chapter.PrivateNote,
+            chapter.Currency)));
 
     public record NoteDto(string? note);
 
@@ -80,3 +78,20 @@ public class PapersController : ControllerBase
             $"shifter-accountant-{from:yyyy-MM}-{to:yyyy-MM}.csv");
     }
 }
+
+/// <summary>One place in the chronicle: when the work there began and ended, what it came to, and the reader's own note on it.</summary>
+public record ChronicleChapterDto(
+    int location_id,
+    string name,
+    string? first_day,
+    string? last_day,
+    int days,
+    double hours,
+    decimal earned,
+    /// <summary>The hourly rate on the first and last worked placements that had one.</summary>
+    decimal? rate_first,
+    decimal? rate_last,
+    bool current,
+    string? note,
+    /// <summary>The place's own money. Empty is the app's own currency.</summary>
+    string currency);

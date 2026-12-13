@@ -18,12 +18,12 @@ public class PlannerHandoverController : ControllerBase
 
     /// <summary>What the shift going home knows and the shift coming in does not: one note for the day, and everything the…</summary>
     [HttpGet("handover")]
-    public async Task<IActionResult> Handover(
+    public async Task<ActionResult<HandoverReadDto>> Handover(
         int teamId, [FromQuery] DateOnly date, CancellationToken ct)
     {
         var (note, stops) = await _planner.HandoverAsync(teamId, User.UserId(), date, ct);
 
-        return Ok(new { note, stops });
+        return Ok(new HandoverReadDto(note, stops));
     }
 
     /// <summary>Anybody in the crew may write it.</summary>
@@ -43,3 +43,6 @@ public class PlannerHandoverController : ControllerBase
         int teamId, int id, CancellationToken ct)
         => Ok(await _planner.ClearStopAsync(teamId, User.UserId(), id, ct));
 }
+
+/// <summary>The day's handover note and everything the room is currently missing.</summary>
+public record HandoverReadDto(HandoverDto note, StopItemDto[] stops);

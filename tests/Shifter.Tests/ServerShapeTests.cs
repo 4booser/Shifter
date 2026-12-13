@@ -195,4 +195,58 @@ public class ServerShapeTests
 
         Assert.Empty(crowded);
     }
+
+    /// <summary>A controller's code with its comments left out, a line per line of the file.</summary>
+    private static IEnumerable<(string Path, string[] Lines)> ControllerCode()
+        => Sources("Api/Controllers").Select(source => (source.Path, source.Text
+            .Split('\n')
+            .Select(line => line.Contains("//", StringComparison.Ordinal) ? line[..line.IndexOf("//", StringComparison.Ordinal)] : line)
+            .ToArray()));
+
+    [Fact]
+    public void No_controller_answers_with_an_anonymous_object()
+    {
+        // An answer built as new { … } has no name the API description can give it, so the clients' types could
+        // not be generated for it and were written by hand instead. Every answer is a record.
+        var anonymous = new System.Text.RegularExpressions.Regex(@"\bnew\s*\{");
+
+        string[] found = ControllerCode()
+            .SelectMany(source => source.Lines.Select((line, i) => (source.Path, Line: i + 1, Text: line)))
+            .Where(line => anonymous.IsMatch(line.Text))
+            .Select(line => $"{line.Path}:{line.Line}")
+            .ToArray();
+
+        Assert.Empty(found);
+    }
+
+    [Fact]
+    public void An_action_that_answers_with_a_body_declares_its_type()
+    {
+        // ActionResult<T> is what puts the answer's schema into the API description; an IActionResult that hands
+        // Ok a value answers JSON the description says nothing about. An action left untyped answers no body: no
+        // content, a file, a redirect, or a refusal.
+        var untyped = new System.Text.RegularExpressions.Regex(@"\bpublic\s+(async\s+)?(Task<)?(IActionResult|ActionResult)>?\s+(\w+)\(");
+        var member = new System.Text.RegularExpressions.Regex(@"^\s*(\[|(public|private|protected|internal)\s)");
+        var body = new System.Text.RegularExpressions.Regex(@"\b(Ok|Accepted|Json|Created|CreatedAtAction|CreatedAtRoute|AcceptedAtAction)\(\s*[^)\s]");
+
+        var found = new List<string>();
+
+        foreach (var (path, lines) in ControllerCode())
+        {
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var signature = untyped.Match(lines[i]);
+
+                if (!signature.Success) continue;
+
+                var end = i + 1;
+
+                while (end < lines.Length && !member.IsMatch(lines[end])) end++;
+
+                if (body.IsMatch(string.Join('\n', lines[i..end]))) found.Add($"{path}:{i + 1} {signature.Groups[4].Value}");
+            }
+        }
+
+        Assert.Empty(found);
+    }
 }

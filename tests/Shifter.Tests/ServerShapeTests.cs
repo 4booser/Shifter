@@ -203,17 +203,53 @@ public class ServerShapeTests
             .Select(line => line.Contains("//", StringComparison.Ordinal) ? line[..line.IndexOf("//", StringComparison.Ordinal)] : line)
             .ToArray()));
 
+    /// <summary>Where in a controller's code an anonymous object is built: <c>new {</c>, the brace on the same line or the next.</summary>
+    private static int[] AnonymousObjects(string[] lines)
+    {
+        var code = string.Join('\n', lines);
+
+        return System.Text.RegularExpressions.Regex.Matches(code, @"\bnew\s*\{")
+            .Select(match => code[..match.Index].Count(c => c == '\n') + 1)
+            .ToArray();
+    }
+
+    /// <summary>Actions declared without the type of their answer that still hand a value to Ok, Accepted or Json, or declare it as object.</summary>
+    private static string[] UntypedAnswers(string[] lines)
+    {
+        var untyped = new System.Text.RegularExpressions.Regex(@"\bpublic\s+(async\s+)?(Task<)?(IActionResult|ActionResult|ActionResult<object\??>)>?\s+(\w+)\(");
+        // A member of the class starts four spaces in; the action's parameters, body and expression sit deeper, and
+        // its braces at four.
+        var member = new System.Text.RegularExpressions.Regex(@"^( {4}[^\s{}]|\})");
+        var body = new System.Text.RegularExpressions.Regex(@"\b(Ok|Accepted|Json|Created|CreatedAtAction|CreatedAtRoute|AcceptedAtAction)\(\s*[^)\s]");
+        var found = new List<string>();
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var signature = untyped.Match(lines[i]);
+
+            if (!signature.Success) continue;
+
+            var end = i + 1;
+
+            while (end < lines.Length && !member.IsMatch(lines[end])) end++;
+
+            if (signature.Groups[3].Value.StartsWith("ActionResult<", StringComparison.Ordinal)
+                || body.IsMatch(string.Join('\n', lines[i..end])))
+            {
+                found.Add($"{i + 1} {signature.Groups[4].Value}");
+            }
+        }
+
+        return found.ToArray();
+    }
+
     [Fact]
     public void No_controller_answers_with_an_anonymous_object()
     {
         // An answer built as new { … } has no name the API description can give it, so the clients' types could
         // not be generated for it and were written by hand instead. Every answer is a record.
-        var anonymous = new System.Text.RegularExpressions.Regex(@"\bnew\s*\{");
-
         string[] found = ControllerCode()
-            .SelectMany(source => source.Lines.Select((line, i) => (source.Path, Line: i + 1, Text: line)))
-            .Where(line => anonymous.IsMatch(line.Text))
-            .Select(line => $"{line.Path}:{line.Line}")
+            .SelectMany(source => AnonymousObjects(source.Lines).Select(line => $"{source.Path}:{line}"))
             .ToArray();
 
         Assert.Empty(found);
@@ -225,28 +261,54 @@ public class ServerShapeTests
         // ActionResult<T> is what puts the answer's schema into the API description; an IActionResult that hands
         // Ok a value answers JSON the description says nothing about. An action left untyped answers no body: no
         // content, a file, a redirect, or a refusal.
-        var untyped = new System.Text.RegularExpressions.Regex(@"\bpublic\s+(async\s+)?(Task<)?(IActionResult|ActionResult)>?\s+(\w+)\(");
-        var member = new System.Text.RegularExpressions.Regex(@"^\s*(\[|(public|private|protected|internal)\s)");
-        var body = new System.Text.RegularExpressions.Regex(@"\b(Ok|Accepted|Json|Created|CreatedAtAction|CreatedAtRoute|AcceptedAtAction)\(\s*[^)\s]");
-
-        var found = new List<string>();
-
-        foreach (var (path, lines) in ControllerCode())
-        {
-            for (var i = 0; i < lines.Length; i++)
-            {
-                var signature = untyped.Match(lines[i]);
-
-                if (!signature.Success) continue;
-
-                var end = i + 1;
-
-                while (end < lines.Length && !member.IsMatch(lines[end])) end++;
-
-                if (body.IsMatch(string.Join('\n', lines[i..end]))) found.Add($"{path}:{i + 1} {signature.Groups[4].Value}");
-            }
-        }
+        string[] found = ControllerCode()
+            .SelectMany(source => UntypedAnswers(source.Lines).Select(action => $"{source.Path}:{action}"))
+            .ToArray();
 
         Assert.Empty(found);
+    }
+
+    [Fact]
+    public void The_shape_checks_find_what_they_are_for()
+    {
+        // The usual way the controllers were written: the brace of an anonymous object on the line after Ok(new,
+        // parameters over several lines with their attributes, and a collection expression in the body.
+        string[] controller =
+        [
+            "public class ExampleController : ControllerBase",
+            "{",
+            "    [HttpGet(\"read\")]",
+            "    public async Task<IActionResult> Read(",
+            "        [FromQuery] DateOnly? date,",
+            "        CancellationToken ct)",
+            "    {",
+            "        string[] words =",
+            "        [",
+            "            \"one\",",
+            "        ];",
+            "",
+            "        return Ok(new",
+            "        {",
+            "            words,",
+            "        });",
+            "    }",
+            "",
+            "    [HttpDelete]",
+            "    public async Task<IActionResult> Delete(CancellationToken ct)",
+            "    {",
+            "        return NoContent();",
+            "    }",
+            "",
+            "    [HttpGet(\"loose\")]",
+            "    public ActionResult<object> Loose() => Ok(Words.All);",
+            "",
+            "    [HttpGet(\"typed\")]",
+            "    public async Task<ActionResult<WordsDto>> Typed(CancellationToken ct)",
+            "        => Ok(new WordsDto([]));",
+            "}",
+        ];
+
+        Assert.Equal([13], AnonymousObjects(controller));
+        Assert.Equal(["4 Read", "26 Loose"], UntypedAnswers(controller));
     }
 }

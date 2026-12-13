@@ -561,6 +561,10 @@ export type DeliveryDto = {
   payload: string;
 };
 
+export type DevResetTokenDto = {
+  dev_token: string;
+};
+
 export type DeviceSettingsDto = {
   time_zone: string;
   notify_at: string;
@@ -760,9 +764,7 @@ export type ForgetDeviceDto = {
   token: string | null;
 };
 
-export type ForgotAnswerDto = {
-  dev_token: string | null;
-};
+export type ForgotAnswerDto = Record<string, never>;
 
 export type ForgotBody = {
   email: string | null;

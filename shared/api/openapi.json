@@ -2271,17 +2271,38 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForgotAnswerDto"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ForgotAnswerDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DevResetTokenDto"
+                    }
+                  ]
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForgotAnswerDto"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ForgotAnswerDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DevResetTokenDto"
+                    }
+                  ]
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForgotAnswerDto"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ForgotAnswerDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DevResetTokenDto"
+                    }
+                  ]
                 }
               }
             }
@@ -14741,6 +14762,15 @@
         },
         "additionalProperties": false
       },
+      "DevResetTokenDto": {
+        "type": "object",
+        "properties": {
+          "dev_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "DeviceSettingsDto": {
         "type": "object",
         "properties": {
@@ -15403,12 +15433,6 @@
       },
       "ForgotAnswerDto": {
         "type": "object",
-        "properties": {
-          "dev_token": {
-            "type": "string",
-            "nullable": true
-          }
-        },
         "additionalProperties": false
       },
       "ForgotBody": {

@@ -171,7 +171,7 @@ function methodIn(written: string[], bodyMeansPost: boolean, otherwise: string |
   for (const member of written) {
     if (member.startsWith('...')) return undefined;
 
-    const named = /^method\s*:\s*(['"])([A-Za-z]+)\1$/.exec(member);
+    const named = /^method\s*:\s*(['"])([A-Za-z]+)\1(\s+as\s+const)?$/.exec(member);
 
     if (named) method = named[2].toUpperCase();
     else if (/^method\b/.test(member)) return undefined;
@@ -294,8 +294,10 @@ function addresses(file: string, text: string, known: (name: string) => string |
 function answered(address: Address, known: Route[]): boolean {
   const written = address.path.split('/');
   // Whatever the source fills in at the very end may run on for more
-  // segments, or carry the query.
-  const open = address.prefix || written[written.length - 1].endsWith(HOLE);
+  // segments, or carry the query. Not where the method is known: an id at
+  // the end is the route's last segment, and a longer route taking that
+  // method says nothing about the shorter one.
+  const open = address.prefix || (address.method === undefined && written[written.length - 1].endsWith(HOLE));
 
   return known.some(({ segments: route, methods }) => {
     if (route.length < written.length) return false;
@@ -393,12 +395,18 @@ describe('the addresses the clients call', () => {
     expect(check("api(`/shifter/v1/rosters/${id}`, { method: 'PUT', body: roster })")).toEqual([true]);
     expect(check("api(`/shifter/v1/rosters/${id}`, { method: 'PATCH', body: roster })")).toEqual([false]);
     expect(check("api('/shifter/v1/rosters/' + id, { method: 'DELETE' })")).toEqual([true]);
+    // An id at the end fills that one segment: a route under it taking the
+    // method does not answer for the route itself.
+    expect(check("api(`/shifter/v1/days/${date}`, { method: 'PUT', body })")).toEqual([true]);
+    expect(check("api(`/shifter/v1/teams/${id}`, { method: 'PATCH', body })")).toEqual([false]);
+    expect(check("api(`/shifter/v1/rosters/${id}`, { method: 'POST', body })")).toEqual([false]);
     // A queued write names its method beside its path.
     expect(check("queue({ method: 'PUT', path: `/shifter/v1/days/${key}`, body })")).toEqual([true]);
     expect(check("queue({ path: `/shifter/v1/days/${key}`, method: 'PATCH', body })")).toEqual([false]);
     // Type arguments, a spread, a method worked out at run time, and a name that is not a client call.
     expect(method("api<{ days: Day[] }>('/shifter/v1/days', { method: 'PUT' })")).toEqual(['PUT']);
     expect(method("api('/shifter/v1/days', { ...options })")).toEqual([undefined]);
+    expect(method("queue({ path: '/shifter/v1/events', method: 'POST' as const })")).toEqual(['POST']);
     expect(method("api('/shifter/v1/days', { method: put ? 'PUT' : 'POST' })")).toEqual([undefined]);
     expect(method("send('/shifter/v1/days')")).toEqual([undefined]);
     expect(method("upload('/shifter/v1/import/schedule', form)")).toEqual(['POST']);

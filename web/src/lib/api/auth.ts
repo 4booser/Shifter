@@ -131,7 +131,7 @@ export const authApi = {
 export const passwordApi = {
   /** Always resolves: the server refuses to say whether the address is known. */
   forgot: (email: string) =>
-    api<Wire.ForgotAnswerDto>('/shifter/v1/auth/password/forgot', { body: { email } }),
+    api<Wire.ForgotAnswerDto | Wire.DevResetTokenDto>('/shifter/v1/auth/password/forgot', { body: { email } }),
   reset: (token: string, password: string) =>
     api<void>('/shifter/v1/auth/password/reset', { body: { token, password } }),
 };

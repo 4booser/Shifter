@@ -389,6 +389,40 @@ jobs:
   # over the weight budget, every check on the proposal was green, and the
   # first anybody heard of it was a deploy that refused to ship. Now the
   # deploy runs this very job, so the two cannot differ again.
+  # The images the deploy pushes, built here from the same Dockerfile and the
+  # same context, and pushed nowhere. Every other job builds the site in a
+  # checkout that has mobile/ beside web/, and the image does not: main
+  # once built and tested green while no image of it could be made,
+  # and nothing before the deploy's own build could have said so. A deploy
+  # builds these itself, so its run of this file leaves them out. The cache is
+  # only read, so a proposal never replaces what the deploy wrote.
+  image:
+    name: The images build
+    if: ${{ !inputs.deploying }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: App image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: final
+          push: false
+          cache-from: type=gha,scope=app
+
+      - name: Migration image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: migrate
+          push: false
+          cache-from: type=gha,scope=migrate
+
   deploy-gate:
     name: What the deploy checks
     runs-on: ubuntu-24.04

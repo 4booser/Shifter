@@ -276,6 +276,10 @@ export const ERROR_CODES = {
   'webhook.catalogue_unknown': 'The catalogue has nothing by those names.',
   'webhook.template_unknown': 'No shift template by that name.',
   'webhook.template_none': 'The payload names no shift and this endpoint has no default template.',
+  'webhook.template_gone': 'The endpoint\'s default shift template is gone.',
+  'webhook.payload_json': 'The body is not valid JSON.',
+  'rest.range': 'Rest must be between 1 and 24 hours.',
+  'draft.days': 'A draft is between one day and a month.',
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

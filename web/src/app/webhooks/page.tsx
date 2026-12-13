@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { apiErrorMessage } from '@/lib/api/http';
+import { apiErrorMessage, apiErrorWithDetail } from '@/lib/api/http';
 import { Delivery, IngestResult, Webhook, WebhookKind, WebhookSave, webhookApi } from '@/lib/api/webhooks';
 import { calendarApi } from '@/lib/api/calendar';
 import { ShiftTemplate } from '@/lib/calendar/models';
@@ -142,7 +142,7 @@ function Webhooks() {
       after?.();
       load();
     } catch (caught) {
-      setError(apiErrorMessage(caught));
+      setError(apiErrorWithDetail(caught));
     } finally {
       setBusy(false);
     }
@@ -192,7 +192,7 @@ function Webhooks() {
     void webhookApi
       .test(hook.id, testBody, apply)
       .then(setTestResult)
-      .catch((caught) => setError(apiErrorMessage(caught)))
+      .catch((caught) => setError(apiErrorWithDetail(caught)))
       .finally(() => setBusy(false));
   };
 

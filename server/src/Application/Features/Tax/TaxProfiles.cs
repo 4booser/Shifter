@@ -32,7 +32,7 @@ public sealed class TaxProfiles
         var name = (request.name ?? string.Empty).Trim();
 
         if (name.Length is 0 or > TaxProfile.NameMax)
-            throw new ValidationException("Give the arrangement a name.", ErrorCodes.FieldRequired);
+            throw new ValidationException("Give the arrangement a name.", ErrorCodes.FieldLength);
 
         if (request.year is < 2000 or > 2100)
             throw new ValidationException("That is not a year.", ErrorCodes.YearFormat);

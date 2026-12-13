@@ -89,33 +89,60 @@ public partial class ErrorCodesTests
 
     private static IEnumerable<Thrown> RefusalsIn(string root)
     {
-        var start = new Regex(@"\bnew (" + string.Join('|', Refusals) + @")Exception\(");
-
         foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {
             if (file.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}")) continue;
 
-            var source = File.ReadAllText(file);
             var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
 
-            // The checks only pass on what the route gave them; the routes are counted at the call.
-            if (relative != TeamRolesFile)
-            {
-                foreach (Match match in start.Matches(source))
-                {
-                    var line = source[..match.Index].Count(ch => ch == '\n') + 1;
+            foreach (var thrown in RefusalsInSource(relative, File.ReadAllText(file)))
+                yield return thrown;
+        }
+    }
 
-                    yield return new Thrown(relative, line, ArgumentsFrom(source, match.Index + match.Length));
-                }
-            }
+    /// <summary>
+    /// A refusal made by name, with or without its namespace written out; and one made by a member typed as a
+    /// refusal, whose bare <c>new(</c> names the type only through the member.
+    /// </summary>
+    private static readonly Regex Made = new(
+        @"\bnew\s+(?:[\w.]+\.)?(?:" + string.Join('|', Refusals) + @")Exception\("
+        + @"|\b(?:" + string.Join('|', Refusals) + @")Exception\??\s+\w+\s*(?:\([^()]*\))?\s*(?:=>|=)\s*new\(");
 
-            foreach (Match match in TeamCheck().Matches(source))
+    private static IEnumerable<Thrown> RefusalsInSource(string relative, string source)
+    {
+        // The checks only pass on what the route gave them; the routes are counted at the call.
+        if (relative != TeamRolesFile)
+        {
+            foreach (Match match in Made.Matches(source))
             {
                 var line = source[..match.Index].Count(ch => ch == '\n') + 1;
 
-                yield return new Thrown(relative, line, ArgumentsFrom(source, match.Index + match.Length).Skip(2).ToList());
+                yield return new Thrown(relative, line, ArgumentsFrom(source, match.Index + match.Length));
             }
         }
+
+        foreach (Match match in TeamCheck().Matches(source))
+        {
+            var line = source[..match.Index].Count(ch => ch == '\n') + 1;
+
+            yield return new Thrown(relative, line, ArgumentsFrom(source, match.Index + match.Length).Skip(2).ToList());
+        }
+    }
+
+    /// <summary>The scan sees a refusal however the server spells it.</summary>
+    [Theory]
+    [InlineData(@"throw new ValidationException(""Bare."");", false)]
+    [InlineData(@"throw new Shifter.Application.Common.Exceptions.ValidationException(""Bare."");", false)]
+    [InlineData(@"?? throw new Application.Common.Exceptions.NotFoundException(""Bare."", ErrorCodes.LocationMissing);", true)]
+    [InlineData(@"private static NotFoundException Missing() => new(""Bare."");", false)]
+    [InlineData(@"public static UnauthorizedException Refusal() => new(Message, ErrorCodes.AuthNoAccount);", true)]
+    [InlineData(@"private static readonly ConflictException Taken = new(""Bare."");", false)]
+    [InlineData(@"TeamRoles.RequireLead(team, me, ""Bare."");", false)]
+    public void The_scan_finds_a_refusal_however_it_is_written(string source, bool coded)
+    {
+        var found = Assert.Single(RefusalsInSource("x.cs", source));
+
+        Assert.Equal(coded, found.HasCode);
     }
 
     /// <summary>

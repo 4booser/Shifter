@@ -575,7 +575,7 @@ public sealed class SwapService
     }
 
     /// <summary>The one answer for a shift the caller may not name, whatever the reason.</summary>
-    private static NotFoundException Missing() => new("That shift does not exist.");
+    private static NotFoundException Missing() => new("That shift does not exist.", ErrorCodes.ShiftMissing);
 
     private static string? CleanNote(string? note)
     {

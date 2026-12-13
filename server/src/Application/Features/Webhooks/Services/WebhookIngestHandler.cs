@@ -107,7 +107,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
             if (options.Log)
                 await LogAsync(endpoint, body, DeliveryStatus.Failed, null, null, message, ct);
 
-            throw new ValidationException(message, ErrorCodes.RequestMalformed);
+            throw new ValidationException(message, ErrorCodes.WebhookPayloadJson);
         }
 
         using (document)
@@ -545,7 +545,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
         }
 
         return await _shifterQuery.GetShiftAsync(endpoint.UserId, fallback, ct)
-            ?? throw new NotFoundException("The endpoint's default shift template is gone.", ErrorCodes.WebhookTemplateUnknown);
+            ?? throw new NotFoundException("The endpoint's default shift template is gone.", ErrorCodes.WebhookTemplateGone);
     }
 
     /// <summary>Whether this exact event already landed.</summary>

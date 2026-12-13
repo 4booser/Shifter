@@ -32,7 +32,7 @@ public sealed class DraftPricer
         int userId, int shiftId, DateOnly[] dates, CancellationToken ct)
     {
         if (dates.Length is 0 or > 31)
-            throw new ValidationException("A draft is between one day and a month.", ErrorCodes.RangeTooLong);
+            throw new ValidationException("A draft is between one day and a month.", ErrorCodes.DraftDays);
 
         var template = await _db.Shifts
             .AsNoTracking()

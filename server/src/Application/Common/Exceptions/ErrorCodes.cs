@@ -328,4 +328,10 @@ public static class ErrorCodes
     public const string WebhookCatalogueUnknown = "webhook.catalogue_unknown";
     public const string WebhookTemplateUnknown = "webhook.template_unknown";
     public const string WebhookTemplateNone = "webhook.template_none";
+    public const string WebhookTemplateGone = "webhook.template_gone";
+    public const string WebhookPayloadJson = "webhook.payload_json";
+
+    public const string RestRange = "rest.range";
+
+    public const string DraftDays = "draft.days";
 }

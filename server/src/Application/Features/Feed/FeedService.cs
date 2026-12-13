@@ -3,8 +3,8 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services.Interfaces;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Application.Features.Feed;

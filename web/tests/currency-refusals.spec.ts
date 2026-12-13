@@ -12,7 +12,7 @@ import UK from '../src/lib/i18n/dictionaries.uk';
 /** The currency codes the place handler refuses with, read off the server, so a new one without a phrase fails here. */
 const refusals = (): string[] => {
   const source = readFileSync(
-    path.join(import.meta.dirname, '..', '..', 'server', 'src', 'Application', 'Features', 'business', 'Services', 'LocationHandler.cs'),
+    path.join(import.meta.dirname, '..', '..', 'server', 'src', 'Application', 'Features', 'Business', 'Services', 'LocationHandler.cs'),
     'utf8',
   );
 

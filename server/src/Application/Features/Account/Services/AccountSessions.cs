@@ -1,8 +1,5 @@
-using Microsoft.EntityFrameworkCore;
-
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Repositories;
-using Shifter.Infrastructure.Persistence.DbContexts;
 
 namespace Shifter.Application.Features.Account.Services;
 
@@ -12,34 +9,26 @@ public sealed record AccountSession(int id, DateTime created_at, DateTime expire
 /// <summary>The devices holding a key to an account: every live refresh token, wearing the browser label it signed in with.</summary>
 public sealed class AccountSessions
 {
-    private readonly ShifterDbContext _db;
+    // Through the token repositories and nothing else: ending a sign-in has
+    // to tell the session gate as well, and only the command does.
+    private readonly ITokenQuery _query;
     private readonly ITokenCommand _command;
 
-    public AccountSessions(ShifterDbContext db, ITokenCommand command)
+    public AccountSessions(ITokenQuery query, ITokenCommand command)
     {
-        _db = db;
+        _query = query;
         _command = command;
     }
 
-    public Task<AccountSession[]> ListAsync(int userId, CancellationToken ct)
-    {
-        var now = DateTime.UtcNow;
-
-        return _db.Tokens
-            .AsNoTracking()
-            .Where(token => token.UserId == userId && token.RevokedAt == null && token.ExpiresAt > now)
-            .OrderByDescending(token => token.CreatedAt)
+    public async Task<AccountSession[]> ListAsync(int userId, CancellationToken ct)
+        => (await _query.GetLiveAsync(userId, DateTime.UtcNow, ct))
             .Select(token => new AccountSession(token.Id, token.CreatedAt, token.ExpiresAt, token.UserAgent))
-            .ToArrayAsync(ct);
-    }
+            .ToArray();
 
     /// <summary>Ends the sign-in the listed row belongs to.</summary>
     public async Task RevokeAsync(int userId, int id, CancellationToken ct)
     {
-        var sessionId = await _db.Tokens
-            .Where(entry => entry.Id == id && entry.UserId == userId)
-            .Select(entry => (Guid?)entry.SessionId)
-            .FirstOrDefaultAsync(ct)
+        var sessionId = await _query.GetSessionIdAsync(userId, id, ct)
             ?? throw new NotFoundException("Session does not exist.");
 
         // The whole sign-in, not the one row: the device may have renewed
@@ -48,4 +37,8 @@ public sealed class AccountSessions
         // stop with it.
         await _command.RevokeSessionAsync(userId, sessionId, ct);
     }
+
+    /// <summary>Ends every sign-in the account has, and their access tokens with them.</summary>
+    public Task EndAllAsync(int userId, CancellationToken ct)
+        => _command.RevokeAllAsync(userId, ct);
 }

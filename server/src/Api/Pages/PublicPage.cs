@@ -35,7 +35,15 @@ internal static class PublicPage
           a{color:var(--accent)}
         """;
 
-    /// Ukrainian, as the reader asked.</param> The tab, and nothing else — cards add their own heading.</param>…
+    /// <summary>The whole document around one page's own markup.</summary>
+    /// <param name="uk">Ukrainian, as the reader asked.</param>
+    /// <param name="title">The tab, and nothing else — cards add their own heading.</param>
+    /// <param name="head">Whatever this page alone needs: og: tags, robots.</param>
+    /// <param name="body">The inside of &lt;main&gt;, already escaped.</param>
+    /// <param name="footer">The last line, which is not the same sentence on every page: a card's «посчитано по
+    /// записанным сменам» says how its numbers were arrived at, and under a shared shift advert, where nothing was
+    /// counted, it is not true. Null gives the neutral one.</param>
+    /// <param name="wide">A wider column, for a page laid out as a table.</param>
     internal static string Render(bool uk, string title, string head, string body, string? footer = null, bool wide = false)
         => $"""
             <!doctype html>

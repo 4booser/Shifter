@@ -1,0 +1,41 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+using Shifter.Api.Extensions;
+
+using Shifter.Application.Features.Gigs;
+
+namespace Shifter.Api.Controllers;
+
+/// <summary>The cards of people looking for work: the list, how to reach one, and the caller's own.</summary>
+[Authorize]
+[Route("shifter/v1/gigs")]
+[Tags(ApiTags.Gigs)]
+public class GigSeekersController : ControllerBase
+{
+    private readonly GigService _gigs;
+
+    public GigSeekersController(GigService gigs) => _gigs = gigs;
+
+    /// <summary>The people looking for work. A list of who they are; how to reach any one of them is the next route.</summary>
+    [HttpGet("seekers")]
+    public async Task<IActionResult> Seekers(
+        [FromQuery] string? category, [FromQuery] string? city,
+        [FromQuery] string? employment, CancellationToken ct)
+        => Ok(await _gigs.SeekersAsync(User.UserId(), category, city, employment, ct));
+
+    /// <summary>How to reach the person on one card.</summary>
+    [HttpGet("seekers/{id:int}/contact")]
+    [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
+    public async Task<IActionResult> SeekerContact(int id, CancellationToken ct)
+        => Ok(await _gigs.SeekerContactAsync(User.UserId(), id, ct));
+
+    [HttpGet("seeker")]
+    public async Task<IActionResult> MySeeker(CancellationToken ct)
+        => Ok(await _gigs.MySeekerAsync(User.UserId(), ct) as object ?? new { });
+
+    [HttpPut("seeker")]
+    public async Task<IActionResult> SaveSeeker([FromBody] SeekerSaveDto request, CancellationToken ct)
+        => Ok(await _gigs.SaveSeekerAsync(User.UserId(), request, ct));
+}

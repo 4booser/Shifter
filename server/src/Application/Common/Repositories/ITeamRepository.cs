@@ -72,7 +72,50 @@ public interface ITeamRepository
 
     /// <summary>Hands the shift over as one write: the offer is accepted, the owner stops working the shift and every other offer on it is dropped, or nothing changes at all. False when there was nothing left to hand over — the offer was taken by another answer at the same moment, or the shift has been worked or removed since.</summary>
     Task<bool> AcceptOfferAsync(CoverOffer accepted, CancellationToken ct);
+
+    // ==== The door of a team that lets people in by hand ====
+
+    /// <summary>How many people wait at the door of each of these teams; a team nobody waits at is left out.</summary>
+    Task<Dictionary<int, int>> CountWaitingAsync(int[] teamIds, CancellationToken ct);
+
+    Task<bool> IsWaitingAsync(int teamId, int userId, CancellationToken ct);
+
+    /// <summary>Stores a request to join. Throws the context's update exception when the same person's request landed first.</summary>
+    Task AddJoinRequestAsync(TeamJoinRequest request, CancellationToken ct);
+
+    /// <summary>Takes somebody's request to join back. How many rows went: one, or none when they were not waiting.</summary>
+    Task<int> WithdrawJoinRequestAsync(int teamId, int userId, CancellationToken ct);
+
+    /// <summary>Everybody waiting at the team's door, first come first.</summary>
+    Task<TeamJoinRequest[]> GetJoinRequestsAsync(int teamId, CancellationToken ct);
+
+    /// <summary>One request at the team's door, tracked, to be answered.</summary>
+    Task<TeamJoinRequest?> GetJoinRequestAsync(int requestId, int teamId, CancellationToken ct);
+
+    /// <summary>Ends the wait and, for a yes, makes the person a member in the same write. Throws the context's update exception when somebody else answered first.</summary>
+    Task AnswerJoinRequestAsync(TeamJoinRequest request, TeamMember? admitted, CancellationToken ct);
+
+    /// <summary>The teams somebody waits to be let into, leaving out any they have got into since.</summary>
+    Task<JoinWait[]> GetWaitsAsync(int userId, CancellationToken ct);
+
+    /// <summary>Lets go of everything read or added since the last save, after a write that lost to another one.</summary>
+    void Forget();
+
+    // ==== A member's own place ====
+
+    /// <summary>Whether the place is one of the person's own.</summary>
+    Task<bool> HasPlaceAsync(int userId, int locationId, CancellationToken ct);
+
+    /// <summary>
+    /// Binds the member's shifts on the team to one of their places, or lets them go, as one write: with a place set,
+    /// every swap of theirs still waiting on a shift at another place is called off and every open offer to cover one
+    /// is dropped. Returns the swaps it called off, for whoever is on the other side.
+    /// </summary>
+    Task<ShiftSwap[]> BindToPlaceAsync(TeamMember member, int? locationId, DateTime now, CancellationToken ct);
 }
+
+/// <summary>A team somebody is waiting to be let into.</summary>
+public sealed record JoinWait(int TeamId, string TeamName, DateTime RequestedAt);
 
 /// <summary>What accepting an offer is allowed to know about the placement.</summary>
 public sealed record CoverShift(

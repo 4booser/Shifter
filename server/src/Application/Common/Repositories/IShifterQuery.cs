@@ -26,6 +26,9 @@ public interface IShifterQuery
 
     Task<Payout[]> GetPayoutsAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct);
     Task<Payout?> GetPayoutAsync(int userId, int id, CancellationToken ct);
+
+    /// <summary>Payments that arrived inside the range, whatever period they were for.</summary>
+    Task<Payout[]> GetPayoutsReceivedAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct);
     Task<WorkExpense[]> GetExpensesAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct);
     Task<WorkExpense?> GetExpenseAsync(int userId, int id, CancellationToken ct);
 

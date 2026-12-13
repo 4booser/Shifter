@@ -1,10 +1,8 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 using Serilog;
 
-using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Auth.Services;
@@ -74,9 +72,7 @@ public sealed class SignInSweeper : BackgroundService
 
         DateTime cutoff = now - ResetRetention;
 
-        int resets = await services.GetRequiredService<ShifterDbContext>().PasswordResets
-            .Where(reset => reset.ExpiresAt < cutoff)
-            .ExecuteDeleteAsync(ct);
+        int resets = await services.GetRequiredService<PasswordResetService>().SweepAsync(cutoff, ct);
 
         return (tokens, resets);
     }

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Shifter.Api.Extensions;
 using Shifter.Application.Common.Repositories;
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.DTOs;
+using Shifter.Application.Features.Business.DTOs;
 using Shifter.Domain.Entities;
 
 namespace Shifter.Api.Controllers;
@@ -14,7 +14,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>A biography made of shifts.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class WorkHistoryController : ControllerBase
 {
     private readonly IShifterQuery _query;
@@ -42,7 +42,7 @@ public class WorkHistoryController : ControllerBase
 
         Location[] places = await _query.GetLocationsAsync(User.UserId(), true, ct);
 
-        return Ok(Application.Features.business.Services.WorkHistory.Of(
+        return Ok(Application.Features.Business.Services.WorkHistory.Of(
             days, places.ToDictionary(place => place.Id), today, money));
     }
 

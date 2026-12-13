@@ -24,13 +24,16 @@ public partial class ErrorCodesTests
     private static readonly string[] Coded =
     [
         "Api/Controllers/AuthController.cs",
+        "Api/Controllers/AuthSettingsController.cs",
+        "Api/Controllers/PasswordResetController.cs",
+        "Api/Controllers/TwoFactorController.cs",
         "Application/Features/Auth/Services/AuthTokenIssuer.cs",
         "Application/Features/Auth/Services/PasswordResetService.cs",
         "Application/Features/Auth/Services/PasswordRules.cs",
         "Application/Features/Auth/Services/SessionService.cs",
         "Application/Features/Auth/Services/SignInService.cs",
         "Application/Features/Auth/Services/TwoFactorService.cs",
-        "Application/Features/business/Services/DayHandler.cs",
+        "Application/Features/Business/Services/DayHandler.cs",
         "Application/Features/Teams/Services/TeamService.cs",
         "Application/Features/Teams/Services/RotaService.cs",
         "Application/Features/Teams/Services/JoinRequestService.cs",

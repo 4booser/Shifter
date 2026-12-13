@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shifter.Api.Extensions;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services;
 
 namespace Shifter.Api.Controllers;
 
@@ -12,7 +12,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>The papers without which somebody is not allowed on shift.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class DocumentsController : ControllerBase
 {
     private readonly DocumentHandler _documents;

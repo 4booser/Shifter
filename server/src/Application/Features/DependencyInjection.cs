@@ -2,15 +2,15 @@ using System.Text;
 using Shifter.Application.Common.Options;
 using Shifter.Application.Features.Auth.Services;
 using Shifter.Application.Features.Auth.Services.Interfaces;
-using Shifter.Application.Features.business.Services;
-using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Application.Features.Business.Services;
+using Shifter.Application.Features.Business.Services.Interfaces;
 using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Webhooks.Services;
 using Shifter.Application.Features.Webhooks.Services.Interfaces;
 
 // System.EventHandler is a delegate that every file gets through the implicit
 // usings, and an unqualified EventHandler here means neither of them.
-using EventHandler = Shifter.Application.Features.business.Services.EventHandler;
+using EventHandler = Shifter.Application.Features.Business.Services.EventHandler;
 
 namespace Shifter.Application.Features;
 
@@ -116,6 +116,7 @@ public static class DependencyInjection
         services.AddScoped<Shifter.Application.Features.Teams.Services.TeamAdminService>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.JoinRequestService>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.RotaService>();
+        services.AddScoped<Shifter.Application.Features.Teams.Services.GigOutings>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.CoverService>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.PlannerService>();
         services.AddScoped<Shifter.Application.Features.Teams.Services.SwapService>();
@@ -146,7 +147,8 @@ public static class DependencyInjection
         services.AddScoped<Shifter.Application.Features.Gigs.MarketService>();
         services.AddScoped<Shifter.Application.Features.Import.CsvImportService>();
         services.AddScoped<Shifter.Application.Features.Tax.TaxService>();
-        services.AddScoped<Shifter.Application.Features.business.Services.DraftPricer>();
+        services.AddScoped<Shifter.Application.Features.Tax.TaxProfiles>();
+        services.AddScoped<Shifter.Application.Features.Business.Services.DraftPricer>();
         services.AddScoped<Shifter.Application.Features.Papers.PapersService>();
         services.AddScoped<Shifter.Application.Features.Papers.TakeoutService>();
         services.AddScoped<Shifter.Application.Features.Papers.ChronicleService>();
@@ -161,10 +163,11 @@ public static class DependencyInjection
         services.AddSingleton<Shifter.Application.Features.Money.PayoutRateQueue>();
         services.AddScoped<Shifter.Application.Features.Money.PayoutRateFiller>();
         services.AddHostedService<Shifter.Application.Features.Money.PayoutRateWorker>();
-        services.AddScoped<Shifter.Application.Features.business.Services.DayAuditWriter>();
-        services.AddScoped<Shifter.Application.Features.business.Services.GoalCelebrator>();
-        services.AddSingleton<Shifter.Application.Features.business.Services.GoalCheckQueue>();
-        services.AddHostedService<Shifter.Application.Features.business.Services.GoalCheckWorker>();
+        services.AddScoped<Shifter.Application.Features.Business.Services.DayAuditWriter>();
+        services.AddScoped<Shifter.Application.Features.Business.Services.ShiftPlacer>();
+        services.AddScoped<Shifter.Application.Features.Business.Services.GoalCelebrator>();
+        services.AddSingleton<Shifter.Application.Features.Business.Services.GoalCheckQueue>();
+        services.AddHostedService<Shifter.Application.Features.Business.Services.GoalCheckWorker>();
         services.AddScoped<Shifter.Application.Features.Gigs.GigService>();
         services.AddHostedService<Shifter.Application.Features.Gigs.LegacyGigPhotoCatchUp>();
         // The board's moderation: who looks after it, from configuration, and

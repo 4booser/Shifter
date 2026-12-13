@@ -16,13 +16,13 @@ public class WebhookIngestHandler : IWebhookIngestHandler
     private readonly IShifterQuery _shifterQuery;
     private readonly IShifterCommand _shifterCommand;
 
-    private readonly business.Services.DayAuditWriter? _audit;
+    private readonly Business.Services.DayAuditWriter? _audit;
 
     public WebhookIngestHandler(
         IWebhookRepository webhooks,
         IShifterQuery shifterQuery,
         IShifterCommand shifterCommand,
-        business.Services.DayAuditWriter? audit = null)
+        Business.Services.DayAuditWriter? audit = null)
     {
         _audit = audit;
         _webhooks = webhooks;

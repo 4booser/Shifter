@@ -630,7 +630,7 @@ Swagger в режиме разработки: http://localhost:5208/swagger
 
 | Путь от `/shifter/v1` | Контроллер | Что это | Подробно |
 |---|---|---|---|
-| `auth` | `AuthController` | регистрация, вход, вход через Google, второй фактор, сброс пароля, обновление пары токенов, выход; цель по доходу, копилка чаевых, сохранённые цвета, норма отдыха | «Аутентификация» |
+| `auth` | `AuthController`, `PasswordResetController`, `TwoFactorController`, `AuthSettingsController` | регистрация, вход, вход через Google, обновление пары токенов, выход; сброс пароля; второй фактор; цель по доходу, копилка чаевых, сохранённые цвета, норма отдыха | «Аутентификация» |
 | `account` | `AccountController` | профиль, пароль, привязка Google, публичная карточка, удаление аккаунта | «Аккаунт» |
 | `account/avatar`, `account/referral` | `AvatarController` | аватар, адрес для восстановления пароля, письмо месяца, контакты для биржи, ссылка-приглашение | «Аккаунт» |
 | `account/sessions` | `SessionsController` | живые сессии аккаунта и завершение любой из них | «Аккаунт» |
@@ -641,11 +641,11 @@ Swagger в режиме разработки: http://localhost:5208/swagger
 | `days/price` | `DraftController` | цена набора смен «что если», ничего не записывает | `openapi.json` |
 | `days/{date}/history` | `HistoryController` | история правок дня, новые сверху | `openapi.json` |
 | `webhooks`, `hooks/{token}` | `WebhooksController`, `HooksController` | вебхуки: управление владельцем и приём запросов извне | «Вебхуки» |
-| `rosters` | `RosterController` | график по ссылке — сторона владельца | «Графики команды» |
-| `teams` | `TeamsController` | команды: вход по коду, заявки, участники, видимость смен, подмены | «Что команда видит о своём участнике», «Вход в команду», «Управление командой», «Обмен и подмена смен» |
-| `teams/{teamId}/planner` | `PlannerController` | доска менеджера: назначения, доступность, отпуска, публикация недели, передача смены | «Командный график: две модели», `openapi.json` |
+| `rosters` | `RosterController`, `RosterMonthController`, `RosterStaffController` | график по ссылке — сторона владельца: сами графики, часы заведения и ссылка; месяцы и клетки; должности и люди | «Графики команды» |
+| `teams` | `TeamsController`, `TeamJoinRequestsController`, `TeamMembersController`, `TeamRotaController` | команды: вход по коду и то, что решает владелец; заявки; участники и своё членство; график, видимость смен, подмены | «Что команда видит о своём участнике», «Вход в команду», «Управление командой», «Обмен и подмена смен» |
+| `teams/{teamId}/planner` | `PlannerController`, `PlannerAssignmentsController`, `PlannerPoolController`, `PlannerHandoverController`, `PlannerLeaveController` | доска менеджера: неделя, доступность и публикация; назначения; общий котёл чаевых; передача смены; отпуска | «Командный график: две модели», `openapi.json` |
 | `teams/{teamId}/swaps` | `SwapsController` | обмены сменами между двумя участниками | «Обмен и подмена смен» |
-| `gigs` | `GigsController` | биржа подработок: объявления, анкеты, отклики, приглашения, отзывы | «Модерация биржи», `openapi.json` |
+| `gigs` | `GigsController`, `GigMarketController`, `GigRepliesController`, `GigReviewsController`, `GigSeekersController`, `GigReportsController` | биржа подработок: объявления и приглашения; рынок по городам; отклики; отзывы; анкеты; жалобы и блокировки | «Модерация биржи», `openapi.json` |
 | `admin/gigs` | `GigAdminController` | модерация биржи: жалобы, снять и вернуть | «Модерация биржи» |
 | `push` | `PushController` | пуш-токены телефонов, подписки браузеров, пробное уведомление | «Аутентификация», «Офлайн и уведомления» |
 | `telegram` | `TelegramController` | привязка бота: коды, состояние, отвязка | «Переменные окружения» (о боте) |

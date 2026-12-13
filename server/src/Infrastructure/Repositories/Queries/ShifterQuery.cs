@@ -213,6 +213,12 @@ public class ShifterQuery : IShifterQuery
             .FirstOrDefaultAsync(l => l.UserId == userId && l.Id == id, ct);
     }
 
+    public Task<Payout[]> GetPayoutsReceivedAsync(int userId, DateOnly from, DateOnly to, CancellationToken ct)
+        => _db.Payouts
+            .AsNoTracking()
+            .Where(payout => payout.UserId == userId && payout.ReceivedOn >= from && payout.ReceivedOn <= to)
+            .ToArrayAsync(ct);
+
     /// <summary>Payments whose period ends inside the range.</summary>
     public async Task<WorkExpense[]> GetExpensesAsync(
         int userId,

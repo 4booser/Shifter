@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Text;
 
-using Microsoft.EntityFrameworkCore;
-
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -12,7 +10,6 @@ using Shifter.Application.Common.Look;
 using Shifter.Application.Common.Time;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
-using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Papers;
@@ -20,15 +17,15 @@ namespace Shifter.Application.Features.Papers;
 /// <summary>The papers: an income statement as a PDF, and a CSV an accountant can take without a conversation.</summary>
 public sealed class PapersService
 {
-    private readonly ShifterDbContext _db;
+    private readonly IUserQuery _users;
     private readonly IShifterQuery _query;
     private readonly UserToday _today;
 
     static PapersService() => QuestPDF.Settings.License = LicenseType.Community;
 
-    public PapersService(ShifterDbContext db, IShifterQuery query, UserToday today)
+    public PapersService(IUserQuery users, IShifterQuery query, UserToday today)
     {
-        _db = db;
+        _users = users;
         _query = query;
         _today = today;
     }
@@ -41,8 +38,7 @@ public sealed class PapersService
     private async Task<(User Who, MonthRow[] Months)> GatherAsync(
         int userId, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        var who = await _db.Users.AsNoTracking()
-            .FirstOrDefaultAsync(user => user.Id == userId, ct)
+        var who = await _users.GetByIdAsync(userId, ct)
             ?? throw new NotFoundException("No such account.", ErrorCodes.AuthNoAccount);
 
         // Read the way the calendar reads them, and each month added up the
@@ -77,10 +73,7 @@ public sealed class PapersService
         // place, December's wage paid in January — or in a currency nothing
         // was earned in that month; such a row has nothing earned, or what
         // came in would vanish from the paper that is meant to show it.
-        var paid = (await _db.Payouts.AsNoTracking()
-                .Where(payout => payout.UserId == userId
-                    && payout.ReceivedOn >= from && payout.ReceivedOn <= to)
-                .ToArrayAsync(ct))
+        var paid = (await _query.GetPayoutsReceivedAsync(userId, from, to, ct))
             .GroupBy(payout => (Month: payout.ReceivedOn.ToString("yyyy-MM"), Currency: Earnings.CurrencyOf(payout.Currency)))
             .ToDictionary(group => group.Key, group => group.Sum(payout => payout.Amount));
 

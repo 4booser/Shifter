@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -8,7 +7,6 @@ using Serilog;
 
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
-using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Repositories;
 using Shifter.Application.Common.Time;
 using Shifter.Application.Common.Text;
@@ -62,18 +60,13 @@ public sealed class MonthlyLetterService : BackgroundService
 
         if (!mail.Enabled) return;
 
-        var db = scope.ServiceProvider.GetRequiredService<ShifterDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<IUserQuery>();
+        var stamps = scope.ServiceProvider.GetRequiredService<IUserCommand>();
         var query = scope.ServiceProvider.GetRequiredService<IShifterQuery>();
         var clock = scope.ServiceProvider.GetRequiredService<AppClock>();
         var month = MonthFor(now);
 
-        var waiting = await db.Users
-            .AsNoTracking()
-            .Where(user => user.MonthlyLetter
-                && user.Email != null
-                && (user.MonthlyLetterSent == null || user.MonthlyLetterSent != month))
-            .Take(200)
-            .ToArrayAsync(ct);
+        var waiting = await users.GetAwaitingLetterAsync(month, 200, ct);
 
         foreach (var user in waiting)
         {
@@ -86,15 +79,7 @@ public sealed class MonthlyLetterService : BackgroundService
             // and only the pass whose stamp lands writes the letter.
             var key = user.LetterKey ?? NewKey();
 
-            int stamped = await db.Users
-                .Where(row => row.Id == user.Id
-                    && row.MonthlyLetter
-                    && (row.MonthlyLetterSent == null || row.MonthlyLetterSent != month))
-                .ExecuteUpdateAsync(set => set
-                    .SetProperty(row => row.MonthlyLetterSent, month)
-                    .SetProperty(row => row.LetterKey, row => row.LetterKey ?? key), ct);
-
-            if (stamped != 1) continue;
+            if (!await stamps.StampLetterAsync(user.Id, month, key, ct)) continue;
 
             user.MonthlyLetterSent = month;
             user.LetterKey ??= key;

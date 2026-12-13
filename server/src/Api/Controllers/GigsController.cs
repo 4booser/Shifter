@@ -1,74 +1,25 @@
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
 using Shifter.Api.Extensions;
 
-using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Gigs;
 using Shifter.Domain.Entities;
 
 namespace Shifter.Api.Controllers;
 
-/// <summary>The freelance shift board.</summary>
+// The board is served by a controller per part of it, all under the one route and the Gigs tag the clients' types
+// are generated under: the listings here, the market, replies, reviews, the seekers' cards and complaints apart.
+/// <summary>The freelance shift board: its listings, posted, edited, closed and shown.</summary>
 [Authorize]
 [Route("shifter/v1/gigs")]
+[Tags(ApiTags.Gigs)]
 public class GigsController : ControllerBase
 {
     private readonly GigService _gigs;
-    private readonly MarketService _market;
-    private readonly CityCompareService _cities;
-    private readonly GigModeration _moderation;
 
-    public GigsController(GigService gigs, MarketService market, CityCompareService cities, GigModeration moderation)
-    {
-        _gigs = gigs;
-        _market = market;
-        _cities = cities;
-        _moderation = moderation;
-    }
-
-    /// <summary>What the board pays for a job in a city, and where the caller sits in it.</summary>
-    [HttpGet("cities")]
-    public async Task<IActionResult> Cities(CancellationToken ct)
-        => Ok((await _cities.ReadAsync(User.UserId(), ct)).Select(row => new
-        {
-            city = row.City,
-            hours = row.Hours,
-            days = row.Days,
-            per_hour = row.PerHour,
-            market = row.Market is null ? null : new
-            {
-                median = row.Market.Median,
-                low = row.Market.Low,
-                high = row.Market.High,
-                employers = row.Market.Employers,
-                listings = row.Market.Listings,
-            },
-        }));
-
-    [HttpGet("market")]
-    public async Task<IActionResult> Market(
-        [FromQuery] string city, [FromQuery] string category, CancellationToken ct)
-    {
-        var reading = await _market.ReadAsync(
-            User.UserId(), (city ?? string.Empty).Trim(), GigRules.ParseCategory(category), ct);
-
-        return Ok(new
-        {
-            // Null all the way down where there are not enough separate
-            // employers behind the number. A client cannot round a null up
-            // into a confident figure the way it can round a zero.
-            median = reading.Band?.Median,
-            low = reading.Band?.Low,
-            high = reading.Band?.High,
-            employers = reading.Band?.Employers,
-            listings = reading.Band?.Listings,
-            mine = reading.Mine,
-            standing = reading.Standing,
-        });
-    }
+    public GigsController(GigService gigs) => _gigs = gigs;
 
     /// <summary>The board, a page at a time: <paramref name="limit"/> listings from <paramref name="offset"/>, nearest
     /// first. A page shorter than the limit is the last one.</summary>
@@ -130,6 +81,10 @@ public class GigsController : ControllerBase
     public async Task<IActionResult> SetStatus(int id, [FromBody] GigStatusDto request, CancellationToken ct)
         => Ok(await _gigs.SetStatusAsync(User.UserId(), id, request.status, ct));
 
+    [HttpGet("mine")]
+    public async Task<IActionResult> Mine(CancellationToken ct)
+        => Ok(await _gigs.MineAsync(User.UserId(), ct));
+
     [HttpGet("known-workers")]
     public async Task<IActionResult> KnownWorkers(CancellationToken ct)
         => Ok(await _gigs.KnownWorkersAsync(User.UserId(), ct));
@@ -139,101 +94,6 @@ public class GigsController : ControllerBase
     public async Task<IActionResult> Invite(int id, int inviteeUserId, CancellationToken ct)
     {
         await _gigs.InviteAsync(User.UserId(), id, inviteeUserId, ct);
-
-        return NoContent();
-    }
-
-    [HttpPost("{id:int}/reviews")]
-    [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
-    public async Task<IActionResult> Review(int id, [FromBody] ReviewSaveDto request, CancellationToken ct)
-        => Ok(await _gigs.ReviewAsync(User.UserId(), id, request, ct));
-
-    /// <summary>Somebody's standing on the board.</summary>
-    [HttpGet("reputation/{userId:int}")]
-    public async Task<IActionResult> Reputation(int userId, CancellationToken ct)
-        => Ok(await _gigs.ReputationAsync(userId, User.UserId(), ct));
-
-    [HttpGet("reviews/pending")]
-    public async Task<IActionResult> PendingReviews(CancellationToken ct)
-        => Ok(await _gigs.PendingReviewsAsync(User.UserId(), ct));
-
-    /// <summary>The people looking for work. A list of who they are; how to reach any one of them is the next route.</summary>
-    [HttpGet("seekers")]
-    public async Task<IActionResult> Seekers(
-        [FromQuery] string? category, [FromQuery] string? city,
-        [FromQuery] string? employment, CancellationToken ct)
-        => Ok(await _gigs.SeekersAsync(User.UserId(), category, city, employment, ct));
-
-    /// <summary>How to reach the person on one card.</summary>
-    [HttpGet("seekers/{id:int}/contact")]
-    [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
-    public async Task<IActionResult> SeekerContact(int id, CancellationToken ct)
-        => Ok(await _gigs.SeekerContactAsync(User.UserId(), id, ct));
-
-    [HttpGet("seeker")]
-    public async Task<IActionResult> MySeeker(CancellationToken ct)
-        => Ok(await _gigs.MySeekerAsync(User.UserId(), ct) as object ?? new { });
-
-    [HttpPut("seeker")]
-    public async Task<IActionResult> SaveSeeker([FromBody] SeekerSaveDto request, CancellationToken ct)
-        => Ok(await _gigs.SaveSeekerAsync(User.UserId(), request, ct));
-
-    [HttpGet("mine")]
-    public async Task<IActionResult> Mine(CancellationToken ct)
-        => Ok(await _gigs.MineAsync(User.UserId(), ct));
-
-    [HttpGet("replies")]
-    public async Task<IActionResult> MyReplies(CancellationToken ct)
-        => Ok(await _gigs.MyRepliesAsync(User.UserId(), ct));
-
-    [HttpPost("{id:int}/respond")]
-    [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
-    public async Task<IActionResult> Respond(int id, [FromBody] GigRespondDto request, CancellationToken ct)
-        => Ok(await _gigs.RespondAsync(User.UserId(), id, request, ct));
-
-    /// <summary>The person's yes on a quiet reply: their contacts go to the venue now.</summary>
-    [HttpPost("{id:int}/respond/open")]
-    [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
-    public async Task<IActionResult> Open(int id, [FromBody] GigRespondDto request, CancellationToken ct)
-        => Ok(await _gigs.OpenAsync(User.UserId(), id, request, ct));
-
-    [HttpDelete("{id:int}/respond")]
-    public async Task<IActionResult> Withdraw(int id, CancellationToken ct)
-    {
-        await _gigs.WithdrawAsync(User.UserId(), id, ct);
-
-        return NoContent();
-    }
-
-    [HttpPost("{id:int}/replies/{replyId:int}/accept")]
-    public async Task<IActionResult> Accept(
-        int id, int replyId, [FromBody] GigAcceptDto? request, CancellationToken ct)
-        => Ok(await _gigs.AcceptAsync(User.UserId(), id, replyId, request, ct));
-
-    /// <summary>A complaint about a listing, a card or a review, and with it, if asked, a block on whoever posted it.</summary>
-    [HttpPost("reports")]
-    [EnableRateLimiting(HardeningExtensions.ReportPolicy)]
-    public async Task<IActionResult> Report([FromBody] GigReportSaveDto request, CancellationToken ct)
-        => Ok(await _moderation.ReportAsync(User.UserId(), request, ct));
-
-    /// <summary>Stops seeing whoever posted a listing or a card, and stops them seeing the caller.</summary>
-    [HttpPost("blocks")]
-    [EnableRateLimiting(HardeningExtensions.ReportPolicy)]
-    public async Task<IActionResult> Block([FromBody] GigBlockSaveDto request, CancellationToken ct)
-    {
-        await _moderation.BlockAsync(User.UserId(), request, ct);
-
-        return NoContent();
-    }
-
-    [HttpGet("blocks")]
-    public async Task<IActionResult> Blocks(CancellationToken ct)
-        => Ok(await _moderation.BlocksAsync(User.UserId(), ct));
-
-    [HttpDelete("blocks/{id:int}")]
-    public async Task<IActionResult> Unblock(int id, CancellationToken ct)
-    {
-        await _moderation.UnblockAsync(User.UserId(), id, ct);
 
         return NoContent();
     }

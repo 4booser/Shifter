@@ -140,6 +140,10 @@ public sealed class BrowserSubscriptions
             .Where(s => s.UserId == userId && s.Endpoint == endpoint)
             .ExecuteDeleteAsync(ct);
 
+    /// <summary>Takes every browser off the account.</summary>
+    public Task UnsubscribeAllAsync(int userId, CancellationToken ct)
+        => _db.PushSubscriptions.Where(subscription => subscription.UserId == userId).ExecuteDeleteAsync(ct);
+
     /// <summary>Fires a real notification at the account's browsers right now; false when it has none.</summary>
     public async Task<bool> TestAsync(int userId, CancellationToken ct)
     {

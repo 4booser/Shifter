@@ -142,4 +142,57 @@ public class ServerShapeTests
 
         Assert.Empty(interfaces);
     }
+
+    [Fact]
+    public void A_class_reaches_the_database_one_way()
+    {
+        // The seams the money core is tested through, and the EF context: ADR 0001 lets a feature use either, and a
+        // class that holds both reads one table two ways and makes the next reader learn both to follow it. What a
+        // class needs from the other side it asks of a service that has it.
+        string[] seams = Server.GetTypes()
+            .Where(type => type.IsInterface && type.Namespace == "Shifter.Application.Common.Repositories")
+            .Select(type => type.Name)
+            .ToArray();
+
+        Assert.NotEmpty(seams);
+
+        var seam = new System.Text.RegularExpressions.Regex($@"\b({string.Join('|', seams)})\b");
+        var context = new System.Text.RegularExpressions.Regex(@"\bShifterDbContext\b");
+
+        // By the file's code, comments left out: a static helper handed both, or a background job resolving both from
+        // its scope, mixes them as much as a constructor taking both does.
+        string[] both = Sources("Application")
+            .Concat(Sources("Api"))
+            .Select(source => (source.Path, Code: string.Join('\n', source.Text
+                .Split('\n')
+                .Select(line => line.Contains("//", StringComparison.Ordinal) ? line[..line.IndexOf("//", StringComparison.Ordinal)] : line))))
+            .Where(source => context.IsMatch(source.Code) && seam.IsMatch(source.Code))
+            .Select(source => source.Path)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Empty(both);
+    }
+
+    /// <summary>How many routes one controller may serve before it is split by resource, the way the calendar's was.</summary>
+    private const int MostActions = 15;
+
+    [Fact]
+    public void No_controller_serves_more_than_fifteen_routes()
+    {
+        // A route is the action's attribute, not the class it sits in, so a controller is split without the API
+        // changing; past fifteen routes one class is several resources, and a reader looking for one has to page
+        // past the others.
+        string[] crowded = Server.GetTypes()
+            .Where(type => typeof(Microsoft.AspNetCore.Mvc.ControllerBase).IsAssignableFrom(type) && !type.IsAbstract)
+            .Select(type => (type.Name, Actions: type
+                .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Count(method => method.GetCustomAttributes<Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute>().Any())))
+            .Where(controller => controller.Actions > MostActions)
+            .Select(controller => $"{controller.Name}: {controller.Actions}")
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Empty(crowded);
+    }
 }

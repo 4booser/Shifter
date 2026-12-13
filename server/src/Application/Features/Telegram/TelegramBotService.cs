@@ -5,8 +5,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.Services;
-using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Application.Features.Business.Services;
+using Shifter.Application.Features.Business.Services.Interfaces;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Repositories;
@@ -539,7 +539,7 @@ public sealed class TelegramBotService : BackgroundService
                 var summary = await days.ListAsync(link.UserId, from, to, ct);
 
                 return say.Of("Месяц", "Місяць")
-                    + $": {summary.days_worked} {TelegramLanguage.Shifts(summary.days_worked, say)} · {Figures.Count(summary.hours)} {say.Of("ч", "год")} · {Shifter.Application.Features.business.DTOs.RangeMoney.Earned(summary, style)}";
+                    + $": {summary.days_worked} {TelegramLanguage.Shifts(summary.days_worked, say)} · {Figures.Count(summary.hours)} {say.Of("ч", "год")} · {Shifter.Application.Features.Business.DTOs.RangeMoney.Earned(summary, style)}";
             }
 
             case TelegramCommand.ClockIn:
@@ -553,10 +553,10 @@ public sealed class TelegramBotService : BackgroundService
                 // The same NextPayout the payouts page, the brief and the
                 // assistant read — a fourth reader, not a fourth opinion.
                 var reconciliation = services
-                    .GetRequiredService<Shifter.Application.Features.business.Services.Interfaces.IReconciliationHandler>();
+                    .GetRequiredService<Shifter.Application.Features.Business.Services.Interfaces.IReconciliationHandler>();
                 var schedule = await reconciliation.BuildAsync(
                     link.UserId, today.AddDays(-45), today.AddDays(60), ct);
-                var due = Shifter.Application.Features.business.DTOs.NextPayout.From(schedule, today);
+                var due = Shifter.Application.Features.Business.DTOs.NextPayout.From(schedule, today);
 
                 if (due is null)
                     return say.Of(
@@ -805,7 +805,7 @@ public sealed class TelegramBotService : BackgroundService
                     ? say.Of("я не знаю, по какому из шаблонов её считать.", "я не знаю, за яким із шаблонів її рахувати.")
                     : say.Of("шаблона, по которому я её засёк, больше нет.", "шаблону, за яким я її засік, більше немає.")));
 
-        var commands = services.GetRequiredService<IShifterCommand>();
+        var placer = services.GetRequiredService<ShiftPlacer>();
         var date = ClockInDate(startedUtc, zone);
         var placement = DayShift.From(template, worked: true, date);
 
@@ -813,11 +813,7 @@ public sealed class TelegramBotService : BackgroundService
         placement.ActualEnd = Minute(endLocal);
         placement.Shift = null;
 
-        var day = await commands.MergeDayShiftAsync(link.UserId, date, placement, new MergeTerms(), ct);
-
-        var audit = services.GetRequiredService<Shifter.Application.Features.business.Services.DayAuditWriter>();
-
-        await audit.WriteAsync(link.UserId, day, "telegram", ct);
+        await placer.PlaceAsync(link.UserId, date, placement, new MergeTerms(), "telegram", ct);
 
         await DropAsync("");
 

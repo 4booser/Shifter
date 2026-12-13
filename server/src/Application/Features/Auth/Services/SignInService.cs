@@ -7,7 +7,6 @@ using Shifter.Application.Features.Account.Services;
 using Shifter.Application.Features.Auth.DTOs;
 using Shifter.Application.Features.Auth.Services.Interfaces;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Auth.Services;
@@ -28,7 +27,7 @@ public class SignInService
     private readonly IPasswordCheck _passwords;
     private readonly TrustedDevice? _devices;
     private readonly IHttpContextAccessor? _http;
-    private readonly ShifterDbContext? _db;
+    private readonly TwoFactorService? _twoFactor;
 
     public SignInService(
         IAuthTokenIssuer issuer,
@@ -41,7 +40,7 @@ public class SignInService
         IPasswordCheck? passwords = null,
         TrustedDevice? devices = null,
         IHttpContextAccessor? http = null,
-        ShifterDbContext? db = null)
+        TwoFactorService? twoFactor = null)
     {
         _issuer = issuer;
         _userQuery = userQuery;
@@ -53,7 +52,7 @@ public class SignInService
         _passwords = passwords ?? new PasswordCheck();
         _devices = devices;
         _http = http;
-        _db = db;
+        _twoFactor = twoFactor;
     }
 
     public async Task<AuthResponseDto> LoginAsync(LoginDto request, CancellationToken ct)
@@ -112,8 +111,9 @@ public class SignInService
         if (TwoFactorService.Required(user))
         {
             _logger.LogInformation("User {UserId} passed the password, awaiting the second factor.", user.Id);
-            throw new TwoFactorRequiredException(await TwoFactorService.IssueTicketAsync(
-                _db ?? throw new InvalidOperationException("The second factor needs the database."), user.Id, ct));
+            throw new TwoFactorRequiredException(await (
+                _twoFactor ?? throw new InvalidOperationException("The second factor needs the database."))
+                .IssueTicketAsync(user.Id, ct));
         }
 
         _logger.LogInformation("User {UserId} signed in.", user.Id);
@@ -160,12 +160,10 @@ public class SignInService
         // An invite link only ever adds a link between two accounts; an
         // unknown or self-referring code is dropped rather than refused,
         // because nobody should fail to sign up over a mistyped URL.
-        if (_db is not null && !string.IsNullOrWhiteSpace(request.referral))
+        if (!string.IsNullOrWhiteSpace(request.referral))
         {
             var code = request.referral.Trim().ToLowerInvariant();
-            var inviter = await _db.Users
-                .AsNoTracking()
-                .FirstOrDefaultAsync(row => row.ReferralCode == code, ct);
+            var inviter = await _userQuery.GetByReferralCodeAsync(code, ct);
 
             if (inviter is not null) user.InvitedByUserId = inviter.Id;
         }

@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Time.Testing;
 
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services;
 using Shifter.Domain.Entities;
 
 using Xunit;

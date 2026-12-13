@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -6,7 +5,6 @@ using Serilog;
 
 using Shifter.Application.Features.Telegram;
 using Shifter.Infrastructure;
-using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Demo;
@@ -69,17 +67,12 @@ public sealed class DemoSweeper : BackgroundService
     /// <summary>One pass, for the timer and for a test. Returns how many accounts went.</summary>
     public static async Task<int> SweepAsync(IServiceProvider services, DateTime now, CancellationToken ct)
     {
-        var db = services.GetRequiredService<ShifterDbContext>();
+        var query = services.GetRequiredService<IUserQuery>();
         var users = services.GetRequiredService<IUserCommand>();
         var tokens = services.GetRequiredService<ITokenCommand>();
         var gate = services.GetRequiredService<SessionGate>();
 
-        var stale = await db.Users
-            .AsNoTracking()
-            .Where(row => row.DemoUntil != null && row.DemoUntil < now)
-            .OrderBy(row => row.Id)
-            .Take(PerPass)
-            .ToArrayAsync(ct);
+        var stale = await query.GetDemosOverAsync(now, PerPass, ct);
 
         int swept = 0;
 

@@ -1,5 +1,5 @@
 using Shifter.Application.Common.Exceptions;
-using Shifter.Application.Features.business.DTOs;
+using Shifter.Application.Features.Business.DTOs;
 using Shifter.Application.Features.Rosters;
 using Shifter.Domain.Entities;
 

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Shifter.Api.Extensions;
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.DTOs;
+using Shifter.Application.Features.Business.DTOs;
 using Shifter.Application.Features.Feed;
 using Shifter.Domain.Entities;
 

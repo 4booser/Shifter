@@ -2,8 +2,8 @@ using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services;
 using Shifter.Domain.Entities;
 using Shifter.Domain.Payroll;
 using Shifter.Infrastructure.Persistence.DbContexts;

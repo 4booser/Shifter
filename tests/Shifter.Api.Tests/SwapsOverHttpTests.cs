@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Business.Services;
 using Shifter.Application.Features.Push;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;

@@ -2,9 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services;
-using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services;
+using Shifter.Application.Features.Business.Services.Interfaces;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Text;
@@ -500,9 +500,9 @@ public sealed class PushScheduler : BackgroundService
 
         if (busiest is null || busiest.hours <= 0) return true;
 
-        var locations = services.GetRequiredService<Shifter.Application.Common.Repositories.IShifterQuery>();
-        var places = await locations.GetLocationsAsync(subscription.UserId, true, ct);
-        var place = places.FirstOrDefault(row => row.Id == busiest.location_id);
+        var place = await services.GetRequiredService<ShifterDbContext>().Locations
+            .AsNoTracking()
+            .FirstOrDefaultAsync(row => row.UserId == subscription.UserId && row.Id == busiest.location_id, ct);
         var threshold = place?.OvertimeWeeklyHours ?? 40;
 
         if (OvertimeWatch.Judge(week.hours, threshold) != OvertimeWatch.Verdict.Approaching) return true;

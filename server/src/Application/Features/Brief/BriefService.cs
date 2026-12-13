@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 
 using Shifter.Application.Features.Account;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services.Interfaces;
 using Shifter.Domain.Entities;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
@@ -371,7 +371,7 @@ public sealed class BriefService
         var schedule = await _reconciliation.BuildAsync(
             userId, today.AddDays(-45), today.AddDays(60), ct);
 
-        var due = Shifter.Application.Features.business.DTOs.NextPayout.From(schedule, today);
+        var due = Shifter.Application.Features.Business.DTOs.NextPayout.From(schedule, today);
 
         // With nothing owed yet, the period's own close is still an honest
         // "when it will be counted" — the fallback, never the headline.

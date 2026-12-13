@@ -1,4 +1,4 @@
-/** Mirrors the contracts in src/Application/Features/business/DTOs. The ones moved over so far are built on the generated shared/api/schema.ts. */
+/** Mirrors the contracts in src/Application/Features/Business/DTOs. The ones moved over so far are built on the generated shared/api/schema.ts. */
 
 import type * as Wire from '@/lib/api/schema';
 

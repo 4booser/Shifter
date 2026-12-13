@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 
 using Shifter.Application.Common.Time;
-using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Business.Services;
 using Shifter.Domain.Entities;
 
 using Xunit;

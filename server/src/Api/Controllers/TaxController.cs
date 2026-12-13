@@ -13,8 +13,13 @@ namespace Shifter.Api.Controllers;
 public class TaxController : ControllerBase
 {
     private readonly TaxService _tax;
+    private readonly TaxProfiles _profiles;
 
-    public TaxController(TaxService tax) => _tax = tax;
+    public TaxController(TaxService tax, TaxProfiles profiles)
+    {
+        _tax = tax;
+        _profiles = profiles;
+    }
 
     [HttpGet("{year:int}")]
     public async Task<IActionResult> Read(
@@ -67,9 +72,9 @@ public class TaxController : ControllerBase
 
     [HttpPut]
     public async Task<IActionResult> Save(
-        [FromBody] TaxService.SaveDto request, CancellationToken ct)
+        [FromBody] TaxProfiles.SaveDto request, CancellationToken ct)
     {
-        var saved = await _tax.SaveAsync(User.UserId(), request, ct);
+        var saved = await _profiles.SaveAsync(User.UserId(), request, ct);
 
         return Ok(new { saved.Name, saved.Year });
     }
@@ -77,7 +82,7 @@ public class TaxController : ControllerBase
     [HttpDelete("{year:int}")]
     public async Task<IActionResult> Delete(int year, CancellationToken ct)
     {
-        await _tax.DeleteAsync(User.UserId(), year, ct);
+        await _profiles.DeleteAsync(User.UserId(), year, ct);
 
         return NoContent();
     }

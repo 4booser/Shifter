@@ -11,7 +11,7 @@ using Microsoft.Extensions.Hosting;
 
 using Npgsql;
 
-using Shifter.Application.Features.business.Services;
+using Shifter.Application.Features.Business.Services;
 using Shifter.Infrastructure.Persistence.DbContexts;
 
 using Xunit;

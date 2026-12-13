@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shifter.Api.Extensions;
-using Shifter.Application.Features.business.DTOs;
-using Shifter.Application.Features.business.Services.Interfaces;
+using Shifter.Application.Features.Business.DTOs;
+using Shifter.Application.Features.Business.Services.Interfaces;
 
 namespace Shifter.Api.Controllers;
 
@@ -12,7 +12,7 @@ namespace Shifter.Api.Controllers;
 /// <summary>The calendar's days, one or many at a time, and the figures read off them.</summary>
 [Authorize]
 [Route("shifter/v1")]
-[Tags(BusinessApi.Tag)]
+[Tags(ApiTags.Business)]
 public class DaysController : ControllerBase
 {
     private readonly IDayHandler _dayHandler;

@@ -4,7 +4,6 @@ using Shifter.Application.Common.Exceptions;
 using Shifter.Application.Features.Push;
 using Shifter.Application.Features.Teams.DTOs;
 using Shifter.Domain.Entities;
-using Shifter.Infrastructure.Persistence.DbContexts;
 using Shifter.Application.Common.Repositories;
 
 namespace Shifter.Application.Features.Teams.Services;
@@ -23,27 +22,21 @@ internal static class JoinDoor
         return team;
     }
 
-    public static async Task<JoinRequestDto[]> WaitingAsync(ShifterDbContext db, int teamId, CancellationToken ct)
-        => await db.TeamJoinRequests
-            .AsNoTracking()
-            .Where(row => row.TeamId == teamId)
-            .OrderBy(row => row.RequestedAt)
-            .ThenBy(row => row.Id)
+    public static async Task<JoinRequestDto[]> WaitingAsync(ITeamRepository teams, int teamId, CancellationToken ct)
+        => (await teams.GetJoinRequestsAsync(teamId, ct))
             .Select(row => new JoinRequestDto(row.Id, row.DisplayName, row.RequestedAt))
-            .ToArrayAsync(ct);
+            .ToArray();
 }
 
 /// <summary>Joining a team by hand: the owner's switch, the people waiting at the door and the answer they get.</summary>
 public class JoinRequestService
 {
     private readonly ITeamRepository _teams;
-    private readonly ShifterDbContext _db;
     private readonly IPushNotifier _push;
 
-    public JoinRequestService(ITeamRepository teams, ShifterDbContext db, IPushNotifier push)
+    public JoinRequestService(ITeamRepository teams, IPushNotifier push)
     {
         _teams = teams;
-        _db = db;
         _push = push;
     }
 
@@ -61,7 +54,7 @@ public class JoinRequestService
 
         await _teams.SaveAsync(ct);
 
-        int waiting = await _db.TeamJoinRequests.CountAsync(row => row.TeamId == team.Id, ct);
+        int waiting = (await _teams.CountWaitingAsync([team.Id], ct)).GetValueOrDefault(team.Id);
 
         return TeamRules.ToDto(team, request.UserId, waiting);
     }
@@ -70,7 +63,7 @@ public class JoinRequestService
     {
         await JoinDoor.LettingAsync(_teams, request.TeamId, request.UserId, ct);
 
-        return await JoinDoor.WaitingAsync(_db, request.TeamId, ct);
+        return await JoinDoor.WaitingAsync(_teams, request.TeamId, ct);
     }
 
     /// <summary>A yes makes the person a member under the name they asked for; a no takes the request away. Either way they stop waiting.</summary>
@@ -78,34 +71,33 @@ public class JoinRequestService
     {
         Team team = await JoinDoor.LettingAsync(_teams, request.TeamId, request.UserId, ct);
 
-        TeamJoinRequest asked = await _db.TeamJoinRequests
-            .FirstOrDefaultAsync(row => row.Id == request.RequestId && row.TeamId == team.Id, ct)
+        TeamJoinRequest asked = await _teams.GetJoinRequestAsync(request.RequestId, team.Id, ct)
             ?? throw new NotFoundException("Nobody is waiting under that request.", ErrorCodes.TeamRequestMissing);
 
         bool letIn = request.Approve
             && (team.Members ?? []).All(member => member.UserId != asked.UserId);
+
+        TeamMember? admitted = null;
 
         if (letIn)
         {
             if ((team.Members?.Count ?? 0) >= TeamRules.MaxMembers)
                 throw new ConflictException("This team is full.", ErrorCodes.TeamFull);
 
-            _db.TeamMembers.Add(new TeamMember
+            admitted = new TeamMember
             {
                 TeamId = team.Id,
                 UserId = asked.UserId,
                 DisplayName = asked.DisplayName,
                 Colour = TeamRules.NextColour(team),
-            });
+            };
         }
 
         // The membership and the end of the wait land together, so nobody is
         // ever both a member and still at the door.
-        _db.TeamJoinRequests.Remove(asked);
-
         try
         {
-            await _db.SaveChangesAsync(ct);
+            await _teams.AnswerJoinRequestAsync(asked, admitted, ct);
         }
         catch (DbUpdateException)
         {
@@ -128,17 +120,12 @@ public class JoinRequestService
                 ct);
         }
 
-        return await JoinDoor.WaitingAsync(_db, team.Id, ct);
+        return await JoinDoor.WaitingAsync(_teams, team.Id, ct);
     }
 
     /// <summary>The teams the caller is waiting to be let into.</summary>
     public async Task<WaitingDto[]> WaitingAsync(ListWaitingDto request, CancellationToken ct)
-        => await _db.TeamJoinRequests
-            .AsNoTracking()
-            .Where(row => row.UserId == request.UserId)
-            // A request left from before they got in is not a wait.
-            .Where(row => !row.Team!.Members!.Any(member => member.UserId == request.UserId))
-            .OrderBy(row => row.RequestedAt)
-            .Select(row => new WaitingDto(row.TeamId, row.Team!.Name, row.RequestedAt))
-            .ToArrayAsync(ct);
+        => (await _teams.GetWaitsAsync(request.UserId, ct))
+            .Select(wait => new WaitingDto(wait.TeamId, wait.TeamName, wait.RequestedAt))
+            .ToArray();
 }

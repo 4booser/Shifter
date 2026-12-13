@@ -83,14 +83,14 @@ public class PayoutHandler : IPayoutHandler
         var floor = new DateOnly(2000, 1, 1);
 
         var from = request.period_from
-            ?? throw new ValidationException("A payment needs the period it covers.");
+            ?? throw new ValidationException("A payment needs the period it covers.", ErrorCodes.PayoutPeriod);
         var to = request.period_to
-            ?? throw new ValidationException("A payment needs the period it covers.");
+            ?? throw new ValidationException("A payment needs the period it covers.", ErrorCodes.PayoutPeriod);
         var received = request.received_on
-            ?? throw new ValidationException("A payment needs the day it arrived.");
+            ?? throw new ValidationException("A payment needs the day it arrived.", ErrorCodes.PayoutReceived);
 
         if (from < floor || to < floor || received < floor)
-            throw new ValidationException("Those dates are not real ones.");
+            throw new ValidationException("Those dates are not real ones.", ErrorCodes.DateFormat);
 
         return (from, to, received);
     }
@@ -103,23 +103,23 @@ public class PayoutHandler : IPayoutHandler
         var (periodFrom, periodTo, receivedOn) = Dates(request);
 
         if (periodFrom > periodTo)
-            throw new ValidationException("Period start must not be after its end.");
+            throw new ValidationException("Period start must not be after its end.", ErrorCodes.RangeOrder);
 
         if (request.amount < 0)
-            throw new ValidationException("Amount cannot be negative.");
+            throw new ValidationException("Amount cannot be negative.", ErrorCodes.MoneyNegative);
 
         if (MoneyLimits.Exceeds(request.amount))
             throw new ValidationException(MoneyLimits.TooLarge, ErrorCodes.MoneyTooLarge);
 
         if (request.note?.Length > NoteMaxLength)
-            throw new ValidationException($"Note must be at most {NoteMaxLength} characters.");
+            throw new ValidationException($"Note must be at most {NoteMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         // A place that is not the caller's must not end up on their payment:
         // the reconciliation would then compare against work they never did.
         if (request.location_id is int placeId)
         {
             _ = await _shifterQuery.GetLocationAsync(userId, placeId, ct)
-                ?? throw new NotFoundException("Place of work does not exist.");
+                ?? throw new NotFoundException("Place of work does not exist.", ErrorCodes.LocationMissing);
         }
 
         // The place's currency at the time, and what it was worth on the day
@@ -149,7 +149,7 @@ public class PayoutHandler : IPayoutHandler
         };
 
         if (! await _shifterCommand.AddPayoutAsync(payout, ct))
-            throw new ForbiddenException("Can`t add payout.");
+            throw new ForbiddenException("Can`t add payout.", ErrorCodes.SaveFailed);
 
         FillLater(payout);
 
@@ -168,23 +168,23 @@ public class PayoutHandler : IPayoutHandler
         var (periodFrom, periodTo, receivedOn) = Dates(request);
 
         if (periodFrom > periodTo)
-            throw new ValidationException("Period start must not be after its end.");
+            throw new ValidationException("Period start must not be after its end.", ErrorCodes.RangeOrder);
 
         if (request.amount < 0)
-            throw new ValidationException("Amount cannot be negative.");
+            throw new ValidationException("Amount cannot be negative.", ErrorCodes.MoneyNegative);
 
         if (MoneyLimits.Exceeds(request.amount))
             throw new ValidationException(MoneyLimits.TooLarge, ErrorCodes.MoneyTooLarge);
 
         if (request.note?.Length > NoteMaxLength)
-            throw new ValidationException($"Note must be at most {NoteMaxLength} characters.");
+            throw new ValidationException($"Note must be at most {NoteMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         Payout payout = await _shifterQuery.GetPayoutAsync(userId, id, ct)
-            ?? throw new NotFoundException("Payout does not exist.");
+            ?? throw new NotFoundException("Payout does not exist.", ErrorCodes.PayoutMissing);
 
         var place = request.location_id is int placeId
             ? await _shifterQuery.GetLocationAsync(userId, placeId, ct)
-                ?? throw new NotFoundException("Place of work does not exist.")
+                ?? throw new NotFoundException("Place of work does not exist.", ErrorCodes.LocationMissing)
             : null;
 
         var currency = place?.Currency ?? string.Empty;
@@ -223,7 +223,7 @@ public class PayoutHandler : IPayoutHandler
     public async Task DeleteAsync(int userId, int id, CancellationToken ct)
     {
         Payout payout = await _shifterQuery.GetPayoutAsync(userId, id, ct)
-            ?? throw new NotFoundException("Payout does not exist.");
+            ?? throw new NotFoundException("Payout does not exist.", ErrorCodes.PayoutMissing);
 
         // Deleted outright rather than archived: a payment recorded by mistake
         // has nothing worth keeping, unlike a template with history behind it.

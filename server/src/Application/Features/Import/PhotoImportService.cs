@@ -107,7 +107,7 @@ public sealed class PhotoImportService
     /// </summary>
     private static ImageMetadata.Clean Picture(byte[] image)
         => ImageMetadata.Strip(image)
-            ?? throw new ValidationException("The file did not read as a JPEG, PNG, WebP or GIF picture.");
+            ?? throw new ValidationException("The file did not read as a JPEG, PNG, WebP or GIF picture.", ErrorCodes.ImportPhotoFormat);
 
     /// <summary>What a person is told when the reader could not be had. The same words whatever the cause: none of the causes is theirs to fix.</summary>
     public const string Unavailable = "The reader is unavailable right now. Try again in a minute.";
@@ -118,7 +118,7 @@ public sealed class PhotoImportService
         var day = DateOnly.FromDateTime(DateTime.UtcNow.Date);
 
         if (!await _count.TakeAsync(userId, day, _options.DailyLimit, ct))
-            throw new ValidationException("Daily limit for reading photos reached. Tomorrow it resets.");
+            throw new ValidationException("Daily limit for reading photos reached. Tomorrow it resets.", ErrorCodes.ImportPhotoLimit);
 
         return day;
     }

@@ -108,7 +108,7 @@ public sealed class ChronicleService
     public async Task NoteAsync(int userId, int locationId, string? note, CancellationToken ct)
     {
         var place = await _query.GetLocationAsync(userId, locationId, ct)
-            ?? throw new Application.Common.Exceptions.NotFoundException("No such place.");
+            ?? throw new Application.Common.Exceptions.NotFoundException("No such place.", Application.Common.Exceptions.ErrorCodes.LocationMissing);
 
         place.PrivateNote = string.IsNullOrWhiteSpace(note)
             ? null

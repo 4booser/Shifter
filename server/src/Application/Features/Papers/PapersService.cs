@@ -136,7 +136,7 @@ public sealed class PapersService
 
         // Only a period with neither work nor money in it has nothing to show.
         if (months.Length == 0)
-            throw new ValidationException("Nothing recorded in that period.");
+            throw new ValidationException("Nothing recorded in that period.", ErrorCodes.PapersEmpty);
 
         var uk = lang == "uk";
 

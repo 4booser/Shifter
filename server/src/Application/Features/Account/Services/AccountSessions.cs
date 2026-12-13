@@ -29,7 +29,7 @@ public sealed class AccountSessions
     public async Task RevokeAsync(int userId, int id, CancellationToken ct)
     {
         var sessionId = await _query.GetSessionIdAsync(userId, id, ct)
-            ?? throw new NotFoundException("Session does not exist.");
+            ?? throw new NotFoundException("Session does not exist.", ErrorCodes.SessionMissing);
 
         // The whole sign-in, not the one row: the device may have renewed
         // since the list was read, and the row the list showed is then

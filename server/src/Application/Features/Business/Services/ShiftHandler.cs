@@ -61,7 +61,7 @@ public partial class ShiftHandler : IShiftHandler
         Apply(request, shift);
 
         if (! await _shifterCommand.AddShiftAsync(shift, ct))
-            throw new ForbiddenException("Can`t add shift.");
+            throw new ForbiddenException("Can`t add shift.", ErrorCodes.SaveFailed);
 
         // Re-read so the location navigation is populated: the response carries
         // the place's name and colour, and a freshly built entity has neither.
@@ -119,36 +119,36 @@ public partial class ShiftHandler : IShiftHandler
     /// can. Asked by the template form and by the spreadsheet import, which
     /// makes templates of its own and must not make one the form would refuse.
     /// </summary>
-    public static string? Refusal(ShiftCreateDto request)
+    public static ShiftRefusal? Refusal(ShiftCreateDto request)
     {
         if (string.IsNullOrWhiteSpace(request.name))
-            return "Name is empty.";
+            return new("Name is empty.", ErrorCodes.FieldRequired);
 
         if (request.name.Length > NameMaxLength)
-            return $"Name must be at most {NameMaxLength} characters.";
+            return new($"Name must be at most {NameMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         if (!TimeOnly.TryParseExact(request.start_time, "HH:mm", out TimeOnly start))
-            return "start_time must look like HH:mm.";
+            return new("start_time must look like HH:mm.", ErrorCodes.TimeFormat);
 
         if (!TimeOnly.TryParseExact(request.end_time, "HH:mm", out TimeOnly end))
-            return "end_time must look like HH:mm.";
+            return new("end_time must look like HH:mm.", ErrorCodes.TimeFormat);
 
         // Equal times would mean a zero-length shift, which is never intended;
         // end < start is fine and simply means the shift runs past midnight.
         if (start == end)
-            return "Start and end time must differ.";
+            return new("Start and end time must differ.", ErrorCodes.TimeSame);
 
         return SalaryRefusal(request.salary_amount);
     }
 
     /// <summary>Why a rate or a day's pay cannot be kept, or null where it can.</summary>
-    public static string? SalaryRefusal(decimal? amount)
+    public static ShiftRefusal? SalaryRefusal(decimal? amount)
     {
         if (amount < 0)
-            return "Salary cannot be negative.";
+            return new("Salary cannot be negative.", ErrorCodes.MoneyNegative);
 
         if (MoneyLimits.Exceeds(amount))
-            return MoneyLimits.TooLarge;
+            return new(MoneyLimits.TooLarge, ErrorCodes.MoneyTooLarge);
 
         return null;
     }
@@ -157,23 +157,23 @@ public partial class ShiftHandler : IShiftHandler
     private static void Apply(ShiftCreateDto request, Shift shift)
     {
         if (Refusal(request) is { } refusal)
-            throw new ValidationException(refusal);
+            throw new ValidationException(refusal.Message, refusal.Code);
 
         TimeOnly start = ParseTime(request.start_time, "start_time");
         TimeOnly end = ParseTime(request.end_time, "end_time");
 
         if (request.symbol?.Length > 8)
-            throw new ValidationException("Symbol is too long for a badge.");
+            throw new ValidationException("Symbol is too long for a badge.", ErrorCodes.FieldTooLong);
 
         // The break has to leave something behind to pay for: a break as long
         // as the shift means nobody was on the clock at all.
         TimeSpan length = Span(start, end);
 
         if (request.break_minutes < 0)
-            throw new ValidationException("Break cannot be negative.");
+            throw new ValidationException("Break cannot be negative.", ErrorCodes.BreakNegative);
 
         if (request.break_minutes >= length.TotalMinutes)
-            throw new ValidationException("Break must be shorter than the shift.");
+            throw new ValidationException("Break must be shorter than the shift.", ErrorCodes.BreakLong);
 
         // Against whatever the weekdays will hold after this save, so an older
         // client lengthening the break cannot leave a short Friday unpaid.
@@ -182,7 +182,7 @@ public partial class ShiftHandler : IShiftHandler
         foreach (WeekdayHours entry in week ?? shift.WeekHours)
         {
             if (request.break_minutes >= Span(entry.StartTime, entry.EndTime).TotalMinutes)
-                throw new ValidationException("Break must be shorter than the shift on every weekday.");
+                throw new ValidationException("Break must be shorter than the shift on every weekday.", ErrorCodes.BreakLong);
         }
 
         shift.Name = request.name.Trim();
@@ -266,16 +266,16 @@ public partial class ShiftHandler : IShiftHandler
         foreach (WeekHoursDto entry in entries)
         {
             if (entry.weekday is < 1 or > 7)
-                throw new ValidationException("weekday must be from 1 to 7.");
+                throw new ValidationException("weekday must be from 1 to 7.", ErrorCodes.WeekdayRange);
 
             if (week.Any(known => known.Weekday == entry.weekday))
-                throw new ValidationException("A weekday is listed more than once.");
+                throw new ValidationException("A weekday is listed more than once.", ErrorCodes.WeekdayRepeated);
 
             TimeOnly start = ParseTime(entry.start_time, "start_time");
             TimeOnly end = ParseTime(entry.end_time, "end_time");
 
             if (start == end)
-                throw new ValidationException("Start and end time must differ.");
+                throw new ValidationException("Start and end time must differ.", ErrorCodes.TimeSame);
 
             week.Add(new WeekdayHours { Weekday = entry.weekday, StartTime = start, EndTime = end });
         }
@@ -292,7 +292,7 @@ public partial class ShiftHandler : IShiftHandler
         if (value is not decimal share || share <= 0m) return null;
 
         if (share > 100m)
-            throw new ValidationException("A percentage cannot be over 100.");
+            throw new ValidationException("A percentage cannot be over 100.", ErrorCodes.PercentRange);
 
         return Math.Round(share, 2);
     }
@@ -326,13 +326,13 @@ public partial class ShiftHandler : IShiftHandler
         "week" => SalaryPeriod.Week,
         "month" => SalaryPeriod.Month,
         _ => throw new ValidationException(
-            "salary_period must be one of: hour, day, week, month.")
+            "salary_period must be one of: hour, day, week, month.", ErrorCodes.FieldChoice)
     };
 
     private static TimeOnly ParseTime(string value, string field)
     {
         if (!TimeOnly.TryParseExact(value, "HH:mm", out TimeOnly parsed))
-            throw new ValidationException($"{field} must look like HH:mm.");
+            throw new ValidationException($"{field} must look like HH:mm.", ErrorCodes.TimeFormat);
 
         return parsed;
     }
@@ -340,3 +340,6 @@ public partial class ShiftHandler : IShiftHandler
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
     private static partial Regex HexColour();
 }
+
+/// <summary>Why a shift template cannot be kept: the words, and the code a client says them by.</summary>
+public sealed record ShiftRefusal(string Message, string Code);

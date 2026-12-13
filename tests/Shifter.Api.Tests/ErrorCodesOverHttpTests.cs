@@ -60,21 +60,50 @@ public sealed class ErrorCodesOverHttpTests
     }
 
     [Fact]
-    public async Task An_uncoded_error_sends_null_not_a_missing_field()
+    public async Task A_field_refused_by_a_rule_shared_with_others_answers_the_shared_code()
     {
-        // A place of work with no name: one of the refusals not coded yet. A
-        // login too short to be one, which this used to ask, has its code now.
-        var (signed, _) = await _api.SignInAsync("uncoded");
+        var (signed, _) = await _api.SignInAsync("codedfield");
 
         var refused = await signed.PostAsJsonAsync("/shifter/v1/locations", new { name = " " });
         var body = await refused.Content.ReadFromJsonAsync<JsonElement>();
 
         Assert.Equal(400, body.GetProperty("status").GetInt32());
         Assert.Equal("Name is empty.", body.GetProperty("message").GetString());
+        Assert.Equal("field.required", body.GetProperty("code").GetString());
+    }
 
-        // The field is part of the envelope now: absent would make clients
-        // branch on shape instead of value.
-        Assert.True(body.TryGetProperty("code", out var code));
-        Assert.Equal(JsonValueKind.Null, code.ValueKind);
+    [Theory]
+    [InlineData("/shifter/v1/locations/2147483000", "location.missing")]
+    [InlineData("/shifter/v1/rosters/2147483000", "roster.missing")]
+    public async Task Something_that_is_not_there_answers_with_what_it_was(string address, string code)
+    {
+        var (signed, _) = await _api.SignInAsync("codedgone");
+
+        var gone = await signed.DeleteAsync(address);
+        var body = await gone.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(404, body.GetProperty("status").GetInt32());
+        Assert.Equal(code, body.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task A_shift_template_refused_by_the_rule_the_import_shares_carries_its_code()
+    {
+        var (signed, _) = await _api.SignInAsync("codedshift");
+
+        var refused = await signed.PostAsJsonAsync("/shifter/v1/shifts", new
+        {
+            name = "Bar",
+            start_time = "09:00",
+            end_time = "09:00",
+            salary_period = "hour",
+            salary_amount = 10m,
+            break_minutes = 0,
+        });
+        var body = await refused.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(400, body.GetProperty("status").GetInt32());
+        Assert.Equal("Start and end time must differ.", body.GetProperty("message").GetString());
+        Assert.Equal("time.same", body.GetProperty("code").GetString());
     }
 }

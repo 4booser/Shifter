@@ -43,7 +43,7 @@ public partial class EventTemplateHandler : IEventTemplateHandler
         EventTemplateSaveDto request, int userId, int id, CancellationToken ct)
     {
         var item = await _query.GetEventTemplateAsync(userId, id, ct)
-            ?? throw new NotFoundException("Event template does not exist.");
+            ?? throw new NotFoundException("Event template does not exist.", ErrorCodes.EventTemplateMissing);
 
         Apply(request, item);
 
@@ -56,7 +56,7 @@ public partial class EventTemplateHandler : IEventTemplateHandler
     public async Task ArchiveAsync(int userId, int id, bool archived, CancellationToken ct)
     {
         var item = await _query.GetEventTemplateAsync(userId, id, ct)
-            ?? throw new NotFoundException("Event template does not exist.");
+            ?? throw new NotFoundException("Event template does not exist.", ErrorCodes.EventTemplateMissing);
 
         item.Archived = archived;
 
@@ -66,7 +66,7 @@ public partial class EventTemplateHandler : IEventTemplateHandler
     public async Task DeleteAsync(int userId, int id, CancellationToken ct)
     {
         var item = await _query.GetEventTemplateAsync(userId, id, ct)
-            ?? throw new NotFoundException("Event template does not exist.");
+            ?? throw new NotFoundException("Event template does not exist.", ErrorCodes.EventTemplateMissing);
 
         await _command.DeleteEventTemplateAsync(item, ct);
     }
@@ -76,10 +76,10 @@ public partial class EventTemplateHandler : IEventTemplateHandler
         var name = request.name?.Trim() ?? string.Empty;
 
         if (name.Length == 0)
-            throw new ValidationException("Event template needs a name.");
+            throw new ValidationException("Event template needs a name.", ErrorCodes.FieldRequired);
 
         if (name.Length > EventTemplate.NameMax)
-            throw new ValidationException($"Name must be at most {EventTemplate.NameMax} characters.");
+            throw new ValidationException($"Name must be at most {EventTemplate.NameMax} characters.", ErrorCodes.FieldTooLong);
 
         if (!HexColour().IsMatch(request.colour ?? string.Empty))
             throw new ValidationException("Colour must be a hex value like #1F3A5F.", ErrorCodes.ColourFormat);
@@ -89,10 +89,10 @@ public partial class EventTemplateHandler : IEventTemplateHandler
 
         // An end without a start says nothing about when anything happens.
         if (start is null && end is not null)
-            throw new ValidationException("An end time needs a start time.");
+            throw new ValidationException("An end time needs a start time.", ErrorCodes.TimeStartMissing);
 
         if (request.cost is decimal cost && cost < 0)
-            throw new ValidationException("An event cannot cost a negative amount.");
+            throw new ValidationException("An event cannot cost a negative amount.", ErrorCodes.MoneyNegative);
 
         item.Name = name;
         item.Symbol = string.IsNullOrWhiteSpace(request.symbol) ? null : request.symbol.Trim();
@@ -110,7 +110,7 @@ public partial class EventTemplateHandler : IEventTemplateHandler
         if (!TimeOnly.TryParseExact(
                 value.Trim(), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
         {
-            throw new ValidationException($"Event {which} time must look like 09:00.");
+            throw new ValidationException($"Event {which} time must look like 09:00.", ErrorCodes.TimeFormat);
         }
 
         return parsed;
@@ -122,7 +122,7 @@ public partial class EventTemplateHandler : IEventTemplateHandler
         "sick" => EventKind.Sick,
         "dayoff" => EventKind.DayOff,
         null or "" or "ordinary" => EventKind.Ordinary,
-        _ => throw new ValidationException("kind must be ordinary, vacation, sick or dayoff."),
+        _ => throw new ValidationException("kind must be ordinary, vacation, sick or dayoff.", ErrorCodes.FieldChoice),
     };
 
     /// <summary>Hours the palette can print beside the name, the way a shift shows its span.</summary>

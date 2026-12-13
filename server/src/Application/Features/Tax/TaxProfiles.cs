@@ -32,18 +32,18 @@ public sealed class TaxProfiles
         var name = (request.name ?? string.Empty).Trim();
 
         if (name.Length is 0 or > TaxProfile.NameMax)
-            throw new ValidationException("Give the arrangement a name.");
+            throw new ValidationException("Give the arrangement a name.", ErrorCodes.FieldLength);
 
         if (request.year is < 2000 or > 2100)
-            throw new ValidationException("That is not a year.");
+            throw new ValidationException("That is not a year.", ErrorCodes.YearFormat);
 
         // A negative rate or a negative ceiling is somebody's typo, and a typo
         // here produces a confident wrong figure about what they owe.
         if (request.percent is < 0m or > 100m)
-            throw new ValidationException("A rate is between 0 and 100 per cent.");
+            throw new ValidationException("A rate is between 0 and 100 per cent.", ErrorCodes.PercentRange);
 
         if (request.fixed_monthly < 0m || request.social_monthly < 0m || request.annual_limit < 0m)
-            throw new ValidationException("These cannot be negative.");
+            throw new ValidationException("These cannot be negative.", ErrorCodes.MoneyNegative);
 
         var profile = await _db.TaxProfiles
             .FirstOrDefaultAsync(row => row.UserId == userId && row.Year == request.year, ct);

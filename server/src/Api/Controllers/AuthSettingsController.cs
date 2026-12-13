@@ -40,7 +40,7 @@ public class AuthSettingsController : ControllerBase
     {
         if (request.monthly_goal < 0)
             throw new Shifter.Application.Common.Exceptions.ValidationException(
-                "Goal cannot be negative.");
+                "Goal cannot be negative.", ErrorCodes.MoneyNegative);
 
         await users.SetMonthlyGoalAsync(User.UserId(), request.monthly_goal, ct);
 
@@ -60,11 +60,11 @@ public class AuthSettingsController : ControllerBase
     {
         if (request.percent is < 0 or > 100)
             throw new Shifter.Application.Common.Exceptions.ValidationException(
-                "The share must be between 0 and 100 percent.");
+                "The share must be between 0 and 100 percent.", ErrorCodes.PercentRange);
 
         if (request.goal < 0)
             throw new Shifter.Application.Common.Exceptions.ValidationException(
-                "A goal cannot be negative.");
+                "A goal cannot be negative.", ErrorCodes.MoneyNegative);
 
         await users.SetTipJarAsync(
             User.UserId(), request.percent, request.goal, await today.OfAsync(User.UserId(), ct), ct);
@@ -154,7 +154,7 @@ public class AuthSettingsController : ControllerBase
     {
         if (request.rest_hours is < 1 or > 24)
             throw new Shifter.Application.Common.Exceptions.ValidationException(
-                "Rest must be between 1 and 24 hours.");
+                "Rest must be between 1 and 24 hours.", ErrorCodes.RestRange);
 
         await users.SetRestHoursAsync(User.UserId(), request.rest_hours, ct);
 

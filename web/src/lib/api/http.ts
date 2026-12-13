@@ -412,6 +412,37 @@ export const CODED: Record<string, string> = {
   'currency.unknown': 'No such currency. Use its international code, such as UAH, EUR or PLN.',
 };
 
+/**
+ * The refusals of a webhook's mapping and payload whose English names the
+ * field, the position or the template at fault («'amount' is not a number.»),
+ * which no translation by code can. The webhook page shows that English
+ * beside the translation: the person there has a payload to fix and needs to
+ * know where.
+ */
+const NAMES_THE_FIELD = new Set([
+  'webhook.mapping_json',
+  'webhook.mapping_divide',
+  'webhook.mapping_path',
+  'webhook.payload_json',
+  'webhook.payload_root',
+  'webhook.payload_number',
+  'webhook.payload_missing',
+  'webhook.payload_date',
+  'webhook.payload_time',
+  'webhook.position_quantity',
+  'webhook.catalogue_unknown',
+  'webhook.template_unknown',
+]);
+
+/** As apiErrorMessage, with the server's own words added where they name what a translation cannot. */
+export function apiErrorWithDetail(error: unknown): string {
+  const said = apiErrorMessage(error);
+
+  if (!(error instanceof HttpError) || error.code === null || !NAMES_THE_FIELD.has(error.code)) return said;
+
+  return said === error.message ? said : `${said} (${error.message})`;
+}
+
 export function apiErrorMessage(error: unknown): string {
   if (error instanceof HttpError && error.code !== null) {
     if (error.code === 'auth.locked') {

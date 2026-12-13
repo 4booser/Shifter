@@ -74,20 +74,20 @@ public class CoverService
             throw new NotFoundException("Shift does not exist.", ErrorCodes.ShiftMissing);
 
         if (shift.OwnerUserId == request.UserId)
-            throw new ValidationException("You cannot take your own shift.");
+            throw new ValidationException("You cannot take your own shift.", ErrorCodes.CoverOwn);
 
         // Only shifts whose owner asked. Offering to take one nobody put up
         // would be a message they never invited.
         if (!shift.NeedsCover)
-            throw new ValidationException("Nobody is looking to have this shift covered.");
+            throw new ValidationException("Nobody is looking to have this shift covered.", ErrorCodes.CoverNotAsked);
 
         if (shift.Worked)
-            throw new ValidationException("That shift has already been worked.");
+            throw new ValidationException("That shift has already been worked.", ErrorCodes.CoverWorked);
 
         CoverOffer[] existing = await _teams.GetOffersForShiftAsync(shift.DayShiftId, ct);
 
         if (existing.Any(offer => offer.ClaimantUserId == request.UserId))
-            throw new ConflictException("You have already offered to take this shift.");
+            throw new ConflictException("You have already offered to take this shift.", ErrorCodes.CoverOffered);
 
         CoverOffer offer = new CoverOffer
         {
@@ -127,15 +127,15 @@ public class CoverService
         _ = await CoverRules.ContextAsync(_teams, request.TeamId, request.UserId, ct);
 
         CoverOffer offer = await _teams.GetOfferAsync(request.OfferId, request.TeamId, ct)
-            ?? throw new NotFoundException("Offer does not exist.");
+            ?? throw new NotFoundException("Offer does not exist.", ErrorCodes.CoverOfferMissing);
 
         // Only the person who made it. The owner declining is a different thing
         // and is not modelled: they simply do not accept.
         if (offer.ClaimantUserId != request.UserId)
-            throw new ForbiddenException("That offer is not yours to withdraw.");
+            throw new ForbiddenException("That offer is not yours to withdraw.", ErrorCodes.CoverOfferForeign);
 
         if (offer.Accepted)
-            throw new ValidationException("That shift has already been handed over.");
+            throw new ValidationException("That shift has already been handed over.", ErrorCodes.CoverGone);
 
         await _teams.RemoveOfferAsync(offer, ct);
     }
@@ -146,14 +146,14 @@ public class CoverService
             await CoverRules.ContextAsync(_teams, request.TeamId, request.UserId, ct);
 
         CoverOffer offer = await _teams.GetOfferAsync(request.OfferId, request.TeamId, ct)
-            ?? throw new NotFoundException("Offer does not exist.");
+            ?? throw new NotFoundException("Offer does not exist.", ErrorCodes.CoverOfferMissing);
 
         // Whose shift it is decides who may give it away.
         if (offer.OwnerUserId != request.UserId)
-            throw new ForbiddenException("That shift is not yours to hand over.");
+            throw new ForbiddenException("That shift is not yours to hand over.", ErrorCodes.CoverNotYours);
 
         if (offer.Accepted)
-            throw new ConflictException("That shift has already been handed over.");
+            throw new ConflictException("That shift has already been handed over.", ErrorCodes.CoverGone);
 
         TeamMember? claimant = (team.Members ?? [])
             .FirstOrDefault(member => member.UserId == offer.ClaimantUserId);

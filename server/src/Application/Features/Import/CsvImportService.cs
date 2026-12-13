@@ -38,7 +38,7 @@ public sealed class CsvImportService
     /// </summary>
     public static List<string[]> Grid(byte[] bytes)
     {
-        if (Xlsx.IsLegacy(bytes)) throw new ValidationException(Legacy);
+        if (Xlsx.IsLegacy(bytes)) throw new ValidationException(Legacy, ErrorCodes.ImportLegacy);
 
         return Xlsx.Is(bytes) ? Xlsx.Read(bytes) : Csv.Parse(Csv.Decode(bytes));
     }
@@ -119,7 +119,7 @@ public sealed class CsvImportService
         CancellationToken ct)
     {
         if (rows.Count < 2)
-            throw new ValidationException("The file needs a header row and at least one row of data.");
+            throw new ValidationException("The file needs a header row and at least one row of data.", ErrorCodes.ImportEmpty);
 
         var header = rows[0];
         var mapping = CsvGuess.Map(header);
@@ -222,9 +222,9 @@ public sealed class CsvImportService
         DateOrder? order,
         CancellationToken ct)
     {
-        if (rows.Count < 2) throw new ValidationException("Nothing to import.");
+        if (rows.Count < 2) throw new ValidationException("Nothing to import.", ErrorCodes.ImportEmpty);
         if (!mapping.TryGetValue("date", out var dateAt) || dateAt < 0)
-            throw new ValidationException("Say which column holds the date.");
+            throw new ValidationException("Say which column holds the date.", ErrorCodes.ImportDateColumn);
 
         var body = rows.Skip(1).ToArray();
         var (read, _) = Ordered(body, mapping, order);
@@ -297,7 +297,7 @@ public sealed class CsvImportService
                         template.Name, null, null,
                         template.StartTime.ToString("HH:mm"), template.EndTime.ToString("HH:mm"),
                         "day", template.SalaryAmount, 0)) is { } refusal)
-                    throw new ValidationException(refusal);
+                    throw new ValidationException(refusal.Message, refusal.Code);
 
                 _db.Shifts.Add(template);
                 templates.Add(template);
@@ -414,7 +414,7 @@ public sealed class CsvImportService
             return Refused("invalid", day.Message);
 
         if (ShiftHandler.SalaryRefusal(earned) is { } pay)
-            return Refused("invalid", pay);
+            return Refused("invalid", pay.Message);
 
         if (currencyText.Length > 0 && currency is null)
             return Refused("currency", "The currency is not a code such as EUR.");

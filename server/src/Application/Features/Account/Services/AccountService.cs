@@ -131,7 +131,7 @@ public class AccountService
 
     private async Task<User> MeAsync(int userId, CancellationToken ct)
         => await _users.GetForUpdateAsync(userId, ct)
-           ?? throw new NotFoundException("Account does not exist.");
+           ?? throw new NotFoundException("Account does not exist.", ErrorCodes.AuthNoAccount);
 
     private static CardSettingsDto Card(User user)
         => new(user.CardSlug is not null, user.CardShowsPlaces, user.CardShowsMoney, user.CardSlug);
@@ -221,11 +221,11 @@ public class AccountService
             ?? throw new UnauthorizedException("This account no longer exists.", ErrorCodes.AuthNoAccount);
 
         if (user.GoogleSubject is null)
-            throw new ValidationException("This account is not linked to Google.");
+            throw new ValidationException("This account is not linked to Google.", ErrorCodes.GoogleNotLinked);
 
         // Unlinking without a password would leave no way back in at all.
         if (user.PasswordHash is null)
-            throw new ConflictException("Set a password before unlinking Google.");
+            throw new ConflictException("Set a password before unlinking Google.", ErrorCodes.GooglePasswordFirst);
 
         user.GoogleSubject = null;
 
@@ -247,7 +247,7 @@ public class AccountService
         if (user.GoogleSubject == payload.Subject) return AccountRules.ToDto(user);
 
         if (user.GoogleSubject is not null)
-            throw new ConflictException("This account is already linked to a Google account.");
+            throw new ConflictException("This account is already linked to a Google account.", ErrorCodes.GoogleLinked);
 
         // The Google account may belong to a different Shifter user. Linking it
         // anyway would give two accounts one way in, and the sign-in lookup
@@ -255,7 +255,7 @@ public class AccountService
         User? taken = await _users.GetByGoogleSubjectAsync(payload.Subject, ct);
 
         if (taken is not null)
-            throw new ConflictException("That Google account is already used by another account.");
+            throw new ConflictException("That Google account is already used by another account.", ErrorCodes.GoogleTaken);
 
         user.GoogleSubject = payload.Subject;
 
@@ -274,7 +274,7 @@ public class AccountService
         // Typing the login out is the guard against a mis-click; the password,
         // where there is one, is the guard against someone else's mis-click.
         if (!string.Equals(request.confirm_login, user.Login, StringComparison.Ordinal))
-            throw new ValidationException("Type your login exactly to confirm.");
+            throw new ValidationException("Type your login exactly to confirm.", ErrorCodes.AccountConfirmLogin);
 
         // The same counted door as the password change: this check is the
         // third place a stolen token could quietly try passwords against.

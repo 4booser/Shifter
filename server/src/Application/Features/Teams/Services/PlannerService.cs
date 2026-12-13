@@ -54,7 +54,7 @@ public sealed class PlannerService
     {
         var context = await MemberAsync(teamId, userId, ct);
 
-        TeamRoles.RequireLead(context.Team, context.Me.UserId, "Only the owner or a manager may plan.");
+        TeamRoles.RequireLead(context.Team, context.Me.UserId, "Only the owner or a manager may plan.", ErrorCodes.PlannerLeadsOnly);
 
         return context;
     }
@@ -190,7 +190,7 @@ public sealed class PlannerService
             throw new ValidationException("date must be yyyy-MM-dd.", ErrorCodes.DateFormat);
 
         if (request.amount < 0m)
-            throw new ValidationException("A pool cannot be negative.");
+            throw new ValidationException("A pool cannot be negative.", ErrorCodes.MoneyNegative);
 
         var pool = await _db.TeamPools
             .FirstOrDefaultAsync(row => row.TeamId == teamId && row.Date == date, ct);
@@ -363,7 +363,7 @@ public sealed class PlannerService
         string name = (request.name ?? string.Empty).Trim();
 
         if (name.Length is 0 or > StopItem.NameMax)
-            throw new ValidationException($"A name of 1–{StopItem.NameMax} characters, please.");
+            throw new ValidationException($"A name of 1–{StopItem.NameMax} characters, please.", ErrorCodes.FieldLength);
 
         string kind = request.kind == "broken" ? "broken" : "stop";
 
@@ -400,7 +400,7 @@ public sealed class PlannerService
 
         var item = await _db.StopItems
             .FirstOrDefaultAsync(row => row.Id == id && row.TeamId == teamId, ct)
-            ?? throw new NotFoundException("That is not on the list.");
+            ?? throw new NotFoundException("That is not on the list.", ErrorCodes.PlannerStopMissing);
 
         // The row stays rather than going: how often something runs out is
         // worth knowing, and a list that deletes its own history cannot say.
@@ -482,14 +482,14 @@ public sealed class PlannerService
 
         if (!DateOnly.TryParseExact(request.from, "yyyy-MM-dd", out var from)
             || !DateOnly.TryParseExact(request.to, "yyyy-MM-dd", out var to))
-            throw new ValidationException("from and to must be yyyy-MM-dd.");
+            throw new ValidationException("from and to must be yyyy-MM-dd.", ErrorCodes.DateFormat);
 
         if (from > to)
-            throw new ValidationException("Leave cannot end before it starts.");
+            throw new ValidationException("Leave cannot end before it starts.", ErrorCodes.RangeOrder);
 
         if (to.DayNumber - from.DayNumber + 1 > LeaveRequest.MaxDays)
             throw new ValidationException(
-                $"Leave cannot be longer than {LeaveRequest.MaxDays} days.");
+                $"Leave cannot be longer than {LeaveRequest.MaxDays} days.", ErrorCodes.LeaveTooLong);
 
         // Only what still stands: a request waiting for an answer, or time
         // off that was given. A refused, taken back or given up one holds no
@@ -504,7 +504,7 @@ public sealed class PlannerService
         // one request nobody can answer cleanly, and a manager approving the
         // wrong one would leave the other waiting forever.
         if (mine.Any(entry => LeaveRules.Overlaps(entry, from, to)))
-            throw new ValidationException("You have already asked for some of those days.");
+            throw new ValidationException("You have already asked for some of those days.", ErrorCodes.LeaveOverlap);
 
         _db.LeaveRequests.Add(new LeaveRequest
         {
@@ -531,7 +531,7 @@ public sealed class PlannerService
         // Approving your own holiday is not a decision, it is a note to self —
         // and it would let one manager quietly empty a Saturday.
         if (request.UserId == userId)
-            throw new ForbiddenException("Somebody else has to answer your own request.");
+            throw new ForbiddenException("Somebody else has to answer your own request.", ErrorCodes.LeaveOwn);
 
         if (request.Status != LeaveStatus.Pending)
             throw new ConflictException("That request has already been answered.", LeaveRules.AnsweredCode);
@@ -583,10 +583,10 @@ public sealed class PlannerService
         var request = await CrewRequestAsync(team, id, ct);
 
         if (request.UserId == userId)
-            throw new ForbiddenException("Somebody else has to answer your own request.");
+            throw new ForbiddenException("Somebody else has to answer your own request.", ErrorCodes.LeaveOwn);
 
         var note = LeaveRules.CleanReason(revoke?.note)
-            ?? throw new ValidationException("Say why the time off is taken back.");
+            ?? throw new ValidationException("Say why the time off is taken back.", ErrorCodes.LeaveReason);
 
         var now = _clock.UtcNow;
 
@@ -630,13 +630,13 @@ public sealed class PlannerService
 
         var request = await _db.LeaveRequests
             .FirstOrDefaultAsync(entry => entry.Id == id && entry.TeamId == teamId, ct)
-            ?? throw new NotFoundException("That request does not exist.");
+            ?? throw new NotFoundException("That request does not exist.", ErrorCodes.LeaveMissing);
 
         // Nobody takes back somebody else's request, however senior: an
         // approval is undone by revoking it, with a reason, not by deleting
         // the row and the decision with it.
         if (request.UserId != userId)
-            throw new ForbiddenException("That request is not yours.");
+            throw new ForbiddenException("That request is not yours.", ErrorCodes.LeaveForeign);
 
         switch (request.Status)
         {
@@ -706,7 +706,7 @@ public sealed class PlannerService
         var request = await _db.LeaveRequests
             .AsNoTracking()
             .FirstOrDefaultAsync(entry => entry.Id == id && entry.TeamId == team.Id, ct)
-            ?? throw new NotFoundException("That request does not exist.");
+            ?? throw new NotFoundException("That request does not exist.", ErrorCodes.LeaveMissing);
 
         if ((team.Members ?? []).All(member => member.UserId != request.UserId))
             throw new ConflictException(TeamRules.LeftMessage, TeamRules.LeftCode);
@@ -796,7 +796,7 @@ public sealed class PlannerService
         var role = PlannerRules.ParseRole(request.role);
 
         if (request.count is < 1 or > 20)
-            throw new ValidationException("От одного до двадцати человек за раз.");
+            throw new ValidationException("От одного до двадцати человек за раз.", ErrorCodes.PlannerPeopleRange);
 
         // The week the day sits in: hours are balanced across it, because
         // "fair" over a fortnight is not what anybody argues about.
@@ -908,7 +908,7 @@ public sealed class PlannerService
         var title = PlannerRules.CleanTitle(request.title);
 
         if ((team.Members ?? []).All(member => member.UserId != request.user_id))
-            throw new ValidationException("That person is not in the team.");
+            throw new ValidationException("That person is not in the team.", ErrorCodes.TeamNotMember);
 
         // One person cannot stand on two overlapping shifts. Said with both
         // titles, so the manager sees the collision instead of hunting it —
@@ -937,7 +937,7 @@ public sealed class PlannerService
 
             if (mineFrom < theirTo && theirFrom < mineTo)
                 throw new ConflictException(
-                    $"Пересечение: «{title}» {start:HH\\:mm}–{end:HH\\:mm} наезжает на «{other.Title}» {other.StartTime:HH\\:mm}–{other.EndTime:HH\\:mm}.");
+                    $"Пересечение: «{title}» {start:HH\\:mm}–{end:HH\\:mm} наезжает на «{other.Title}» {other.StartTime:HH\\:mm}–{other.EndTime:HH\\:mm}.", ErrorCodes.PlannerOverlap);
         }
 
         PlannedAssignment entry;
@@ -946,12 +946,12 @@ public sealed class PlannerService
         {
             entry = await _db.PlannedAssignments
                 .FirstOrDefaultAsync(row => row.Id == existingId && row.TeamId == teamId, ct)
-                ?? throw new NotFoundException("Assignment does not exist.");
+                ?? throw new NotFoundException("Assignment does not exist.", ErrorCodes.PlannerAssignmentMissing);
 
             // A published question cannot be quietly rewritten under the
             // person; retract it (delete) and draft again.
             if (entry.Status != AssignmentStatus.Draft)
-                throw new ConflictException("Only drafts can be edited.");
+                throw new ConflictException("Only drafts can be edited.", ErrorCodes.PlannerNotDraft);
 
             entry.UserId = request.user_id;
             entry.Date = date;
@@ -991,7 +991,7 @@ public sealed class PlannerService
 
         var entry = await _db.PlannedAssignments
             .FirstOrDefaultAsync(row => row.Id == id && row.TeamId == teamId, ct)
-            ?? throw new NotFoundException("Assignment does not exist.");
+            ?? throw new NotFoundException("Assignment does not exist.", ErrorCodes.PlannerAssignmentMissing);
 
         var wasPublished = entry.Status is AssignmentStatus.Published;
         var holder = entry.UserId;
@@ -1163,7 +1163,7 @@ public sealed class PlannerService
         var template = await _db.Shifts
             .AsNoTracking()
             .FirstOrDefaultAsync(shift => shift.Id == templateId && shift.UserId == userId && !shift.Archived, ct)
-            ?? throw new NotFoundException("That shift template is not yours.");
+            ?? throw new NotFoundException("That shift template is not yours.", ErrorCodes.ShiftMissing);
 
         // The assignment plans time; the person's own template prices it.
         var placement = DayShift.From(template, worked: false, entry.Date);
@@ -1208,13 +1208,13 @@ public sealed class PlannerService
     {
         var entry = await _db.PlannedAssignments
             .FirstOrDefaultAsync(row => row.Id == id && row.TeamId == teamId, ct)
-            ?? throw new NotFoundException("Assignment does not exist.");
+            ?? throw new NotFoundException("Assignment does not exist.", ErrorCodes.PlannerAssignmentMissing);
 
         if (entry.UserId != userId)
-            throw new ForbiddenException("That assignment is not yours to answer.");
+            throw new ForbiddenException("That assignment is not yours to answer.", ErrorCodes.PlannerAssignmentForeign);
 
         if (entry.Status != AssignmentStatus.Published)
-            throw new ConflictException("That assignment is not open for an answer.");
+            throw new ConflictException("That assignment is not open for an answer.", ErrorCodes.PlannerAssignmentClosed);
 
         return entry;
     }
@@ -1257,13 +1257,13 @@ public sealed class PlannerService
 
         // Handing out the board is the owner's alone — a manager who could
         // mint managers effectively owns the team.
-        TeamRoles.RequireOwner(team, callerId, "Only the owner hands out the board.");
+        TeamRoles.RequireOwner(team, callerId, "Only the owner hands out the board.", ErrorCodes.TeamOwnerOnly);
 
         if (memberUserId == team.OwnerUserId)
-            throw new ValidationException("The owner already plans.");
+            throw new ValidationException("The owner already plans.", ErrorCodes.PlannerOwnerPlans);
 
         var member = (team.Members ?? []).FirstOrDefault(entry => entry.UserId == memberUserId)
-            ?? throw new NotFoundException("That person is not in the team.");
+            ?? throw new NotFoundException("That person is not in the team.", ErrorCodes.TeamNotMember);
 
         member.IsManager = isManager;
         await _db.SaveChangesAsync(ct);
@@ -1353,15 +1353,15 @@ public static class PlannerRules
         string date, string start, string end)
     {
         if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", out var day))
-            throw new ValidationException("The date looks wrong.");
+            throw new ValidationException("The date looks wrong.", ErrorCodes.DateFormat);
 
         if (!TimeOnly.TryParseExact(start, "HH:mm", out var from)
             || !TimeOnly.TryParseExact(end, "HH:mm", out var to))
-            throw new ValidationException("Times must be HH:mm.");
+            throw new ValidationException("Times must be HH:mm.", ErrorCodes.TimeFormat);
 
         // Equal edges plan nothing; end before start is an overnight and fine.
         if (from == to)
-            throw new ValidationException("The shift must last some time.");
+            throw new ValidationException("The shift must last some time.", ErrorCodes.TimeSame);
 
         return (day, from, to);
     }
@@ -1393,7 +1393,7 @@ public static class PlannerRules
         var cleaned = title.Trim();
 
         if (cleaned.Length is < 1 or > TitleMax)
-            throw new ValidationException($"The title must be 1–{TitleMax} characters.");
+            throw new ValidationException($"The title must be 1–{TitleMax} characters.", ErrorCodes.FieldLength);
 
         return cleaned;
     }

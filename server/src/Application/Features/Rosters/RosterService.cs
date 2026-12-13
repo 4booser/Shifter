@@ -34,13 +34,13 @@ public sealed class RosterService
     /// <summary>Yours, or not there. Somebody else's answers exactly as a missing one does, so an id proves nothing to whoever guessed it.</summary>
     private async Task<Roster> OwnedAsync(int rosterId, int userId, CancellationToken ct)
         => await _db.Rosters.FirstOrDefaultAsync(row => row.Id == rosterId && row.UserId == userId, ct)
-            ?? throw new NotFoundException("Roster does not exist.");
+            ?? throw new NotFoundException("Roster does not exist.", ErrorCodes.RosterMissing);
 
     /// <summary>The same answer with no row kept, for the writes that take no lock: they change the roster's own row only through <see cref="TouchAsync"/>.</summary>
     private async Task OwnsAsync(int rosterId, int userId, CancellationToken ct)
     {
         if (!await _db.Rosters.AnyAsync(row => row.Id == rosterId && row.UserId == userId, ct))
-            throw new NotFoundException("Roster does not exist.");
+            throw new NotFoundException("Roster does not exist.", ErrorCodes.RosterMissing);
     }
 
     /// <summary>Stamps the roster changed, with any column of its own the write names, in one statement. A tracked roster saved for its stamp writes an empty venue list back with it, so a write that takes no lock and lands beside a first venue save would quietly put the empty list back after the owner was told the hours were saved.</summary>
@@ -55,11 +55,11 @@ public sealed class RosterService
 
     private async Task<RosterPerson> PersonAsync(int rosterId, int personId, CancellationToken ct)
         => await _db.RosterPeople.FirstOrDefaultAsync(row => row.Id == personId && row.RosterId == rosterId, ct)
-            ?? throw new NotFoundException("Person does not exist.");
+            ?? throw new NotFoundException("Person does not exist.", ErrorCodes.RosterPersonMissing);
 
     private async Task<RosterPosition> PositionAsync(int rosterId, int positionId, CancellationToken ct)
         => await _db.RosterPositions.FirstOrDefaultAsync(row => row.Id == positionId && row.RosterId == rosterId, ct)
-            ?? throw new NotFoundException("Position does not exist.");
+            ?? throw new NotFoundException("Position does not exist.", ErrorCodes.RosterPositionMissing);
 
     /// <summary>The date on the owner's clock, the way the link page reads it. Fill, clear and restamp go by it, so the days already lived through stay as they were.</summary>
     private Task<DateOnly> OwnersTodayAsync(int userId, CancellationToken ct)
@@ -123,7 +123,7 @@ public sealed class RosterService
         return await WithinLimitAsync(OwnersRosters, userId, async () =>
         {
             if (await _db.Rosters.CountAsync(row => row.UserId == userId, ct) >= Roster.MaxPerOwner)
-                throw new ValidationException($"A person can keep at most {Roster.MaxPerOwner} rosters.");
+                throw new ValidationException($"A person can keep at most {Roster.MaxPerOwner} rosters.", ErrorCodes.RosterTooMany);
 
             var roster = new Roster
             {
@@ -155,7 +155,7 @@ public sealed class RosterService
             .Include(row => row.Positions)
             .AsSplitQuery()
             .FirstOrDefaultAsync(row => row.Id == rosterId, ct)
-            ?? throw new NotFoundException("Roster does not exist.");
+            ?? throw new NotFoundException("Roster does not exist.", ErrorCodes.RosterMissing);
 
         return ToDto(roster);
     }
@@ -220,7 +220,7 @@ public sealed class RosterService
         {
             Roster roster = await OwnedAsync(rosterId, userId, ct);
 
-            if (request?.venue_hours is null) throw new ValidationException("venue_hours is required.");
+            if (request?.venue_hours is null) throw new ValidationException("venue_hours is required.", ErrorCodes.FieldRequired);
 
             List<WeekdayHours> week = RosterRules.ReadWeek(request.venue_hours);
 
@@ -254,10 +254,10 @@ public sealed class RosterService
             var names = await PositionNamesAsync(rosterId, ct);
 
             if (names.Any(known => RosterRules.PositionKey(known.Name) == RosterRules.PositionKey(position.Name)))
-                throw new ValidationException("A position with that name is already on this roster.");
+                throw new ValidationException("A position with that name is already on this roster.", ErrorCodes.RosterPositionTaken);
 
             if (names.Length >= Roster.MaxPositions)
-                throw new ValidationException($"A roster holds at most {Roster.MaxPositions} positions.");
+                throw new ValidationException($"A roster holds at most {Roster.MaxPositions} positions.", ErrorCodes.RosterPositionsMany);
 
             _db.RosterPositions.Add(position);
             roster.UpdatedAtUtc = _clock.UtcNow;
@@ -287,7 +287,7 @@ public sealed class RosterService
             var names = await PositionNamesAsync(rosterId, ct);
 
             if (names.Any(known => known.Id != positionId && RosterRules.PositionKey(known.Name) == RosterRules.PositionKey(name)))
-                throw new ValidationException("A position with that name is already on this roster.");
+                throw new ValidationException("A position with that name is already on this roster.", ErrorCodes.RosterPositionTaken);
 
             if (name != position.Name)
             {
@@ -436,7 +436,7 @@ public sealed class RosterService
             RosterRules.ApplyPattern(person, request?.pattern ?? new RosterPatternDto("none", null, null, null, null));
 
             if (await _db.RosterPeople.CountAsync(row => row.RosterId == rosterId, ct) >= Roster.MaxPeople)
-                throw new ValidationException($"A roster holds at most {Roster.MaxPeople} people.");
+                throw new ValidationException($"A roster holds at most {Roster.MaxPeople} people.", ErrorCodes.RosterPeopleMany);
 
             _db.RosterPeople.Add(person);
             roster.UpdatedAtUtc = _clock.UtcNow;
@@ -512,7 +512,7 @@ public sealed class RosterService
             if (position is null)
             {
                 if (known.Length >= Roster.MaxPositions)
-                    throw new ValidationException($"A roster holds at most {Roster.MaxPositions} positions.");
+                    throw new ValidationException($"A roster holds at most {Roster.MaxPositions} positions.", ErrorCodes.RosterPositionsMany);
 
                 position = new RosterPosition { RosterId = rosterId, Name = word };
 
@@ -558,7 +558,7 @@ public sealed class RosterService
             .Where(row => row.Id == personId && row.RosterId == rosterId)
             .ExecuteDeleteAsync(ct);
 
-        if (removed == 0) throw new NotFoundException("Person does not exist.");
+        if (removed == 0) throw new NotFoundException("Person does not exist.", ErrorCodes.RosterPersonMissing);
 
         await TouchAsync(rosterId, ct);
     }
@@ -579,7 +579,7 @@ public sealed class RosterService
                 .ToHashSetAsync(ct);
 
             if (cells.Any(cell => !people.Contains(cell.PersonId)))
-                throw new NotFoundException("Person does not exist.");
+                throw new NotFoundException("Person does not exist.", ErrorCodes.RosterPersonMissing);
 
             var dates = cells.Select(cell => cell.Date).Distinct().ToArray();
 
@@ -692,7 +692,7 @@ public sealed class RosterService
             DateOnly today = await OwnersTodayAsync(userId, ct);
             DateOnly from = RosterRules.FillsFrom(first, today);
 
-            if (from > last) throw new ValidationException("That month is over.");
+            if (from > last) throw new ValidationException("That month is over.", ErrorCodes.RosterMonthOver);
 
             RosterDefaults defaults = await DefaultsAsync(roster, ct);
 
@@ -754,7 +754,7 @@ public sealed class RosterService
         DateOnly last = RosterRules.LastDay(first);
         DateOnly from = RosterRules.FillsFrom(first, await OwnersTodayAsync(userId, ct));
 
-        if (from > last) throw new ValidationException("That month is over.");
+        if (from > last) throw new ValidationException("That month is over.", ErrorCodes.RosterMonthOver);
 
         int cleared = await _db.RosterShifts
             .Where(row => row.RosterId == rosterId && row.Date >= from && row.Date <= last)

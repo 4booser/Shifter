@@ -17,36 +17,6 @@ public partial class ErrorCodesTests
     private static readonly string[] Refusals =
         ["Validation", "NotFound", "Conflict", "Forbidden", "Unauthorized", "Unavailable"];
 
-    /// <summary>
-    /// Where every refusal has a code: signing in, the calendar's days, teams and the gig board, which are the
-    /// refusals people meet most. A file named here stays whole: a refusal added to it without a code fails.
-    /// </summary>
-    private static readonly string[] Coded =
-    [
-        "Api/Controllers/AuthController.cs",
-        "Api/Controllers/AuthSettingsController.cs",
-        "Api/Controllers/PasswordResetController.cs",
-        "Api/Controllers/TwoFactorController.cs",
-        "Application/Features/Auth/Services/AuthTokenIssuer.cs",
-        "Application/Features/Auth/Services/PasswordResetService.cs",
-        "Application/Features/Auth/Services/PasswordRules.cs",
-        "Application/Features/Auth/Services/SessionService.cs",
-        "Application/Features/Auth/Services/SignInService.cs",
-        "Application/Features/Auth/Services/TwoFactorService.cs",
-        "Application/Features/Business/Services/DayHandler.cs",
-        "Application/Features/Teams/Services/TeamService.cs",
-        "Application/Features/Teams/Services/RotaService.cs",
-        "Application/Features/Teams/Services/JoinRequestService.cs",
-        "Application/Features/Gigs/GigService.cs",
-        "Application/Features/Gigs/GigRules.cs",
-    ];
-
-    /// <summary>
-    /// The refusals elsewhere that have no code yet, and say only their English. The number only goes down: a
-    /// refusal given a code makes room under it, and a new one has to come with a code of its own.
-    /// </summary>
-    private const int Uncoded = 320;
-
     private static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -119,60 +89,79 @@ public partial class ErrorCodesTests
 
     private static IEnumerable<Thrown> RefusalsIn(string root)
     {
-        var start = new Regex(@"\bnew (" + string.Join('|', Refusals) + @")Exception\(");
-
         foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {
             if (file.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}")) continue;
 
-            var source = File.ReadAllText(file);
             var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
 
-            // The checks only pass on what the route gave them; the routes are counted at the call.
-            if (relative != TeamRolesFile)
-            {
-                foreach (Match match in start.Matches(source))
-                {
-                    var line = source[..match.Index].Count(ch => ch == '\n') + 1;
-
-                    yield return new Thrown(relative, line, ArgumentsFrom(source, match.Index + match.Length));
-                }
-            }
-
-            foreach (Match match in TeamCheck().Matches(source))
-            {
-                var line = source[..match.Index].Count(ch => ch == '\n') + 1;
-
-                yield return new Thrown(relative, line, ArgumentsFrom(source, match.Index + match.Length).Skip(2).ToList());
-            }
+            foreach (var thrown in RefusalsInSource(relative, File.ReadAllText(file)))
+                yield return thrown;
         }
     }
 
+    /// <summary>
+    /// A refusal made by name, with or without its namespace written out; and one made by a member typed as a
+    /// refusal, whose bare <c>new(</c> names the type only through the member.
+    /// </summary>
+    private static readonly Regex Made = new(
+        @"\bnew\s+(?:[\w.]+\.)?(?:" + string.Join('|', Refusals) + @")Exception\("
+        + @"|\b(?:" + string.Join('|', Refusals) + @")Exception\??\s+\w+\s*(?:\([^()]*\))?\s*(?:=>|=)\s*new\(");
+
+    private static IEnumerable<Thrown> RefusalsInSource(string relative, string source)
+    {
+        // The checks only pass on what the route gave them; the routes are counted at the call.
+        if (relative != TeamRolesFile)
+        {
+            foreach (Match match in Made.Matches(source))
+            {
+                var line = source[..match.Index].Count(ch => ch == '\n') + 1;
+
+                yield return new Thrown(relative, line, ArgumentsFrom(source, match.Index + match.Length));
+            }
+        }
+
+        foreach (Match match in TeamCheck().Matches(source))
+        {
+            var line = source[..match.Index].Count(ch => ch == '\n') + 1;
+
+            yield return new Thrown(relative, line, ArgumentsFrom(source, match.Index + match.Length).Skip(2).ToList());
+        }
+    }
+
+    /// <summary>The scan sees a refusal however the server spells it.</summary>
+    [Theory]
+    [InlineData(@"throw new ValidationException(""Bare."");", false)]
+    [InlineData(@"throw new Shifter.Application.Common.Exceptions.ValidationException(""Bare."");", false)]
+    [InlineData(@"?? throw new Application.Common.Exceptions.NotFoundException(""Bare."", ErrorCodes.LocationMissing);", true)]
+    [InlineData(@"private static NotFoundException Missing() => new(""Bare."");", false)]
+    [InlineData(@"public static UnauthorizedException Refusal() => new(Message, ErrorCodes.AuthNoAccount);", true)]
+    [InlineData(@"private static readonly ConflictException Taken = new(""Bare."");", false)]
+    [InlineData(@"TeamRoles.RequireLead(team, me, ""Bare."");", false)]
+    public void The_scan_finds_a_refusal_however_it_is_written(string source, bool coded)
+    {
+        var found = Assert.Single(RefusalsInSource("x.cs", source));
+
+        Assert.Equal(coded, found.HasCode);
+    }
+
+    /// <summary>
+    /// Every refusal the server words carries a code, wherever it is thrown: a refusal without one reaches a reader
+    /// of Russian or Ukrainian in the server's English, and a client cannot tell it from any other.
+    /// </summary>
     [Fact]
-    public void Every_refusal_where_people_meet_them_most_has_a_code()
+    public void Every_refusal_has_a_code()
     {
         var bare = RefusalsIn(ServerSource)
-            .Where(thrown => Coded.Contains(thrown.File) && !thrown.HasCode)
+            .Where(thrown => !thrown.HasCode)
             .Select(thrown => $"{thrown.File}:{thrown.Line}")
             .ToArray();
 
         Assert.Empty(bare);
 
-        // Every file named is there to be looked at.
-        Assert.All(Coded, file => Assert.True(File.Exists(Path.Combine(ServerSource, file)), file));
+        // The reader still finds the refusals: a scan that matched nothing would pass as well.
+        Assert.True(RefusalsIn(ServerSource).Count() > 300);
         Assert.True(File.Exists(Path.Combine(ServerSource, TeamRolesFile)), TeamRolesFile);
-    }
-
-    [Fact]
-    public void Refusals_without_a_code_only_get_fewer()
-    {
-        var bare = RefusalsIn(ServerSource).Count(thrown => !thrown.HasCode);
-
-        // Only a ceiling: a branch that codes a few more passes as it is, and
-        // the next one to touch this lowers the number to what it finds.
-        Assert.True(
-            bare <= Uncoded,
-            $"{bare} refusals have no code, more than the {Uncoded} there were: a new refusal comes with a code.");
     }
 
     [Fact]

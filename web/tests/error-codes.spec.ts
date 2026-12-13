@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ERROR_CODES } from '../../shared/errors';
-import { CODED, HttpError, apiErrorMessage } from '@/lib/api/http';
+import { CODED, HttpError, apiErrorMessage, apiErrorWithDetail } from '@/lib/api/http';
 import { loadDictionary } from '@/lib/i18n';
 import { DEFAULT_SETTINGS } from '@/lib/settings/settings';
 import { useSettings } from '@/lib/settings/store';
@@ -73,6 +73,24 @@ describe('the server’s refusals, by their code', () => {
 
     expect(apiErrorMessage(new HttpError(400, 'Something only a newer server says.', 'gig.newer_than_this'))).toBe(
       'Something only a newer server says.',
+    );
+  });
+
+  it('keeps the field a webhook refusal names beside its translation, and nothing else', async () => {
+    await loadDictionary('ru');
+    useSettings.setState({ settings: { ...DEFAULT_SETTINGS, language: 'ru' } });
+
+    expect(apiErrorWithDetail(new HttpError(400, "'amount' is not a number.", 'webhook.payload_number'))).toBe(
+      "Одно из полей — не число. ('amount' is not a number.)",
+    );
+    expect(apiErrorWithDetail(new HttpError(404, 'No such webhook endpoint.', 'webhook.missing'))).toBe(
+      'Такого адреса для вебхука нет.',
+    );
+
+    useSettings.setState({ settings: { ...DEFAULT_SETTINGS, language: 'en' } });
+
+    expect(apiErrorWithDetail(new HttpError(400, "'amount' is not a number.", 'webhook.payload_number'))).toBe(
+      "'amount' is not a number.",
     );
   });
 });

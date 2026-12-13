@@ -57,13 +57,13 @@ public class PayoutsController : ControllerBase
         CancellationToken ct)
     {
         if (request.kind is not (null or "paid" or "written-off"))
-            throw new ValidationException("A shortfall is either paid off the books or written off.");
+            throw new ValidationException("A shortfall is either paid off the books or written off.", ErrorCodes.FieldChoice);
 
         if (request.stream is not ("all" or "wage" or "commission"))
-            throw new ValidationException("There is no such payment.");
+            throw new ValidationException("There is no such payment.", ErrorCodes.FieldChoice);
 
         if (request.note?.Length > Shifter.Domain.Entities.PeriodSettlement.NoteMax)
-            throw new ValidationException("The note is too long.");
+            throw new ValidationException("The note is too long.", ErrorCodes.FieldTooLong);
 
         await _command.SettlePeriodAsync(
             User.UserId(),

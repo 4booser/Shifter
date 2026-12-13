@@ -44,7 +44,7 @@ public class SalesHandler : ISalesHandler
         Apply(request, sales);
 
         if (! await _shifterCommand.AddSalesAsync(sales, ct))
-            throw new ForbiddenException("Can`t add sales position.");
+            throw new ForbiddenException("Can`t add sales position.", ErrorCodes.SaveFailed);
 
         return ToDto(sales);
     }
@@ -56,7 +56,7 @@ public class SalesHandler : ISalesHandler
         CancellationToken ct)
     {
         Sales sales = await _shifterQuery.GetSalesItemAsync(userId, id, ct)
-            ?? throw new NotFoundException("Sales position does not exist.");
+            ?? throw new NotFoundException("Sales position does not exist.", ErrorCodes.SalesPositionMissing);
 
         // Safe to reprice: days copied the price and percentage when they were
         // recorded, so past earnings do not move.
@@ -74,7 +74,7 @@ public class SalesHandler : ISalesHandler
         CancellationToken ct)
     {
         Sales sales = await _shifterQuery.GetSalesItemAsync(userId, id, ct)
-            ?? throw new NotFoundException("Sales position does not exist.");
+            ?? throw new NotFoundException("Sales position does not exist.", ErrorCodes.SalesPositionMissing);
 
         if (archived) sales.ToArchive();
         else sales.Restore();
@@ -87,7 +87,7 @@ public class SalesHandler : ISalesHandler
     public async Task DeleteAsync(int userId, int id, CancellationToken ct)
     {
         Sales sales = await _shifterQuery.GetSalesItemAsync(userId, id, ct)
-            ?? throw new NotFoundException("Sales position does not exist.");
+            ?? throw new NotFoundException("Sales position does not exist.", ErrorCodes.SalesPositionMissing);
 
         int used = await _shifterCommand.CountSalesUsageAsync(id, ct);
 
@@ -96,7 +96,7 @@ public class SalesHandler : ISalesHandler
         if (used > 0)
         {
             throw new ConflictException(
-                $"{used} recorded days use this position. Archive it instead.");
+                $"{used} recorded days use this position. Archive it instead.", ErrorCodes.SalesInUse);
         }
 
         await _shifterCommand.DeleteSalesAsync(sales, ct);
@@ -105,18 +105,18 @@ public class SalesHandler : ISalesHandler
     private static void Apply(SalesCreateDto request, Sales sales)
     {
         if (string.IsNullOrWhiteSpace(request.name))
-            throw new ValidationException("Name is empty.");
+            throw new ValidationException("Name is empty.", ErrorCodes.FieldRequired);
 
         if (request.name.Length > NameMaxLength)
-            throw new ValidationException($"Name must be at most {NameMaxLength} characters.");
+            throw new ValidationException($"Name must be at most {NameMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         if (request.price < 0)
-            throw new ValidationException("Price cannot be negative.");
+            throw new ValidationException("Price cannot be negative.", ErrorCodes.MoneyNegative);
 
         // A share of the price, so anything outside 0-100 is a typo rather than
         // a rate: 750 instead of 7.5 would quietly inflate every total.
         if (request.percentage is < 0 or > 100)
-            throw new ValidationException("Percentage must be between 0 and 100.");
+            throw new ValidationException("Percentage must be between 0 and 100.", ErrorCodes.PercentRange);
 
         sales.Name = request.name.Trim();
         sales.Price = request.price;

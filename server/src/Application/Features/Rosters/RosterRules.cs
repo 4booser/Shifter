@@ -48,7 +48,7 @@ public static class RosterRules
     {
         string colour = (value ?? string.Empty).Trim().ToLowerInvariant();
 
-        if (!IsColour(colour)) throw new ValidationException("Colour must be a hex value like #6366f1.");
+        if (!IsColour(colour)) throw new ValidationException("Colour must be a hex value like #6366f1.", ErrorCodes.ColourFormat);
 
         return colour;
     }
@@ -69,7 +69,7 @@ public static class RosterRules
     }
 
     public static DateOnly RequireMonth(string? value)
-        => TryMonth(value) ?? throw new ValidationException("month must be yyyy-MM.");
+        => TryMonth(value) ?? throw new ValidationException("month must be yyyy-MM.", ErrorCodes.MonthFormat);
 
     public static DateOnly LastDay(DateOnly month) => month.AddMonths(1).AddDays(-1);
 
@@ -96,19 +96,19 @@ public static class RosterRules
     /// <summary>The whole batch read and refused as one, before anything is written.</summary>
     public static RosterCell[] ReadBatch(RosterCellsDto? request)
     {
-        if (request is null) throw new ValidationException("The request has no body.");
+        if (request is null) throw new ValidationException("The request has no body.", ErrorCodes.RequestMalformed);
 
         RosterCellSetDto?[] set = request.set ?? [];
         RosterCellClearDto?[] clear = request.clear ?? [];
 
         if (set.Length + clear.Length > BatchMax)
-            throw new ValidationException($"A save holds at most {BatchMax} cells.");
+            throw new ValidationException($"A save holds at most {BatchMax} cells.", ErrorCodes.RosterCellsMany);
 
         var cells = new Dictionary<(int, DateOnly), RosterCell>();
 
         foreach (RosterCellSetDto? entry in set)
         {
-            if (entry is null) throw new ValidationException("A cell is empty.");
+            if (entry is null) throw new ValidationException("A cell is empty.", ErrorCodes.RosterCellEmpty);
 
             DateOnly date = RequireDate(entry.date);
 
@@ -122,7 +122,7 @@ public static class RosterRules
             }
 
             if (entry.start_time is null || entry.end_time is null)
-                throw new ValidationException("start_time and end_time come together.");
+                throw new ValidationException("start_time and end_time come together.", ErrorCodes.TimePair);
 
             (TimeOnly start, TimeOnly end) = RequireHours(entry.start_time, entry.end_time);
 
@@ -131,7 +131,7 @@ public static class RosterRules
 
         foreach (RosterCellClearDto? entry in clear)
         {
-            if (entry is null) throw new ValidationException("A cell is empty.");
+            if (entry is null) throw new ValidationException("A cell is empty.", ErrorCodes.RosterCellEmpty);
 
             DateOnly date = RequireDate(entry.date);
 
@@ -150,13 +150,13 @@ public static class RosterRules
 
         foreach (WeekHoursDto? entry in entries ?? [])
         {
-            if (entry is null) throw new ValidationException("An entry of the hours is empty.");
+            if (entry is null) throw new ValidationException("An entry of the hours is empty.", ErrorCodes.RosterCellEmpty);
 
             if (entry.weekday is < 1 or > 7)
-                throw new ValidationException("weekday must be from 1 to 7.");
+                throw new ValidationException("weekday must be from 1 to 7.", ErrorCodes.WeekdayRange);
 
             if (week.Any(known => known.Weekday == entry.weekday))
-                throw new ValidationException("A weekday is listed more than once.");
+                throw new ValidationException("A weekday is listed more than once.", ErrorCodes.WeekdayRepeated);
 
             (TimeOnly start, TimeOnly end) = RequirePair(entry.start_time, entry.end_time);
 
@@ -174,7 +174,7 @@ public static class RosterRules
             "none" => RosterHoursMode.None,
             "own" => RosterHoursMode.Own,
             "venue" => RosterHoursMode.Venue,
-            _ => throw new ValidationException("hours.mode must be none, own or venue."),
+            _ => throw new ValidationException("hours.mode must be none, own or venue.", ErrorCodes.FieldChoice),
         };
 
         (TimeOnly? start, TimeOnly? end, List<WeekdayHours> week) = mode == RosterHoursMode.Own
@@ -194,7 +194,7 @@ public static class RosterRules
         {
             "inherit" => (null, null, []),
             "own" => Own(hours),
-            _ => throw new ValidationException("hours.mode must be inherit or own."),
+            _ => throw new ValidationException("hours.mode must be inherit or own.", ErrorCodes.FieldChoice),
         };
 
         person.StartTime = start;
@@ -210,7 +210,7 @@ public static class RosterRules
             "none" => (null, null, null, null),
             "weekdays" => (Weekdays(pattern.weekdays), null, null, null),
             "cycle" => Cycle(pattern),
-            _ => throw new ValidationException("pattern.kind must be none, weekdays or cycle."),
+            _ => throw new ValidationException("pattern.kind must be none, weekdays or cycle.", ErrorCodes.FieldChoice),
         };
 
         person.PatternWeekdays = weekdays;
@@ -229,13 +229,13 @@ public static class RosterRules
     private static int[] Weekdays(int[]? weekdays)
     {
         if (weekdays is null || weekdays.Length == 0)
-            throw new ValidationException("Usual days need at least one weekday.");
+            throw new ValidationException("Usual days need at least one weekday.", ErrorCodes.RosterWeekdaysNone);
 
         if (weekdays.Any(weekday => weekday is < 1 or > 7))
-            throw new ValidationException("weekday must be from 1 to 7.");
+            throw new ValidationException("weekday must be from 1 to 7.", ErrorCodes.WeekdayRange);
 
         if (weekdays.Distinct().Count() != weekdays.Length)
-            throw new ValidationException("A weekday is listed more than once.");
+            throw new ValidationException("A weekday is listed more than once.", ErrorCodes.WeekdayRepeated);
 
         return weekdays.Order().ToArray();
     }
@@ -243,15 +243,15 @@ public static class RosterRules
     private static (int[]?, int?, int?, DateOnly?) Cycle(RosterPatternDto pattern)
     {
         if (pattern.on is not (>= 1 and <= RosterPerson.CycleMax) || pattern.off is not (>= 1 and <= RosterPerson.CycleMax))
-            throw new ValidationException($"A cycle runs 1 to {RosterPerson.CycleMax} days on and 1 to {RosterPerson.CycleMax} days off.");
+            throw new ValidationException($"A cycle runs 1 to {RosterPerson.CycleMax} days on and 1 to {RosterPerson.CycleMax} days off.", ErrorCodes.RosterCycle);
 
         bool read = DateOnly.TryParseExact(
             pattern.from, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from);
 
-        if (!read) throw new ValidationException("from must be yyyy-MM-dd.");
+        if (!read) throw new ValidationException("from must be yyyy-MM-dd.", ErrorCodes.DateFormat);
 
         if (from < FirstMonth || from > LastDay(LastMonth))
-            throw new ValidationException("That date is outside what a roster can hold.");
+            throw new ValidationException("That date is outside what a roster can hold.", ErrorCodes.RangeOutside);
 
         return (null, pattern.on, pattern.off, from);
     }
@@ -554,7 +554,7 @@ public static class RosterRules
         if (!read) throw new ValidationException("date must be yyyy-MM-dd.", ErrorCodes.DateFormat);
 
         if (date < FirstMonth || date > LastDay(LastMonth))
-            throw new ValidationException("That date is outside what a roster can hold.");
+            throw new ValidationException("That date is outside what a roster can hold.", ErrorCodes.RangeOutside);
 
         return date;
     }
@@ -563,7 +563,7 @@ public static class RosterRules
     {
         (TimeOnly from, TimeOnly to) = (RequireTime(start, "start_time"), RequireTime(end, "end_time"));
 
-        if (from == to) throw new ValidationException("A shift cannot start and end at the same minute.");
+        if (from == to) throw new ValidationException("A shift cannot start and end at the same minute.", ErrorCodes.TimeSame);
 
         return (from, to);
     }
@@ -573,7 +573,7 @@ public static class RosterRules
     {
         (TimeOnly from, TimeOnly to) = (RequireTime(start, "start_time"), RequireTime(end, "end_time"));
 
-        if (from == to) throw new ValidationException("Start and end time must differ.");
+        if (from == to) throw new ValidationException("Start and end time must differ.", ErrorCodes.TimeSame);
 
         return (from, to);
     }
@@ -581,7 +581,7 @@ public static class RosterRules
     private static TimeOnly RequireTime(string? value, string field)
         => TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
             ? time
-            : throw new ValidationException($"{field} must be HH:mm.");
+            : throw new ValidationException($"{field} must be HH:mm.", ErrorCodes.TimeFormat);
 
     private static string Clock(TimeOnly time)
         => time.Minute == 0
@@ -604,7 +604,7 @@ public static class RosterRules
         string cleaned = value?.Trim() ?? string.Empty;
 
         if (cleaned.Any(char.IsControl))
-            throw new ValidationException($"{what} holds a character that cannot be shown.");
+            throw new ValidationException($"{what} holds a character that cannot be shown.", ErrorCodes.FieldCharacter);
 
         return cleaned;
     }

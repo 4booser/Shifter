@@ -91,7 +91,7 @@ public class WebhooksController : ControllerBase
         }
 
         if (filled > MaxTestBytes)
-            throw new ValidationException("That payload is too large to try here.");
+            throw new ValidationException("That payload is too large to try here.", ErrorCodes.RequestTooLarge);
 
         return Encoding.UTF8.GetString(buffer, 0, filled);
     }

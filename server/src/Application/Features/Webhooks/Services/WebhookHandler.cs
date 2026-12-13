@@ -131,14 +131,14 @@ public class WebhookHandler : IWebhookHandler
         CancellationToken ct)
     {
         WebhookDelivery delivery = await _webhooks.GetDeliveryAsync(userId, deliveryId, ct)
-            ?? throw new NotFoundException("No such delivery.");
+            ?? throw new NotFoundException("No such delivery.", ErrorCodes.WebhookDeliveryMissing);
 
         // A body cut down to fit the log would be replayed as broken JSON, and
         // saying so beats writing half a day's takings.
         if (delivery.Payload.EndsWith('…'))
         {
             throw new ConflictException(
-                "This delivery was too large to keep in full and cannot be replayed.");
+                "This delivery was too large to keep in full and cannot be replayed.", ErrorCodes.WebhookReplayTruncated);
         }
 
         // Re-read tracked: the replay stamps the endpoint and adds to its log,
@@ -158,7 +158,7 @@ public class WebhookHandler : IWebhookHandler
         WebhookEndpoint endpoint = await RequireAsync(userId, id, ct);
 
         if (string.IsNullOrWhiteSpace(body))
-            throw new ValidationException("Paste a payload to try.");
+            throw new ValidationException("Paste a payload to try.", ErrorCodes.WebhookTryEmpty);
 
         return await _ingest.RunAsync(
             endpoint,
@@ -172,7 +172,7 @@ public class WebhookHandler : IWebhookHandler
 
     private async Task<WebhookEndpoint> RequireAsync(int userId, int id, CancellationToken ct)
         => await _webhooks.GetAsync(userId, id, ct)
-            ?? throw new NotFoundException("No such webhook endpoint.");
+            ?? throw new NotFoundException("No such webhook endpoint.", ErrorCodes.WebhookMissing);
 
     private async Task ApplyAsync(
         WebhookSaveDto request,
@@ -181,13 +181,13 @@ public class WebhookHandler : IWebhookHandler
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.name))
-            throw new ValidationException("Name is empty.");
+            throw new ValidationException("Name is empty.", ErrorCodes.FieldRequired);
 
         if (request.name.Trim().Length > NameMaxLength)
-            throw new ValidationException($"Name must be at most {NameMaxLength} characters.");
+            throw new ValidationException($"Name must be at most {NameMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         if (request.mapping?.Length > MappingMaxLength)
-            throw new ValidationException($"The mapping must be at most {MappingMaxLength} characters.");
+            throw new ValidationException($"The mapping must be at most {MappingMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         // Half a credential can never verify anything, and an endpoint that
         // silently ignored the half it was given would look configured while
@@ -197,13 +197,13 @@ public class WebhookHandler : IWebhookHandler
         {
             throw new ValidationException(
                 "A sender's signature needs both the header it signs under and "
-                + "the key it signs with, or neither.");
+                + "the key it signs with, or neither.", ErrorCodes.WebhookSignaturePair);
         }
 
         if (request.signature_header?.Length > HeaderMaxLength
             || request.signature_secret?.Length > SecretMaxLength)
         {
-            throw new ValidationException("That signature header or key is too long.");
+            throw new ValidationException("That signature header or key is too long.", ErrorCodes.FieldTooLong);
         }
 
         // Parsed here so a mapping that cannot be read is refused while someone
@@ -218,7 +218,7 @@ public class WebhookHandler : IWebhookHandler
         if (request.default_shift_id is int shiftId)
         {
             _ = await _shifterQuery.GetShiftAsync(userId, shiftId, ct)
-                ?? throw new NotFoundException("Shift template does not exist.");
+                ?? throw new NotFoundException("Shift template does not exist.", ErrorCodes.ShiftMissing);
         }
 
         endpoint.Name = request.name.Trim();
@@ -248,7 +248,7 @@ public class WebhookHandler : IWebhookHandler
             if (!await _webhooks.TokenExistsAsync(token, ct)) return token;
         }
 
-        throw new ConflictException("Could not allocate an address. Try again.");
+        throw new ConflictException("Could not allocate an address. Try again.", ErrorCodes.WebhookAddressBusy);
     }
 
     /// <summary>Strict, unlike the payout stream's lenient parse: the kind decides which half of the calendar an endpoint can…</summary>
@@ -257,7 +257,7 @@ public class WebhookHandler : IWebhookHandler
         "sales" => WebhookKind.Sales,
         "hours" => WebhookKind.Hours,
         "both" => WebhookKind.Both,
-        _ => throw new ValidationException("Kind must be sales, hours or both.")
+        _ => throw new ValidationException("Kind must be sales, hours or both.", ErrorCodes.FieldChoice)
     };
 
     internal static string KindName(WebhookKind kind) => kind switch

@@ -71,7 +71,7 @@ public class ExpenseHandler : IExpenseHandler
         await ApplyAsync(request, rule, userId, ct);
 
         if (!await _command.AddExpenseRuleAsync(rule, ct))
-            throw new ForbiddenException("Can`t add the rule.");
+            throw new ForbiddenException("Can`t add the rule.", ErrorCodes.SaveFailed);
 
         return ToDto(
             await _query.GetExpenseRuleAsync(userId, rule.Id, ct) ?? rule,
@@ -82,7 +82,7 @@ public class ExpenseHandler : IExpenseHandler
         ExpenseRuleSaveDto request, int userId, int id, DateOnly today, CancellationToken ct)
     {
         var rule = await _query.GetExpenseRuleAsync(userId, id, ct)
-            ?? throw new NotFoundException("That standing cost does not exist.");
+            ?? throw new NotFoundException("That standing cost does not exist.", ErrorCodes.ExpenseRuleMissing);
 
         await ApplyAsync(request, rule, userId, ct);
         await _command.SaveAsync(ct);
@@ -95,7 +95,7 @@ public class ExpenseHandler : IExpenseHandler
         int userId, int id, DateOnly day, bool skipped, DateOnly today, CancellationToken ct)
     {
         var rule = await _query.GetExpenseRuleAsync(userId, id, ct)
-            ?? throw new NotFoundException("That standing cost does not exist.");
+            ?? throw new NotFoundException("That standing cost does not exist.", ErrorCodes.ExpenseRuleMissing);
 
         var days = ExpenseRecurrence.ParseDays(rule.SkippedDays);
 
@@ -112,7 +112,7 @@ public class ExpenseHandler : IExpenseHandler
     public async Task DeleteRuleAsync(int userId, int id, CancellationToken ct)
     {
         var rule = await _query.GetExpenseRuleAsync(userId, id, ct)
-            ?? throw new NotFoundException("That standing cost does not exist.");
+            ?? throw new NotFoundException("That standing cost does not exist.", ErrorCodes.ExpenseRuleMissing);
 
         await _command.DeleteExpenseRuleAsync(rule, ct);
     }
@@ -121,39 +121,39 @@ public class ExpenseHandler : IExpenseHandler
         ExpenseRuleSaveDto request, ExpenseRule rule, int userId, CancellationToken ct)
     {
         if (request.amount <= 0m)
-            throw new ValidationException("A standing cost has to be more than nothing.");
+            throw new ValidationException("A standing cost has to be more than nothing.", ErrorCodes.MoneyPositive);
 
         var note = request.note?.Trim() ?? string.Empty;
 
         if (note.Length == 0)
-            throw new ValidationException("Say what it is, or the list is a column of numbers.");
+            throw new ValidationException("Say what it is, or the list is a column of numbers.", ErrorCodes.FieldRequired);
 
         if (note.Length > ExpenseRule.NoteMax)
-            throw new ValidationException($"Note must be at most {ExpenseRule.NoteMax} characters.");
+            throw new ValidationException($"Note must be at most {ExpenseRule.NoteMax} characters.", ErrorCodes.FieldTooLong);
 
         var period = request.period?.Trim().ToLowerInvariant() switch
         {
             null or "" or "month" => "month",
             "week" => "week",
-            _ => throw new ValidationException("A standing cost repeats by week or by month."),
+            _ => throw new ValidationException("A standing cost repeats by week or by month.", ErrorCodes.FieldChoice),
         };
 
         // 1..28, the same as a payday: the 31st would skip February, and a
         // rule that quietly skips a month is worse than one that asks for a
         // day every month has.
         if (period == "month" && request.day_of_month is < 1 or > 28)
-            throw new ValidationException("The day of the month must be between 1 and 28.");
+            throw new ValidationException("The day of the month must be between 1 and 28.", ErrorCodes.MonthDay);
 
         if (period == "week" && request.weekday is < 0 or > 6)
-            throw new ValidationException("The weekday must be between 0 and 6.");
+            throw new ValidationException("The weekday must be between 0 and 6.", ErrorCodes.WeekdayRange);
 
         if (request.ends_on is DateOnly ends && ends < request.starts_on)
-            throw new ValidationException("It cannot end before it starts.");
+            throw new ValidationException("It cannot end before it starts.", ErrorCodes.RangeOrder);
 
         if (request.location_id is int placeId)
         {
             _ = await _query.GetLocationAsync(userId, placeId, ct)
-                ?? throw new NotFoundException("Place of work does not exist.");
+                ?? throw new NotFoundException("Place of work does not exist.", ErrorCodes.LocationMissing);
         }
 
         rule.Amount = request.amount;
@@ -201,17 +201,17 @@ public class ExpenseHandler : IExpenseHandler
         ExpenseCreateDto request, int userId, CancellationToken ct)
     {
         if (request.amount <= 0m)
-            throw new ValidationException("An expense has to be more than nothing.");
+            throw new ValidationException("An expense has to be more than nothing.", ErrorCodes.MoneyPositive);
 
         if (request.note?.Length > WorkExpense.NoteMax)
-            throw new ValidationException($"Note must be at most {WorkExpense.NoteMax} characters.");
+            throw new ValidationException($"Note must be at most {WorkExpense.NoteMax} characters.", ErrorCodes.FieldTooLong);
 
         // A place that is not the caller's must not end up on their expense:
         // the per-place figures would then describe work they never did.
         if (request.location_id is int placeId)
         {
             _ = await _query.GetLocationAsync(userId, placeId, ct)
-                ?? throw new NotFoundException("Place of work does not exist.");
+                ?? throw new NotFoundException("Place of work does not exist.", ErrorCodes.LocationMissing);
         }
 
         WorkExpense expense = new WorkExpense
@@ -225,7 +225,7 @@ public class ExpenseHandler : IExpenseHandler
         };
 
         if (!await _command.AddExpenseAsync(expense, ct))
-            throw new ForbiddenException("Can`t add expense.");
+            throw new ForbiddenException("Can`t add expense.", ErrorCodes.SaveFailed);
 
         // Re-read so the response carries the place's name.
         return ToDto(await _query.GetExpenseAsync(userId, expense.Id, ct) ?? expense);
@@ -234,7 +234,7 @@ public class ExpenseHandler : IExpenseHandler
     public async Task DeleteAsync(int userId, int id, CancellationToken ct)
     {
         WorkExpense expense = await _query.GetExpenseAsync(userId, id, ct)
-            ?? throw new NotFoundException("Expense does not exist.");
+            ?? throw new NotFoundException("Expense does not exist.", ErrorCodes.ExpenseMissing);
 
         await _command.DeleteExpenseAsync(expense, ct);
     }

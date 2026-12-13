@@ -30,6 +30,11 @@ const nextConfig: NextConfig = {
   // The API computes everything; the client only displays it. Image
   // optimisation needs a server, which a static export does not have.
   images: { unoptimized: true },
+  // The build checks the types of what it ships, not of the specs. They
+  // import from beside web/ (the phone's dictionary, for one), which a
+  // checkout has and the image's build context does not, and they are checked
+  // anyway by `npm run lint`, against tsconfig.json, wherever they run.
+  typescript: { tsconfigPath: 'tsconfig.build.json' },
 };
 
 // Dev only: proxy the API to the local backend, the same shape the old

@@ -76,7 +76,7 @@ public partial class EventHandler : IEventHandler
         CancellationToken ct)
     {
         Event item = await _shifterQuery.GetEventAsync(userId, id, ct)
-            ?? throw new NotFoundException("Event does not exist.");
+            ?? throw new NotFoundException("Event does not exist.", ErrorCodes.EventMissing);
 
         Apply(request, item);
 
@@ -88,7 +88,7 @@ public partial class EventHandler : IEventHandler
     public async Task DeleteAsync(int userId, int id, CancellationToken ct)
     {
         Event item = await _shifterQuery.GetEventAsync(userId, id, ct)
-            ?? throw new NotFoundException("Event does not exist.");
+            ?? throw new NotFoundException("Event does not exist.", ErrorCodes.EventMissing);
 
         await _shifterCommand.DeleteEventAsync(item, ct);
     }
@@ -99,13 +99,13 @@ public partial class EventHandler : IEventHandler
         string name = request.name?.Trim() ?? string.Empty;
 
         if (name.Length == 0)
-            throw new ValidationException("Event needs a name.");
+            throw new ValidationException("Event needs a name.", ErrorCodes.FieldRequired);
 
         if (name.Length > NameMaxLength)
-            throw new ValidationException($"Name must be at most {NameMaxLength} characters.");
+            throw new ValidationException($"Name must be at most {NameMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         if (request.note?.Length > NoteMaxLength)
-            throw new ValidationException($"Note must be at most {NoteMaxLength} characters.");
+            throw new ValidationException($"Note must be at most {NoteMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         if (!HexColour().IsMatch(request.colour ?? string.Empty))
             throw new ValidationException("Colour must be a hex value like #1F3A5F.", ErrorCodes.ColourFormat);
@@ -113,17 +113,17 @@ public partial class EventHandler : IEventHandler
         if (request.repeat_weekdays is not null)
         {
             if (EventRecurrence.ParseWeekdays(request.repeat_weekdays).Count == 0)
-                throw new ValidationException("Pick at least one weekday to repeat on.");
+                throw new ValidationException("Pick at least one weekday to repeat on.", ErrorCodes.EventRepeatDays);
 
             if (request.repeat_until is DateOnly until && until < request.start_date)
-                throw new ValidationException("The repetition cannot end before it starts.");
+                throw new ValidationException("The repetition cannot end before it starts.", ErrorCodes.RangeOrder);
         }
 
         if (request.start_date > request.end_date)
-            throw new ValidationException("Event start must not be after its end.");
+            throw new ValidationException("Event start must not be after its end.", ErrorCodes.RangeOrder);
 
         if (request.end_date.DayNumber - request.start_date.DayNumber + 1 > MaxDays)
-            throw new ValidationException($"An event may span at most {MaxDays} days.");
+            throw new ValidationException($"An event may span at most {MaxDays} days.", ErrorCodes.RangeTooLong);
 
         TimeOnly? start = ParseTime(request.start_time, "start");
         TimeOnly? end = ParseTime(request.end_time, "end");
@@ -131,7 +131,7 @@ public partial class EventHandler : IEventHandler
         // An end without a start says nothing about when anything happens, and
         // would render as a lone time in the cell.
         if (start is null && end is not null)
-            throw new ValidationException("An end time needs a start time.");
+            throw new ValidationException("An end time needs a start time.", ErrorCodes.TimeStartMissing);
 
         item.Name = name;
         item.Symbol = string.IsNullOrWhiteSpace(request.symbol) ? null : request.symbol.Trim();
@@ -148,7 +148,7 @@ public partial class EventHandler : IEventHandler
         item.Kind = ParseKind(request.kind);
 
         if (request.cost < 0)
-            throw new ValidationException("An event cannot cost a negative amount.");
+            throw new ValidationException("An event cannot cost a negative amount.", ErrorCodes.MoneyNegative);
 
         item.Cost = request.cost;
         item.TemplateId = request.template_id;
@@ -166,7 +166,7 @@ public partial class EventHandler : IEventHandler
                 DateTimeStyles.None,
                 out TimeOnly parsed))
         {
-            throw new ValidationException($"Event {which} time must look like 09:00.");
+            throw new ValidationException($"Event {which} time must look like 09:00.", ErrorCodes.TimeFormat);
         }
 
         return parsed;
@@ -222,7 +222,7 @@ public partial class EventHandler : IEventHandler
         "sick" => EventKind.Sick,
         "dayoff" => EventKind.DayOff,
         null or "" or "ordinary" => EventKind.Ordinary,
-        _ => throw new ValidationException("kind must be ordinary, vacation, sick or dayoff."),
+        _ => throw new ValidationException("kind must be ordinary, vacation, sick or dayoff.", ErrorCodes.FieldChoice),
     };
 
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]

@@ -85,11 +85,11 @@ public static class PayloadReader
                 .ToArray(),
 
             _ => throw new ValidationException(
-                "'sales' must be a list of sold positions, or an object of name to quantity.")
+                "'sales' must be a list of sold positions, or an object of name to quantity.", ErrorCodes.WebhookPayloadSales)
         };
 
         if (items.Length > MaxLines)
-            throw new ValidationException($"At most {MaxLines} positions in one delivery.");
+            throw new ValidationException($"At most {MaxLines} positions in one delivery.", ErrorCodes.WebhookPayloadLines);
 
         List<SalesLine> lines = [];
 
@@ -118,7 +118,7 @@ public static class PayloadReader
             string? name = Text(mapping.Read(item, "sales.name", "name")) ?? key;
 
             if (id is null && string.IsNullOrWhiteSpace(name))
-                throw new ValidationException("A sold position has neither a name nor an id.");
+                throw new ValidationException("A sold position has neither a name nor an id.", ErrorCodes.WebhookPositionUnnamed);
 
             JsonElement? quantity = mapping.Read(item, "sales.quantity", "quantity");
 
@@ -126,7 +126,7 @@ public static class PayloadReader
             {
                 throw new ValidationException(
                     $"The position '{name ?? id?.ToString(CultureInfo.InvariantCulture)}' "
-                    + "has no quantity.");
+                    + "has no quantity.", ErrorCodes.WebhookPositionQuantity);
             }
 
             lines.Add(new SalesLine(
@@ -141,7 +141,7 @@ public static class PayloadReader
     private static int Quantity(decimal counted)
     {
         if (counted < 0)
-            throw new ValidationException("A quantity cannot be negative.");
+            throw new ValidationException("A quantity cannot be negative.", ErrorCodes.WebhookPositionQuantity);
 
         return (int)Math.Round(counted);
     }
@@ -169,7 +169,7 @@ public static class PayloadReader
                 return parsed;
         }
 
-        throw new ValidationException($"'{field}' is not a number.");
+        throw new ValidationException($"'{field}' is not a number.", ErrorCodes.WebhookPayloadNumber);
     }
 
     private static string? Text(JsonElement? value)
@@ -211,7 +211,7 @@ public static class PayloadReader
     private static DateOnly RequireDate(JsonElement? value, string field)
     {
         if (value is not JsonElement element)
-            throw new ValidationException($"The payload has no '{field}'.");
+            throw new ValidationException($"The payload has no '{field}'.", ErrorCodes.WebhookPayloadMissing);
 
         // An epoch, which is what half of the world's webhooks send. Anything
         // past the year 5138 in seconds is milliseconds instead.
@@ -236,7 +236,7 @@ public static class PayloadReader
         if (DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset stamp))
             return DateOnly.FromDateTime(stamp.DateTime);
 
-        throw new ValidationException($"'{field}' is not a date: {text}");
+        throw new ValidationException($"'{field}' is not a date: {text}", ErrorCodes.WebhookPayloadDate);
     }
 
     private static TimeOnly? Clock(JsonElement? value, string field)
@@ -253,6 +253,6 @@ public static class PayloadReader
         if (DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset stamp))
             return TimeOnly.FromDateTime(stamp.DateTime);
 
-        throw new ValidationException($"'{field}' is not a time of day: {text}");
+        throw new ValidationException($"'{field}' is not a time of day: {text}", ErrorCodes.WebhookPayloadTime);
     }
 }

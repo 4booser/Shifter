@@ -33,25 +33,25 @@ public sealed class BrowserSubscriptions
         // The address is where the server will be sending to, so it has to be
         // one a browser's push service gave out.
         if (request is null || !PushEndpointRules.IsAllowed(request.Endpoint))
-            throw new ValidationException("That is not a browser push address.");
+            throw new ValidationException("That is not a browser push address.", ErrorCodes.PushAddress);
 
         // The rest is written into a row the scheduler reads for every pass,
         // so each field is held to what a browser actually sends: keys of
         // their known size, a zone name, a language there are words in, a
         // time of day.
         if (!PushSubscriptionRules.IsPublicKey(request.P256dh) || !PushSubscriptionRules.IsAuth(request.Auth))
-            throw new ValidationException("Those are not the keys of a browser push subscription.");
+            throw new ValidationException("Those are not the keys of a browser push subscription.", ErrorCodes.PushKeys);
 
         if (!PushSubscriptionRules.IsZoneName(request.TimeZone))
-            throw new ValidationException("That is not the name of a time zone.");
+            throw new ValidationException("That is not the name of a time zone.", ErrorCodes.TimezoneUnknown);
 
         string zone = PushSubscriptionRules.ZoneOr(request.TimeZone, PushDevices.Zone(null));
 
         if (!PushSubscriptionRules.IsLanguage(request.Language))
-            throw new ValidationException("Notifications are written in English, Russian or Ukrainian.");
+            throw new ValidationException("Notifications are written in English, Russian or Ukrainian.", ErrorCodes.FieldChoice);
 
         string notifyAt = PushSubscriptionRules.TimeOfDay(request.NotifyAt)
-            ?? throw new ValidationException("The time to send at must be a time of day.");
+            ?? throw new ValidationException("The time to send at must be a time of day.", ErrorCodes.TimeFormat);
 
         var existing = await _db.PushSubscriptions
             .FirstOrDefaultAsync(s => s.Endpoint == request.Endpoint, ct);
@@ -70,7 +70,7 @@ public sealed class BrowserSubscriptions
                     System.Text.Encoding.ASCII.GetBytes(request.Auth));
 
             if (!sameBrowser)
-                throw new ConflictException("This browser is registered to another account.");
+                throw new ConflictException("This browser is registered to another account.", ErrorCodes.PushTaken);
 
             _db.PushSubscriptions.Remove(existing);
             existing = null;
@@ -129,7 +129,7 @@ public sealed class BrowserSubscriptions
     public async Task<bool> IsKeptAsync(int userId, PushCheckDto? request, CancellationToken ct)
     {
         if (request is null || string.IsNullOrEmpty(request.Endpoint) || request.Endpoint.Length > PushEndpointRules.MaxLength)
-            throw new ValidationException("That is not a browser push address.");
+            throw new ValidationException("That is not a browser push address.", ErrorCodes.PushAddress);
 
         return await _db.PushSubscriptions
             .AnyAsync(s => s.UserId == userId && s.Endpoint == request.Endpoint, ct);

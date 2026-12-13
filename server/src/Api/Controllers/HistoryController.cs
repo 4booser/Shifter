@@ -19,7 +19,7 @@ public class HistoryController : ControllerBase
     public async Task<ActionResult> History(string date, CancellationToken ct)
     {
         if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", out var day))
-            throw new ValidationException("The date looks wrong.");
+            throw new ValidationException("The date looks wrong.", ErrorCodes.DateFormat);
 
         return Ok(await _history.OfAsync(User.UserId(), day, ct));
     }

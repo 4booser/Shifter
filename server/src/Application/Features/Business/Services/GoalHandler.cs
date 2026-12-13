@@ -44,10 +44,10 @@ public sealed class GoalHandler : IGoalHandler
     public async Task<GoalItemDto> SaveAsync(GoalSaveDto request, int userId, CancellationToken ct)
     {
         if (request.amount <= 0)
-            throw new ValidationException("A goal has to be above zero.");
+            throw new ValidationException("A goal has to be above zero.", ErrorCodes.MoneyPositive);
 
         if (request.note?.Length > NoteMaxLength)
-            throw new ValidationException($"Note must be at most {NoteMaxLength} characters.");
+            throw new ValidationException($"Note must be at most {NoteMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         GoalPeriod period = ParsePeriod(request.period);
 
@@ -80,7 +80,7 @@ public sealed class GoalHandler : IGoalHandler
         };
 
         if (!await _shifterCommand.AddGoalAsync(goal, ct))
-            throw new ForbiddenException("Can`t add goal.");
+            throw new ForbiddenException("Can`t add goal.", ErrorCodes.SaveFailed);
 
         return ToDto(goal, await TodayAsync(userId, ct));
     }
@@ -88,7 +88,7 @@ public sealed class GoalHandler : IGoalHandler
     public async Task DeleteAsync(int userId, int id, CancellationToken ct)
     {
         Goal goal = await _shifterQuery.GetGoalAsync(userId, id, ct)
-            ?? throw new NotFoundException("Goal does not exist.");
+            ?? throw new NotFoundException("Goal does not exist.", ErrorCodes.GoalMissing);
 
         await _shifterCommand.DeleteGoalAsync(goal, ct);
     }
@@ -125,6 +125,6 @@ public sealed class GoalHandler : IGoalHandler
         "week" => GoalPeriod.Week,
         "month" => GoalPeriod.Month,
         "year" => GoalPeriod.Year,
-        _ => throw new ValidationException("Period must be one of: day, week, month, year."),
+        _ => throw new ValidationException("Period must be one of: day, week, month, year.", ErrorCodes.FieldChoice),
     };
 }

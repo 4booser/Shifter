@@ -64,8 +64,8 @@ public sealed class AssistantService
 
         var say = Say.In(lang);
 
-        if (trimmed.Length == 0) throw new ValidationException(say.Of("Спросите что-нибудь.", "Запитайте що-небудь."));
-        if (trimmed.Length > QuestionMax) throw new ValidationException(say.Of("Вопрос слишком длинный.", "Запитання задовге."));
+        if (trimmed.Length == 0) throw new ValidationException(say.Of("Спросите что-нибудь.", "Запитайте що-небудь."), ErrorCodes.AssistantEmpty);
+        if (trimmed.Length > QuestionMax) throw new ValidationException(say.Of("Вопрос слишком длинный.", "Запитання задовге."), ErrorCodes.AssistantLong);
 
         _db.AssistantMessages.Add(new AssistantMessage
         {
@@ -117,7 +117,7 @@ public sealed class AssistantService
 
         if (to.DayNumber - from.DayNumber > 400)
             throw new ValidationException(Say.In(lang).Of(
-                "Больше года за раз мы не разбираем.", "Більше року за раз ми не розбираємо."));
+                "Больше года за раз мы не разбираем.", "Більше року за раз ми не розбираємо."), ErrorCodes.AssistantRange);
 
         var facts = await FactsAsync(userId, from, to, ct, lang: lang);
         var (summary, paragraphs) = AssistantWriter.Report(facts, style, lang);
@@ -203,11 +203,11 @@ public sealed class AssistantService
     public async Task AnswerGapAsync(
         int userId, string kind, DateOnly date, int? shiftId, decimal value, CancellationToken ct)
     {
-        if (value < 0m) throw new ValidationException("Сумма не может быть отрицательной.");
+        if (value < 0m) throw new ValidationException("Сумма не может быть отрицательной.", ErrorCodes.MoneyNegative);
 
         var range = await _days.ListAsync(userId, date, date, ct);
         var day = range.days.FirstOrDefault(entry => entry.date == date)
-            ?? throw new NotFoundException("Такого дня нет.");
+            ?? throw new NotFoundException("Такого дня нет.", ErrorCodes.DayMissing);
 
         var shifts = day.shifts.Select(shift => new DayShiftSaveDto(
             shift.shift_id,

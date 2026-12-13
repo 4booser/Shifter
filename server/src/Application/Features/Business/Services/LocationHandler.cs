@@ -55,7 +55,7 @@ public partial class LocationHandler : ILocationHandler
         Apply(request, location);
 
         if (! await _shifterCommand.AddLocationAsync(location, ct))
-            throw new ForbiddenException("Can`t add location.");
+            throw new ForbiddenException("Can`t add location.", ErrorCodes.SaveFailed);
 
         return ToDto(location, await TodayAsync(userId, ct));
     }
@@ -67,7 +67,7 @@ public partial class LocationHandler : ILocationHandler
         CancellationToken ct)
     {
         Location location = await _shifterQuery.GetLocationAsync(userId, id, ct)
-            ?? throw new NotFoundException("Location does not exist.");
+            ?? throw new NotFoundException("Location does not exist.", ErrorCodes.LocationMissing);
 
         // Safe to change: pay is snapshotted onto each placement, and a period
         // boundary only affects how future totals are grouped.
@@ -85,7 +85,7 @@ public partial class LocationHandler : ILocationHandler
         CancellationToken ct)
     {
         Location location = await _shifterQuery.GetLocationAsync(userId, id, ct)
-            ?? throw new NotFoundException("Location does not exist.");
+            ?? throw new NotFoundException("Location does not exist.", ErrorCodes.LocationMissing);
 
         if (archived) location.ToArchive();
         else location.Restore();
@@ -98,7 +98,7 @@ public partial class LocationHandler : ILocationHandler
     public async Task DeleteAsync(int userId, int id, bool detach, CancellationToken ct)
     {
         Location location = await _shifterQuery.GetLocationAsync(userId, id, ct)
-            ?? throw new NotFoundException("Location does not exist.");
+            ?? throw new NotFoundException("Location does not exist.", ErrorCodes.LocationMissing);
 
         int shifts = await _shifterCommand.CountShiftsAtLocationAsync(id, ct);
 
@@ -124,10 +124,10 @@ public partial class LocationHandler : ILocationHandler
     private static void Apply(LocationCreateDto request, Location location)
     {
         if (string.IsNullOrWhiteSpace(request.name))
-            throw new ValidationException("Name is empty.");
+            throw new ValidationException("Name is empty.", ErrorCodes.FieldRequired);
 
         if (request.name.Length > NameMaxLength)
-            throw new ValidationException($"Name must be at most {NameMaxLength} characters.");
+            throw new ValidationException($"Name must be at most {NameMaxLength} characters.", ErrorCodes.FieldTooLong);
 
         if (!HexColour().IsMatch(request.colour ?? string.Empty))
             throw new ValidationException("Colour must be a hex value like #1F3A5F.", ErrorCodes.ColourFormat);
@@ -135,7 +135,7 @@ public partial class LocationHandler : ILocationHandler
         // 29 to 31 do not exist in every month, so a payday there would skip
         // periods; the calculator clamps, and rejecting here says so plainly.
         if (request.pay_day is < 1 or > 28)
-            throw new ValidationException("Pay day must be between 1 and 28.");
+            throw new ValidationException("Pay day must be between 1 and 28.", ErrorCodes.MonthDay);
 
         location.Name = request.name.Trim();
         location.Address = string.IsNullOrWhiteSpace(request.address) ? null : request.address.Trim();
@@ -149,12 +149,12 @@ public partial class LocationHandler : ILocationHandler
         // Both or neither, and on the planet: a half-set coordinate would put
         // the nudge in the Gulf of Guinea.
         if (request.latitude.HasValue != request.longitude.HasValue)
-            throw new ValidationException("Latitude and longitude come together.");
+            throw new ValidationException("Latitude and longitude come together.", ErrorCodes.LocationCoordinates);
 
         if (request.latitude is double latitude && request.longitude is double longitude)
         {
             if (latitude is < -90 or > 90 || longitude is < -180 or > 180)
-                throw new ValidationException("Those coordinates are not on Earth.");
+                throw new ValidationException("Those coordinates are not on Earth.", ErrorCodes.LocationCoordinates);
 
             location.Latitude = latitude;
             location.Longitude = longitude;
@@ -179,7 +179,7 @@ public partial class LocationHandler : ILocationHandler
         else
         {
             if (request.sales_pay_day is < 1 or > 28)
-                throw new ValidationException("Commission pay day must be between 1 and 28.");
+                throw new ValidationException("Commission pay day must be between 1 and 28.", ErrorCodes.MonthDay);
 
             location.SalesPayPeriod = ParsePeriod(request.sales_pay_period);
             location.SalesPayDay = request.sales_pay_day;
@@ -189,10 +189,10 @@ public partial class LocationHandler : ILocationHandler
         // A threshold of zero would make every hour overtime; a multiplier
         // below one would make overtime pay less than normal time.
         if (request.overtime_weekly_hours is < 1 or > 168)
-            throw new ValidationException("Overtime threshold must be between 1 and 168 hours.");
+            throw new ValidationException("Overtime threshold must be between 1 and 168 hours.", ErrorCodes.LocationOvertimeHours);
 
         if (request.overtime_multiplier < 1)
-            throw new ValidationException("Overtime multiplier cannot be below 1.");
+            throw new ValidationException("Overtime multiplier cannot be below 1.", ErrorCodes.LocationOvertimeRate);
 
         location.OvertimeWeeklyHours = request.overtime_weekly_hours;
         location.OvertimeMultiplier = request.overtime_multiplier;
@@ -200,14 +200,14 @@ public partial class LocationHandler : ILocationHandler
         // A multiplier below one would quietly pay people less for nights,
         // which is the opposite of what this rule is for.
         if (request.night_multiplier is < 1m or > 3m)
-            throw new ValidationException("The night multiplier lives between 1 and 3.");
+            throw new ValidationException("The night multiplier lives between 1 and 3.", ErrorCodes.LocationMultiplier);
 
         if (request.public_holiday_multiplier is < 1m or > 3m)
-            throw new ValidationException("The holiday multiplier lives between 1 and 3.");
+            throw new ValidationException("The holiday multiplier lives between 1 and 3.", ErrorCodes.LocationMultiplier);
 
         if (!string.IsNullOrWhiteSpace(request.holiday_country)
             && !Holidays.Countries.Contains(request.holiday_country.ToUpperInvariant()))
-            throw new ValidationException("Unknown holiday calendar.");
+            throw new ValidationException("Unknown holiday calendar.", ErrorCodes.FieldChoice);
 
         location.NightMultiplier = request.night_multiplier;
         location.PublicHolidayMultiplier = request.public_holiday_multiplier;
@@ -224,25 +224,25 @@ public partial class LocationHandler : ILocationHandler
         if (request.tip_out_of_tips_percent is < 0 or > 100
             || request.tip_out_of_sales_percent is < 0 or > 100)
         {
-            throw new ValidationException("Tip-out must be between 0 and 100 percent.");
+            throw new ValidationException("Tip-out must be between 0 and 100 percent.", ErrorCodes.PercentRange);
         }
 
         location.TipOutOfTipsPercent = request.tip_out_of_tips_percent;
         location.TipOutOfSalesPercent = request.tip_out_of_sales_percent;
 
         if (request.meal_deduction < 0)
-            throw new ValidationException("Meal deduction cannot be negative.");
+            throw new ValidationException("Meal deduction cannot be negative.", ErrorCodes.MoneyNegative);
 
         location.MealDeduction = request.meal_deduction;
 
         if (request.auto_break_after_hours is < 0m or > 24m)
-            throw new ValidationException("The automatic break threshold must be within a day.");
+            throw new ValidationException("The automatic break threshold must be within a day.", ErrorCodes.LocationBreakThreshold);
 
         if (request.auto_break_minutes is < 0 or > 480)
-            throw new ValidationException("An automatic break must be under eight hours.");
+            throw new ValidationException("An automatic break must be under eight hours.", ErrorCodes.LocationBreakLong);
 
         if (request.minimum_hourly < 0m)
-            throw new ValidationException("A floor cannot be negative.");
+            throw new ValidationException("A floor cannot be negative.", ErrorCodes.MoneyNegative);
 
         // Half a rule is no rule: a threshold with no minutes, or minutes with
         // no threshold, would silently do nothing.
@@ -256,19 +256,19 @@ public partial class LocationHandler : ILocationHandler
         // cap is deliberately generous — some people really do travel two
         // hours each way — and only refuses what cannot be true.
         if (request.commute_minutes is < 0 or > 600)
-            throw new ValidationException("A one-way journey must be under ten hours.");
+            throw new ValidationException("A one-way journey must be under ten hours.", ErrorCodes.LocationJourneyLong);
 
         if (request.commute_cost < 0m)
-            throw new ValidationException("A fare cannot be negative.");
+            throw new ValidationException("A fare cannot be negative.", ErrorCodes.MoneyNegative);
 
         location.CommuteMinutes = request.commute_minutes;
         location.CommuteCost = request.commute_cost;
 
         if (request.tax_percent is < 0 or > 100)
-            throw new ValidationException("Tax must be between 0 and 100 percent.");
+            throw new ValidationException("Tax must be between 0 and 100 percent.", ErrorCodes.PercentRange);
 
         if (request.holiday_percent is < 0 or > 100)
-            throw new ValidationException("Holiday pay must be between 0 and 100 percent.");
+            throw new ValidationException("Holiday pay must be between 0 and 100 percent.", ErrorCodes.PercentRange);
 
         location.TaxPercent = request.tax_percent;
         location.TaxTips = request.tax_tips;
@@ -354,7 +354,7 @@ public partial class LocationHandler : ILocationHandler
         "biweekly" => PayPeriod.BiWeekly,
         "weekly" => PayPeriod.Weekly,
         _ => throw new ValidationException(
-            "pay_period must be one of: monthly, semimonthly, biweekly, weekly.")
+            "pay_period must be one of: monthly, semimonthly, biweekly, weekly.", ErrorCodes.FieldChoice)
     };
 
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]

@@ -48,7 +48,7 @@ public static class TeamAdmin
         Team team = await teams.GetForMemberAsync(teamId, userId, ct)
             ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
-        TeamRoles.RequireOwner(team, userId, refusal);
+        TeamRoles.RequireOwner(team, userId, refusal, ErrorCodes.TeamOwnerOnly);
 
         return team;
     }
@@ -86,13 +86,13 @@ public class TeamAdminService
             ?? throw new NotFoundException("Team does not exist.", ErrorCodes.TeamMissing);
 
         TeamMember target = (team.Members ?? []).FirstOrDefault(member => member.UserId == request.MemberUserId)
-            ?? throw new NotFoundException("That person is not in the team.");
+            ?? throw new NotFoundException("That person is not in the team.", ErrorCodes.TeamNotMember);
 
         if (!TeamAdmin.CanRemove(team, request.UserId, target))
         {
             throw new ForbiddenException(target.UserId == team.OwnerUserId
                 ? "Nobody takes the owner out of a team. The team is handed on first."
-                : "Only the owner takes out a manager, and only the owner or a manager takes anybody out.");
+                : "Only the owner takes out a manager, and only the owner or a manager takes anybody out.", target.UserId == team.OwnerUserId ? ErrorCodes.TeamOwnerStays : ErrorCodes.TeamRemoveForbidden);
         }
 
         // A new code before anything else: whoever was taken out may well
@@ -142,10 +142,10 @@ public class TeamAdminService
         Team team = await TeamAdmin.OwnedAsync(_teams, request.TeamId, request.UserId, "Only the owner hands the team on.", ct);
 
         if (request.NewOwnerUserId == request.UserId)
-            throw new ValidationException("The team is yours already.");
+            throw new ValidationException("The team is yours already.", ErrorCodes.TeamOwnerAlready);
 
         TeamMember heir = (team.Members ?? []).FirstOrDefault(member => member.UserId == request.NewOwnerUserId)
-            ?? throw new NotFoundException("That person is not in the team.");
+            ?? throw new NotFoundException("That person is not in the team.", ErrorCodes.TeamNotMember);
 
         try
         {
@@ -198,7 +198,7 @@ public class TeamAdminService
         if (request.LocationId is int place
             && !await _teams.HasPlaceAsync(request.UserId, place, ct))
         {
-            throw new NotFoundException("That place does not exist.");
+            throw new NotFoundException("That place does not exist.", ErrorCodes.LocationMissing);
         }
 
         int me = request.UserId;

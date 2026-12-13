@@ -53,14 +53,14 @@ public static class Xlsx
             var words = Words(zip);
             var formats = Formats(zip);
 
-            if (sheet is null || zip.GetEntry(sheet) is not { } part) throw new ValidationException(NoSheet);
+            if (sheet is null || zip.GetEntry(sheet) is not { } part) throw new ValidationException(NoSheet, ErrorCodes.ImportUnreadable);
 
             return Rows(part, words, formats, epoch);
         }
         catch (Exception problem) when (problem is InvalidDataException or IOException or NotSupportedException
                                            or XmlException or FormatException or OverflowException)
         {
-            throw new ValidationException(Unreadable);
+            throw new ValidationException(Unreadable, ErrorCodes.ImportUnreadable);
         }
     }
 
@@ -302,7 +302,7 @@ public static class Xlsx
                 row[at] = Capped(text);
                 characters += row[at].Length;
 
-                if (characters > MaxSheetChars) throw new ValidationException(TooLarge);
+                if (characters > MaxSheetChars) throw new ValidationException(TooLarge, ErrorCodes.ImportTooLarge);
             }
         }
 
@@ -411,7 +411,7 @@ public static class Xlsx
     {
         // The size the archive claims is checked first, and the bytes as they
         // come out are counted anyway: the claim is the file's word for it.
-        if (entry.Length > MaxPartBytes) throw new ValidationException(TooLarge);
+        if (entry.Length > MaxPartBytes) throw new ValidationException(TooLarge, ErrorCodes.ImportTooLarge);
 
         return XmlReader.Create(
             new Bounded(entry.Open(), MaxPartBytes),
@@ -436,7 +436,7 @@ public static class Xlsx
 
             _read += got;
 
-            if (_read > limit) throw new ValidationException(TooLarge);
+            if (_read > limit) throw new ValidationException(TooLarge, ErrorCodes.ImportTooLarge);
 
             return got;
         }

@@ -52,7 +52,7 @@ public class ReconciliationHandler : IReconciliationHandler
         // caller. Two years is longer than anybody reads at once, and every
         // other range in the app is already bounded.
         if (to.DayNumber - from.DayNumber > MaxDays)
-            throw new ValidationException($"A range must be at most {MaxDays} days.");
+            throw new ValidationException($"A range must be at most {MaxDays} days.", ErrorCodes.RangeTooLong);
 
         Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
         Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
@@ -462,13 +462,13 @@ public class ReconciliationHandler : IReconciliationHandler
         stream = string.IsNullOrWhiteSpace(stream) ? "all" : stream.Trim().ToLowerInvariant();
 
         if (stream is not ("all" or "wage" or "commission"))
-            throw new ValidationException("Stream must be all, wage or commission.");
+            throw new ValidationException("Stream must be all, wage or commission.", ErrorCodes.FieldChoice);
 
         Location[] places = await _shifterQuery.GetLocationsAsync(userId, true, ct);
         Dictionary<int, Location> byId = places.ToDictionary(place => place.Id);
 
         Location place = byId.GetValueOrDefault(locationId)
-            ?? throw new NotFoundException("Place of work does not exist.");
+            ?? throw new NotFoundException("Place of work does not exist.", ErrorCodes.LocationMissing);
 
         // A place with a single schedule has a single row, and its payslip is
         // the whole of the period whatever the caller asked for.

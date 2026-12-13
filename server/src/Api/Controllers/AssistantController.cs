@@ -77,7 +77,7 @@ public class AssistantController : ControllerBase
     public async Task<IActionResult> AnswerGap([FromBody] GapAnswerDto request, CancellationToken ct)
     {
         if (request.kind is not ("tips" or "revenue" or "pool"))
-            throw new ValidationException("Такой вопрос мы не задавали.");
+            throw new ValidationException("Такой вопрос мы не задавали.", ErrorCodes.AssistantQuestionUnknown);
 
         await _assistant.AnswerGapAsync(
             User.UserId(), request.kind, request.date, request.shift_id, request.value, ct);

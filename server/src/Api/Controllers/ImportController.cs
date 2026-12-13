@@ -123,11 +123,11 @@ public class ImportController : ControllerBase
         try
         {
             return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(mapping)
-                ?? throw new ValidationException("The column mapping did not parse.");
+                ?? throw new ValidationException("The column mapping did not parse.", ErrorCodes.ImportMapping);
         }
         catch (System.Text.Json.JsonException)
         {
-            throw new ValidationException("The column mapping did not parse.");
+            throw new ValidationException("The column mapping did not parse.", ErrorCodes.ImportMapping);
         }
     }
 
@@ -157,12 +157,12 @@ public class ImportController : ControllerBase
         // as: the form it came in was never read. Said before the consent is
         // asked for, so nobody agrees only to be told the photo cannot go.
         if (photo is null || photo.Length is 0 or > MaxBytes)
-            throw new ValidationException("The photo must be under 8 MB.");
+            throw new ValidationException("The photo must be under 8 MB.", ErrorCodes.ImportPhotoHeavy);
 
         await _consents.RequirePhotoReadingAsync(User.UserId(), ct);
 
         if (!MediaTypes.ContainsKey(Path.GetExtension(photo.FileName)))
-            throw new ValidationException("JPEG, PNG, WebP or GIF — HEIC needs converting first.");
+            throw new ValidationException("JPEG, PNG, WebP or GIF — HEIC needs converting first.", ErrorCodes.ImportPhotoFormat);
 
         using var stream = new MemoryStream();
 
@@ -191,7 +191,7 @@ public class ImportController : ControllerBase
     private static async Task<List<string[]>> ReadTableAsync(IFormFile file, CancellationToken ct)
     {
         if (file is null || file.Length is 0 or > CsvMaxBytes)
-            throw new ValidationException("The file must be under 4 MB.");
+            throw new ValidationException("The file must be under 4 MB.", ErrorCodes.ImportFileHeavy);
 
         using var buffer = new MemoryStream((int)file.Length);
 
@@ -216,20 +216,20 @@ public class ImportController : ControllerBase
         // as: the form it came in was never read. Said before the consent is
         // asked for, so nobody agrees only to be told the photo cannot go.
         if (photo is null || photo.Length is 0 or > MaxBytes)
-            throw new ValidationException("The photo must be under 8 MB.");
+            throw new ValidationException("The photo must be under 8 MB.", ErrorCodes.ImportPhotoHeavy);
 
         await _consents.RequirePhotoReadingAsync(User.UserId(), ct);
 
         var extension = Path.GetExtension(photo.FileName);
 
         if (!MediaTypes.ContainsKey(extension))
-            throw new ValidationException("JPEG, PNG, WebP or GIF — HEIC needs converting first.");
+            throw new ValidationException("JPEG, PNG, WebP or GIF — HEIC needs converting first.", ErrorCodes.ImportPhotoFormat);
 
         if (employee.Trim().Length is < 1 or > 80)
-            throw new ValidationException("Say how you are written in the rota.");
+            throw new ValidationException("Say how you are written in the rota.", ErrorCodes.ImportRotaName);
 
         if (month is < 1 or > 12 || year is < 2000 or > 2100)
-            throw new ValidationException("The month looks wrong.");
+            throw new ValidationException("The month looks wrong.", ErrorCodes.MonthFormat);
 
         using var stream = new MemoryStream();
 

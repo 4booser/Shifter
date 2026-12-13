@@ -37,11 +37,11 @@ public sealed class PayloadMapping
         }
         catch (JsonException error)
         {
-            throw new ValidationException($"The mapping is not valid JSON: {error.Message}");
+            throw new ValidationException($"The mapping is not valid JSON: {error.Message}", ErrorCodes.WebhookMappingJson);
         }
 
         if (root.ValueKind != JsonValueKind.Object)
-            throw new ValidationException("The mapping must be a JSON object.");
+            throw new ValidationException("The mapping must be a JSON object.", ErrorCodes.WebhookMappingJson);
 
         string? from = null;
         Dictionary<string, string> paths = [];
@@ -57,14 +57,14 @@ public sealed class PayloadMapping
 
                 case "$divide":
                     if (property.Value.ValueKind != JsonValueKind.Object)
-                        throw new ValidationException("$divide must be an object of field to number.");
+                        throw new ValidationException("$divide must be an object of field to number.", ErrorCodes.WebhookMappingDivide);
 
                     foreach (JsonProperty scale in property.Value.EnumerateObject())
                     {
                         if (!scale.Value.TryGetDecimal(out decimal by) || by == 0m)
                         {
                             throw new ValidationException(
-                                $"$divide.{scale.Name} must be a number other than zero.");
+                                $"$divide.{scale.Name} must be a number other than zero.", ErrorCodes.WebhookMappingDivide);
                         }
 
                         divide[scale.Name] = by;
@@ -79,7 +79,7 @@ public sealed class PayloadMapping
                     if (property.Value.ValueKind != JsonValueKind.String)
                     {
                         throw new ValidationException(
-                            $"Mapping for '{property.Name}' must be a path, as a string.");
+                            $"Mapping for '{property.Name}' must be a path, as a string.", ErrorCodes.WebhookMappingPath);
                     }
 
                     paths[property.Name] = property.Value.GetString() ?? string.Empty;
@@ -96,7 +96,7 @@ public sealed class PayloadMapping
         if (string.IsNullOrWhiteSpace(_root)) return body;
 
         return Resolve(body, _root) ?? throw new ValidationException(
-            $"The payload has nothing at $root '{_root}'.");
+            $"The payload has nothing at $root '{_root}'.", ErrorCodes.WebhookPayloadRoot);
     }
 
     /// <summary>The value for a canonical field, or null when the payload does not carry it.</summary>

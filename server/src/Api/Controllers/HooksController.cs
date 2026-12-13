@@ -65,7 +65,7 @@ public class HooksController : ControllerBase
     private async Task<string> ReadBodyAsync(CancellationToken ct)
     {
         if (Request.ContentLength > MaxBodyBytes)
-            throw new ValidationException("The body is too large.");
+            throw new ValidationException("The body is too large.", ErrorCodes.RequestTooLarge);
 
         // Read against the cap rather than trusting the declared length: a
         // chunked request declares nothing at all.
@@ -82,10 +82,10 @@ public class HooksController : ControllerBase
         }
 
         if (filled > MaxBodyBytes)
-            throw new ValidationException("The body is too large.");
+            throw new ValidationException("The body is too large.", ErrorCodes.RequestTooLarge);
 
         if (filled == 0)
-            throw new ValidationException("The body is empty.");
+            throw new ValidationException("The body is empty.", ErrorCodes.WebhookBodyEmpty);
 
         return Encoding.UTF8.GetString(buffer, 0, filled);
     }

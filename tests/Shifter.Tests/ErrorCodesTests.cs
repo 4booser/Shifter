@@ -17,36 +17,6 @@ public partial class ErrorCodesTests
     private static readonly string[] Refusals =
         ["Validation", "NotFound", "Conflict", "Forbidden", "Unauthorized", "Unavailable"];
 
-    /// <summary>
-    /// Where every refusal has a code: signing in, the calendar's days, teams and the gig board, which are the
-    /// refusals people meet most. A file named here stays whole: a refusal added to it without a code fails.
-    /// </summary>
-    private static readonly string[] Coded =
-    [
-        "Api/Controllers/AuthController.cs",
-        "Api/Controllers/AuthSettingsController.cs",
-        "Api/Controllers/PasswordResetController.cs",
-        "Api/Controllers/TwoFactorController.cs",
-        "Application/Features/Auth/Services/AuthTokenIssuer.cs",
-        "Application/Features/Auth/Services/PasswordResetService.cs",
-        "Application/Features/Auth/Services/PasswordRules.cs",
-        "Application/Features/Auth/Services/SessionService.cs",
-        "Application/Features/Auth/Services/SignInService.cs",
-        "Application/Features/Auth/Services/TwoFactorService.cs",
-        "Application/Features/Business/Services/DayHandler.cs",
-        "Application/Features/Teams/Services/TeamService.cs",
-        "Application/Features/Teams/Services/RotaService.cs",
-        "Application/Features/Teams/Services/JoinRequestService.cs",
-        "Application/Features/Gigs/GigService.cs",
-        "Application/Features/Gigs/GigRules.cs",
-    ];
-
-    /// <summary>
-    /// The refusals elsewhere that have no code yet, and say only their English. The number only goes down: a
-    /// refusal given a code makes room under it, and a new one has to come with a code of its own.
-    /// </summary>
-    private const int Uncoded = 320;
-
     private static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -148,31 +118,23 @@ public partial class ErrorCodesTests
         }
     }
 
+    /// <summary>
+    /// Every refusal the server words carries a code, wherever it is thrown: a refusal without one reaches a reader
+    /// of Russian or Ukrainian in the server's English, and a client cannot tell it from any other.
+    /// </summary>
     [Fact]
-    public void Every_refusal_where_people_meet_them_most_has_a_code()
+    public void Every_refusal_has_a_code()
     {
         var bare = RefusalsIn(ServerSource)
-            .Where(thrown => Coded.Contains(thrown.File) && !thrown.HasCode)
+            .Where(thrown => !thrown.HasCode)
             .Select(thrown => $"{thrown.File}:{thrown.Line}")
             .ToArray();
 
         Assert.Empty(bare);
 
-        // Every file named is there to be looked at.
-        Assert.All(Coded, file => Assert.True(File.Exists(Path.Combine(ServerSource, file)), file));
+        // The reader still finds the refusals: a scan that matched nothing would pass as well.
+        Assert.True(RefusalsIn(ServerSource).Count() > 300);
         Assert.True(File.Exists(Path.Combine(ServerSource, TeamRolesFile)), TeamRolesFile);
-    }
-
-    [Fact]
-    public void Refusals_without_a_code_only_get_fewer()
-    {
-        var bare = RefusalsIn(ServerSource).Count(thrown => !thrown.HasCode);
-
-        // Only a ceiling: a branch that codes a few more passes as it is, and
-        // the next one to touch this lowers the number to what it finds.
-        Assert.True(
-            bare <= Uncoded,
-            $"{bare} refusals have no code, more than the {Uncoded} there were: a new refusal comes with a code.");
     }
 
     [Fact]

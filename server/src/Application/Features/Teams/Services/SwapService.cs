@@ -46,7 +46,7 @@ public sealed class SwapService
     public async Task<SwapDto> ProposeAsync(int userId, int teamId, SwapProposeDto request, CancellationToken ct)
     {
         if (request is null)
-            throw new ValidationException("Nothing to swap.");
+            throw new ValidationException("Nothing to swap.", ErrorCodes.SwapEmpty);
 
         var team = await MemberAsync(teamId, userId, ct);
 
@@ -74,7 +74,7 @@ public sealed class SwapService
         // The caller's own shifts they know already, so this one may say what it is.
         if (await _db.DayShifts.AnyAsync(
                 entry => entry.Id == request.their_day_shift_id && entry.Day!.UserId == userId, ct))
-            throw new ValidationException("Both shifts are yours — that is a move, not a swap.");
+            throw new ValidationException("Both shifts are yours — that is a move, not a swap.", ErrorCodes.SwapOwn);
 
         int[] crew = (team.Members ?? [])
             .Select(member => member.UserId)
@@ -225,7 +225,7 @@ public sealed class SwapService
         var swap = await Pending(teamId, swapId, ct);
 
         if (swap.TargetUserId != userId)
-            throw new ForbiddenException("Only the person asked can accept a swap.");
+            throw new ForbiddenException("Only the person asked can accept a swap.", ErrorCodes.SwapNotAsked);
 
         DateTime now = _clock.UtcNow;
 
@@ -383,7 +383,7 @@ public sealed class SwapService
         var swap = await Pending(teamId, swapId, ct);
 
         if (swap.TargetUserId != userId && swap.ProposerUserId != userId)
-            throw new ForbiddenException("That swap is not yours.");
+            throw new ForbiddenException("That swap is not yours.", ErrorCodes.SwapForeign);
 
         SwapStatus answer = swap.TargetUserId == userId ? SwapStatus.Declined : SwapStatus.Cancelled;
         DateTime now = _clock.UtcNow;
@@ -556,7 +556,7 @@ public sealed class SwapService
         var swap = await _db.ShiftSwaps
             .AsNoTracking()
             .FirstOrDefaultAsync(row => row.Id == swapId && row.TeamId == teamId, ct)
-            ?? throw new NotFoundException("Swap does not exist.");
+            ?? throw new NotFoundException("Swap does not exist.", ErrorCodes.SwapMissing);
 
         if (swap.Status != SwapStatus.Pending)
             throw new ConflictException(Refusal.Answered.Message, Refusal.Answered.Code);

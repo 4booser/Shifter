@@ -46,21 +46,21 @@ public sealed class PushDevices
     public async Task<DeviceSettingsDto> RegisterAsync(int userId, DeviceTokenDto request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.token) || !request.token.StartsWith("ExponentPushToken["))
-            throw new ValidationException("That is not an Expo push token.");
+            throw new ValidationException("That is not an Expo push token.", ErrorCodes.PushToken);
 
         // The column carries a unique index, and Postgres refuses a btree entry
         // past about 2 700 bytes — so an over-long token answered 500 rather
         // than 400. A real Expo token is under a hundred characters.
         if (request.token.Length > 200)
-            throw new ValidationException("That is not an Expo push token.");
+            throw new ValidationException("That is not an Expo push token.", ErrorCodes.PushToken);
 
         if (request.platform?.Length > 32 || request.language?.Length > 16)
-            throw new ValidationException("Platform and language must be short.");
+            throw new ValidationException("Platform and language must be short.", ErrorCodes.FieldTooLong);
 
         // Made once per installation by the app: a random value, never a
         // word anybody chose, so a bound on its length is all there is to say.
         if (request.install_secret is { Length: < 16 or > 128 })
-            throw new ValidationException("That is not an installation secret.");
+            throw new ValidationException("That is not an installation secret.", ErrorCodes.PushSecret);
 
         string? secretHash = request.install_secret is null ? null : InstallSecretHash(request.install_secret);
         var existing = await _db.DeviceTokens.FirstOrDefaultAsync(device => device.Token == request.token, ct);
@@ -100,7 +100,7 @@ public sealed class PushDevices
                         existing.UserId,
                         userId);
 
-                    throw new ConflictException("This phone is registered to another account.");
+                    throw new ConflictException("This phone is registered to another account.", ErrorCodes.PushTaken);
                 }
 
                 _logger.LogInformation(

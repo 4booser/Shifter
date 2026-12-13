@@ -62,7 +62,7 @@ public sealed class GigModeration
         var (targetId, ownerId, label) = await ResolveAsync(userId, kind, request.id, request.slug, ct);
 
         if (ownerId == userId)
-            throw new ValidationException("That one is yours.");
+            throw new ValidationException("That one is yours.", ErrorCodes.GigSelf);
 
         if (await _db.GigReports.AnyAsync(
                 row => row.ReporterUserId == userId && row.Kind == kind && row.TargetId == targetId, ct))
@@ -133,7 +133,7 @@ public sealed class GigModeration
         var (_, ownerId, label) = await ResolveAsync(userId, kind, request.id, request.slug, ct);
 
         if (ownerId == userId)
-            throw new ValidationException("That one is yours.");
+            throw new ValidationException("That one is yours.", ErrorCodes.GigSelf);
 
         await BlockUserAsync(userId, ownerId, kind, label, ct);
     }
@@ -245,7 +245,7 @@ public sealed class GigModeration
                     .Where(row => row.Id == id && row.TargetUserId == userId)
                     .Select(row => new { row.Id, row.AuthorUserId })
                     .FirstOrDefaultAsync(ct)
-                    ?? throw new NotFoundException("Review does not exist.");
+                    ?? throw new NotFoundException("Review does not exist.", ErrorCodes.GigReviewMissing);
 
                 var author = await _db.Users
                     .AsNoTracking()
@@ -415,7 +415,7 @@ public sealed class GigModeration
             .ExecuteUpdateAsync(row => row.SetProperty(report => report.ResolvedAt, DateTime.UtcNow), ct);
 
         if (changed == 0 && !await _db.GigReports.AnyAsync(row => row.Id == reportId, ct))
-            throw new NotFoundException("Report does not exist.");
+            throw new NotFoundException("Report does not exist.", ErrorCodes.GigReportMissing);
     }
 
     /// <summary>Takes a listing off the board and its public page, or puts it back. Either way somebody has now looked, and the complaints about it are dealt with.</summary>
@@ -456,7 +456,7 @@ public sealed class GigModeration
 
         int removed = await _db.GigReviews.Where(review => review.Id == reviewId).ExecuteDeleteAsync(ct);
 
-        if (removed == 0) throw new NotFoundException("Review does not exist.");
+        if (removed == 0) throw new NotFoundException("Review does not exist.", ErrorCodes.GigReviewMissing);
 
         await ResolveAboutAsync(GigReportKind.Review, reviewId, ct);
 
@@ -469,7 +469,7 @@ public sealed class GigModeration
         EnsureAdmin(adminId);
 
         if (banned && _options.IsAdmin(userId))
-            throw new ValidationException("An admin cannot close the board to an admin.");
+            throw new ValidationException("An admin cannot close the board to an admin.", ErrorCodes.GigBanAdmin);
 
         int changed = await _db.Users
             .Where(user => user.Id == userId)
@@ -495,7 +495,7 @@ public sealed class GigModeration
     /// <summary>Somebody not on the list is answered as if the route were not there at all: a 403 would say there is something here worth trying.</summary>
     private void EnsureAdmin(int userId)
     {
-        if (!_options.IsAdmin(userId)) throw new NotFoundException("Not found.");
+        if (!_options.IsAdmin(userId)) throw new NotFoundException("Not found.", ErrorCodes.RouteUnknown);
     }
 
     // ==== Wire names ====
@@ -511,7 +511,7 @@ public sealed class GigModeration
         "gig" or "listing" => GigReportKind.Listing,
         "seeker" or "card" => GigReportKind.Seeker,
         "review" => GigReportKind.Review,
-        _ => throw new ValidationException("kind must be gig, seeker or review."),
+        _ => throw new ValidationException("kind must be gig, seeker or review.", ErrorCodes.FieldChoice),
     };
 
     public static GigReportReason ParseReason(string? value) => value?.Trim().ToLowerInvariant() switch
@@ -520,7 +520,7 @@ public sealed class GigModeration
         "abuse" => GigReportReason.Abuse,
         "not-a-job" => GigReportReason.NotAJob,
         "other" => GigReportReason.Other,
-        _ => throw new ValidationException("reason must be fraud, abuse, not-a-job or other."),
+        _ => throw new ValidationException("reason must be fraud, abuse, not-a-job or other.", ErrorCodes.FieldChoice),
     };
 
     private static string KindName(GigReportKind kind) => kind switch

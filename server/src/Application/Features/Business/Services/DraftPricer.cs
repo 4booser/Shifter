@@ -32,13 +32,13 @@ public sealed class DraftPricer
         int userId, int shiftId, DateOnly[] dates, CancellationToken ct)
     {
         if (dates.Length is 0 or > 31)
-            throw new ValidationException("A draft is between one day and a month.");
+            throw new ValidationException("A draft is between one day and a month.", ErrorCodes.RangeTooLong);
 
         var template = await _db.Shifts
             .AsNoTracking()
             .Include(shift => shift.Location)
             .FirstOrDefaultAsync(shift => shift.Id == shiftId && shift.UserId == userId, ct)
-            ?? throw new NotFoundException("No such shift.");
+            ?? throw new NotFoundException("No such shift.", ErrorCodes.ShiftMissing);
 
         // The weeks the draft touches, whole: the fifth shift's price depends
         // on the four real ones already sitting in that week.

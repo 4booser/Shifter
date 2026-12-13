@@ -49,17 +49,17 @@ public class DocumentHandler
         string name = (request.name ?? string.Empty).Trim();
 
         if (name.Length is 0 or > WorkDocument.NameMax)
-            throw new ValidationException($"A name of 1–{WorkDocument.NameMax} characters, please.");
+            throw new ValidationException($"A name of 1–{WorkDocument.NameMax} characters, please.", ErrorCodes.FieldLength);
 
         // A date fifty years out is a typo, and a typo here means the reminder
         // never comes — which is the one failure this feature exists to avoid.
         if (request.expires_on.Year is < 2000 or > 2100)
-            throw new ValidationException("That expiry date does not look right.");
+            throw new ValidationException("That expiry date does not look right.", ErrorCodes.DateFormat);
 
         WorkDocument document = id is int existing
             ? await _db.Documents.FirstOrDefaultAsync(
                   row => row.Id == existing && row.UserId == userId, ct)
-              ?? throw new NotFoundException("That document does not exist.")
+              ?? throw new NotFoundException("That document does not exist.", ErrorCodes.DocumentMissing)
             : new WorkDocument { UserId = userId, Name = name, ExpiresOn = request.expires_on };
 
         document.Kind = DocumentRules.ParseKind(request.kind);
@@ -78,7 +78,7 @@ public class DocumentHandler
     {
         WorkDocument document = await _db.Documents
             .FirstOrDefaultAsync(row => row.Id == id && row.UserId == userId, ct)
-            ?? throw new NotFoundException("That document does not exist.");
+            ?? throw new NotFoundException("That document does not exist.", ErrorCodes.DocumentMissing);
 
         _db.Documents.Remove(document);
         await _db.SaveChangesAsync(ct);

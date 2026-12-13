@@ -49,7 +49,7 @@ public sealed class AccountProfile
                 if (string.IsNullOrEmpty(data)
                     || !data.StartsWith("data:image/jpeg;base64,")
                     || data.Length > PhotoBudget)
-                    throw new ValidationException("A photo is a JPEG data URL, at most ~48KB.");
+                    throw new ValidationException("A photo is a JPEG data URL, at most ~48KB.", ErrorCodes.AvatarPhoto);
                 user.AvatarKind = "photo";
                 user.AvatarData = data;
                 break;
@@ -59,20 +59,20 @@ public sealed class AccountProfile
                 var parts = (data ?? "").Split('|');
                 if (parts.Length != 2 || parts[0].Length is 0 or > 8
                     || !System.Text.RegularExpressions.Regex.IsMatch(parts[1], "^#[0-9a-fA-F]{6}$"))
-                    throw new ValidationException("A preset is emoji|#colour.");
+                    throw new ValidationException("A preset is emoji|#colour.", ErrorCodes.AvatarPreset);
                 user.AvatarKind = "preset";
                 user.AvatarData = data;
                 break;
 
             case "weave":
                 if ((data ?? "").Length > 200)
-                    throw new ValidationException("A weave seed is small.");
+                    throw new ValidationException("A weave seed is small.", ErrorCodes.AvatarWeave);
                 user.AvatarKind = "weave";
                 user.AvatarData = data ?? "";
                 break;
 
             default:
-                throw new ValidationException("kind must be photo, preset, weave or empty.");
+                throw new ValidationException("kind must be photo, preset, weave or empty.", ErrorCodes.FieldChoice);
         }
 
         await _db.SaveChangesAsync(ct);
@@ -94,10 +94,10 @@ public sealed class AccountProfile
         else
         {
             if (address.Length > 120 || !System.Text.RegularExpressions.Regex.IsMatch(address, @"^[^@\s]+@[^@\s.]+\.[^@\s]+$"))
-                throw new ValidationException("That does not look like an email address.");
+                throw new ValidationException("That does not look like an email address.", ErrorCodes.EmailFormat);
 
             if (await _db.Users.AnyAsync(row => row.Email == address && row.Id != user.Id, ct))
-                throw new ConflictException("Another account already uses that address.");
+                throw new ConflictException("Another account already uses that address.", ErrorCodes.EmailTaken);
 
             user.Email = address;
         }
@@ -118,7 +118,7 @@ public sealed class AccountProfile
         var user = await UserAsync(userId, ct);
 
         if (on && user.Email is null)
-            throw new ValidationException("Add an address first — there is nowhere to send it.");
+            throw new ValidationException("Add an address first — there is nowhere to send it.", ErrorCodes.EmailNone);
 
         user.MonthlyLetter = on;
         user.LetterKey ??= MonthlyLetterService.NewKey();
@@ -177,7 +177,7 @@ public sealed class AccountProfile
         var cleaned = value?.Trim();
 
         if (string.IsNullOrEmpty(cleaned)) return null;
-        if (cleaned.Length > 80) throw new ValidationException("At most 80 characters.");
+        if (cleaned.Length > 80) throw new ValidationException("At most 80 characters.", ErrorCodes.FieldTooLong);
 
         return cleaned;
     }

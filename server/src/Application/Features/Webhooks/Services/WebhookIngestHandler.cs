@@ -42,7 +42,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
         // Switched off answers exactly as unknown does. Telling the two apart
         // would turn the address into an oracle for which tokens are real.
         if (endpoint is null || !endpoint.Active)
-            throw new NotFoundException("No webhook endpoint at this address.");
+            throw new NotFoundException("No webhook endpoint at this address.", ErrorCodes.WebhookMissing);
 
         string? refused = Refuse(endpoint, headers, body, now);
 
@@ -53,7 +53,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
             // see it if the attempt is written down.
             await LogAsync(endpoint, body, DeliveryStatus.Failed, null, null, refused, ct);
 
-            throw new UnauthorizedException(refused);
+            throw new UnauthorizedException(refused, ErrorCodes.WebhookSignature);
         }
 
         return await RunAsync(endpoint, body, IngestOptions.Delivery, ct);
@@ -107,7 +107,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
             if (options.Log)
                 await LogAsync(endpoint, body, DeliveryStatus.Failed, null, null, message, ct);
 
-            throw new ValidationException(message);
+            throw new ValidationException(message, ErrorCodes.RequestMalformed);
         }
 
         using (document)
@@ -146,7 +146,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
         bool readsHours = endpoint.Kind is WebhookKind.Hours or WebhookKind.Both;
 
         if (!readsSales && !readsHours)
-            throw new ValidationException("This endpoint has no kind to read.");
+            throw new ValidationException("This endpoint has no kind to read.", ErrorCodes.WebhookKindNone);
 
         SalesPayload? sales = readsSales ? PayloadReader.ReadSales(root, mapping) : null;
         HoursPayload? hours = readsHours ? PayloadReader.ReadHours(root, mapping) : null;
@@ -196,7 +196,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
             throw new ValidationException(
                 "Nothing here matched: no positions, no amounts and no hours were found. "
                 + "If the sender does send them, they are under names this endpoint was "
-                + "not told about — name them in the endpoint's mapping.");
+                + "not told about — name them in the endpoint's mapping.", ErrorCodes.WebhookNothingMatched);
         }
 
         if (!options.Apply) return new IngestResultDto("preview", date, preview);
@@ -260,17 +260,18 @@ public class WebhookIngestHandler : IWebhookIngestHandler
         // Written as a pattern rather than a comparison: a null compares false
         // against every bound, so `tips >= 0` would reject the many deliveries
         // that carry no tips at all.
-        Require(payload.Tips is null or >= 0m, "Tips cannot be negative.");
-        Require(payload.TipsCash is null or >= 0m, "Cash tips cannot be negative.");
-        Require(payload.Deductions is null or >= 0m, "Deductions cannot be negative.");
+        Require(payload.Tips is null or >= 0m, "Tips cannot be negative.", ErrorCodes.DayTipsNegative);
+        Require(payload.TipsCash is null or >= 0m, "Cash tips cannot be negative.", ErrorCodes.DayTipsNegative);
+        Require(payload.Deductions is null or >= 0m, "Deductions cannot be negative.", ErrorCodes.DayDeductionsNegative);
         Require(
             !new[] { payload.Tips, payload.TipsCash, payload.Deductions }.Any(MoneyLimits.Exceeds),
-            MoneyLimits.TooLarge);
+            MoneyLimits.TooLarge,
+            ErrorCodes.MoneyTooLarge);
 
         // Only when the delivery carried both. With one of them the day's own
         // total is the other half, and this is not the place to guess at it.
         if (payload.Tips is decimal total && payload.TipsCash is decimal cash)
-            Require(cash <= total, "Cash tips cannot exceed the total.");
+            Require(cash <= total, "Cash tips cannot exceed the total.", ErrorCodes.DayCashTips);
 
         string? note = payload.Note?.Trim();
 
@@ -379,7 +380,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
 
         if (payload.BreakMinutes is int rest)
         {
-            Require(rest >= 0, "A break cannot be negative.");
+            Require(rest >= 0, "A break cannot be negative.", ErrorCodes.BreakNegative);
 
             placement.BreakMinutes = rest;
         }
@@ -391,8 +392,8 @@ public class WebhookIngestHandler : IWebhookIngestHandler
         }
         else if (payload.Hours is double hours)
         {
-            Require(hours > 0, "Hours must be more than zero.");
-            Require(hours <= 24, "A day holds at most 24 hours.");
+            Require(hours > 0, "Hours must be more than zero.", ErrorCodes.HoursRange);
+            Require(hours <= 24, "A day holds at most 24 hours.", ErrorCodes.HoursRange);
 
             // A count of hours says how long, never when. The template's start
             // for that date, already on the placement, is the only honest guess
@@ -417,7 +418,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
 
         TimeSpan paid = placement.Duration - TimeSpan.FromMinutes(placement.BreakMinutes);
 
-        Require(paid >= TimeSpan.Zero, "The break is longer than the shift.");
+        Require(paid >= TimeSpan.Zero, "The break is longer than the shift.", ErrorCodes.BreakLong);
 
         // A shift that starts and ends at the same moment is the same statement
         // as zero hours: there was no shift.
@@ -489,7 +490,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
             }
 
             if (position is null)
-                throw new ValidationException("A sold position names nothing to match.");
+                throw new ValidationException("A sold position names nothing to match.", ErrorCodes.WebhookPositionUnnamed);
 
             // A till lists the same item once per order, not once per day, so
             // repeated lines are added up rather than fought over.
@@ -508,7 +509,7 @@ public class WebhookIngestHandler : IWebhookIngestHandler
             throw new NotFoundException(
                 $"The catalogue has nothing called {string.Join(", ", unknown.Distinct())}. "
                 + "Add them, or map the field to names that are there. The body is kept, "
-                + "so this delivery can be replayed once it is.");
+                + "so this delivery can be replayed once it is.", ErrorCodes.WebhookCatalogueUnknown);
         }
 
         return resolved.Values.ToList();
@@ -534,17 +535,17 @@ public class WebhookIngestHandler : IWebhookIngestHandler
             // filing those hours under the fallback would look like it worked.
             throw new NotFoundException(
                 $"No shift template called '{named.Trim()}'. Create it, or map this "
-                + "field to a template that exists.");
+                + "field to a template that exists.", ErrorCodes.WebhookTemplateUnknown);
         }
 
         if (endpoint.DefaultShiftId is not int fallback)
         {
             throw new ValidationException(
-                "The payload names no shift and this endpoint has no default template.");
+                "The payload names no shift and this endpoint has no default template.", ErrorCodes.WebhookTemplateNone);
         }
 
         return await _shifterQuery.GetShiftAsync(endpoint.UserId, fallback, ct)
-            ?? throw new NotFoundException("The endpoint's default shift template is gone.");
+            ?? throw new NotFoundException("The endpoint's default shift template is gone.", ErrorCodes.WebhookTemplateUnknown);
     }
 
     /// <summary>Whether this exact event already landed.</summary>
@@ -592,8 +593,8 @@ public class WebhookIngestHandler : IWebhookIngestHandler
             ct);
     }
 
-    private static void Require(bool condition, string message)
+    private static void Require(bool condition, string message, string code)
     {
-        if (!condition) throw new ValidationException(message);
+        if (!condition) throw new ValidationException(message, code);
     }
 }

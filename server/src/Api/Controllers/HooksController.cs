@@ -22,7 +22,7 @@ public class HooksController : ControllerBase
 
     [HttpPost]
     [Route("{token}")]
-    public async Task<IActionResult> Receive(string token, CancellationToken ct)
+    public async Task<ActionResult<HookAnswerDto>> Receive(string token, CancellationToken ct)
     {
         string body = await ReadBodyAsync(ct);
 
@@ -45,7 +45,7 @@ public class HooksController : ControllerBase
 
         // Only what the sender needs to know it worked. The preview carries the
         // account's own catalogue prices, and a till has no business with them.
-        return Ok(new { status = result.status, date = result.date });
+        return Ok(new HookAnswerDto(result.status, result.date));
     }
 
     /// <summary>Words that mark a header as an attempt to authenticate.</summary>
@@ -90,3 +90,9 @@ public class HooksController : ControllerBase
         return Encoding.UTF8.GetString(buffer, 0, filled);
     }
 }
+
+/// <summary>What a sender is told about its delivery: what became of it, and which day it landed on.</summary>
+public record HookAnswerDto(
+    /// <summary>applied, duplicate or preview.</summary>
+    string status,
+    DateOnly? date);

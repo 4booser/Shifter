@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { api, apiErrorMessage } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import {
   EMOJI_GROUPS,
   MARK_COLOURS,
@@ -158,14 +159,7 @@ export function ShiftModal({
               onClick={() => {
                 setReading(true);
 
-                void api<{
-                  pay_amount: number | null;
-                  pay_period: string | null;
-                  percent: number | null;
-                  start: string | null;
-                  end: string | null;
-                  break_minutes: number | null;
-                }>('/shifter/v1/advert/read', { body: { text: advert } })
+                void api<Wire.AdvertReadDto>('/shifter/v1/advert/read', { body: { text: advert } })
                   .then((read) => {
                     // Only what the advert actually said.
                     if (read.pay_amount !== null) setAmount(read.pay_amount);

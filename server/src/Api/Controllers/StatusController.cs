@@ -97,7 +97,7 @@ public class StatusController : ControllerBase
     /// <summary>The counters, for whoever wants to see what this application knows about its own use — which is exactly this…</summary>
     [HttpGet]
     [Route("seen")]
-    public async Task<ActionResult<object>> SeenSoFar(
+    public async Task<ActionResult<ScreenOpensDto>> SeenSoFar(
         [FromQuery] DateOnly? from,
         [FromQuery] DateOnly? to,
         CancellationToken ct)
@@ -108,36 +108,53 @@ public class StatusController : ControllerBase
 
         var rows = await _status.OpensAsync(start, end, ct);
 
-        return Ok(new { from = start, to = end, screens = rows });
+        return Ok(new ScreenOpensDto(start, end, rows));
     }
 
     public record SeenDto(string? screen);
 
     [HttpGet]
-    public async Task<IActionResult> Get(CancellationToken ct)
+    public async Task<ActionResult<ServiceStatusDto>> Get(CancellationToken ct)
     {
         var (calendarUp, calendarMs) = await _status.PingAsync(ct);
 
         var uptime = _started.Uptime;
 
-        return Ok(new
-        {
-            ok = calendarUp,
-            checked_at = DateTime.UtcNow.ToString("O"),
-            uptime_seconds = (long)uptime.TotalSeconds,
-            version = typeof(StatusController).Assembly.GetName().Version?.ToString() ?? "dev",
+        return Ok(new ServiceStatusDto(
+            calendarUp,
+            DateTime.UtcNow.ToString("O"),
+            (long)uptime.TotalSeconds,
+            typeof(StatusController).Assembly.GetName().Version?.ToString() ?? "dev",
             // The commit this container was built from. One curl after a
             // deploy answers «а тот ли код отвечает» — the assembly version
             // above has said 1.0.0.0 through every build there has been.
-            build = Environment.GetEnvironmentVariable("BUILD_REF") ?? "dev",
-            services = new object[]
-            {
+            Environment.GetEnvironmentVariable("BUILD_REF") ?? "dev",
+            [
                 // No figure for the app itself: this response is the
                 // measurement, and «0 мс» beside «17 мс» read as a reading
                 // nobody took rather than a round trip nobody made.
-                new { name = "api", ok = true, latency_ms = (long?)null },
-                new { name = "calendar-database", ok = calendarUp, latency_ms = (long?)calendarMs },
-            },
-        });
+                new ServiceCheckDto("api", true, null),
+                new ServiceCheckDto("calendar-database", calendarUp, calendarMs),
+            ]));
     }
 }
+
+/// <summary>How many times each screen was opened between two days.</summary>
+public record ScreenOpensDto(DateOnly from, DateOnly to, ScreenTally[] screens);
+
+/// <summary>The service's own account of itself: whether it is up, since when, which build, and each part it depends on.</summary>
+public record ServiceStatusDto(
+    bool ok,
+    string checked_at,
+    long uptime_seconds,
+    string version,
+    /// <summary>The commit this container was built from, or "dev".</summary>
+    string build,
+    ServiceCheckDto[] services);
+
+/// <summary>One part of the service and whether it answered.</summary>
+public record ServiceCheckDto(
+    string name,
+    bool ok,
+    /// <summary>Null for the app itself: the response it is part of is the measurement.</summary>
+    long? latency_ms);

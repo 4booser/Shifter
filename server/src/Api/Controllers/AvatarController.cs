@@ -18,39 +18,39 @@ public class AvatarController : ControllerBase
     public AvatarController(AccountProfile profile) => _profile = profile;
 
     [HttpPut]
-    public async Task<IActionResult> Set([FromBody] AvatarDto request, CancellationToken ct)
+    public async Task<ActionResult<AvatarDto>> Set([FromBody] AvatarDto request, CancellationToken ct)
     {
         var avatar = await _profile.SetAvatarAsync(User.UserId(), request.kind, request.data, ct);
 
-        return Ok(new { kind = avatar.Kind, data = avatar.Data });
+        return Ok(new AvatarDto(avatar.Kind, avatar.Data));
     }
 
     /// <summary>The recovery address.</summary>
     [HttpPut("email")]
     [EnableRateLimiting(HardeningExtensions.EmailPolicy)]
-    public async Task<IActionResult> Email([FromBody] EmailDto request, CancellationToken ct)
-        => Ok(new { email = await _profile.SetEmailAsync(User.UserId(), request.email, ct) });
+    public async Task<ActionResult<EmailDto>> Email([FromBody] EmailDto request, CancellationToken ct)
+        => Ok(new EmailDto(await _profile.SetEmailAsync(User.UserId(), request.email, ct)));
 
     /// <summary>The month's letter, on or off.</summary>
     [HttpPut("letter")]
-    public async Task<IActionResult> Letter([FromBody] LetterDto request, CancellationToken ct)
-        => Ok(new { on = await _profile.SetLetterAsync(User.UserId(), request.on, ct) });
+    public async Task<ActionResult<LetterDto>> Letter([FromBody] LetterDto request, CancellationToken ct)
+        => Ok(new LetterDto(await _profile.SetLetterAsync(User.UserId(), request.on, ct)));
 
     /// <summary>This account's invite link, minted on first ask, plus how many people have arrived through it.</summary>
     [HttpGet("/shifter/v1/account/referral")]
-    public async Task<IActionResult> Referral(CancellationToken ct)
+    public async Task<ActionResult<ReferralDto>> Referral(CancellationToken ct)
     {
         var referral = await _profile.ReferralAsync(User.UserId(), ct);
 
-        return Ok(new { code = referral.Code, invited = referral.Invited });
+        return Ok(new ReferralDto(referral.Code, referral.Invited));
     }
 
     [HttpPut("contacts")]
-    public async Task<IActionResult> Contacts([FromBody] ContactsDto request, CancellationToken ct)
+    public async Task<ActionResult<ContactsDto>> Contacts([FromBody] ContactsDto request, CancellationToken ct)
     {
         var contacts = await _profile.SetContactsAsync(User.UserId(), request.phone, request.telegram, ct);
 
-        return Ok(new { phone = contacts.Phone, telegram = contacts.Telegram });
+        return Ok(new ContactsDto(contacts.Phone, contacts.Telegram));
     }
 }
 
@@ -59,3 +59,6 @@ public record ContactsDto(string? phone, string? telegram);
 public record EmailDto(string? email);
 
 public record LetterDto(bool on);
+
+/// <summary>This account's invite code and how many people have signed up through it.</summary>
+public record ReferralDto(string? code, int invited);

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { api, getSession, onAuthLost, Session, sessionStore, setSession } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { AUTH_PATHS } from '@/lib/auth-session';
 import { DEMO_PATH } from '@/lib/demo';
 import { adoptPhone, forgetPerson } from '@/lib/forget-person';
@@ -37,6 +38,10 @@ interface SessionState {
   signOutEverywhere: () => Promise<void>;
 }
 
+/** Sign-in answers a session, or, where the account has a second factor, a ticket for the code screen. */
+const challenged = (answer: Session | Wire.TwoFactorChallengeDto): answer is Wire.TwoFactorChallengeDto =>
+  'two_factor_required' in answer && answer.two_factor_required === true && answer.ticket !== undefined;
+
 /** The person is forgotten and the session goes, in that order: the edits dropped are found by the session that says whose they are. */
 async function leave(set: (state: Partial<SessionState>) => void): Promise<void> {
   await forgetPerson();
@@ -63,14 +68,12 @@ export const useSession = create<SessionState>((set) => ({
   },
 
   signIn: async (login, password) => {
-    const response = await api<Session & { two_factor_required?: boolean; ticket?: string }>(
-      AUTH_PATHS.login,
-      { body: { login, password } },
-    );
+    const response = await api<Session | Wire.TwoFactorChallengeDto>(AUTH_PATHS.login, {
+      body: { login, password },
+    });
 
     // The password held; the ticket is the claim check for the code screen.
-    if (response.two_factor_required === true && response.ticket !== undefined)
-      return { ticket: response.ticket };
+    if (challenged(response)) return { ticket: response.ticket };
 
     void setSession(response);
     await adoptPhone(response.access_token);

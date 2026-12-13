@@ -1,12 +1,8 @@
+import type * as Wire from '@/lib/api-schema';
 import { targetOver } from '@/lib/goal-target';
 
 /** A goal as GET /goals lists it, as much of it as the phone reads. */
-export interface Goal {
-  id: number;
-  period: string;
-  amount: number;
-  anchor: string | null;
-}
+export type Goal = Pick<Wire.GoalItemDto, 'id' | 'period' | 'amount' | 'anchor'>;
 
 /**
  * The monthly goal over the month on screen, by the rule the site's meter and

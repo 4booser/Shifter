@@ -3,30 +3,14 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { t } from '@/lib/i18n';
 import { money } from '@/lib/types';
 import { clockOf, dayKeyOf, shortDate, todayKey } from '@/lib/calendar';
 
-interface RestWindow {
-  ended: string;
-  resumed: string;
-  hours: number;
-  short: boolean;
-}
+type RestRead = Wire.RestWindowsDto;
 
-interface RestRead {
-  threshold: number;
-  windows: RestWindow[];
-  short_count: number;
-  shortest: number | null;
-}
-
-interface FatigueVerdict {
-  fresh_per_hour: number;
-  deep_per_hour: number;
-  percent: number;
-  noticeable: boolean;
-}
+type FatigueVerdict = Pick<Wire.FatigueDto, 'fresh_per_hour' | 'deep_per_hour' | 'percent' | 'noticeable'>;
 
 /** The rota's rhythm on the phone: the same sentences the web says, and the same silences. */
 export function RhythmCard({ palette }: { palette: Palette }) {

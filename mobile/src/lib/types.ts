@@ -6,39 +6,47 @@ import { t } from '@/lib/i18n';
 import { DEFAULT_STYLE, moneyText } from '@/lib/money';
 
 import { tenth } from './format';
-/** Mirrors the server DTOs the calendar screens touch. */
+/*
+ * The calendar's contracts: the server's DTOs, generated into
+ * shared/api/schema.ts. The phone picks the fields it reads, so a field the
+ * server renames or drops fails here rather than on somebody's screen; what is
+ * written out is only what the phone knows better than the wire does: which
+ * words a kind or a zone can be, fields a copy kept on the phone from before
+ * the server sent them may lack, and the phone's own.
+ */
 
 /** One weekday's own hours on a template, where they differ from its usual ones. ISO: Monday is 1, Sunday is 7. */
 export type WeekHours = Wire.WeekHoursDto;
 
-export interface ShiftTemplate {
-  id: number;
-  name: string;
-  symbol: string | null;
-  colour: string | null;
-  start_time: string;
-  end_time: string;
-  salary_period: string;
-  salary_amount: number;
-  /** A share of the shift's takings, paid on top of the rate. */
-  revenue_percent: number | null;
+/** ShiftDto. Break minutes are already taken off hours; week_hours lists the weekdays that run other hours. */
+export interface ShiftTemplate
+  extends Pick<
+    Wire.ShiftDto,
+    | 'id'
+    | 'name'
+    | 'symbol'
+    | 'colour'
+    | 'start_time'
+    | 'end_time'
+    | 'salary_period'
+    | 'salary_amount'
+    | 'revenue_percent'
+    | 'tip_pool_percent'
+    | 'break_minutes'
+    | 'location_id'
+    | 'week_hours'
+    | 'auto_clock'
+    | 'archived'
+  > {
   tip_source: 'personal' | 'pool';
-  tip_pool_percent: number | null;
-  /** Unpaid minutes inside the shift; already taken off hours. */
-  break_minutes: number;
-  location_id: number | null;
   /** Whether days carrying this shift take its colour. */
   paints_day?: boolean;
-  /** The weekdays that run other hours. Any weekday not listed uses start_time and end_time. */
-  week_hours: WeekHours[];
-  /** Whether the shift opens and closes itself by its hours. */
-  auto_clock: boolean;
-  archived: boolean;
 }
 
 /** "₴200 за час + 3%" — the rate, the percentage, or the two stacked. */
 export const rateLine = (template: {
-  salary_amount: number;
+  /** Null on a template paid by its percentage alone. */
+  salary_amount: number | null;
   salary_period: string;
   revenue_percent: number | null;
 }): string => {
@@ -52,7 +60,7 @@ export const rateLine = (template: {
           : t('в месяц');
   // Not money(): rates can be fractional and rounding ₴85,5 to ₴86 would misquote the contract.
   const base =
-    template.salary_amount > 0
+    template.salary_amount !== null && template.salary_amount > 0
       ? `${eyeShut() ? '₴•••' : `₴${template.salary_amount}`} ${period}`
       : null;
   const percent = template.revenue_percent === null ? null : `${template.revenue_percent}%`;
@@ -115,65 +123,34 @@ export const templateHoursOn = (
 /** Where in the venue a shift was worked. */
 export type ShiftZone = 'unset' | 'hall' | 'bar' | 'terrace' | 'banquet' | 'takeaway';
 
-export interface DayShiftEntry {
-  shift_id: number;
-  name: string;
-  symbol: string | null;
-  colour: string | null;
-  start_time: string;
-  end_time: string;
-  /** Paid hours: the span less the break. Sent all along, read only now. */
-  hours: number;
-  worked: boolean;
-  needs_cover: boolean;
-  actual_start: string | null;
-  actual_end: string | null;
-  break_minutes: number | null;
-  earned: number;
-  /** What the shift took, where it was recorded. Null is "not counted". */
-  revenue: number | null;
-  /** How many it served. Null is "nobody counted", which is not zero. */
-  guests: number | null;
+/** DayShiftDto: a shift as placed on a day. */
+export interface DayShiftEntry extends Omit<Wire.DayShiftDto, 'zone' | 'break_minutes'> {
   /** Where in the venue. "unset" is an answer: nobody said. */
   zone: ShiftZone;
-  /** The agreed share of it, already inside earned. */
-  revenue_percent: number | null;
-  /** The automatic close has had its say here: it closed the shift, or it was told to leave it alone. */
-  auto_closed: boolean;
+  /** Null on a row put on the day here and not yet saved: the template's break, as the server will price it. */
+  break_minutes: number | null;
   /** This phone's own note on a row put on the day here: what it started as. Never sent. */
   placedAs?: DayShiftEntry;
 }
 
 /** A thing the venue sells and pays a cut for; the day counts how many went. */
-export interface SalesPosition {
-  id: number;
-  name: string;
-  price: number;
-  percentage: number;
-  archived: boolean;
-}
+/** A thing the venue sells and pays a cut for; the day counts how many went. */
+export type SalesPosition = Wire.SalesDto;
 
-export interface CalendarDayData {
-  date: string;
+/** DayDto, as far as the phone reads it. */
+export interface CalendarDayData
+  extends Pick<
+    Wire.DayDto,
+    'date' | 'tips' | 'tips_cash' | 'tip_pool' | 'deductions' | 'note' | 'colour' | 'hours' | 'earned' | 'planned'
+  > {
   shifts: DayShiftEntry[];
   /** The positions sold that day. */
-  sales?: { sales_id: number; quantity: number }[];
-  tips: number | null;
-  tips_cash: number | null;
-  /** What the room took before the split, where the tips are pooled. */
-  tip_pool: number | null;
-  /** Meal withholding plus fines. For showing: what a save echoes is `fine`. */
-  deductions: number;
-  /** The fine alone, as stored. Absent on a day kept from before the server sent it. */
+  sales?: Pick<Wire.DaySaleDto, 'sales_id' | 'quantity'>[];
+  /** The fine alone, as stored. Absent on a day kept from before the server sent it. `deductions` is meals and fines together, for showing. */
   fine?: number;
   /** Why the day cost money, where it was said. */
   deduction_reason?: DeductionReason | null;
-  note: string | null;
-  colour: string | null;
-  hours: number;
-  /** The day's own money, its night and holiday premium in it. */
-  earned: number;
-  /** The part of it that is premium; already inside earned. */
+  /** The part of earned that is night and holiday premium. */
   premium?: number;
   /**
    * The day's part of its week's overtime and of a period wage, beside earned.
@@ -181,85 +158,41 @@ export interface CalendarDayData {
    */
   overtime?: number | null;
   salary?: number | null;
-  planned: number;
   /** Bumped by the server on every save; echoed back in DaySave. */
   version?: number;
 }
 
 /** One rate, and the day the bank actually published it. */
-export interface RateUsed {
-  code: string;
-  rate: string;
-  on: string;
-}
+/** One rate, and the day the bank actually published it. */
+export type RateUsed = Pick<Wire.RateUsedDto, 'code' | 'rate' | 'on'>;
 
-export interface Conversion {
-  base_currency: string;
-  total_earned: number;
-  net_earned: number;
-  by_location: {
-    location_id: number;
-    name: string;
-    currency: string;
-    earned: number;
-    converted: number | null;
-  }[];
+/** The range restated in one currency; unconverted names currencies with no published rate, whose money is not in the totals. */
+export interface Conversion
+  extends Pick<Wire.ConversionDto, 'base_currency' | 'total_earned' | 'net_earned' | 'by_location' | 'unconverted'> {
   rates: RateUsed[];
-  /** Currencies with no published rate; their money is not in the totals. */
-  unconverted: string[];
 }
 
 /** Something that takes a day without paying for it. */
 export type EventKind = 'ordinary' | 'vacation' | 'sick' | 'dayoff';
 
-export interface CalendarEvent {
-  id: number;
-  name: string;
-  symbol: string | null;
-  colour: string;
-  start_date: string;
-  /** Inclusive, and equal to start_date for a single day. */
-  end_date: string;
-  start_time: string | null;
-  end_time: string | null;
-  note: string | null;
+/** EventDto: dates inclusive, cost per occurrence and never inside anything earned. */
+export interface CalendarEvent extends Omit<Wire.EventDto, 'kind'> {
   kind: EventKind;
-  /** How many days it covers, both ends included. */
-  days: number;
-  repeat_weekdays: string | null;
-  repeat_until: string | null;
-  /** What it cost, per occurrence. Never inside anything earned. */
-  cost: number;
-  template_id: number | null;
 }
 
 /** A repeatable thing that is not work: «английский», «вождение», the gym. */
-export interface EventTemplate {
-  id: number;
-  name: string;
-  symbol: string | null;
-  colour: string;
+/** A repeatable thing that is not work: «английский», «вождение», the gym. A null cost is "not counted", which is not zero. */
+export interface EventTemplate extends Omit<Wire.EventTemplateDto, 'kind'> {
   kind: EventKind;
-  start_time: string | null;
-  end_time: string | null;
-  /** Null is "not counted", which is not zero. */
-  cost: number | null;
-  archived: boolean;
-  hours: number;
 }
 
-export interface EventSave {
-  name: string;
-  symbol: string | null;
-  colour: string;
-  start_date: string;
-  end_date: string;
-  start_time: string | null;
-  end_time: string | null;
-  note: string | null;
+export interface EventSave
+  extends Pick<
+      Wire.EventSaveDto,
+      'name' | 'symbol' | 'colour' | 'start_date' | 'end_date' | 'start_time' | 'end_time' | 'note'
+    >,
+    Partial<Pick<Wire.EventSaveDto, 'cost' | 'template_id'>> {
   kind: EventKind;
-  cost?: number;
-  template_id?: number | null;
   /** The name this phone gave the event before sending it: sent twice, it is made once. */
   client_id?: string;
 }
@@ -274,22 +207,24 @@ export const EVENT_PRESETS: { kind: EventKind; name: string; symbol: string; col
   { kind: 'ordinary', name: 'Дела', symbol: '\u{1F4CC}', colour: '#64748B' },
 ];
 
-export interface DaysResponse {
+/** DaysDto, as far as the phone reads it. */
+export interface DaysResponse
+  extends Pick<
+    Wire.DaysDto,
+    | 'total_earned'
+    | 'planned_earned'
+    | 'hours'
+    | 'planned_hours'
+    | 'days_worked'
+    | 'days_planned'
+    | 'tips_earned'
+    | 'net_earned'
+    | 'deductions'
+    | 'expenses'
+  > {
   days: CalendarDayData[];
   /** Everything overlapping the range, once each rather than repeated on every day it covers. */
   events?: CalendarEvent[];
-  total_earned: number;
-  /** Shifts in the range that are still ahead — never mixed into the total. */
-  planned_earned: number;
-  hours: number;
-  planned_hours: number;
-  days_worked: number;
-  days_planned: number;
-  /** The server has sent these all along; the phone only now reads them. */
-  tips_earned: number;
-  net_earned: number;
-  deductions: number;
-  expenses: number;
   /** Present only where the range mixes currencies and one was asked for. */
   conversion?: Conversion | null;
 }
@@ -298,33 +233,16 @@ export interface DaysResponse {
 export const moneyIn = (code: string, value: number) =>
   eyeShut() ? `••• ${code}` : moneyText(value, { ...DEFAULT_STYLE, mark: code, before: false });
 
-export interface DaySave {
-  shifts: {
-    shift_id: number;
-    worked: boolean;
-    needs_cover: boolean;
-    actual_start: string | null;
-    actual_end: string | null;
-    break_minutes: number | null;
-    /** What this shift took. Null leaves it uncounted, not zero. */
-    revenue: number | null;
-    /** How many it served. Null is "nobody counted", which is not zero. */
-    guests?: number | null;
-    /** Where in the venue it was worked. */
-    zone?: ShiftZone;
-    /** What this phone last saw of the automatic close, so the server can tell an answer to it from a save that never knew. */
-    auto_closed?: boolean;
-  }[];
-  sales: { sales_id: number; quantity: number }[];
-  tips: number | null;
-  tips_cash: number | null;
-  /** The day's pool before the split; the server works out the share. */
-  tip_pool: number | null;
-  deductions: number | null;
+/** A day is always sent whole, never patched. */
+export interface DaySave extends Omit<Wire.DaySaveDto, 'shifts' | 'sales' | 'deduction_reason' | 'version'> {
+  shifts: (Omit<Wire.DayShiftSaveDto, 'guests' | 'zone' | 'auto_closed'> &
+    Partial<Pick<Wire.DayShiftSaveDto, 'guests' | 'auto_closed'>> & {
+      /** Where in the venue it was worked. */
+      zone?: ShiftZone;
+    })[];
+  sales: Wire.DaySaleSaveDto[];
   deduction_reason?: DeductionReason | null;
-  note: string | null;
-  colour: string | null;
-  /** The version this phone loaded, echoed back so the server can refuse a save over an edit made on another… */
+  /** The version this phone loaded, echoed back so the server can refuse a save over an edit made on another device. */
   version?: number;
 }
 
@@ -375,14 +293,9 @@ export const EXPENSE_KINDS: { value: ExpenseKind; label: string }[] = [
   { value: 'other', label: 'Другое' },
 ];
 
-export interface Expense {
-  id: number;
-  date: string;
-  amount: number;
+export interface Expense
+  extends Pick<Wire.ExpenseDto, 'id' | 'date' | 'amount' | 'note' | 'location_id' | 'location_name'> {
   kind: ExpenseKind;
-  note: string | null;
-  location_id: number | null;
-  location_name: string | null;
 }
 
 /** A piece of paper without which somebody is not allowed on shift. */
@@ -397,15 +310,9 @@ export const DOCUMENT_KINDS: { value: DocumentKind; label: string }[] = [
   { value: 'other', label: 'Другое' },
 ];
 
-export interface WorkDocument {
-  id: number;
+/** DocumentDto: days_left is negative once it has run out, and computed on the server, so the phone and the site cannot disagree about whether something has expired. */
+export interface WorkDocument extends Omit<Wire.DocumentDto, 'kind' | 'state'> {
   kind: DocumentKind;
-  name: string;
-  expires_on: string;
-  note: string | null;
-  /** Negative once it has run out. Computed on the server, so the phone and
-   *  the site cannot disagree about whether something has expired. */
-  days_left: number;
   state: 'expired' | 'urgent' | 'soon' | 'fine';
 }
 

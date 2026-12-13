@@ -18,7 +18,7 @@ public class ContractController : ControllerBase
 
     [HttpPost("questions")]
     [RequestSizeLimit(MaxBytes)]
-    public IActionResult Questions([FromBody] ContractDto request)
+    public ActionResult<ContractQuestionsDto> Questions([FromBody] ContractDto request)
     {
         var text = request.text ?? string.Empty;
 
@@ -27,23 +27,21 @@ public class ContractController : ControllerBase
         var missing = ContractQuestions.Missing(text);
         var read = text.Trim().Length >= ContractQuestions.MinimumLength;
 
-        return Ok(new
-        {
-            // Whether there was enough text to read at all, said separately
-            // from "nothing is missing" — a fragment and a complete contract
-            // both produce an empty list and they are not the same answer.
+        return Ok(new ContractQuestionsDto(
             read,
             missing,
-            // Raised whatever the contract says about them: these are the two
-            // usually written in a way that is true and incomplete.
-            // Empty where there was nothing to read. A fragment produced two
-            // questions about a document nobody submitted, and a client that
-            // forgot to check `read` would have shown them.
-            also = read
+            read
                 ? ContractQuestions.AlwaysWorthAsking.Where(topic => !missing.Contains(topic)).ToArray()
-                : [],
-        });
+                : []));
     }
 }
 
 public record ContractDto(string? text);
+
+/// <summary>What a pasted contract leaves unsaid, and what is worth asking about before signing it anyway.</summary>
+public record ContractQuestionsDto(
+    /// <summary>Whether there was enough text to read at all, said separately from "nothing is missing": a fragment and a complete contract both produce an empty list and they are not the same answer.</summary>
+    bool read,
+    IReadOnlyList<string> missing,
+    /// <summary>Raised whatever the contract says about them: these are the two usually written in a way that is true and incomplete. Empty where there was nothing to read. A fragment produced two questions about a document nobody submitted, and a client that forgot to check <c>read</c> would have shown them.</summary>
+    string[] also);

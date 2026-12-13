@@ -4,22 +4,17 @@
  * build-info.ts, so the rules run under the test runner as they are.
  */
 
+import type * as Wire from '@/lib/api-schema';
+
 /** What every request to the server carries in X-Shifter-Client: `mobile/1.2.0+14 (ios)`. */
 export const clientTag = (version: string, build: string, os: string): string =>
   `mobile/${version}+${build} (${os})`;
 
 /** One platform's line of the server's policy. Any of the three may be unset. */
-export interface PlatformPolicy {
-  min_supported: string | null;
-  latest: string | null;
-  store_url: string | null;
-}
+export type PlatformPolicy = Wire.ClientPlatformDto;
 
 /** GET /shifter/v1/client-policy. */
-export interface ClientPolicy {
-  ios: PlatformPolicy;
-  android: PlatformPolicy;
-}
+export type ClientPolicy = Wire.ClientPolicyDto;
 
 /** A version as the stores number them, as numbers, or null for anything else. */
 const parts = (version: string | null | undefined): number[] | null => {

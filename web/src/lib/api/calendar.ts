@@ -1,5 +1,7 @@
 'use client';
 
+import type * as Wire from '@/lib/api/schema';
+
 import { api } from './http';
 import {
   BadgeFigures,
@@ -12,7 +14,7 @@ import {
   EventTemplateSave,
   DocumentSave,
   Expense,
-  ExpenseKind,
+  ExpenseCreate,
   ExpenseRule,
   ExpenseRuleSave,
   Goal,
@@ -28,6 +30,7 @@ import {
   SalesPosition,
   ShiftCreate,
   ShiftTemplate,
+  StruckDay,
   WorkLocation,
   WorkLocationCreate,
 } from '../calendar/models';
@@ -82,11 +85,11 @@ export const calendarApi = {
   badges: () => api<BadgeFigures>(`${API}/badges`),
   saveDay: (date: string, request: DaySave) =>
     api<CalendarDayData>(`${API}/days/${date}`, { method: 'PUT', body: request }),
-  colourDays: (days: { date: string; colour: string | null }[]) =>
+  colourDays: (days: Wire.DayColourDto[]) =>
     api<CalendarDayData[]>(`${API}/days/colour`, { body: { days } }),
-  /** Every day the stroke reached, each with whether the stroke is what changed it. */
+  /** Every day the stroke reached, each with whether the stroke is what changed it; an older server does not say. */
   bulk: (dates: string[], shiftId: number, mode: 'add' | 'remove') =>
-    api<(CalendarDayData & { changed?: boolean })[]>(`${API}/days/bulk`, { body: { dates, shift_id: shiftId, mode } }),
+    api<StruckDay[]>(`${API}/days/bulk`, { body: { dates, shift_id: shiftId, mode } }),
 
   goals: () => api<Goal[]>(`${API}/goals`, { keep: CATALOGUE_KEEP_MS }),
   saveGoal: (request: GoalSave) => api<Goal>(`${API}/goals`, { method: 'PUT', body: request }),
@@ -110,7 +113,7 @@ export const calendarApi = {
     api<Payout>(`${API}/payouts/${id}`, { method: 'PUT', body: request }),
   deletePayout: (id: number) => api<void>(`${API}/payouts/${id}`, { method: 'DELETE' }),
   /** The clean slate: every payment and every period verdict, gone at once. */
-  wipePayouts: () => api<{ deleted: number }>(`${API}/payouts`, { method: 'DELETE' }),
+  wipePayouts: () => api<Wire.PayoutsWipedDto>(`${API}/payouts`, { method: 'DELETE' }),
   /** A biography made of shifts. Money is off unless asked for. */
   history: (money: boolean) => api<WorkHistory>(`${API}/history?money=${money}`),
   /** The papers without which somebody is not allowed on shift. */
@@ -123,13 +126,7 @@ export const calendarApi = {
   /** What the work cost — kept apart from fines, and never inside earnings. */
   expenses: (from: string, to: string) =>
     api<Expense[]>(`${API}/expenses?from=${from}&to=${to}`),
-  createExpense: (request: {
-    date: string;
-    amount: number;
-    kind: ExpenseKind;
-    note: string | null;
-    location_id: number | null;
-  }) => api<Expense>(`${API}/expenses`, { body: request }),
+  createExpense: (request: ExpenseCreate) => api<Expense>(`${API}/expenses`, { body: request }),
   deleteExpense: (id: number) => api<void>(`${API}/expenses/${id}`, { method: 'DELETE' }),
 
   /** Costs that come round, and the occurrences they conjure. */

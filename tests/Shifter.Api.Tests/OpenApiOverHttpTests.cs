@@ -46,6 +46,37 @@ public sealed class OpenApiOverHttpTests(Api api)
         Assert.All(controllers, controller => Assert.Contains(controller, tags));
     }
 
+    /// <summary>
+    /// Answers that come in two shapes under one status name both, so the clients' types have the second: a right
+    /// password with a second factor on answers a ticket rather than tokens, a year without a tax profile answers
+    /// only that, somebody without a seeker's card gets an empty object, the day page's blocks come with the facts
+    /// when asked, and a lost password answers the reset token in development.
+    /// </summary>
+    [Theory]
+    [InlineData("/shifter/v1/auth/user/login", "post", "200", "AuthResponseDto", "TwoFactorChallengeDto")]
+    [InlineData("/shifter/v1/tax/{year}", "get", "200", "TaxReadingDto", "NoTaxProfileDto")]
+    [InlineData("/shifter/v1/gigs/seeker", "get", "200", "SeekerDto", "NoSeekerDto")]
+    [InlineData("/shifter/v1/brief/blocks", "get", "200", null, "BriefPageDto")]
+    [InlineData("/shifter/v1/auth/password/forgot", "post", "202", "ForgotAnswerDto", "DevResetTokenDto")]
+    public async Task An_answer_in_two_shapes_is_described_with_both(
+        string path, string method, string status, string? usual, string other)
+    {
+        using var document = JsonDocument.Parse(await api.CreateClient().GetStringAsync(Document));
+        var schema = document.RootElement
+            .GetProperty("paths").GetProperty(path)
+            .GetProperty(method).GetProperty("responses").GetProperty(status)
+            .GetProperty("content").GetProperty("application/json").GetProperty("schema");
+
+        var answers = schema.GetProperty("oneOf").EnumerateArray().ToArray();
+
+        Assert.Equal(2, answers.Length);
+        // The blocks alone are a list of them, not a schema of their own.
+        if (usual is not null) Assert.Equal($"#/components/schemas/{usual}", answers[0].GetProperty("$ref").GetString());
+        else Assert.Equal("array", answers[0].GetProperty("type").GetString());
+        Assert.Equal($"#/components/schemas/{other}", answers[1].GetProperty("$ref").GetString());
+        Assert.True(document.RootElement.GetProperty("components").GetProperty("schemas").TryGetProperty(other, out _));
+    }
+
     /// <summary>shared/api/openapi.json is written by scripts/openapi.sh from the compiled server, not from this host. Each route the host serves is one the committed document has, so a change to the routes that skipped the script fails here as well as in that script's own check.</summary>
     [Fact]
     public async Task The_committed_document_has_the_routes_the_application_serves()

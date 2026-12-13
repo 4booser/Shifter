@@ -42,6 +42,7 @@ const card = (over: Partial<Seeker>): Seeker => ({
   worker_rating: null,
   worker_count: 0,
   updated_at: new Date().toISOString(),
+  hidden: false,
   ...over,
 });
 

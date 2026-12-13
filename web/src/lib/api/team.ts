@@ -1,130 +1,66 @@
 'use client';
 
+import type * as Wire from '@/lib/api/schema';
+
 import { api } from './http';
 
-/** Mirrors TeamDto. */
-export interface Team {
-  id: number;
-  name: string;
-  is_owner: boolean;
-  member_count: number;
-  /** Only the owner is given the code. */
-  invite_code: string | null;
+/*
+ * The shapes below are the server's, generated into shared/api/schema.ts.
+ * What is written here is only what the crew's pages know better than the
+ * wire does: which words a visibility, a status, a station or a kind can be,
+ * and fields a server older than them leaves out.
+ */
+
+/**
+ * TeamDto. Only the owner is given the invite code; join_approval, whether
+ * newcomers wait to be let in, is the owner's alone to see and set;
+ * join_requests counts who waits at the door, for the owner and the managers,
+ * null for everybody else; pending is true on joining a team that lets people
+ * in by hand: the request is made, nothing of the team is open yet.
+ */
+export interface Team extends Omit<Wire.TeamDto, 'invite_code_expires_at'> {
   /** When the code stops letting people in. Beside the code only. Absent from a server older than the week a code lives. */
   invite_code_expires_at?: string | null;
-  /** Whether newcomers wait to be let in. The owner's alone to see and set. */
-  join_approval?: boolean | null;
-  /** How many wait at the door, for the owner and the managers; null for everybody else. */
-  join_requests?: number | null;
-  /** True on joining a team that lets people in by hand: the request is made, nothing of the team is open yet. */
-  pending?: boolean;
 }
 
-/** Somebody in the team, as everybody in it sees them. */
-export interface TeamMember {
-  user_id: number;
-  display_name: string;
-  colour: string;
-  is_owner: boolean;
-  is_manager: boolean;
-  is_you: boolean;
-  joined_at: string;
-  /** Whether you may take this person out: the server's rule, never worked out here. */
-  can_remove: boolean;
-  /** Which of your places this team is. Only on your own row. */
-  location_id?: number | null;
-}
+/** Somebody in the team, as everybody in it sees them. can_remove is the server's rule, never worked out here; location_id, which of your places this team is, is set on your own row only. */
+export type TeamMember = Wire.TeamMemberDto;
 
 /** Somebody waiting to be let in, as the owner and the managers see them. */
-export interface JoinRequest {
-  id: number;
-  display_name: string;
-  requested_at: string;
-}
+export type JoinRequest = Wire.JoinRequestDto;
 
 /** A team you asked to join and are waiting on. */
-export interface Waiting {
-  team_id: number;
-  team_name: string;
-  requested_at: string;
-}
+export type Waiting = Wire.WaitingDto;
 
 /** Somebody offering to take a shift. Names and dates, never money. */
-export interface RotaOffer {
-  offer_id: number;
-  member_id: number;
-  display_name: string;
-  is_you: boolean;
-  accepted: boolean;
-}
+export type RotaOffer = Wire.RotaOfferDto;
 
 export type Visibility = 'shown' | 'hidden' | 'default';
 
-export interface RotaEntry {
-  day_shift_id: number;
-  member_id: number;
-  date: string;
-  shift_name: string;
-  symbol: string | null;
-  colour: string | null;
-  member_colour: string;
-  start_time: string;
-  end_time: string;
-  hours: number;
-  worked: boolean;
-  needs_cover: boolean;
-  is_mine: boolean;
+/** RotaEntryDto. Pay is null for "not shared", never "shared but zero". */
+export interface RotaEntry extends Omit<Wire.RotaEntryDto, 'visibility' | 'in_swap'> {
   /** Only ever set on your own shifts. */
   visibility: Visibility | null;
-  /** Null is "not shared", never "shared but zero". */
-  pay: number | null;
-  offers: RotaOffer[];
   /** A pending swap already holds it, so no new swap is made of it. Absent from a server older than the flag. */
   in_swap?: boolean;
 }
 
-export interface AcceptedCover {
-  date: string;
-  shift_name: string;
-  start_time: string;
-  end_time: string;
-  taken_by: string;
-}
+export type AcceptedCover = Wire.AcceptedCoverDto;
 
-export interface RotaMember {
-  member_id: number;
-  display_name: string;
-  is_you: boolean;
-  colour: string;
-  hours: number;
-  days: number;
-  cover_requests: number;
-  shares_earnings: boolean;
-  earned: number | null;
-  hidden: number | null;
-  private_by_default: boolean | null;
-  /** Whether the crew sees the hours of your gigs. Only on your own row. */
-  share_gigs?: boolean | null;
-  /** Which of your places this team is. Only on your own row; null is every place. */
-  location_id?: number | null;
-  /** Still learning the room. Everybody on a shift already knows who is new. */
-  trainee: boolean;
-  /** Only on your own row: the flag is the crew's business, the date is yours. */
-  trial_ends_on?: string | null;
-}
+/**
+ * RotaMemberDto. A trainee is still learning the room: everybody on a shift
+ * already knows who is new. share_gigs (whether the crew sees the hours of
+ * your gigs), location_id (which of your places this team is, null every
+ * place) and trial_ends_on (the flag is the crew's business, the date is
+ * yours) are set on your own row only.
+ */
+export type RotaMember = Wire.RotaMemberDto;
 
-export interface Membership {
-  member_id: number;
-  display_name: string;
-  colour: string;
-  share_earnings: boolean;
-  private_by_default: boolean;
-  trainee: boolean;
-  /** When the trial ends, where one was agreed. */
-  trial_ends_on: string | null;
-  share_gigs?: boolean;
-  location_id?: number | null;
-}
+/** MembershipDto. trial_ends_on is when the trial ends, where one was agreed. */
+export type Membership = Wire.MembershipDto;
+
+/** MembershipBody: what is left out stays as it is. */
+export type MembershipChanges = Partial<Wire.MembershipBody>;
 
 /** The colours a crew is drawn in, in the order the server hands them out. */
 export const MEMBER_COLOURS = [
@@ -137,35 +73,14 @@ export const MEMBER_COLOURS = [
   '#059669',
 ] as const;
 
-export interface RotaDay {
-  date: string;
-  on_shift: number;
-  free: string[];
-  hours: number;
-  cover_requests: number;
-  earned: number | null;
-}
+export type RotaDay = Wire.RotaDayDto;
 
-/** A crew member busy elsewhere that day. The hours only: what kind of work it is stays with them. */
-export interface RotaGig {
-  member_id: number;
-  date: string;
-  start: string;
-  end: string;
-  /** Your own outing, which the crew is not shown because you have not said they may be. */
-  only_you?: boolean;
-}
+/** A crew member busy elsewhere that day. The hours only: what kind of work it is stays with them. only_you marks your own outing, which the crew is not shown because you have not said they may be. */
+export type RotaGig = Wire.RotaGigDto;
 
-export interface Rota {
-  team_id: number;
-  team_name: string;
-  members: RotaMember[];
+/** RotaDto. gig_outings are crew members out on the gig board that day, the fact, never the money; needs_second_factor says this account has no second factor, so the crew's shared totals are withheld. */
+export interface Rota extends Omit<Wire.RotaDto, 'entries'> {
   entries: RotaEntry[];
-  days: RotaDay[];
-  /** Crew members out on the gig board that day — the fact, never the money. */
-  gig_outings: RotaGig[];
-  /** This account has no second factor, so the crew's shared totals are withheld. */
-  needs_second_factor: boolean;
 }
 
 const TEAMS = '/shifter/v1/teams';
@@ -201,15 +116,7 @@ export const teamApi = {
     api<Rota>(`${TEAMS}/${id}/rota?from=${from}&to=${to}`),
   updateMembership: (
     id: number,
-    changes: Partial<{
-      display_name: string;
-      colour: string;
-      share_earnings: boolean;
-      private_by_default: boolean;
-      share_gigs: boolean;
-      trainee: boolean;
-      trial_ends_on: string | null;
-    }>,
+    changes: MembershipChanges,
   ) => api<Membership>(`${TEAMS}/${id}/me`, { method: 'PATCH', body: changes }),
   setVisibility: (dayShiftId: number, visible: boolean | null) =>
     api<void>(`${TEAMS}/shifts/${dayShiftId}/visibility`, { method: 'PUT', body: { visible } }),
@@ -240,62 +147,26 @@ export const PLAN_ROLES: { value: PlanRole; label: string; emoji: string }[] = [
   { value: 'manager', label: 'Manager', emoji: '🎩' },
 ];
 
-export interface Assignment {
-  id: number;
-  user_id: number;
-  user_name: string;
-  date: string;
-  title: string;
-  start: string;
-  end: string;
-  note: string | null;
+export interface Assignment extends Omit<Wire.AssignmentDto, 'status' | 'role'> {
   status: AssignmentStatus;
   /** '' where nobody said. Never guessed from the title. */
   role: PlanRole;
 }
 
-/** One day's coverage, station by station. */
-export interface CoverageDay {
-  date: string;
-  roles: { role: PlanRole; count: number }[];
-  /** Cells on that day with no station recorded. */
-  unset: number;
+/** One day's coverage, station by station; unset counts cells on that day with no station recorded. */
+export interface CoverageDay extends Omit<Wire.CoverageDayDto, 'roles'> {
+  roles: (Omit<Wire.CoverageRoleDto, 'role'> & { role: PlanRole })[];
 }
 
-export interface PlannerMember {
-  user_id: number;
-  display_name: string;
-  colour: string;
-  is_owner: boolean;
-  is_manager: boolean;
-}
+export type PlannerMember = Wire.PlannerMemberDto;
 
-export interface Blocked {
-  user_id: number;
-  date: string;
-  reason: string | null;
-  /** True on the caller's own blocks. */
-  mine: boolean;
-}
+/** A day somebody cannot work; mine is true on the caller's own blocks. */
+export type Blocked = Wire.AvailabilityDto;
 
-/** One request for time off. */
-export interface Leave {
-  id: number;
-  user_id: number;
-  user_name: string;
-  from: string;
-  to: string;
-  days: number;
-  reason: string | null;
+/** One request for time off. mine: whether this is the caller's own; can_decide: whether the caller can answer it. */
+export interface Leave extends Omit<Wire.LeaveDto, 'status' | 'can_revoke' | 'can_withdraw'> {
   /** Revoked and withdrawn are approvals taken back, kept on the list rather than gone. */
   status: 'pending' | 'approved' | 'declined' | 'revoked' | 'withdrawn';
-  decided_by: string | null;
-  decided_on: string | null;
-  decision_note: string | null;
-  /** Whether this is the caller's own request. */
-  mine: boolean;
-  /** Whether the caller can answer it. */
-  can_decide: boolean;
   /** Whether the caller can take back an approval already given. Absent from an older server. */
   can_revoke?: boolean;
   /** Whether the caller can take their own request back. Absent from an older server. */
@@ -303,63 +174,41 @@ export interface Leave {
 }
 
 /** What the shift going home knows and the shift coming in does not. */
-export interface Handover {
-  date: string;
-  text: string;
-  by: string | null;
-  updated_at: string | null;
-}
+export type Handover = Wire.HandoverDto;
 
-/** Something the room does not have, or something that is broken. */
-export interface StopItem {
-  id: number;
+/** Something the room does not have, or something that is broken. Days is how long it has been like this: three weeks is a different conversation. */
+export interface StopItem extends Omit<Wire.StopItemDto, 'kind'> {
   kind: 'stop' | 'broken';
-  name: string;
-  raised_by: string;
-  raised_on: string;
-  /** How long it has been like this. Three weeks is a different conversation. */
-  days: number;
-  cleared: boolean;
 }
 
-/** The night's pool and how it divides. */
-export interface PoolShare {
-  user_id: number;
-  name: string;
-  /** The percentage written on their own shift template. */
-  percent: number;
-  amount: number;
-  mine: boolean;
+/** The day's note with what the room is out of. */
+export interface HandoverRead extends Omit<Wire.HandoverReadDto, 'stops'> {
+  stops: StopItem[];
 }
 
-export interface Pool {
-  date: string;
-  amount: number;
-  entered_by: string | null;
-  shares: PoolShare[];
-  /** What the percentages do not add up to. Often the house's slice. */
-  unallocated: number;
-}
+/** One share of the night's pool; percent is the one written on their own shift template. */
+export type PoolShare = Wire.PoolShareDto;
 
-export interface PlannerBoard {
-  members: PlannerMember[];
+/** The night's pool and how it divides. Unallocated is what the percentages do not add up to, often the house's slice. */
+export type Pool = Wire.PoolDto;
+
+/** PlannerBoardDto. blocked holds the days the crew said they cannot work, inside the window; coverage the station counts per day, sent only to somebody who plans. */
+export interface PlannerBoard extends Omit<Wire.PlannerBoardDto, 'assignments' | 'coverage'> {
   assignments: Assignment[];
-  can_plan: boolean;
-  can_grant: boolean;
-  /** Days the crew said they cannot work, inside the window. */
-  blocked: Blocked[];
-  /** Station counts per day. Only sent to somebody who plans. */
   coverage: CoverageDay[];
 }
 
-export interface AssignmentSave {
-  user_id: number;
-  date: string;
-  title: string;
-  start: string;
-  end: string;
-  note: string | null;
+export interface AssignmentSave extends Omit<Wire.AssignmentSaveDto, 'role'> {
   role: PlanRole;
+}
+
+/** FillSlotDto. A role of '' goes as null: no station. */
+export interface FillSlot extends Omit<Wire.FillSlotDto, 'role'> {
+  role: PlanRole;
+}
+
+export interface FillResult extends Omit<Wire.FillResultDto, 'placed'> {
+  placed: Assignment[];
 }
 
 export const plannerApi = {
@@ -370,7 +219,7 @@ export const plannerApi = {
   who: (teamId: number, date: string) =>
     api<WhoRead>(`${TEAMS}/${teamId}/planner/who?date=${date}`),
   copyWeek: (teamId: number, weekStart: string) =>
-    api<{ copied: number }>(`${TEAMS}/${teamId}/planner/copy-week?week_start=${weekStart}`, {
+    api<Wire.CopyWeekResultDto>(`${TEAMS}/${teamId}/planner/copy-week?week_start=${weekStart}`, {
       method: 'POST',
     }),
   create: (teamId: number, body: AssignmentSave) =>
@@ -380,7 +229,7 @@ export const plannerApi = {
   remove: (teamId: number, id: number) =>
     api<void>(`${TEAMS}/${teamId}/planner/assignments/${id}`, { method: 'DELETE' }),
   publish: (teamId: number, from: string, to: string) =>
-    api<{ published: number; people: number }>(
+    api<Wire.PublishResultDto>(
       `${TEAMS}/${teamId}/planner/publish?from=${from}&to=${to}`,
       { method: 'POST', body: {} },
     ),
@@ -395,11 +244,8 @@ export const plannerApi = {
   toggleAvailability: (teamId: number, date: string, reason: string | null) =>
     api<Blocked[]>(`${TEAMS}/${teamId}/planner/availability`, { body: { date, reason } }),
   /** Drafts one slot onto whoever can take it, lightest week first. */
-  fill: (
-    teamId: number,
-    body: { date: string; title: string; start: string; end: string; role: PlanRole; count: number },
-  ) =>
-    api<{ placed: Assignment[]; wanted: number; shortfall: string | null }>(
+  fill: (teamId: number, body: FillSlot) =>
+    api<FillResult>(
       `${TEAMS}/${teamId}/planner/fill`,
       { body: { ...body, role: body.role === '' ? null : body.role } },
     ),
@@ -408,7 +254,7 @@ export const plannerApi = {
   savePool: (teamId: number, date: string, amount: number) =>
     api<Pool>(`${TEAMS}/${teamId}/planner/pool`, { body: { date, amount } }),
   handover: (teamId: number, date: string) =>
-    api<{ note: Handover; stops: StopItem[] }>(
+    api<HandoverRead>(
       `${TEAMS}/${teamId}/planner/handover?date=${date}`,
     ),
   writeHandover: (teamId: number, date: string, text: string) =>
@@ -434,28 +280,14 @@ export const plannerApi = {
 
 // ==== Swaps: two shifts, two agreements ====
 
-export interface Swap {
-  id: number;
-  /** True when the caller is the one who proposed it. */
-  mine: boolean;
-  proposer_name: string;
-  target_name: string;
-  proposer_date: string;
-  proposer_shift: string;
-  proposer_start: string;
-  proposer_end: string;
-  target_date: string;
-  target_shift: string;
-  target_start: string;
-  target_end: string;
-  note: string | null;
+/** SwapDto. mine is true when the caller is the one who proposed it. */
+export interface Swap extends Omit<Wire.SwapDto, 'status'> {
   status: 'pending' | 'accepted' | 'declined' | 'cancelled';
-  created_at: string;
 }
 
 export const swapApi = {
   list: (teamId: number) => api<Swap[]>(`${TEAMS}/${teamId}/swaps`),
-  propose: (teamId: number, body: { my_day_shift_id: number; their_day_shift_id: number; note: string | null }) =>
+  propose: (teamId: number, body: Wire.SwapProposeDto) =>
     api<Swap>(`${TEAMS}/${teamId}/swaps`, { body }),
   accept: (teamId: number, id: number) =>
     api<Swap>(`${TEAMS}/${teamId}/swaps/${id}/accept`, { method: 'POST', body: {} }),
@@ -463,19 +295,8 @@ export const swapApi = {
     api<Swap>(`${TEAMS}/${teamId}/swaps/${id}/withdraw`, { method: 'POST', body: {} }),
 };
 
-export interface WhoRow {
-  user_id: number;
-  name: string;
-  colour: string;
-  detail: string | null;
-  /** Still learning the room — the fact the asking manager needs most. */
-  trainee: boolean;
-}
+/** One of the day's cast; trainee, still learning the room, is the fact the asking manager needs most. */
+export type WhoRow = Wire.PlannerWhoRowDto;
 
-export interface WhoRead {
-  free: WhoRow[];
-  busy: WhoRow[];
-  away: WhoRow[];
-  /** Took a gig that day: hands full without an assignment saying so. */
-  out: WhoRow[];
-}
+/** The day's cast in piles; out took a gig that day, hands full without an assignment saying so. */
+export type WhoRead = Wire.PlannerWhoDto;

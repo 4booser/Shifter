@@ -24,7 +24,7 @@ public class GigsController : ControllerBase
     /// <summary>The board, a page at a time: <paramref name="limit"/> listings from <paramref name="offset"/>, nearest
     /// first. A page shorter than the limit is the last one.</summary>
     [HttpGet]
-    public async Task<IActionResult> Board(
+    public async Task<ActionResult<GigDto[]>> Board(
         [FromQuery] DateOnly from, [FromQuery] DateOnly to,
         [FromQuery] string? category, [FromQuery] string? city,
         [FromQuery] string? employment, CancellationToken ct,
@@ -69,24 +69,24 @@ public class GigsController : ControllerBase
 
     [HttpPost]
     [RequestSizeLimit(SaveBytes)]
-    public async Task<IActionResult> Create([FromBody] GigSaveDto request, CancellationToken ct)
+    public async Task<ActionResult<GigDto>> Create([FromBody] GigSaveDto request, CancellationToken ct)
         => Ok(await _gigs.SaveAsync(User.UserId(), null, request, ct));
 
     [HttpPut("{id:int}")]
     [RequestSizeLimit(SaveBytes)]
-    public async Task<IActionResult> Update(int id, [FromBody] GigSaveDto request, CancellationToken ct)
+    public async Task<ActionResult<GigDto>> Update(int id, [FromBody] GigSaveDto request, CancellationToken ct)
         => Ok(await _gigs.SaveAsync(User.UserId(), id, request, ct));
 
     [HttpPut("{id:int}/status")]
-    public async Task<IActionResult> SetStatus(int id, [FromBody] GigStatusDto request, CancellationToken ct)
+    public async Task<ActionResult<GigDto>> SetStatus(int id, [FromBody] GigStatusDto request, CancellationToken ct)
         => Ok(await _gigs.SetStatusAsync(User.UserId(), id, request.status, ct));
 
     [HttpGet("mine")]
-    public async Task<IActionResult> Mine(CancellationToken ct)
+    public async Task<ActionResult<GigWithResponsesDto[]>> Mine(CancellationToken ct)
         => Ok(await _gigs.MineAsync(User.UserId(), ct));
 
     [HttpGet("known-workers")]
-    public async Task<IActionResult> KnownWorkers(CancellationToken ct)
+    public async Task<ActionResult<KnownWorkerDto[]>> KnownWorkers(CancellationToken ct)
         => Ok(await _gigs.KnownWorkersAsync(User.UserId(), ct));
 
     [HttpPost("{id:int}/invite/{inviteeUserId:int}")]

@@ -1,3 +1,5 @@
+import type * as Wire from '@/lib/api-schema';
+
 import { CalendarDayData, DaysResponse } from './types';
 
 /** What a calendar file, or a rota read off a photo, comes to once somebody has said which of its entries are shifts. With nothing native in it. */
@@ -33,7 +35,7 @@ type Call = <T>(path: string, options?: { method?: string; body?: unknown }) => 
 const STROKE_DATES = 400;
 
 /** What a stroke says of each day it reached. An older server does not say whether it changed anything. */
-type Struck = CalendarDayData & { changed?: boolean };
+type Struck = CalendarDayData & Partial<Pick<Wire.StruckDayDto, 'changed'>>;
 
 export interface Placing {
   shifts: Placed;

@@ -1,5 +1,7 @@
 'use client';
 
+import type * as Wire from '@/lib/api/schema';
+
 import { HttpError, api } from './api/http';
 import { Settings } from './settings/settings';
 
@@ -60,7 +62,7 @@ export async function syncPush(settings: Settings): Promise<PushState> {
 
   if (permission !== 'granted') return 'denied';
 
-  const { key } = await api<{ key: string }>(`${API}/public-key`);
+  const { key } = await api<Wire.PushKeyDto>(`${API}/public-key`);
   const registration = await navigator.serviceWorker.register('/sw.js');
 
   await navigator.serviceWorker.ready;
@@ -153,7 +155,7 @@ async function renew(
   settings: Settings,
   held: PushSubscription | null,
 ): Promise<PushState> {
-  const { key } = await api<{ key: string }>(`${API}/public-key`);
+  const { key } = await api<Wire.PushKeyDto>(`${API}/public-key`);
 
   note(RENEWING, '1');
   await held?.unsubscribe();
@@ -206,7 +208,7 @@ export async function keepPush(settings: Settings): Promise<PushState> {
   let kept: boolean;
 
   try {
-    ({ kept } = await api<{ kept: boolean }>(`${API}/subscription/check`, {
+    ({ kept } = await api<Wire.PushCheckAnswer>(`${API}/subscription/check`, {
       method: 'POST',
       body: { endpoint: held.endpoint },
     }));

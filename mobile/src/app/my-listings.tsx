@@ -16,29 +16,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Loading, Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
-import { Gig, payLine, tradeOf } from '@/lib/gigs';
+import type * as Wire from '@/lib/api-schema';
+import { Gig, GigReply, MyListing, payLine, tradeOf } from '@/lib/gigs';
 import { plural, t } from '@/lib/i18n';
 import { tenth } from '../lib/format';
 
 /** The employer's half of the board, finally in the pocket. */
-interface Reply {
-  id: number;
-  user_id: number;
-  name: string;
-  message: string | null;
-  phone: string | null;
-  telegram: string | null;
-  accepted: boolean;
-  stage: 'quiet' | 'direct' | 'invited' | 'open';
-  worker_rating: number | null;
-  worker_count: number;
-  created_at: string;
-}
+type Reply = GigReply;
 
-interface Row {
-  gig: Gig;
-  replies: Reply[];
-}
+type Row = MyListing;
 
 export default function MyListingsScreen() {
   const router = useRouter();
@@ -59,7 +45,7 @@ export default function MyListingsScreen() {
     try {
       const [mine, profile] = await Promise.all([
         api<Row[]>('/shifter/v1/gigs/mine'),
-        api<{ contact_phone: string | null; contact_telegram: string | null }>('/shifter/v1/account'),
+        api<Pick<Wire.ProfileDto, 'contact_phone' | 'contact_telegram'>>('/shifter/v1/account'),
       ]);
 
       setRows(mine);

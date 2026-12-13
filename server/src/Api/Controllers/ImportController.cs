@@ -44,7 +44,7 @@ public class ImportController : ControllerBase
     [HttpPost("csv/preview")]
     [RequestSizeLimit(CsvMaxBytes + 1024)]
     /// <param name="mapping">The columns a person pointed at, as the import takes them, so the preview reads by those.</param>
-    public async Task<ActionResult> CsvPreview(
+    public async Task<ActionResult<CsvPreviewDto>> CsvPreview(
         IFormFile file,
         [FromForm] int? date,
         [FromForm] string? mapping,
@@ -59,41 +59,31 @@ public class ImportController : ControllerBase
             ParseOrder(order),
             ct);
 
-        return Ok(new
-        {
-            header = preview.Header,
-            mapping = preview.Mapping,
-            total = preview.TotalRows,
-            problems = preview.Problems,
-            // The days of the file that are here already, which the import
-            // will not touch: named before anything is written.
-            taken = preview.Taken.Select(date => date.ToString("yyyy-MM-dd")),
-            // Which way round 03/04 was read, and whether the file itself
-            // settled it or the person should be asked.
-            order = OrderName(preview.Order),
-            ambiguous = preview.Ambiguous,
-            rows = preview.Rows.Select(row => new
-            {
-                date = row.Date,
-                // The date as it will be written, beside what the file said,
-                // so a month moved by a misread order shows before it lands.
-                day = row.Day?.ToString("yyyy-MM-dd"),
-                hours = row.Hours,
-                earned = row.Earned,
-                tips = row.Tips,
-                place = row.Place,
-                currency = row.Currency,
-                note = row.Note,
-                taken = row.Taken,
-                problem = row.Problem,
-            }),
-        });
+        return Ok(new CsvPreviewDto(
+            preview.Header,
+            preview.Mapping,
+            preview.TotalRows,
+            preview.Problems,
+            preview.Taken.Select(date => date.ToString("yyyy-MM-dd")),
+            OrderName(preview.Order),
+            preview.Ambiguous,
+            preview.Rows.Select(row => new CsvPreviewRowDto(
+                row.Date,
+                row.Day?.ToString("yyyy-MM-dd"),
+                row.Hours,
+                row.Earned,
+                row.Tips,
+                row.Place,
+                row.Currency,
+                row.Note,
+                row.Taken,
+                row.Problem))));
     }
 
     /// <summary>Writes the file under the mapping a person confirmed.</summary>
     [HttpPost("csv")]
     [RequestSizeLimit(CsvMaxBytes + 1024)]
-    public async Task<ActionResult> CsvApply(
+    public async Task<ActionResult<CsvWrittenDto>> CsvApply(
         IFormFile file,
         [FromForm] string mapping,
         [FromForm] string? start,
@@ -110,12 +100,7 @@ public class ImportController : ControllerBase
         var written = await _csv.ApplyAsync(
             User.UserId(), await ReadTableAsync(file, ct), columns, from, ParseOrder(order), ct);
 
-        return Ok(new
-        {
-            days = written.Days,
-            skipped = written.Skipped,
-            places = written.Places,
-        });
+        return Ok(new CsvWrittenDto(written.Days, written.Skipped, written.Places));
     }
 
     private static Dictionary<string, int> Columns(string mapping)
@@ -148,7 +133,7 @@ public class ImportController : ControllerBase
     [HttpPost("receipt")]
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
     [RequestSizeLimit(MaxBytes + 1024)]
-    public async Task<ActionResult> Receipt(
+    public async Task<ActionResult<ReceiptReadDto>> Receipt(
         IFormFile photo, [FromQuery] DateOnly? today, [FromServices] Shifter.Application.Common.Time.UserToday userToday, CancellationToken ct)
     {
         if (!_service.Enabled) return NotFound();
@@ -176,13 +161,11 @@ public class ImportController : ControllerBase
             today ?? await userToday.OfAsync(User.UserId(), ct),
             ct);
 
-        return Ok(new
-        {
-            amount = read.Amount,
-            date = read.Date?.ToString("yyyy-MM-dd"),
-            merchant = read.Merchant,
-            currency = read.Currency,
-        });
+        return Ok(new ReceiptReadDto(
+            read.Amount,
+            read.Date?.ToString("yyyy-MM-dd"),
+            read.Merchant,
+            read.Currency));
     }
 
     private const int CsvMaxBytes = 4 * 1024 * 1024;
@@ -203,7 +186,7 @@ public class ImportController : ControllerBase
     [HttpPost("schedule")]
     [EnableRateLimiting(HardeningExtensions.AssistantPolicy)]
     [RequestSizeLimit(MaxBytes + 1024)]
-    public async Task<ActionResult> Schedule(
+    public async Task<ActionResult<ScheduleReadDto>> Schedule(
         IFormFile photo,
         [FromForm] string employee,
         [FromForm] int year,
@@ -238,6 +221,46 @@ public class ImportController : ControllerBase
         var days = await _service.ReadAsync(
             User.UserId(), stream.ToArray(), employee.Trim(), year, month, ct);
 
-        return Ok(new { days });
+        return Ok(new ScheduleReadDto(days));
     }
 }
+
+/// <summary>A spreadsheet as the import would read it, before anything is written.</summary>
+public record CsvPreviewDto(
+    string[] header,
+    /// <summary>Which column each field is read from.</summary>
+    Dictionary<string, int> mapping,
+    int total,
+    /// <summary>Rows that would be skipped, and why. Said before, not after.</summary>
+    string[] problems,
+    /// <summary>The days of the file that are here already, which the import will not touch: named before anything is written.</summary>
+    IEnumerable<string> taken,
+    /// <summary>Which way round 03/04 was read, "dmy" or "mdy", and with <paramref name="ambiguous"/> whether the file itself settled it or the person should be asked.</summary>
+    string order,
+    bool ambiguous,
+    IEnumerable<CsvPreviewRowDto> rows);
+
+/// <summary>One row of a spreadsheet, as the file wrote it and as the import would write it.</summary>
+public record CsvPreviewRowDto(
+    string date,
+    /// <summary>The date as it will be written, beside what the file said, so a month moved by a misread order shows before it lands.</summary>
+    string? day,
+    string hours,
+    string earned,
+    string tips,
+    string place,
+    string currency,
+    string note,
+    /// <summary>The row falls on a day this person already has, which the import leaves as it is.</summary>
+    bool taken,
+    /// <summary>Why the import will leave this row out.</summary>
+    string? problem);
+
+/// <summary>What an import wrote: days written, rows skipped, and places it made.</summary>
+public record CsvWrittenDto(int days, int skipped, int places);
+
+/// <summary>A photographed receipt, read into the beginnings of an expense; null wherever the photo did not say.</summary>
+public record ReceiptReadDto(decimal? amount, string? date, string? merchant, string? currency);
+
+/// <summary>The shifts a photographed rota gives one person in one month.</summary>
+public record ScheduleReadDto(ParsedShiftDto[] days);

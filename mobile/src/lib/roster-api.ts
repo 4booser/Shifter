@@ -1,3 +1,5 @@
+import type * as Wire from '@/lib/api-schema';
+
 import { api } from './api';
 import {
   readPerson,
@@ -52,7 +54,7 @@ export const rosterApi = {
     api<RosterMonth>(`${ROSTERS}/${id}/month/${month}?bare=1`).then(readSheet),
 
   saveVenueHours: (id: number, venue_hours: WeekHours[]) =>
-    api<{ venue_hours: WeekHours[] } & Restamped>(`${ROSTERS}/${id}/venue-hours`, {
+    api<Wire.RosterVenueSavedDto>(`${ROSTERS}/${id}/venue-hours`, {
       method: 'PUT',
       body: { venue_hours },
     }),
@@ -91,7 +93,7 @@ export const rosterApi = {
     api<RosterCleared>(`${ROSTERS}/${id}/clear`, { method: 'POST', body: { month } }),
 
   share: (id: number) =>
-    api<{ share_slug: string }>(`${ROSTERS}/${id}/share`, { method: 'POST', body: {} }),
+    api<Wire.RosterShareDto>(`${ROSTERS}/${id}/share`, { method: 'POST', body: {} }),
 
   unshare: (id: number) => api<void>(`${ROSTERS}/${id}/share`, { method: 'DELETE' }),
 };

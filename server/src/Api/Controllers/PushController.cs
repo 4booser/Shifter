@@ -38,8 +38,8 @@ public class PushController : ControllerBase
 
     /// <summary>The applicationServerKey the browser subscribes against.</summary>
     [HttpGet("public-key")]
-    public ActionResult PublicKey()
-        => _browsers.Enabled ? Ok(new { key = _browsers.PublicKey }) : NotFound();
+    public ActionResult<PushKeyDto> PublicKey()
+        => _browsers.Enabled ? Ok(new PushKeyDto(_browsers.PublicKey)) : NotFound();
 
     /// <summary>Upserts by endpoint: re-subscribing updates, never duplicates.</summary>
     [HttpPut("subscription")]
@@ -83,3 +83,6 @@ public class PushController : ControllerBase
         return await _browsers.TestAsync(User.UserId(), ct) ? NoContent() : NotFound();
     }
 }
+
+/// <summary>The applicationServerKey a browser subscribes against.</summary>
+public record PushKeyDto(string key);

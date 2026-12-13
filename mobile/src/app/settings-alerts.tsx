@@ -16,13 +16,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { t, useLang } from '@/lib/i18n';
 import { DeviceSettings, deviceSettings, PushState, registerForPush, usePush } from '@/lib/notifications';
 
-interface Profile {
-  email: string | null;
-  monthly_letter: boolean;
-}
+type Profile = Pick<Wire.ProfileDto, 'email' | 'monthly_letter'>;
 
 /** One switch row: title, hint, and the switch itself. */
 function NudgeRow(props: {

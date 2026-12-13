@@ -3,17 +3,12 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import { useMoney } from '@/lib/settings/money';
 import { useI18n } from '@/lib/i18n';
 import { Panel } from './panel';
 
-interface CityRow {
-  city: string;
-  hours: number;
-  days: number;
-  per_hour: number;
-  market: { median: number; low: number; high: number; employers: number; listings: number } | null;
-}
+type CityRow = Wire.CityPayDto;
 
 /** «Где мой час дороже» — the seasonal worker's own history, city by city. */
 export function CitiesCard() {

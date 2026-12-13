@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 
 import { api, apiErrorMessage, HttpError } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import { IMPORT_COLUMNS } from '@/lib/export/import-columns';
 import { useI18n } from '@/lib/i18n';
 import { loadCatalogues, reload } from '@/lib/store/calendar';
@@ -21,31 +22,18 @@ import { Modal } from '@/components/ui/modal';
  * on it but the file's column.
  */
 
-interface Preview {
-  header: string[];
-  mapping: Record<string, number>;
-  total: number;
-  problems: string[];
-  rows: {
-    date: string;
+/**
+ * CsvPreviewDto. Taken holds the dates of the file that already have a day
+ * here, which the import leaves alone; order is which way round 03/04 was
+ * read; ambiguous means no date of the file said which way round it is
+ * written. A row's problem is why it will be left out, in the server's words.
+ */
+interface Preview extends Omit<Wire.CsvPreviewDto, 'rows' | 'order'> {
+  rows: (Omit<Wire.CsvPreviewRowDto, 'day'> & {
     /** The date as it will be written, or null where none could be read. Absent from an older server. */
     day?: string | null;
-    hours: string;
-    earned: string;
-    tips: string;
-    place: string;
-    currency?: string;
-    note: string;
-    taken?: boolean;
-    /** Why this row will be left out, in the server's words. */
-    problem?: string | null;
-  }[];
-  /** The dates of the file that already have a day here, which the import leaves alone. */
-  taken?: string[];
-  /** Which way round 03/04 was read. */
-  order?: Order;
-  /** No date of the file said which way round it is written. */
-  ambiguous?: boolean;
+  })[];
+  order: Order;
 }
 
 type Order = 'dmy' | 'mdy';
@@ -85,7 +73,7 @@ export function ForeignImportModal({
   const [order, setOrder] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ days: number; skipped: number; places: number } | null>(null);
+  const [done, setDone] = useState<Wire.CsvWrittenDto | null>(null);
   /** Counts the readings asked for, so an answer to an earlier question is not taken for the one asked last. */
   const asked = useRef(0);
 
@@ -189,7 +177,7 @@ export function ForeignImportModal({
       // The order the preview was read in, so what is written is what was shown.
       body.append('order', preview?.order ?? 'dmy');
 
-      setDone((await send('csv', body)) as { days: number; skipped: number; places: number });
+      setDone((await send('csv', body)) as Wire.CsvWrittenDto);
 
       // The import can create places, so the catalogues are reloaded too — a calendar full of days pointing at…
       await loadCatalogues({ force: true });

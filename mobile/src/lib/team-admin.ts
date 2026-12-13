@@ -1,35 +1,32 @@
-/** Somebody in the team, as the server lists them, with what the caller may do about them. */
-export interface TeamPerson {
-  user_id: number;
-  display_name: string;
-  colour: string;
-  is_owner: boolean;
-  is_manager: boolean;
-  is_you: boolean;
-  joined_at: string;
-  /** Whether the caller may take this person out: the server's own rule, never worked out here. */
-  can_remove: boolean;
-  /** Which of your places this team is. Only on your own row. */
-  location_id?: number | null;
-}
+import type * as Wire from '@/lib/api-schema';
+
+/*
+ * The team's answers are the server's DTOs, generated into
+ * shared/api/schema.ts; the phone picks the fields it reads.
+ */
+
+/**
+ * Somebody in the team, as the server lists them, with what the caller may do
+ * about them. can_remove is the server's own rule, never worked out here;
+ * location_id, which of your places this team is, is set only on your own row.
+ */
+export type TeamPerson = Wire.TeamMemberDto;
 
 /** A team as the list of your teams gives it. */
-export interface TeamCard {
-  id: number;
-  name: string;
-  is_owner: boolean;
-  member_count: number;
-  invite_code: string | null;
-  invite_code_expires_at?: string | null;
-  join_approval?: boolean | null;
-  join_requests?: number | null;
-}
+export type TeamCard = Pick<
+  Wire.TeamDto,
+  | 'id'
+  | 'name'
+  | 'is_owner'
+  | 'member_count'
+  | 'invite_code'
+  | 'invite_code_expires_at'
+  | 'join_approval'
+  | 'join_requests'
+>;
 
 /** Your own membership, as the server answers a change to it. */
-export interface Membership {
-  member_id: number;
-  location_id?: number | null;
-}
+export type Membership = Pick<Wire.MembershipDto, 'member_id' | 'location_id'>;
 
 /** What one row of the member list offers the person holding the phone. */
 export interface PersonActions {

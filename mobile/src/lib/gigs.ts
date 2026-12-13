@@ -1,3 +1,4 @@
+import type * as Wire from '@/lib/api-schema';
 import { spaced } from '@/lib/format';
 import { t } from '@/lib/i18n';
 
@@ -46,49 +47,73 @@ export const TRADES: Record<string, { emoji: string; label: string }> = {
 
 export const tradeOf = (id: string) => TRADES[id] ?? { emoji: '💼', label: id };
 
-export interface Gig {
-  id: number;
-  venue: string;
-  category: string;
+/** GigMyResponseDto: your own reply to a listing. The venue's own contacts are there only once it has picked you. */
+export interface GigMyResponse extends Omit<Wire.GigMyResponseDto, 'stage'> {
+  /** Where the answer has got to. */
+  stage: 'quiet' | 'direct' | 'invited' | 'open';
+}
+
+/**
+ * GigDto, as far as the phone reads it. urgent: somebody has not turned up and
+ * the shift starts today. worth: what this shift is worth against the hours
+ * the reader already works; its difference_percent is positive where it is
+ * better than their usual hour.
+ */
+export interface Gig
+  extends Pick<
+    Wire.GigDto,
+    | 'id'
+    | 'venue'
+    | 'category'
+    | 'photos'
+    | 'schedule'
+    | 'title'
+    | 'details'
+    | 'date'
+    | 'start'
+    | 'end'
+    | 'pay_amount'
+    | 'pay_percent'
+    | 'city'
+    | 'slots'
+    | 'status'
+    | 'created_at'
+    | 'employer_rating'
+    | 'employer_count'
+    | 'responses'
+    | 'is_mine'
+    | 'urgent'
+    | 'worth'
+  > {
   employment: 'freelance' | 'permanent';
-  photos: string[];
-  schedule: string | null;
-  title: string;
-  details: string | null;
-  date: string;
-  start: string;
-  end: string;
-  pay_amount: number;
   pay_period: 'hour' | 'shift' | 'month';
-  pay_percent: number | null;
-  city: string;
-  slots: number;
-  status: string;
-  created_at: string;
-  employer_rating: number | null;
-  employer_count: number;
-  responses: number;
-  is_mine: boolean;
-  /** Somebody has not turned up and the shift starts today. */
-  urgent: boolean;
-  /** What this shift is worth against the hours the reader already works. */
-  worth: {
-    offered_per_hour: number;
-    your_per_hour: number;
-    /** Positive means better than their usual hour. */
-    difference_percent: number;
-  } | null;
-  my_response: {
-    id: number;
-    accepted: boolean;
-    /** Where the answer has got to. */
-    stage: 'quiet' | 'direct' | 'invited' | 'open';
-    /** The venue's own contacts, and only once it has picked you. */
-    venue_phone: string | null;
-    venue_telegram: string | null;
-  } | null;
+  my_response: GigMyResponse | null;
   /** Taken off the board by the team or by complaints. Only ever true on the owner's own copy; an older server sends nothing. */
-  hidden?: boolean;
+  hidden?: Wire.GigDto['hidden'];
+}
+
+/** GigResponseDto, as the employer's half of the board reads it: a reply to one of your own listings. */
+export interface GigReply
+  extends Pick<
+    Wire.GigResponseDto,
+    | 'id'
+    | 'user_id'
+    | 'name'
+    | 'message'
+    | 'phone'
+    | 'telegram'
+    | 'accepted'
+    | 'worker_rating'
+    | 'worker_count'
+    | 'created_at'
+  > {
+  stage: GigMyResponse['stage'];
+}
+
+/** GigWithResponsesDto: one of your own listings, with the replies to it. */
+export interface MyListing extends Omit<Wire.GigWithResponsesDto, 'gig' | 'replies'> {
+  gig: Gig;
+  replies: GigReply[];
 }
 
 /** "₴250 за час + 3% с продаж" — base, percent, or the two stacked. */

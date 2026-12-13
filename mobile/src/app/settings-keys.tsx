@@ -17,16 +17,12 @@ import { AccountKeys } from '@/components/account-keys';
 import { Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { ApiError, NoAnswer, api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { askBeforeLeaving } from '@/lib/leaving';
 import { useSession } from '@/store/session';
 import { t } from '@/lib/i18n';
 
-interface Profile {
-  login: string;
-  email: string | null;
-  has_password: boolean;
-  two_factor: boolean;
-}
+type Profile = Pick<Wire.ProfileDto, 'login' | 'email' | 'has_password' | 'two_factor'>;
 
 /** The keys to the account: the address «forgot password» writes to, the password itself, and the second factor. */
 export default function SettingsKeysScreen() {

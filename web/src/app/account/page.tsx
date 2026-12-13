@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { Profile, accountApi, authApi } from '@/lib/api/auth';
+import type * as Wire from '@/lib/api/schema';
 import { HttpError, api, apiErrorMessage, readSession } from '@/lib/api/http';
 import { PASSWORD_HINT, PASSWORD_TOO_LONG } from '@/lib/auth/password';
 import { passwordProblem } from '@/lib/auth/password-rules';
@@ -350,7 +351,7 @@ function FeedSection() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    void api<{ token: string | null }>('/shifter/v1/feed')
+    void api<Wire.FeedTokenDto>('/shifter/v1/feed')
       .then((response) => setToken(response.token))
       .catch(() => undefined)
       .finally(() => setLoaded(true));
@@ -361,7 +362,7 @@ function FeedSection() {
   const url = token === null ? null : `${location.origin}/feed/${token}.ics`;
 
   const rotate = () =>
-    void api<{ token: string }>('/shifter/v1/feed', { method: 'POST' }).then((response) =>
+    void api<Wire.FeedTokenDto>('/shifter/v1/feed', { method: 'POST' }).then((response) =>
       setToken(response.token),
     );
 
@@ -680,12 +681,9 @@ function TwoFactorSection({ hasPassword, on }: { hasPassword: boolean; on: boole
 /** Said by whatever on this page makes the server unbind the chat, so the Telegram card reads its status again. */
 const TELEGRAM_CHANGED = 'shifter:telegram-changed';
 
-interface TelegramStatus {
-  linked: boolean;
-  bot: string;
+interface TelegramStatus extends Omit<Wire.TelegramStatusDto, 'chat'> {
   /** The @username or name of the bound chat; absent from a server older than this page, null for a chat bound before it was kept. */
   chat?: string | null;
-  linked_at?: string | null;
 }
 
 /** The bot bridge: a code carried from here to the chat, by the bot link or by hand. */
@@ -736,7 +734,7 @@ function TelegramSection() {
 
   const issue = () =>
     // The bot answers the chat in the language this page reads.
-    void api<{ code: string; start?: string; bot: string }>('/shifter/v1/telegram/link-code', {
+    void api<Wire.TelegramLinkCodeDto>('/shifter/v1/telegram/link-code', {
       method: 'POST',
       body: { language: lang },
     }).then((response) => setCode({ code: response.code, start: response.start ?? response.code }));
@@ -796,12 +794,7 @@ function TelegramSection() {
   );
 }
 
-interface SessionRow {
-  id: number;
-  created_at: string;
-  expires_at: string;
-  user_agent: string | null;
-}
+type SessionRow = Wire.AccountSession;
 
 /** "Chrome on a Mac, ×214, last Tuesday" — the keys out there, grouped. */
 function SessionsSection() {
@@ -811,7 +804,7 @@ function SessionsSection() {
   const [clearing, setClearing] = useState<string | null>(null);
 
   const refresh = () =>
-    void api<{ sessions: SessionRow[] }>('/shifter/v1/account/sessions')
+    void api<Wire.SessionsDto>('/shifter/v1/account/sessions')
       .then((response) => setRows(response.sessions))
       .catch(() => setRows([]));
 

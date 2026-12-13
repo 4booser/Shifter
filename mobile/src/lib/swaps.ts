@@ -1,9 +1,7 @@
+import type * as Wire from '@/lib/api-schema';
+
 /** As much of a swap as it takes to tell one still waiting from one that is over. */
-export interface SwapDays {
-  status: string;
-  proposer_date: string;
-  target_date: string;
-}
+export type SwapDays = Pick<Wire.SwapDto, 'status' | 'proposer_date' | 'target_date'>;
 
 /**
  * The swaps that can still be answered.

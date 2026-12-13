@@ -7,31 +7,26 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { shortDate } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { money } from '@/lib/types';
 
 /** The payslip, line against line — now where the payslip actually is. */
 
-interface PayslipLine {
-  kind: string;
-  amount: number;
-  formula: string;
-  hours: number;
-  deducted: boolean;
-}
-
-interface PayslipCheck {
-  location_name: string;
-  period_from: string;
-  period_to: string;
-  hours: number;
-  days_worked: number;
-  lines: PayslipLine[];
-  gross: number;
-  net: number;
-  holiday_accrued: number;
-}
+/** PayslipCheckDto, as far as the screen reads it. */
+type PayslipCheck = Pick<
+  Wire.PayslipCheckDto,
+  | 'location_name'
+  | 'period_from'
+  | 'period_to'
+  | 'hours'
+  | 'days_worked'
+  | 'lines'
+  | 'gross'
+  | 'net'
+  | 'holiday_accrued'
+>;
 
 const LINE_LABEL: Record<string, string> = {
   base: 'Ставка',

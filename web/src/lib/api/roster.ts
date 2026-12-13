@@ -91,7 +91,7 @@ export const rosterApi = {
 
   /** Replaces the list; empty is "not set". */
   saveVenueHours: (id: number, venue_hours: WeekHours[]) =>
-    api<{ venue_hours: WeekHours[] } & Restamped>(`${ROOT}/${id}/venue-hours`, {
+    api<Wire.RosterVenueSavedDto>(`${ROOT}/${id}/venue-hours`, {
       method: 'PUT',
       body: { venue_hours },
     }),
@@ -131,7 +131,7 @@ export const rosterApi = {
     api<RosterCleared>(`${ROOT}/${id}/clear`, { method: 'POST', body: { month } }),
 
   /** Turns the link on, or replaces it, which kills the old one at once. */
-  share: (id: number) => api<{ share_slug: string }>(`${ROOT}/${id}/share`, { method: 'POST' }),
+  share: (id: number) => api<Wire.RosterShareDto>(`${ROOT}/${id}/share`, { method: 'POST' }),
 
   unshare: (id: number) => api<void>(`${ROOT}/${id}/share`, { method: 'DELETE' }),
 };

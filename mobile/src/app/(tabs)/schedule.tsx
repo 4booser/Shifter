@@ -28,135 +28,87 @@ import { answerable } from '@/lib/swaps';
 import { hoursOn, plural, rateLine, ShiftTemplate } from '@/lib/types';
 import { t, tf } from '@/lib/i18n';
 
-interface Team {
-  id: number;
-  name: string;
-  is_owner: boolean;
-  member_count: number;
-  invite_code: string | null;
-  /** How many wait at the door, for the owner and the managers; null or absent for everybody else. */
-  join_requests?: number | null;
-  /** True on joining a team that lets people in by hand: asked, not yet in. */
-  pending?: boolean;
-}
+/*
+ * The crew's answers are the server's DTOs, generated into
+ * shared/api/schema.ts. The phone picks the fields it reads; what is written
+ * here is only which words a status can be, and fields a server older than
+ * them leaves out.
+ */
+
+/**
+ * A team as the list of your teams gives it. join_requests is how many wait
+ * at the door, for the owner and the managers, and null for everybody else;
+ * pending is true on joining a team that lets people in by hand: asked, not
+ * yet in.
+ */
+type Team = Pick<
+  Wire.TeamDto,
+  'id' | 'name' | 'is_owner' | 'member_count' | 'invite_code' | 'join_requests' | 'pending'
+>;
 
 /** Somebody waiting to be let into the team. */
-interface JoinRequest {
-  id: number;
-  display_name: string;
-  requested_at: string;
-}
+type JoinRequest = Wire.JoinRequestDto;
 
 /** A team you asked to join and are waiting on. */
-interface Waiting {
-  team_id: number;
-  team_name: string;
-}
+type Waiting = Pick<Wire.WaitingDto, 'team_id' | 'team_name'>;
 
-interface Assignment {
-  id: number;
-  user_id: number;
-  user_name: string;
-  date: string;
-  title: string;
-  start: string;
-  end: string;
-  note: string | null;
+interface Assignment extends Omit<Wire.AssignmentDto, 'status' | 'role'> {
   status: 'draft' | 'published' | 'accepted' | 'declined';
 }
 
-interface Blocked {
-  user_id: number;
-  date: string;
-  reason: string | null;
-  mine: boolean;
-}
-
-interface Board {
-  members: { user_id: number; display_name: string; is_manager: boolean }[];
+/** PlannerBoardDto, as far as the tab reads it. */
+interface Board extends Pick<Wire.PlannerBoardDto, 'can_plan' | 'can_grant' | 'blocked'> {
+  members: Pick<Wire.PlannerMemberDto, 'user_id' | 'display_name' | 'is_manager'>[];
   assignments: Assignment[];
-  can_plan: boolean;
-  can_grant: boolean;
-  blocked: Blocked[];
 }
 
-interface RotaMember {
-  member_id: number;
-  display_name: string;
-  is_you: boolean;
-  colour: string;
-  /** Only on your own row. */
-  private_by_default?: boolean | null;
+/** RotaMemberDto, as far as the tab reads it. private_by_default is set only on your own row. */
+interface RotaMember
+  extends Pick<Wire.RotaMemberDto, 'member_id' | 'display_name' | 'is_you' | 'colour' | 'private_by_default'> {
   /** Only on your own row; absent from a server older than the switch. */
-  share_gigs?: boolean | null;
+  share_gigs?: Wire.RotaMemberDto['share_gigs'];
 }
 
-interface RotaEntry {
-  day_shift_id: number;
-  member_id: number;
-  date: string;
-  shift_name: string;
-  member_colour: string;
-  start_time: string;
-  end_time: string;
-  needs_cover: boolean;
-  is_mine: boolean;
-  worked: boolean;
-  /** Who offered to take the shift while it needs cover. */
-  offers?: Wire.RotaOfferDto[];
+/** RotaEntryDto, as far as the tab reads it. offers: who offered to take the shift while it needs cover. */
+interface RotaEntry
+  extends Pick<
+    Wire.RotaEntryDto,
+    | 'day_shift_id'
+    | 'member_id'
+    | 'date'
+    | 'shift_name'
+    | 'member_colour'
+    | 'start_time'
+    | 'end_time'
+    | 'needs_cover'
+    | 'is_mine'
+    | 'worked'
+    | 'offers'
+  > {
   /** A pending swap already holds it. Absent from a server older than the flag. */
-  in_swap?: boolean;
+  in_swap?: Wire.RotaEntryDto['in_swap'];
 }
 
-/** A crew member busy elsewhere that day — the hours, not the money and not what kind of work it is. */
-interface RotaGig {
-  member_id: number;
-  date: string;
-  start: string;
-  end: string;
-  /** Your own outing, which the crew is not shown. */
-  only_you?: boolean;
+/**
+ * A crew member busy elsewhere that day — the hours, not the money and not
+ * what kind of work it is. only_you: your own outing, which the crew is not
+ * shown.
+ */
+type RotaGig = Wire.RotaGigDto;
+
+/** One request for time off. */
+interface Leave extends Omit<Wire.LeaveDto, 'status' | 'can_revoke' | 'can_withdraw'> {
+  /** Revoked and withdrawn are approvals taken back, kept on the list rather than gone. */
+  status: 'pending' | 'approved' | 'declined' | 'revoked' | 'withdrawn';
 }
 
 /** A swap in flight: two shifts and two agreements. */
-/** One request for time off. */
-interface Leave {
-  id: number;
-  user_id: number;
-  user_name: string;
-  from: string;
-  to: string;
-  days: number;
-  reason: string | null;
-  /** Revoked and withdrawn are approvals taken back, kept on the list rather than gone. */
-  status: 'pending' | 'approved' | 'declined' | 'revoked' | 'withdrawn';
-  decided_by: string | null;
-  decided_on: string | null;
-  decision_note: string | null;
-  mine: boolean;
-  can_decide: boolean;
-}
-
-interface Swap {
-  id: number;
-  mine: boolean;
-  proposer_name: string;
-  target_name: string;
-  proposer_date: string;
-  proposer_shift: string;
-  proposer_start: string;
-  proposer_end: string;
-  target_date: string;
-  target_shift: string;
-  target_start: string;
-  target_end: string;
-  note: string | null;
+interface Swap extends Omit<Wire.SwapDto, 'status'> {
   status: 'pending' | 'accepted' | 'declined' | 'cancelled';
-  created_at: string;
 }
 
-interface Rota {
-  team_name: string;
+/** RotaDto, as far as the tab reads it. */
+interface Rota extends Pick<Wire.RotaDto, 'team_name'> {
   members: RotaMember[];
   entries: RotaEntry[];
   gig_outings: RotaGig[];
@@ -316,7 +268,7 @@ export default function ScheduleScreen() {
   };
 
   /** Your own say over what this crew sees of you. */
-  const saveMembership = async (changes: { private_by_default?: boolean; share_gigs?: boolean }) => {
+  const saveMembership = async (changes: Partial<Pick<Wire.MembershipBody, 'private_by_default' | 'share_gigs'>>) => {
     if (teamId === null) return;
 
     try {

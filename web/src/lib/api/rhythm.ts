@@ -1,27 +1,12 @@
+import type * as Wire from '@/lib/api/schema';
+
 import { api } from './http';
 
-export interface RestWindow {
-  ended: string;
-  resumed: string;
-  hours: number;
-  short: boolean;
-}
+export type RestWindow = Wire.RestWindowDto;
 
-export interface RestRead {
-  threshold: number;
-  windows: RestWindow[];
-  short_count: number;
-  shortest: number | null;
-}
+export type RestRead = Wire.RestWindowsDto;
 
-export interface FatigueVerdict {
-  fresh_days: number;
-  deep_days: number;
-  fresh_per_hour: number;
-  deep_per_hour: number;
-  percent: number;
-  noticeable: boolean;
-}
+export type FatigueVerdict = Wire.FatigueDto;
 
 export const rhythmApi = {
   rest: (from: string, to: string) =>

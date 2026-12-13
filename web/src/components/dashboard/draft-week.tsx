@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 
 import { api } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import { shiftDays, todayKey } from '@/lib/calendar/calendar-date';
 import { hoursOn } from '@/lib/calendar/shift-hours';
 import { useI18n } from '@/lib/i18n';
@@ -14,13 +15,7 @@ import { Money } from '@/components/ui/bits';
 
 /** «Если возьму эти смены» — the calculation everybody does in their head before saying yes to a подработка… */
 
-interface Priced {
-  base_pay: number;
-  hours: number;
-  overtime_extra: number;
-  overtime_hours: number;
-  total: number;
-}
+type Priced = Wire.DraftPriceDto;
 
 export function DraftWeek() {
   const { t, n, lang } = useI18n();

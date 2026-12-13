@@ -16,7 +16,7 @@ public class HistoryController : ControllerBase
     public HistoryController(DayHistory history) => _history = history;
 
     [HttpGet("{date}/history")]
-    public async Task<ActionResult> History(string date, CancellationToken ct)
+    public async Task<ActionResult<DayHistoryDto>> History(string date, CancellationToken ct)
     {
         if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", out var day))
             throw new ValidationException("The date looks wrong.", ErrorCodes.DateFormat);

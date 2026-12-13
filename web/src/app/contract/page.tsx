@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { api } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import { contractToSend } from '@/lib/contract';
 import { useI18n } from '@/lib/i18n';
 import { useTitle } from '@/lib/use-title';
@@ -51,18 +52,13 @@ export default function ContractPage() {
   useReveal();
 
   const [text, setText] = useState('');
-  const [result, setResult] = useState<{ read: boolean; missing: string[]; also: string[] } | null>(
-    null,
-  );
+  const [result, setResult] = useState<Wire.ContractQuestionsDto | null>(null);
   const [busy, setBusy] = useState(false);
 
   const check = () => {
     setBusy(true);
 
-    void api<{ read: boolean; missing: string[]; also: string[] }>(
-      '/shifter/v1/contract/questions',
-      { body: { text: contractToSend(text) } },
-    )
+    void api<Wire.ContractQuestionsDto>('/shifter/v1/contract/questions', { body: { text: contractToSend(text) } })
       .then(setResult)
       .catch(() => setResult(null))
       .finally(() => setBusy(false));

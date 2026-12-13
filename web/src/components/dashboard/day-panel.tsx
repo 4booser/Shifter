@@ -18,6 +18,7 @@ import {
 } from '@/lib/calendar/models';
 import { atLocal, hoursLabel, shiftWindow, spanMinutes } from '@/lib/calendar/shift-hours';
 import { api } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import { useI18n } from '@/lib/i18n';
 import { BreakTimer } from '@/components/dashboard/break-timer';
 import { foldBreak } from '@/lib/calendar/break-timer';
@@ -1519,22 +1520,11 @@ function DayContext({ dayKey }: { dayKey: string }) {
   );
 }
 
-interface HistoryEntry {
-  at: string;
-  source: string;
-  shift_count: number;
-  worked_count: number;
-  hours: number;
-  earned: number;
-  tips: number;
-  sales_units: number;
-}
-
 /** The day's paper trail. */
 function DayHistory({ dayKey }: { dayKey: string }) {
   const { t, lang, num } = useI18n();
   const { format } = useMoney();
-  const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
+  const [entries, setEntries] = useState<Wire.DayHistoryEntryDto[] | null>(null);
   const [all, setAll] = useState(false);
 
   useEffect(() => {
@@ -1543,7 +1533,7 @@ function DayHistory({ dayKey }: { dayKey: string }) {
 
     let live = true;
 
-    void api<{ entries: HistoryEntry[] }>(`/shifter/v1/days/${dayKey}/history`)
+    void api<Wire.DayHistoryDto>(`/shifter/v1/days/${dayKey}/history`)
       .then((response) => live && setEntries(response.entries))
       .catch(() => live && setEntries([]));
 

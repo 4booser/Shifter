@@ -14,8 +14,37 @@ export type AcceptedCoverDto = {
   taken_by: string;
 };
 
+export type AccountSession = {
+  id: number;
+  created_at: string;
+  expires_at: string;
+  user_agent: string | null;
+};
+
 export type AdvertDto = {
   text: string | null;
+};
+
+export type AdvertReadDto = {
+  pay_amount: number | null;
+  pay_period: string | null;
+  percent: number | null;
+  start: string | null;
+  end: string | null;
+  break_minutes: number | null;
+};
+
+export type AppleAppLinkDetailDto = {
+  appIDs: string[];
+  components: Record<string, string>[];
+};
+
+export type AppleAppLinksDto = {
+  details: AppleAppLinkDetailDto[];
+};
+
+export type AppleAppSiteAssociationDto = {
+  applinks: AppleAppLinksDto;
 };
 
 export type AskDto = {
@@ -25,6 +54,17 @@ export type AskDto = {
   today: string | null;
   money: MoneyQuery | null;
   lang: string | null;
+};
+
+export type AssetLinkDto = {
+  relation: string[];
+  target: AssetLinkTargetDto;
+};
+
+export type AssetLinkTargetDto = {
+  namespace: string;
+  package_name: string;
+  sha256_cert_fingerprints: string[];
 };
 
 export type AssignmentDto = {
@@ -48,6 +88,30 @@ export type AssignmentSaveDto = {
   end: string;
   note: string | null;
   role: string | null;
+};
+
+export type AssistantMessageDto = {
+  id: number;
+  role: string;
+  text: string;
+  source: string | null;
+  created_at: string;
+};
+
+export type AssistantReportDto = {
+  title: string;
+  from: string;
+  to: string;
+  summary: string;
+  paragraphs: string[];
+  stats: AssistantStatDto[];
+  source: string;
+};
+
+export type AssistantStatDto = {
+  label: string;
+  value: string;
+  hint: string | null;
 };
 
 export type AuthResponseDto = {
@@ -91,6 +155,58 @@ export type BadgeFiguresDto = {
   fullest_week: number;
 };
 
+export type BriefBlockDto = {
+  kind: string;
+  emoji: string;
+  title: string;
+  lines: BriefLineDto[];
+};
+
+export type BriefFacts = {
+  date: string;
+  weekday: string;
+  shiftName: string | null;
+  shiftFrom: string | null;
+  shiftTo: string | null;
+  monthEarned: number;
+  monthShifts: number;
+  monthHours: number;
+  goal: number | null;
+  goalProgress: number | null;
+  projectedMonth: number;
+  streakDays: number;
+  bestDayAmount: number;
+  bestDayDate: string | null;
+  tipsShare: number;
+  daysToPayday: number | null;
+  paydayAmounts: CurrencyAmount[] | null;
+  highlights: string[];
+  monthByCurrency: CurrencyAmount[] | null;
+  plannedCurrencies: string[] | null;
+};
+
+export type BriefLineDto = {
+  text: string;
+  value: string | null;
+  tone: string | null;
+};
+
+export type BriefPageDto = {
+  blocks: BriefBlockDto[];
+  facts: BriefFacts;
+};
+
+export type BriefTodayDto = {
+  date: string;
+  headline: string;
+  body: string;
+  tip: string | null;
+  mood: string | null;
+  source: string;
+  written_at: string;
+  model_wording: boolean;
+};
+
 export type BulkColourDto = {
   days: DayColourDto[];
 };
@@ -113,10 +229,52 @@ export type ChangePasswordBody = {
   new_password: string;
 };
 
+export type ChronicleChapterDto = {
+  location_id: number;
+  name: string;
+  first_day: string | null;
+  last_day: string | null;
+  days: number;
+  hours: number;
+  earned: number;
+  rate_first: number | null;
+  rate_last: number | null;
+  current: boolean;
+  note: string | null;
+  currency: string;
+};
+
+export type CityMarketDto = {
+  median: number;
+  low: number;
+  high: number;
+  employers: number;
+  listings: number;
+};
+
+export type CityPayDto = {
+  city: string;
+  hours: number;
+  days: number;
+  per_hour: number;
+  market: CityMarketDto | null;
+};
+
 export type ClientErrorDto = {
   message: string | null;
   path: string | null;
   build: string | null;
+};
+
+export type ClientPlatformDto = {
+  min_supported: string | null;
+  latest: string | null;
+  store_url: string | null;
+};
+
+export type ClientPolicyDto = {
+  ios: ClientPlatformDto;
+  android: ClientPlatformDto;
 };
 
 export type CodeBody = {
@@ -154,6 +312,12 @@ export type ContractDto = {
   text: string | null;
 };
 
+export type ContractQuestionsDto = {
+  read: boolean;
+  missing: string[];
+  also: string[];
+};
+
 export type ConversionDto = {
   base_currency: string;
   total_earned: number;
@@ -172,6 +336,10 @@ export type ConvertedPlaceDto = {
   converted: number | null;
 };
 
+export type CopyWeekResultDto = {
+  copied: number;
+};
+
 export type CoverageDayDto = {
   date: string;
   roles: CoverageRoleDto[];
@@ -185,6 +353,41 @@ export type CoverageRoleDto = {
 
 export type CreateTeamBody = {
   name: string;
+};
+
+export type CsvPreviewDto = {
+  header: string[];
+  mapping: Record<string, number>;
+  total: number;
+  problems: string[];
+  taken: string[];
+  order: string;
+  ambiguous: boolean;
+  rows: CsvPreviewRowDto[];
+};
+
+export type CsvPreviewRowDto = {
+  date: string;
+  day: string | null;
+  hours: string;
+  earned: string;
+  tips: string;
+  place: string;
+  currency: string;
+  note: string;
+  taken: boolean;
+  problem: string | null;
+};
+
+export type CsvWrittenDto = {
+  days: number;
+  skipped: number;
+  places: number;
+};
+
+export type CurrencyAmount = {
+  currency: string;
+  amount: number;
 };
 
 export type DayColourDto = {
@@ -220,6 +423,21 @@ export type DayEarnedDto = {
   earned: number;
   overtime: number;
   salary: number;
+};
+
+export type DayHistoryDto = {
+  entries: DayHistoryEntryDto[];
+};
+
+export type DayHistoryEntryDto = {
+  at: string;
+  source: string;
+  shift_count: number;
+  worked_count: number;
+  hours: number;
+  earned: number;
+  tips: number;
+  sales_units: number;
 };
 
 export type DaySaleDto = {
@@ -343,6 +561,10 @@ export type DeliveryDto = {
   payload: string;
 };
 
+export type DevResetTokenDto = {
+  dev_token: string;
+};
+
 export type DeviceSettingsDto = {
   time_zone: string;
   notify_at: string;
@@ -383,6 +605,14 @@ export type DocumentSaveDto = {
 export type DraftDto = {
   shift_id: number;
   dates: string[];
+};
+
+export type DraftPriceDto = {
+  base_pay: number;
+  hours: number;
+  overtime_extra: number;
+  overtime_hours: number;
+  total: number;
 };
 
 export type EmailDto = {
@@ -502,6 +732,19 @@ export type ExpenseRuleSaveDto = {
   location_id: number | null;
 };
 
+export type FatigueDto = {
+  fresh_days: number;
+  deep_days: number;
+  fresh_per_hour: number;
+  deep_per_hour: number;
+  percent: number;
+  noticeable: boolean;
+};
+
+export type FeedTokenDto = {
+  token: string | null;
+};
+
 export type FillResultDto = {
   placed: AssignmentDto[];
   wanted: number;
@@ -521,8 +764,20 @@ export type ForgetDeviceDto = {
   token: string | null;
 };
 
+export type ForgotAnswerDto = Record<string, never>;
+
 export type ForgotBody = {
   email: string | null;
+};
+
+export type Gap = {
+  id: string;
+  kind: string;
+  question: string;
+  date: string;
+  shift_id: number | null;
+  shift_name: string | null;
+  suggestion: number | null;
 };
 
 export type GapAnswerDto = {
@@ -537,10 +792,80 @@ export type GigAcceptDto = {
   telegram: string | null;
 };
 
+export type GigBlockDto = {
+  id: number;
+  label: string;
+  created_at: string;
+};
+
 export type GigBlockSaveDto = {
   kind: string | null;
   id: number | null;
   slug: string | null;
+};
+
+export type GigDto = {
+  id: number;
+  venue: string;
+  category: string;
+  employment: string;
+  photos: string[];
+  schedule: string | null;
+  title: string;
+  details: string | null;
+  date: string;
+  start: string;
+  end: string;
+  pay_amount: number;
+  pay_period: string;
+  pay_percent: number | null;
+  city: string;
+  slots: number;
+  status: string;
+  created_at: string;
+  employer_rating: number | null;
+  employer_count: number;
+  responses: number;
+  is_mine: boolean;
+  my_response: GigMyResponseDto | null;
+  share_slug: string | null;
+  worth: GigWorthDto | null;
+  urgent: boolean;
+  worked_here: number;
+  my_rating: number | null;
+  trusted: boolean;
+  contact_seen_at: string | null;
+  contact_seen_last: string | null;
+  contact_seen_count: number;
+  hidden: boolean;
+};
+
+export type GigMyResponseDto = {
+  id: number;
+  accepted: boolean;
+  stage: string;
+  venue_phone: string | null;
+  venue_telegram: string | null;
+};
+
+export type GigReportAnswerDto = {
+  id: number;
+  blocked: boolean;
+};
+
+export type GigReportRowDto = {
+  id: number;
+  kind: string;
+  target_id: number;
+  target_user_id: number;
+  reason: string;
+  text: string | null;
+  reporter_user_id: number;
+  reporter_established: boolean;
+  created_at: string;
+  resolved_at: string | null;
+  target: GigReportTargetDto | null;
+  open_on_target: number;
 };
 
 export type GigReportSaveDto = {
@@ -552,11 +877,37 @@ export type GigReportSaveDto = {
   block: boolean;
 };
 
+export type GigReportTargetDto = {
+  title: string | null;
+  venue: string | null;
+  city: string | null;
+  text: string | null;
+  slug: string | null;
+  hidden: boolean;
+  owner_banned: boolean;
+};
+
 export type GigRespondDto = {
   message: string | null;
   phone: string | null;
   telegram: string | null;
   quiet: boolean;
+};
+
+export type GigResponseDto = {
+  id: number;
+  user_id: number;
+  name: string;
+  avatar_kind: string | null;
+  avatar_data: string | null;
+  message: string | null;
+  phone: string | null;
+  telegram: string | null;
+  accepted: boolean;
+  worker_rating: number | null;
+  worker_count: number;
+  created_at: string;
+  stage: string;
 };
 
 export type GigSaveDto = {
@@ -582,8 +933,31 @@ export type GigStatusDto = {
   status: string | null;
 };
 
+export type GigWithResponsesDto = {
+  gig: GigDto;
+  replies: GigResponseDto[];
+};
+
+export type GigWorthDto = {
+  offered_per_hour: number;
+  your_per_hour: number;
+  difference_percent: number;
+};
+
+export type GoalCheerDto = {
+  period: string;
+  period_from: string;
+  amount: number;
+  celebrated_at: string;
+};
+
 export type GoalDto = {
   monthly_goal: number | null;
+};
+
+export type GoalHistoryDto = {
+  weekly_streak: number;
+  cheers: GoalCheerDto[];
 };
 
 export type GoalItemDto = {
@@ -622,9 +996,19 @@ export type HandoverDto = {
   updated_at: string | null;
 };
 
+export type HandoverReadDto = {
+  note: HandoverDto;
+  stops: StopItemDto[];
+};
+
 export type HandoverSaveDto = {
   date: string | null;
   text: string | null;
+};
+
+export type HookAnswerDto = {
+  status: string;
+  date: string | null;
 };
 
 export type IngestLineDto = {
@@ -674,6 +1058,19 @@ export type JoinRequestDto = {
 export type JoinTeamBody = {
   invite_code: string;
   display_name: string | null;
+};
+
+export type KnownWorkerDto = {
+  user_id: number;
+  name: string;
+  avatar_kind: string | null;
+  avatar_data: string | null;
+  times_worked: number;
+  last_worked: string;
+  rating: number | null;
+  rating_count: number;
+  phone: string | null;
+  telegram: string | null;
 };
 
 export type LeaveDecisionDto = {
@@ -828,6 +1225,16 @@ export type LogoutResultDto = {
   revoked: number;
 };
 
+export type MarketReadingDto = {
+  median: number | null;
+  low: number | null;
+  high: number | null;
+  employers: number | null;
+  listings: number | null;
+  mine: number | null;
+  standing: string | null;
+};
+
 export type MeDto = {
   id: number;
   login: string;
@@ -885,12 +1292,26 @@ export type MonthlyDto = {
   days: DayEarnedDto[];
 };
 
+export type NoSeekerDto = Record<string, never>;
+
+export type NoTaxProfileDto = {
+  profile: TaxProfileReadDto | null;
+};
+
 export type NoteDto = {
   note: string | null;
 };
 
 export type OwnerBody = {
   user_id: number;
+};
+
+export type ParsedShiftDto = {
+  date: string;
+  name: string;
+  start: string | null;
+  end: string | null;
+  outside: boolean;
 };
 
 export type PayPeriodDto = {
@@ -940,6 +1361,10 @@ export type PayoutDto = {
   rate_on: string | null;
 };
 
+export type PayoutsWipedDto = {
+  deleted: number;
+};
+
 export type PayslipCheckDto = {
   location_id: number;
   location_name: string;
@@ -963,8 +1388,28 @@ export type PayslipLineDto = {
   deducted: boolean;
 };
 
+export type PendingReviewDto = {
+  listing_id: number;
+  listing_title: string;
+  date: string;
+  target_user_id: number;
+  target_name: string;
+  by_employer: boolean;
+};
+
 export type PlaceBody = {
   location_id: number | null;
+};
+
+export type PlaceWeatherDto = {
+  location_id: number;
+  place: string;
+  wet_days: number;
+  dry_days: number;
+  wet_per_hour: number;
+  dry_per_hour: number;
+  percent: number;
+  worth: boolean;
 };
 
 export type PlannerBoardDto = {
@@ -982,6 +1427,21 @@ export type PlannerMemberDto = {
   colour: string;
   is_owner: boolean;
   is_manager: boolean;
+};
+
+export type PlannerWhoDto = {
+  free: PlannerWhoRowDto[];
+  busy: PlannerWhoRowDto[];
+  away: PlannerWhoRowDto[];
+  out: PlannerWhoRowDto[];
+};
+
+export type PlannerWhoRowDto = {
+  user_id: number;
+  name: string;
+  colour: string;
+  detail: string | null;
+  trainee: boolean;
 };
 
 export type PoolDto = {
@@ -1045,6 +1505,10 @@ export type PushCheckDto = {
   endpoint: string;
 };
 
+export type PushKeyDto = {
+  key: string;
+};
+
 export type PushSubscribeDto = {
   endpoint: string;
   p256dh: string;
@@ -1095,12 +1559,31 @@ export type RateUsedDto = {
   market_on: string | null;
 };
 
+export type ReceiptReadDto = {
+  amount: number | null;
+  date: string | null;
+  merchant: string | null;
+  currency: string | null;
+};
+
 export type ReconciliationDto = {
   periods: PayPeriodDto[];
   shortfalls: ShortfallDto[];
   awaited: number;
   overdue: number;
   unrecorded: UnrecordedDto[];
+};
+
+export type RecordGapDto = {
+  kind: string;
+  count: number;
+  sample: string[];
+  hurts: string;
+};
+
+export type ReferralDto = {
+  code: string | null;
+  invited: number;
 };
 
 export type RefreshDto = {
@@ -1120,6 +1603,14 @@ export type RenameTeamBody = {
   name: string | null;
 };
 
+export type ReputationDto = {
+  worker_rating: number | null;
+  worker_count: number;
+  employer_rating: number | null;
+  employer_count: number;
+  latest: ReviewDto[];
+};
+
 export type ResetBody = {
   token: string | null;
   password: string | null;
@@ -1127,6 +1618,31 @@ export type ResetBody = {
 
 export type RestDto = {
   rest_hours: number;
+};
+
+export type RestWindowDto = {
+  ended: string;
+  resumed: string;
+  hours: number;
+  short: boolean;
+};
+
+export type RestWindowsDto = {
+  threshold: number;
+  windows: RestWindowDto[];
+  short_count: number;
+  shortest: number | null;
+};
+
+export type ReviewDto = {
+  id: number;
+  author_user_id: number;
+  author_name: string;
+  by_employer: boolean;
+  rating: number;
+  chips: string[];
+  text: string | null;
+  created_at: string;
 };
 
 export type ReviewSaveDto = {
@@ -1386,9 +1902,52 @@ export type SaveDto = {
   basis: string | null;
 };
 
+export type ScheduleReadDto = {
+  days: ParsedShiftDto[];
+};
+
+export type ScreenOpensDto = {
+  from: string;
+  to: string;
+  screens: ScreenTally[];
+};
+
+export type ScreenTally = {
+  screen: string;
+  opens: number;
+};
+
 export type SecondFactorBody = {
   ticket: string;
   code: string;
+};
+
+export type SeekerContactDto = {
+  phone: string | null;
+  telegram: string | null;
+};
+
+export type SeekerDto = {
+  id: number;
+  user_id: number;
+  name: string;
+  avatar_kind: string | null;
+  avatar_data: string | null;
+  categories: string[];
+  employment: string;
+  city: string;
+  about: string | null;
+  availability: string | null;
+  pay_amount: number | null;
+  pay_period: string | null;
+  phone: string | null;
+  telegram: string | null;
+  is_active: boolean;
+  is_me: boolean;
+  worker_rating: number | null;
+  worker_count: number;
+  updated_at: string;
+  hidden: boolean;
 };
 
 export type SeekerSaveDto = {
@@ -1406,6 +1965,25 @@ export type SeekerSaveDto = {
 
 export type SeenDto = {
   screen: string | null;
+};
+
+export type ServiceCheckDto = {
+  name: string;
+  ok: boolean;
+  latency_ms: number | null;
+};
+
+export type ServiceStatusDto = {
+  ok: boolean;
+  checked_at: string;
+  uptime_seconds: number;
+  version: string;
+  build: string;
+  services: ServiceCheckDto[];
+};
+
+export type SessionsDto = {
+  sessions: AccountSession[];
 };
 
 export type SetManagerBody = {
@@ -1511,10 +2089,58 @@ export type StruckDayDto = {
   changed: boolean;
 };
 
+export type SwapDto = {
+  id: number;
+  mine: boolean;
+  proposer_name: string;
+  target_name: string;
+  proposer_date: string;
+  proposer_shift: string;
+  proposer_start: string;
+  proposer_end: string;
+  target_date: string;
+  target_shift: string;
+  target_start: string;
+  target_end: string;
+  note: string | null;
+  status: string;
+  created_at: string;
+};
+
 export type SwapProposeDto = {
   my_day_shift_id: number;
   their_day_shift_id: number;
   note: string | null;
+};
+
+export type TaxProfileReadDto = {
+  name: string;
+  year: number;
+  percent: number | null;
+  fixed_monthly: number | null;
+  social_monthly: number | null;
+  annual_limit: number | null;
+  basis: string;
+};
+
+export type TaxProfileSavedDto = {
+  name: string;
+  year: number;
+};
+
+export type TaxReadingDto = {
+  profile: TaxProfileReadDto;
+  income: number;
+  on_income: number | null;
+  flat: number | null;
+  social: number | null;
+  total: number;
+  limit_used: number | null;
+  limit_on: string | null;
+  fell_back_to_earned: boolean;
+  currency: string;
+  currencies: string[];
+  unconverted: string[];
 };
 
 export type TeamDto = {
@@ -1541,6 +2167,19 @@ export type TeamMemberDto = {
   location_id: number | null;
 };
 
+export type TelegramLinkCodeDto = {
+  code: string;
+  start: string;
+  bot: string;
+};
+
+export type TelegramStatusDto = {
+  linked: boolean;
+  bot: string;
+  chat: string | null;
+  linked_at: string | null;
+};
+
 export type TipJarDto = {
   percent: number;
   goal: number;
@@ -1554,6 +2193,11 @@ export type TipJarStateDto = {
   days: number;
   from: string | null;
   reaches: string | null;
+};
+
+export type TwoFactorChallengeDto = {
+  two_factor_required: boolean;
+  ticket: string;
 };
 
 export type TwoFactorSetupDto = {
@@ -1582,6 +2226,10 @@ export type WaitingDto = {
   team_id: number;
   team_name: string;
   requested_at: string;
+};
+
+export type WeatherEffectDto = {
+  places: PlaceWeatherDto[];
 };
 
 export type WebhookDto = {

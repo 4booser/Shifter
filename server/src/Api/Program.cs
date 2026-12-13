@@ -53,6 +53,10 @@ try
         // written as allOf of the one reference, which can.
         options.UseAllOfToExtendReferenceSchemas();
 
+        // An action that answers in more than one shape says so: sign-in
+        // gives tokens, or a ticket for the second factor.
+        options.OperationFilter<AlsoAnswersFilter>();
+
         // Lets Swagger UI send the bearer token via its "Authorize" button.
         options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
         {

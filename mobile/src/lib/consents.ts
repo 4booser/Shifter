@@ -1,19 +1,17 @@
 import { Alert } from 'react-native';
 
 import { api, ApiError } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { t } from '@/lib/i18n';
 
-/** Mirrors ConsentsDto: what this account has agreed may leave for an outside service. */
-export interface Consents {
-  /** The brief and the assistant worded by the outside model. Off unless asked for. */
-  model_wording: boolean;
-  /** A photographed rota or receipt read by the outside reader. Off until agreed to. */
-  photo_reading: boolean;
-  /** Whether this server has the model at all. */
-  model_available: boolean;
-  /** Whether this server reads photos at all. */
-  photo_available: boolean;
-}
+/**
+ * ConsentsDto: what this account has agreed may leave for an outside service.
+ * model_wording is the brief and the assistant worded by the outside model,
+ * off unless asked for; photo_reading is a photographed rota or receipt read
+ * by the outside reader, off until agreed to; the two *_available say whether
+ * this server has the model, and reads photos, at all.
+ */
+export type Consents = Wire.ConsentsDto;
 
 const BASE = '/shifter/v1/account/consents';
 
@@ -21,7 +19,7 @@ export const consents = {
   get: () => api<Consents>(BASE),
 
   /** One left out stays as it is. */
-  set: (change: { model_wording?: boolean; photo_reading?: boolean }) =>
+  set: (change: Partial<Wire.ConsentsBody>) =>
     api<Consents>(BASE, { method: 'PUT', body: change }),
 };
 

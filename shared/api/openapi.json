@@ -12,7 +12,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppleAppSiteAssociationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppleAppSiteAssociationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppleAppSiteAssociationDto"
+                }
+              }
+            }
           }
         }
       }
@@ -24,7 +41,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetLinkDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetLinkDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetLinkDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -454,7 +497,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarDto"
+                }
+              }
+            }
           }
         }
       }
@@ -497,7 +557,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactsDto"
+                }
+              }
+            }
           }
         }
       }
@@ -540,7 +617,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailDto"
+                }
+              }
+            }
           }
         }
       }
@@ -583,7 +677,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterDto"
+                }
+              }
+            }
           }
         }
       }
@@ -928,7 +1039,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralDto"
+                }
+              }
+            }
           }
         }
       }
@@ -940,7 +1068,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsDto"
+                }
+              }
+            }
           }
         }
       }
@@ -1030,7 +1175,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigReportRowDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigReportRowDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigReportRowDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1209,7 +1380,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvertReadDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvertReadDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvertReadDto"
+                }
+              }
+            }
           }
         }
       }
@@ -1252,7 +1440,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantMessageDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantMessageDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantMessageDto"
+                }
+              }
+            }
           }
         }
       }
@@ -1281,7 +1486,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Gap"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Gap"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Gap"
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -1334,7 +1565,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssistantMessageDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssistantMessageDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssistantMessageDto"
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -1464,7 +1721,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantReportDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantReportDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantReportDto"
+                }
+              }
+            }
           }
         }
       }
@@ -1993,7 +2267,45 @@
         },
         "responses": {
           "202": {
-            "description": "Accepted"
+            "description": "Accepted",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ForgotAnswerDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DevResetTokenDto"
+                    }
+                  ]
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ForgotAnswerDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DevResetTokenDto"
+                    }
+                  ]
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ForgotAnswerDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DevResetTokenDto"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -2290,17 +2602,38 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthResponseDto"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthResponseDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TwoFactorChallengeDto"
+                    }
+                  ]
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthResponseDto"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthResponseDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TwoFactorChallengeDto"
+                    }
+                  ]
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthResponseDto"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthResponseDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TwoFactorChallengeDto"
+                    }
+                  ]
                 }
               }
             }
@@ -2524,7 +2857,54 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BriefBlockDto"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/BriefPageDto"
+                    }
+                  ]
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BriefBlockDto"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/BriefPageDto"
+                    }
+                  ]
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BriefBlockDto"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/BriefPageDto"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -2546,7 +2926,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefFacts"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefFacts"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefFacts"
+                }
+              }
+            }
           }
         }
       }
@@ -2611,7 +3008,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefTodayDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefTodayDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefTodayDto"
+                }
+              }
+            }
           }
         }
       }
@@ -2623,7 +3037,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPolicyDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPolicyDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientPolicyDto"
+                }
+              }
+            }
           }
         }
       }
@@ -2666,7 +3097,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractQuestionsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractQuestionsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractQuestionsDto"
+                }
+              }
+            }
           }
         }
       }
@@ -2948,7 +3396,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftPriceDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftPriceDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftPriceDto"
+                }
+              }
+            }
           }
         }
       }
@@ -3041,7 +3506,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayHistoryDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayHistoryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayHistoryDto"
+                }
+              }
+            }
           }
         }
       }
@@ -4083,7 +4565,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedTokenDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedTokenDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedTokenDto"
+                }
+              }
+            }
           }
         }
       },
@@ -4093,7 +4592,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedTokenDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedTokenDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedTokenDto"
+                }
+              }
+            }
           }
         }
       },
@@ -4170,7 +4686,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigDto"
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -4211,7 +4753,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              }
+            }
           }
         }
       }
@@ -4264,7 +4823,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigBlockDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigBlockDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigBlockDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -4299,7 +4884,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CityPayDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CityPayDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CityPayDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -4311,7 +4922,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KnownWorkerDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KnownWorkerDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KnownWorkerDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -4339,7 +4976,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketReadingDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketReadingDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketReadingDto"
+                }
+              }
+            }
           }
         }
       }
@@ -4351,7 +5005,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigWithResponsesDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigWithResponsesDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigWithResponsesDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -4387,7 +5067,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GigDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -4430,7 +5136,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigReportAnswerDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigReportAnswerDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigReportAnswerDto"
+                }
+              }
+            }
           }
         }
       }
@@ -4453,7 +5176,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReputationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReputationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReputationDto"
+                }
+              }
+            }
           }
         }
       }
@@ -4465,7 +5205,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingReviewDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingReviewDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingReviewDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -4477,7 +5243,45 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SeekerDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoSeekerDto"
+                    }
+                  ]
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SeekerDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoSeekerDto"
+                    }
+                  ]
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SeekerDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoSeekerDto"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -4518,7 +5322,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeekerDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeekerDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeekerDto"
+                }
+              }
+            }
           }
         }
       }
@@ -4553,7 +5374,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeekerDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeekerDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeekerDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -4576,7 +5423,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeekerContactDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeekerContactDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeekerContactDto"
+                }
+              }
+            }
           }
         }
       }
@@ -4630,7 +5494,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              }
+            }
           }
         }
       }
@@ -4725,7 +5606,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigResponseDto"
+                }
+              }
+            }
           }
         }
       }
@@ -4779,7 +5677,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              }
+            }
           }
         }
       },
@@ -4854,7 +5769,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              }
+            }
           }
         }
       }
@@ -4908,7 +5840,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDto"
+                }
+              }
+            }
           }
         }
       }
@@ -4962,7 +5911,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GigDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5070,7 +6036,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalHistoryDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalHistoryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalHistoryDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5105,7 +6088,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordGapDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordGapDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordGapDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -5165,7 +6174,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookAnswerDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookAnswerDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookAnswerDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5215,7 +6241,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvWrittenDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvWrittenDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvWrittenDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5266,7 +6309,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvPreviewDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvPreviewDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvPreviewDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5308,7 +6368,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptReadDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptReadDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptReadDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5360,7 +6437,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleReadDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleReadDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleReadDto"
+                }
+              }
+            }
           }
         }
       }
@@ -5660,7 +6754,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChronicleChapterDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChronicleChapterDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChronicleChapterDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -5875,7 +6995,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutsWipedDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutsWipedDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutsWipedDto"
+                }
+              }
+            }
           }
         }
       }
@@ -6224,7 +7361,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKeyDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKeyDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKeyDto"
+                }
+              }
+            }
           }
         }
       }
@@ -6392,7 +7546,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatigueDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatigueDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FatigueDto"
+                }
+              }
+            }
           }
         }
       }
@@ -6422,7 +7593,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestWindowsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestWindowsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestWindowsDto"
+                }
+              }
+            }
           }
         }
       }
@@ -7922,7 +9110,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceStatusDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceStatusDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceStatusDto"
+                }
+              }
+            }
           }
         }
       }
@@ -8048,7 +9253,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenOpensDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenOpensDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenOpensDto"
+                }
+              }
+            }
           }
         }
       }
@@ -8091,7 +9313,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxProfileSavedDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxProfileSavedDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxProfileSavedDto"
+                }
+              }
+            }
           }
         }
       }
@@ -8129,7 +9368,45 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TaxReadingDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoTaxProfileDto"
+                    }
+                  ]
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TaxReadingDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoTaxProfileDto"
+                    }
+                  ]
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TaxReadingDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoTaxProfileDto"
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -9698,7 +10975,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvailabilityDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvailabilityDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvailabilityDto"
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -9750,7 +11053,33 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvailabilityDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvailabilityDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvailabilityDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -9781,7 +11110,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyWeekResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyWeekResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyWeekResultDto"
+                }
+              }
+            }
           }
         }
       }
@@ -9883,7 +11229,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverReadDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverReadDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverReadDto"
+                }
+              }
+            }
           }
         }
       },
@@ -10769,7 +12132,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannerWhoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannerWhoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannerWhoDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10792,7 +12172,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SwapDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SwapDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SwapDto"
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -10844,7 +12250,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10876,7 +12299,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10908,7 +12348,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10920,7 +12377,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramStatusDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramStatusDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramStatusDto"
+                }
+              }
+            }
           }
         }
       },
@@ -10973,7 +12447,24 @@
         },
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramLinkCodeDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramLinkCodeDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramLinkCodeDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10995,7 +12486,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherEffectDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherEffectDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherEffectDto"
+                }
+              }
+            }
           }
         }
       }
@@ -11399,12 +12907,113 @@
         },
         "additionalProperties": false
       },
+      "AccountSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_agent": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "AdvertDto": {
         "type": "object",
         "properties": {
           "text": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "AdvertReadDto": {
+        "type": "object",
+        "properties": {
+          "pay_amount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "pay_period": {
+            "type": "string",
+            "nullable": true
+          },
+          "percent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "start": {
+            "type": "string",
+            "nullable": true
+          },
+          "end": {
+            "type": "string",
+            "nullable": true
+          },
+          "break_minutes": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "AppleAppLinkDetailDto": {
+        "type": "object",
+        "properties": {
+          "appIDs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AppleAppLinksDto": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppleAppLinkDetailDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AppleAppSiteAssociationDto": {
+        "type": "object",
+        "properties": {
+          "applinks": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AppleAppLinksDto"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -11442,6 +13051,43 @@
           "lang": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "AssetLinkDto": {
+        "type": "object",
+        "properties": {
+          "relation": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AssetLinkTargetDto"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AssetLinkTargetDto": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "package_name": {
+            "type": "string"
+          },
+          "sha256_cert_fingerprints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -11509,6 +13155,79 @@
             "nullable": true
           },
           "role": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "AssistantMessageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "role": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AssistantReportDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "paragraphs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantStatDto"
+            }
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AssistantStatDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "hint": {
             "type": "string",
             "nullable": true
           }
@@ -11641,6 +13360,194 @@
         },
         "additionalProperties": false
       },
+      "BriefBlockDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "emoji": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BriefLineDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "BriefFacts": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "weekday": {
+            "type": "string"
+          },
+          "shiftName": {
+            "type": "string",
+            "nullable": true
+          },
+          "shiftFrom": {
+            "type": "string",
+            "nullable": true
+          },
+          "shiftTo": {
+            "type": "string",
+            "nullable": true
+          },
+          "monthEarned": {
+            "type": "number",
+            "format": "double"
+          },
+          "monthShifts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "monthHours": {
+            "type": "number",
+            "format": "double"
+          },
+          "goal": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "goalProgress": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "projectedMonth": {
+            "type": "number",
+            "format": "double"
+          },
+          "streakDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bestDayAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "bestDayDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "tipsShare": {
+            "type": "number",
+            "format": "double"
+          },
+          "daysToPayday": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "paydayAmounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyAmount"
+            },
+            "nullable": true
+          },
+          "highlights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "monthByCurrency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyAmount"
+            },
+            "nullable": true
+          },
+          "plannedCurrencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BriefLineDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "nullable": true
+          },
+          "tone": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BriefPageDto": {
+        "type": "object",
+        "properties": {
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BriefBlockDto"
+            }
+          },
+          "facts": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BriefFacts"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "BriefTodayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "tip": {
+            "type": "string",
+            "nullable": true
+          },
+          "mood": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string"
+          },
+          "written_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "model_wording": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "BulkColourDto": {
         "type": "object",
         "properties": {
@@ -11705,6 +13612,114 @@
         },
         "additionalProperties": false
       },
+      "ChronicleChapterDto": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "first_day": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_day": {
+            "type": "string",
+            "nullable": true
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "earned": {
+            "type": "number",
+            "format": "double"
+          },
+          "rate_first": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "rate_last": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CityMarketDto": {
+        "type": "object",
+        "properties": {
+          "median": {
+            "type": "number",
+            "format": "double"
+          },
+          "low": {
+            "type": "number",
+            "format": "double"
+          },
+          "high": {
+            "type": "number",
+            "format": "double"
+          },
+          "employers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "listings": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CityPayDto": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "per_hour": {
+            "type": "number",
+            "format": "double"
+          },
+          "market": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CityMarketDto"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ClientErrorDto": {
         "type": "object",
         "properties": {
@@ -11719,6 +13734,44 @@
           "build": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClientPlatformDto": {
+        "type": "object",
+        "properties": {
+          "min_supported": {
+            "type": "string",
+            "nullable": true
+          },
+          "latest": {
+            "type": "string",
+            "nullable": true
+          },
+          "store_url": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClientPolicyDto": {
+        "type": "object",
+        "properties": {
+          "ios": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClientPlatformDto"
+              }
+            ]
+          },
+          "android": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClientPlatformDto"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -11822,6 +13875,27 @@
         },
         "additionalProperties": false
       },
+      "ContractQuestionsDto": {
+        "type": "object",
+        "properties": {
+          "read": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "also": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "ConversionDto": {
         "type": "object",
         "properties": {
@@ -11887,6 +13961,16 @@
         },
         "additionalProperties": false
       },
+      "CopyWeekResultDto": {
+        "type": "object",
+        "properties": {
+          "copied": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "CoverageDayDto": {
         "type": "object",
         "properties": {
@@ -11924,6 +14008,122 @@
         "properties": {
           "name": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CsvPreviewDto": {
+        "type": "object",
+        "properties": {
+          "header": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "taken": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "order": {
+            "type": "string"
+          },
+          "ambiguous": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CsvPreviewRowDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CsvPreviewRowDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "nullable": true
+          },
+          "hours": {
+            "type": "string"
+          },
+          "earned": {
+            "type": "string"
+          },
+          "tips": {
+            "type": "string"
+          },
+          "place": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "taken": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CsvWrittenDto": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "places": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CurrencyAmount": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -12054,6 +14254,55 @@
           "salary": {
             "type": "number",
             "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DayHistoryDto": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayHistoryEntryDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DayHistoryEntryDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string"
+          },
+          "shift_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "worked_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "earned": {
+            "type": "number",
+            "format": "double"
+          },
+          "tips": {
+            "type": "number",
+            "format": "double"
+          },
+          "sales_units": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -12513,6 +14762,15 @@
         },
         "additionalProperties": false
       },
+      "DevResetTokenDto": {
+        "type": "object",
+        "properties": {
+          "dev_token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "DeviceSettingsDto": {
         "type": "object",
         "properties": {
@@ -12640,6 +14898,32 @@
             "items": {
               "type": "string"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DraftPriceDto": {
+        "type": "object",
+        "properties": {
+          "base_pay": {
+            "type": "number",
+            "format": "double"
+          },
+          "hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "overtime_extra": {
+            "type": "number",
+            "format": "double"
+          },
+          "overtime_hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -13052,6 +15336,45 @@
         },
         "additionalProperties": false
       },
+      "FatigueDto": {
+        "type": "object",
+        "properties": {
+          "fresh_days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deep_days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fresh_per_hour": {
+            "type": "number",
+            "format": "double"
+          },
+          "deep_per_hour": {
+            "type": "number",
+            "format": "double"
+          },
+          "percent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noticeable": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FeedTokenDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "FillResultDto": {
         "type": "object",
         "properties": {
@@ -13108,11 +15431,47 @@
         },
         "additionalProperties": false
       },
+      "ForgotAnswerDto": {
+        "type": "object",
+        "additionalProperties": false
+      },
       "ForgotBody": {
         "type": "object",
         "properties": {
           "email": {
             "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Gap": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "shift_id": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "shift_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "suggestion": {
+            "type": "number",
+            "format": "double",
             "nullable": true
           }
         },
@@ -13154,6 +15513,22 @@
         },
         "additionalProperties": false
       },
+      "GigBlockDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "GigBlockSaveDto": {
         "type": "object",
         "properties": {
@@ -13169,6 +15544,233 @@
           "slug": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "GigDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "venue": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "employment": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "schedule": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "pay_amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "pay_period": {
+            "type": "string"
+          },
+          "pay_percent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "city": {
+            "type": "string"
+          },
+          "slots": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "employer_rating": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "employer_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "responses": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "is_mine": {
+            "type": "boolean"
+          },
+          "my_response": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GigMyResponseDto"
+              }
+            ],
+            "nullable": true
+          },
+          "share_slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "worth": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GigWorthDto"
+              }
+            ],
+            "nullable": true
+          },
+          "urgent": {
+            "type": "boolean"
+          },
+          "worked_here": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "my_rating": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "trusted": {
+            "type": "boolean"
+          },
+          "contact_seen_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "contact_seen_last": {
+            "type": "string",
+            "nullable": true
+          },
+          "contact_seen_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GigMyResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "venue_phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "venue_telegram": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "GigReportAnswerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blocked": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GigReportRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "target_user_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          },
+          "reporter_user_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reporter_established": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "resolved_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "target": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GigReportTargetDto"
+              }
+            ],
+            "nullable": true
+          },
+          "open_on_target": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -13203,6 +15805,38 @@
         },
         "additionalProperties": false
       },
+      "GigReportTargetDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "venue": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          },
+          "slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "owner_banned": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "GigRespondDto": {
         "type": "object",
         "properties": {
@@ -13220,6 +15854,61 @@
           },
           "quiet": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GigResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "avatar_kind": {
+            "type": "string",
+            "nullable": true
+          },
+          "avatar_data": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "telegram": {
+            "type": "string",
+            "nullable": true
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "worker_rating": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "worker_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -13307,6 +15996,63 @@
         },
         "additionalProperties": false
       },
+      "GigWithResponsesDto": {
+        "type": "object",
+        "properties": {
+          "gig": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GigDto"
+              }
+            ]
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GigResponseDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "GigWorthDto": {
+        "type": "object",
+        "properties": {
+          "offered_per_hour": {
+            "type": "number",
+            "format": "double"
+          },
+          "your_per_hour": {
+            "type": "number",
+            "format": "double"
+          },
+          "difference_percent": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GoalCheerDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "period_from": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "celebrated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
       "GoalDto": {
         "type": "object",
         "properties": {
@@ -13314,6 +16060,22 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "GoalHistoryDto": {
+        "type": "object",
+        "properties": {
+          "weekly_streak": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cheers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalCheerDto"
+            }
           }
         },
         "additionalProperties": false
@@ -13429,6 +16191,25 @@
         },
         "additionalProperties": false
       },
+      "HandoverReadDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandoverDto"
+              }
+            ]
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopItemDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "HandoverSaveDto": {
         "type": "object",
         "properties": {
@@ -13438,6 +16219,20 @@
           },
           "text": {
             "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "HookAnswerDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
             "nullable": true
           }
         },
@@ -13595,6 +16390,51 @@
             "type": "string"
           },
           "display_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "KnownWorkerDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "avatar_kind": {
+            "type": "string",
+            "nullable": true
+          },
+          "avatar_data": {
+            "type": "string",
+            "nullable": true
+          },
+          "times_worked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "last_worked": {
+            "type": "string"
+          },
+          "rating": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "rating_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "telegram": {
             "type": "string",
             "nullable": true
           }
@@ -14106,6 +16946,46 @@
         },
         "additionalProperties": false
       },
+      "MarketReadingDto": {
+        "type": "object",
+        "properties": {
+          "median": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "low": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "high": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "employers": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "listings": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "mine": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "standing": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "MeDto": {
         "type": "object",
         "properties": {
@@ -14298,6 +17178,24 @@
         },
         "additionalProperties": false
       },
+      "NoSeekerDto": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "NoTaxProfileDto": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaxProfileReadDto"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "NoteDto": {
         "type": "object",
         "properties": {
@@ -14314,6 +17212,29 @@
           "user_id": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ParsedShiftDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "nullable": true
+          },
+          "end": {
+            "type": "string",
+            "nullable": true
+          },
+          "outside": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -14487,6 +17408,16 @@
         },
         "additionalProperties": false
       },
+      "PayoutsWipedDto": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "PayslipCheckDto": {
         "type": "object",
         "properties": {
@@ -14563,6 +17494,32 @@
         },
         "additionalProperties": false
       },
+      "PendingReviewDto": {
+        "type": "object",
+        "properties": {
+          "listing_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "listing_title": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "target_user_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "target_name": {
+            "type": "string"
+          },
+          "by_employer": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "PlaceBody": {
         "type": "object",
         "properties": {
@@ -14570,6 +17527,42 @@
             "type": "integer",
             "format": "int32",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlaceWeatherDto": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "place": {
+            "type": "string"
+          },
+          "wet_days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dry_days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wet_per_hour": {
+            "type": "number",
+            "format": "double"
+          },
+          "dry_per_hour": {
+            "type": "number",
+            "format": "double"
+          },
+          "percent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "worth": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -14627,6 +17620,59 @@
             "type": "boolean"
           },
           "is_manager": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlannerWhoDto": {
+        "type": "object",
+        "properties": {
+          "free": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerWhoRowDto"
+            }
+          },
+          "busy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerWhoRowDto"
+            }
+          },
+          "away": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerWhoRowDto"
+            }
+          },
+          "out": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerWhoRowDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlannerWhoRowDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "colour": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "trainee": {
             "type": "boolean"
           }
         },
@@ -14825,6 +17871,15 @@
         },
         "additionalProperties": false
       },
+      "PushKeyDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "PushSubscribeDto": {
         "required": [
           "auth",
@@ -14989,6 +18044,29 @@
         },
         "additionalProperties": false
       },
+      "ReceiptReadDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "date": {
+            "type": "string",
+            "nullable": true
+          },
+          "merchant": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ReconciliationDto": {
         "type": "object",
         "properties": {
@@ -15017,6 +18095,42 @@
             "items": {
               "$ref": "#/components/schemas/UnrecordedDto"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordGapDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sample": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hurts": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReferralDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "invited": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -15067,6 +18181,36 @@
         },
         "additionalProperties": false
       },
+      "ReputationDto": {
+        "type": "object",
+        "properties": {
+          "worker_rating": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "worker_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "employer_rating": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "employer_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "latest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "ResetBody": {
         "type": "object",
         "properties": {
@@ -15087,6 +18231,87 @@
           "rest_hours": {
             "type": "number",
             "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RestWindowDto": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "string"
+          },
+          "resumed": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "short": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RestWindowsDto": {
+        "type": "object",
+        "properties": {
+          "threshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestWindowDto"
+            }
+          },
+          "short_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shortest": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReviewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "author_user_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "author_name": {
+            "type": "string"
+          },
+          "by_employer": {
+            "type": "boolean"
+          },
+          "rating": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "chips": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -15970,6 +19195,51 @@
         },
         "additionalProperties": false
       },
+      "ScheduleReadDto": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParsedShiftDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ScreenOpensDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "screens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScreenTally"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ScreenTally": {
+        "type": "object",
+        "properties": {
+          "screen": {
+            "type": "string"
+          },
+          "opens": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "SecondFactorBody": {
         "type": "object",
         "properties": {
@@ -15978,6 +19248,103 @@
           },
           "code": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SeekerContactDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "telegram": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "SeekerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "avatar_kind": {
+            "type": "string",
+            "nullable": true
+          },
+          "avatar_data": {
+            "type": "string",
+            "nullable": true
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "employment": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "about": {
+            "type": "string",
+            "nullable": true
+          },
+          "availability": {
+            "type": "string",
+            "nullable": true
+          },
+          "pay_amount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "pay_period": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "telegram": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_me": {
+            "type": "boolean"
+          },
+          "worker_rating": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "worker_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "hidden": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -16037,6 +19404,63 @@
           "screen": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ServiceCheckDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ServiceStatusDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "checked_at": {
+            "type": "string"
+          },
+          "uptime_seconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "string"
+          },
+          "build": {
+            "type": "string"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceCheckDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SessionsDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountSession"
+            }
           }
         },
         "additionalProperties": false
@@ -16402,6 +19826,59 @@
         },
         "additionalProperties": false
       },
+      "SwapDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "proposer_name": {
+            "type": "string"
+          },
+          "target_name": {
+            "type": "string"
+          },
+          "proposer_date": {
+            "type": "string"
+          },
+          "proposer_shift": {
+            "type": "string"
+          },
+          "proposer_start": {
+            "type": "string"
+          },
+          "proposer_end": {
+            "type": "string"
+          },
+          "target_date": {
+            "type": "string"
+          },
+          "target_shift": {
+            "type": "string"
+          },
+          "target_start": {
+            "type": "string"
+          },
+          "target_end": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "SwapProposeDto": {
         "type": "object",
         "properties": {
@@ -16416,6 +19893,118 @@
           "note": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "TaxProfileReadDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "percent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "fixed_monthly": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "social_monthly": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "annual_limit": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "basis": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TaxProfileSavedDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TaxReadingDto": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaxProfileReadDto"
+              }
+            ]
+          },
+          "income": {
+            "type": "number",
+            "format": "double"
+          },
+          "on_income": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "flat": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "social": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "limit_used": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "limit_on": {
+            "type": "string",
+            "nullable": true
+          },
+          "fell_back_to_earned": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unconverted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -16498,6 +20087,42 @@
         },
         "additionalProperties": false
       },
+      "TelegramLinkCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "bot": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TelegramStatusDto": {
+        "type": "object",
+        "properties": {
+          "linked": {
+            "type": "boolean"
+          },
+          "bot": {
+            "type": "string"
+          },
+          "chat": {
+            "type": "string",
+            "nullable": true
+          },
+          "linked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "TipJarDto": {
         "type": "object",
         "properties": {
@@ -16544,6 +20169,18 @@
             "type": "string",
             "format": "date",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "TwoFactorChallengeDto": {
+        "type": "object",
+        "properties": {
+          "two_factor_required": {
+            "type": "boolean"
+          },
+          "ticket": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -16620,6 +20257,18 @@
           "requested_at": {
             "type": "string",
             "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WeatherEffectDto": {
+        "type": "object",
+        "properties": {
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaceWeatherDto"
+            }
           }
         },
         "additionalProperties": false

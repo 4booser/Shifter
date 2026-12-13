@@ -14,43 +14,29 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Loading, Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { dayLabel, todayKey } from '@/lib/calendar';
 import { money, plural } from '@/lib/types';
 import { t, tf } from '@/lib/i18n';
 
-/** The two things a shift needs from the shift before it: what the room took, and what went wrong. */
-interface PoolShare {
-  user_id: number;
-  name: string;
-  percent: number;
-  amount: number;
-  mine: boolean;
-}
+/*
+ * The two things a shift needs from the shift before it: what the room took,
+ * and what went wrong. Both are the server's DTOs, generated into
+ * shared/api/schema.ts.
+ */
 
-interface Pool {
-  date: string;
-  amount: number;
-  entered_by: string | null;
-  shares: PoolShare[];
-  /** What the percentages do not add up to. Often the house's slice. */
-  unallocated: number;
-}
+/** PoolDto. unallocated is what the percentages do not add up to: often the house's slice. */
+type Pool = Wire.PoolDto;
 
-interface Handover {
-  date: string;
-  text: string;
-  by: string | null;
-  updated_at: string | null;
-}
+type Handover = Wire.HandoverDto;
 
-interface StopItem {
-  id: number;
+interface StopItem extends Omit<Wire.StopItemDto, 'kind'> {
   kind: 'stop' | 'broken';
-  name: string;
-  raised_by: string;
-  raised_on: string;
-  days: number;
-  cleared: boolean;
+}
+
+/** HandoverReadDto: the note and what is out or broken. */
+interface HandoverRead extends Omit<Wire.HandoverReadDto, 'stops'> {
+  stops: StopItem[];
 }
 
 export default function CrewScreen() {
@@ -80,9 +66,7 @@ export default function CrewScreen() {
     try {
       const [poolData, handover] = await Promise.all([
         api<Pool>(`/shifter/v1/teams/${team}/planner/pool?date=${date}`),
-        api<{ note: Handover; stops: StopItem[] }>(
-          `/shifter/v1/teams/${team}/planner/handover?date=${date}`,
-        ),
+        api<HandoverRead>(`/shifter/v1/teams/${team}/planner/handover?date=${date}`),
       ]);
 
       setPool(poolData);

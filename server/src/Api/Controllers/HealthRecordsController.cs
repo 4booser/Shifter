@@ -18,14 +18,17 @@ public class HealthRecordsController : ControllerBase
     public HealthRecordsController(RecordsHealthService health) => _health = health;
 
     [HttpGet]
-    public async Task<IActionResult> Read([FromServices] Shifter.Application.Common.Time.UserToday today, CancellationToken ct)
+    public async Task<ActionResult<RecordGapDto[]>> Read([FromServices] Shifter.Application.Common.Time.UserToday today, CancellationToken ct)
         => Ok((await _health.ReadAsync(
                 User.UserId(), await today.OfAsync(User.UserId(), ct), ct))
-            .Select(gap => new
-            {
-                kind = gap.Kind,
-                count = gap.Count,
-                sample = gap.Sample,
-                hurts = gap.Hurts,
-            }));
+            .Select(gap => new RecordGapDto(gap.Kind, gap.Count, gap.Sample, gap.Hurts)));
 }
+
+/// <summary>One kind of hole in the record: how many, a few examples, and what undercounts while it stays unfilled.</summary>
+public record RecordGapDto(
+    string kind,
+    int count,
+    /// <summary>Up to three examples: dates or names, whichever the kind has.</summary>
+    string[] sample,
+    /// <summary>Which feature undercounts while this stays unfilled.</summary>
+    string hurts);

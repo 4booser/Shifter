@@ -144,14 +144,14 @@ public class FeedController : ControllerBase
 
     [Authorize]
     [HttpGet("shifter/v1/feed")]
-    public async Task<ActionResult> Current(CancellationToken ct)
-        => Ok(new { token = await _feed.CurrentAsync(User.UserId(), ct) });
+    public async Task<ActionResult<FeedTokenDto>> Current(CancellationToken ct)
+        => Ok(new FeedTokenDto(await _feed.CurrentAsync(User.UserId(), ct)));
 
     /// <summary>Creates or rotates: the previous link dies either way.</summary>
     [Authorize]
     [HttpPost("shifter/v1/feed")]
-    public async Task<ActionResult> Rotate(CancellationToken ct)
-        => Ok(new { token = await _feed.RotateAsync(User.UserId(), ct) });
+    public async Task<ActionResult<FeedTokenDto>> Rotate(CancellationToken ct)
+        => Ok(new FeedTokenDto(await _feed.RotateAsync(User.UserId(), ct)));
 
     [Authorize]
     [HttpDelete("shifter/v1/feed")]
@@ -162,3 +162,6 @@ public class FeedController : ControllerBase
         return NoContent();
     }
 }
+
+/// <summary>The secret in the calendar feed's address; null while there is no feed.</summary>
+public record FeedTokenDto(string? token);

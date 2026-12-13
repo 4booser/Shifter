@@ -3,15 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { t } from '@/lib/i18n';
 import { money } from '@/lib/types';
 
-interface CityRow {
-  city: string;
-  hours: number;
-  days: number;
-  per_hour: number;
-  market: { median: number; low: number; high: number; employers: number } | null;
+/** CityPayDto, as far as the card reads it. */
+interface CityRow extends Omit<Wire.CityPayDto, 'market'> {
+  market: Pick<Wire.CityMarketDto, 'median' | 'low' | 'high' | 'employers'> | null;
 }
 
 /** «Где мой час дороже» — the same card the web stats page shows, with the same silences: fewer than two tagged… */

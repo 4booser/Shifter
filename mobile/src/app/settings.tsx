@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, API_BASE } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { APP_BUILD, APP_VERSION } from '@/lib/build-info';
 import { useUpdateGate } from '@/lib/update-gate';
 import { Consents, consents } from '@/lib/consents';
@@ -26,14 +27,8 @@ import { useEye } from '@/lib/eye';
 import { t, useLang } from '@/lib/i18n';
 import { buzz } from '@/lib/haptics';
 
-interface Profile {
-  login: string;
-  first_name: string;
-  last_name: string | null;
-  email: string | null;
-  /** Hours of rest that count as enough between shifts. */
-  rest_hours: number;
-}
+/** ProfileDto, as far as settings read it. rest_hours: the hours of rest that count as enough between shifts. */
+type Profile = Pick<Wire.ProfileDto, 'login' | 'first_name' | 'last_name' | 'email' | 'rest_hours'>;
 
 /** The hub. */
 export default function SettingsScreen() {

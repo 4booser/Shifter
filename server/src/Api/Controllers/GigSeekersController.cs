@@ -20,7 +20,7 @@ public class GigSeekersController : ControllerBase
 
     /// <summary>The people looking for work. A list of who they are; how to reach any one of them is the next route.</summary>
     [HttpGet("seekers")]
-    public async Task<IActionResult> Seekers(
+    public async Task<ActionResult<SeekerDto[]>> Seekers(
         [FromQuery] string? category, [FromQuery] string? city,
         [FromQuery] string? employment, CancellationToken ct)
         => Ok(await _gigs.SeekersAsync(User.UserId(), category, city, employment, ct));
@@ -28,14 +28,18 @@ public class GigSeekersController : ControllerBase
     /// <summary>How to reach the person on one card.</summary>
     [HttpGet("seekers/{id:int}/contact")]
     [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
-    public async Task<IActionResult> SeekerContact(int id, CancellationToken ct)
+    public async Task<ActionResult<SeekerContactDto>> SeekerContact(int id, CancellationToken ct)
         => Ok(await _gigs.SeekerContactAsync(User.UserId(), id, ct));
 
     [HttpGet("seeker")]
-    public async Task<IActionResult> MySeeker(CancellationToken ct)
-        => Ok(await _gigs.MySeekerAsync(User.UserId(), ct) as object ?? new { });
+    [AlsoAnswers(typeof(NoSeekerDto))]
+    public async Task<ActionResult<SeekerDto>> MySeeker(CancellationToken ct)
+        => Ok(await _gigs.MySeekerAsync(User.UserId(), ct) as object ?? new NoSeekerDto());
 
     [HttpPut("seeker")]
-    public async Task<IActionResult> SaveSeeker([FromBody] SeekerSaveDto request, CancellationToken ct)
+    public async Task<ActionResult<SeekerDto>> SaveSeeker([FromBody] SeekerSaveDto request, CancellationToken ct)
         => Ok(await _gigs.SaveSeekerAsync(User.UserId(), request, ct));
 }
+
+/// <summary>The caller's card where they have none: an empty object.</summary>
+public record NoSeekerDto;

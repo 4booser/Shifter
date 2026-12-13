@@ -21,7 +21,7 @@ const coded = (): Record<string, string> => {
 
 /** The currency codes a place is refused with, read off the server, so a new one without a phrase fails here. */
 const refusals = (): string[] => {
-  const source = read('server', 'src', 'Application', 'Features', 'business', 'Services', 'LocationHandler.cs');
+  const source = read('server', 'src', 'Application', 'Features', 'Business', 'Services', 'LocationHandler.cs');
 
   return [...new Set([...source.matchAll(/"(currency\.[a-z]+)"/g)].map((match) => match[1]))].sort();
 };

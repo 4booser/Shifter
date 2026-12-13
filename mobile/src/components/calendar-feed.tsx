@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Share, StyleSheet, Text, View } from 'react-n
 import { Press } from '@/components/motion';
 import { Palette, FontSize } from '@/constants/theme';
 import { api, API_BASE } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { t } from '@/lib/i18n';
 
 /** The site's calendar-subscription card, on the device the calendar actually lives on. */
@@ -13,7 +14,7 @@ export function CalendarFeedCard({ palette }: { palette: Palette }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void api<{ token: string | null }>('/shifter/v1/feed')
+    void api<Wire.FeedTokenDto>('/shifter/v1/feed')
       .then((response) => setToken(response.token))
       .catch(() => setToken(null));
   }, []);
@@ -36,7 +37,7 @@ export function CalendarFeedCard({ palette }: { palette: Palette }) {
 
   const turnOn = () =>
     run(async () => {
-      const response = await api<{ token: string }>('/shifter/v1/feed', { method: 'POST', body: {} });
+      const response = await api<Wire.FeedTokenDto>('/shifter/v1/feed', { method: 'POST', body: {} });
 
       setToken(response.token);
     });

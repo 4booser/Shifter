@@ -103,8 +103,8 @@ public class PayoutsController : ControllerBase
     /// <summary>The clean slate: every payment and every period verdict, gone.</summary>
     [HttpDelete]
     [Route("payouts")]
-    public async Task<ActionResult<object>> WipePayouts(CancellationToken ct)
-        => Ok(new { deleted = await _payoutHandler.WipeAsync(User.UserId(), ct) });
+    public async Task<ActionResult<PayoutsWipedDto>> WipePayouts(CancellationToken ct)
+        => Ok(new PayoutsWipedDto(await _payoutHandler.WipeAsync(User.UserId(), ct)));
 
     [HttpDelete]
     [Route("payouts/{id:int}")]
@@ -124,3 +124,6 @@ public record SettlePeriodDto(
     /// <summary>"paid", "written-off", or null to reopen it.</summary>
     string? kind,
     string? note);
+
+/// <summary>How many payments the clean slate took away.</summary>
+public record PayoutsWipedDto(int deleted);

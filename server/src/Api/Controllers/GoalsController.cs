@@ -30,7 +30,7 @@ public class GoalsController : ControllerBase
     /// <summary>The trophy shelf: every crossed goal, kept, newest first — plus the current run of closed weeks, said as a…</summary>
     [HttpGet]
     [Route("goals/history")]
-    public async Task<IActionResult> GoalHistory(CancellationToken ct)
+    public async Task<ActionResult<GoalHistoryDto>> GoalHistory(CancellationToken ct)
         => Ok(await _cheers.OfAsync(User.UserId(), ct));
 
     [HttpGet]

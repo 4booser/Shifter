@@ -25,42 +25,61 @@ public class GigMarketController : ControllerBase
 
     /// <summary>What the board pays for a job in a city, and where the caller sits in it.</summary>
     [HttpGet("cities")]
-    public async Task<IActionResult> Cities(CancellationToken ct)
-        => Ok((await _cities.ReadAsync(User.UserId(), ct)).Select(row => new
-        {
-            city = row.City,
-            hours = row.Hours,
-            days = row.Days,
-            per_hour = row.PerHour,
-            market = row.Market is null ? null : new
-            {
-                median = row.Market.Median,
-                low = row.Market.Low,
-                high = row.Market.High,
-                employers = row.Market.Employers,
-                listings = row.Market.Listings,
-            },
-        }));
+    public async Task<ActionResult<CityPayDto[]>> Cities(CancellationToken ct)
+        => Ok((await _cities.ReadAsync(User.UserId(), ct)).Select(row => new CityPayDto(
+            row.City,
+            row.Hours,
+            row.Days,
+            row.PerHour,
+            row.Market is null ? null : new CityMarketDto(
+                row.Market.Median,
+                row.Market.Low,
+                row.Market.High,
+                row.Market.Employers,
+                row.Market.Listings))));
 
     [HttpGet("market")]
-    public async Task<IActionResult> Market(
+    public async Task<ActionResult<MarketReadingDto>> Market(
         [FromQuery] string city, [FromQuery] string category, CancellationToken ct)
     {
         var reading = await _market.ReadAsync(
             User.UserId(), (city ?? string.Empty).Trim(), GigRules.ParseCategory(category), ct);
 
-        return Ok(new
-        {
-            // Null all the way down where there are not enough separate
-            // employers behind the number. A client cannot round a null up
-            // into a confident figure the way it can round a zero.
-            median = reading.Band?.Median,
-            low = reading.Band?.Low,
-            high = reading.Band?.High,
-            employers = reading.Band?.Employers,
-            listings = reading.Band?.Listings,
-            mine = reading.Mine,
-            standing = reading.Standing,
-        });
+        return Ok(new MarketReadingDto(
+            reading.Band?.Median,
+            reading.Band?.Low,
+            reading.Band?.High,
+            reading.Band?.Employers,
+            reading.Band?.Listings,
+            reading.Mine,
+            reading.Standing));
     }
 }
+
+/// <summary>The caller's own hourly pay in one city, beside what the board pays there.</summary>
+public record CityPayDto(
+    string city,
+    double hours,
+    int days,
+    decimal per_hour,
+    /// <summary>Null where the board cannot carry a public number for the city.</summary>
+    CityMarketDto? market);
+
+/// <summary>What the board pays by the hour in a city: the median, the quartiles, and how many employers and listings it was read from.</summary>
+public record CityMarketDto(decimal median, decimal low, decimal high, int employers, int listings);
+
+/// <summary>What the board pays for a job in a city, and where the caller sits in it.</summary>
+/// <remarks>
+/// Null all the way down where there are not enough separate employers behind
+/// the number. A client cannot round a null up into a confident figure the way
+/// it can round a zero.
+/// </remarks>
+public record MarketReadingDto(
+    decimal? median,
+    decimal? low,
+    decimal? high,
+    int? employers,
+    int? listings,
+    /// <summary>The caller's own average hourly rate, where they are paid by the hour.</summary>
+    decimal? mine,
+    string? standing);

@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 
 import { calendarApi } from '@/lib/api/calendar';
 import { apiErrorMessage, HttpError } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import { CalendarDayData } from '@/lib/calendar/models';
 import { hoursOn } from '@/lib/calendar/shift-hours';
 import { PhotoConsentNeeded, PhotoUnreadable, postPhoto } from '@/lib/import/photo';
@@ -16,14 +17,14 @@ import { Icon } from '@/components/ui/icon';
 import { Modal } from '@/components/ui/modal';
 import { PhotoConsent } from '@/components/dashboard/photo-consent';
 
-interface ParsedRow {
-  date: string;
-  name: string;
-  /** "HH:mm", or null where the sheet gave a code without hours: the person says which shift it is. */
-  start: string | null;
-  end: string | null;
+/** ParsedShiftDto. Start and end are "HH:mm", or null where the sheet gave a code without hours: the person says which shift it is. */
+interface ParsedRow extends Omit<Wire.ParsedShiftDto, 'outside'> {
   /** Not in the month asked about, but in a week at its edge. An older server does not say. */
   outside?: boolean;
+}
+
+interface ScheduleRead extends Omit<Wire.ScheduleReadDto, 'days'> {
+  days: ParsedRow[];
 }
 
 interface Draft extends ParsedRow {
@@ -127,7 +128,7 @@ export function PhotoImportModal({ open, onClose }: { open: boolean; onClose: ()
     setError(null);
 
     try {
-      const data = await postPhoto<{ days: ParsedRow[] }>('/shifter/v1/import/schedule', file, {
+      const data = await postPhoto<ScheduleRead>('/shifter/v1/import/schedule', file, {
         employee: settings.scheduleName.trim(),
         year: `${month.year}`,
         month: `${month.month}`,

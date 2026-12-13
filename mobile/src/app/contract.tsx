@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { contractToSend } from '@/lib/contract';
 import { t } from '@/lib/i18n';
 
@@ -47,7 +48,7 @@ export default function ContractScreen() {
   const router = useRouter();
 
   const [text, setText] = useState('');
-  const [result, setResult] = useState<{ read: boolean; missing: string[]; also: string[] } | null>(null);
+  const [result, setResult] = useState<Wire.ContractQuestionsDto | null>(null);
   const [busy, setBusy] = useState(false);
 
   return (
@@ -82,7 +83,7 @@ export default function ContractScreen() {
           onPress={() => {
             setBusy(true);
 
-            void api<{ read: boolean; missing: string[]; also: string[] }>(
+            void api<Wire.ContractQuestionsDto>(
               '/shifter/v1/contract/questions',
               { body: { text: contractToSend(text) } },
             )

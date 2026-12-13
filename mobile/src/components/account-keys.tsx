@@ -4,6 +4,7 @@ import { ActivityIndicator, Linking, Share, StyleSheet, Text, TextInput, View } 
 import { Press } from '@/components/motion';
 import { Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { t } from '@/lib/i18n';
 import { passwordProblem } from '@/lib/password-rules';
 import { PASSWORD_HINT, PASSWORD_TOO_LONG } from '@/lib/password-words';
@@ -166,7 +167,7 @@ function TwoFactorCard({
 
   const begin = () =>
     run(async () => {
-      const response = await api<{ secret: string; otpauth_url: string }>(
+      const response = await api<Wire.TwoFactorSetupDto>(
         '/shifter/v1/auth/2fa/setup',
         { method: 'POST', body: {} },
       );
@@ -178,7 +179,7 @@ function TwoFactorCard({
 
   const enable = () =>
     run(async () => {
-      const response = await api<{ backup_codes: string[] }>('/shifter/v1/auth/2fa/enable', {
+      const response = await api<Wire.BackupCodesDto>('/shifter/v1/auth/2fa/enable', {
         method: 'POST',
         body: { code: code.trim() },
       });

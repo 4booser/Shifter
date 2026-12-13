@@ -19,22 +19,18 @@ namespace Shifter.Api.Controllers;
 public class ClientPolicyController(IConfiguration configuration) : ControllerBase
 {
     [HttpGet]
-    public IActionResult Get() => Ok(new
-    {
-        ios = Platform("Ios"),
-        android = Platform("Android"),
-    });
+    public ActionResult<ClientPolicyDto> Get() => Ok(new ClientPolicyDto(
+        Platform("Ios"),
+        Platform("Android")));
 
-    private object Platform(string name)
+    private ClientPlatformDto Platform(string name)
     {
         var section = configuration.GetSection($"ClientPolicy:{name}");
 
-        return new
-        {
-            min_supported = ClientVersion.Normalize(section["MinSupported"]),
-            latest = ClientVersion.Normalize(section["Latest"]),
-            store_url = StoreUrl(section["StoreUrl"]),
-        };
+        return new ClientPlatformDto(
+            ClientVersion.Normalize(section["MinSupported"]),
+            ClientVersion.Normalize(section["Latest"]),
+            StoreUrl(section["StoreUrl"]));
     }
 
     /// <summary>A store page, or nothing: the phone opens whatever this says, and only a page over https is a page it should open.</summary>
@@ -43,3 +39,9 @@ public class ClientPolicyController(IConfiguration configuration) : ControllerBa
             ? uri.AbsoluteUri
             : null;
 }
+
+/// <summary>The policy for each phone platform.</summary>
+public record ClientPolicyDto(ClientPlatformDto ios, ClientPlatformDto android);
+
+/// <summary>One platform's oldest build still answered as it should, its newest build, and where to get it; null where unset.</summary>
+public record ClientPlatformDto(string? min_supported, string? latest, string? store_url);

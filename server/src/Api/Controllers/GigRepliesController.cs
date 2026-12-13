@@ -19,18 +19,18 @@ public class GigRepliesController : ControllerBase
     public GigRepliesController(GigService gigs) => _gigs = gigs;
 
     [HttpGet("replies")]
-    public async Task<IActionResult> MyReplies(CancellationToken ct)
+    public async Task<ActionResult<GigDto[]>> MyReplies(CancellationToken ct)
         => Ok(await _gigs.MyRepliesAsync(User.UserId(), ct));
 
     [HttpPost("{id:int}/respond")]
     [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
-    public async Task<IActionResult> Respond(int id, [FromBody] GigRespondDto request, CancellationToken ct)
+    public async Task<ActionResult<GigDto>> Respond(int id, [FromBody] GigRespondDto request, CancellationToken ct)
         => Ok(await _gigs.RespondAsync(User.UserId(), id, request, ct));
 
     /// <summary>The person's yes on a quiet reply: their contacts go to the venue now.</summary>
     [HttpPost("{id:int}/respond/open")]
     [EnableRateLimiting(HardeningExtensions.ContactPolicy)]
-    public async Task<IActionResult> Open(int id, [FromBody] GigRespondDto request, CancellationToken ct)
+    public async Task<ActionResult<GigDto>> Open(int id, [FromBody] GigRespondDto request, CancellationToken ct)
         => Ok(await _gigs.OpenAsync(User.UserId(), id, request, ct));
 
     [HttpDelete("{id:int}/respond")]
@@ -42,7 +42,7 @@ public class GigRepliesController : ControllerBase
     }
 
     [HttpPost("{id:int}/replies/{replyId:int}/accept")]
-    public async Task<IActionResult> Accept(
+    public async Task<ActionResult<GigResponseDto>> Accept(
         int id, int replyId, [FromBody] GigAcceptDto? request, CancellationToken ct)
         => Ok(await _gigs.AcceptAsync(User.UserId(), id, replyId, request, ct));
 }

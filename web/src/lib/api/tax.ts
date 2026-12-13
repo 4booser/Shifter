@@ -1,44 +1,34 @@
 'use client';
 
+import type * as Wire from '@/lib/api/schema';
+
 import { todayKey } from '../calendar/calendar-date';
 import { api } from './http';
 
 const API = '/shifter/v1/tax';
 
-/** Somebody's own tax arrangement, in their own numbers. */
-export interface TaxProfile {
-  name: string;
-  year: number;
-  /** Null means the arrangement has no percentage — which is not zero per cent. */
-  percent: number | null;
-  fixed_monthly: number | null;
-  social_monthly: number | null;
-  annual_limit: number | null;
-  /** "paid" counts money that arrived; "earned" counts what the shifts came to. */
-  basis: string;
-}
+/**
+ * Somebody's own tax arrangement, in their own numbers. A null percent means
+ * the arrangement has no percentage, which is not zero per cent; basis "paid"
+ * counts money that arrived, "earned" what the shifts came to.
+ */
+export type TaxProfile = Wire.TaxProfileReadDto;
 
-export interface TaxReading {
-  /** Null where nothing has been entered for the year. Not an empty profile. */
-  profile: TaxProfile | null;
-  income?: number;
-  on_income?: number | null;
-  flat?: number | null;
-  social?: number | null;
-  total?: number;
-  /** Share of their own stated ceiling, 0..1. */
-  limit_used?: number | null;
-  /** Roughly when the ceiling is reached at the pace so far. */
-  limit_on?: string | null;
-  /** They asked for money received and have recorded none. */
-  fell_back_to_earned?: boolean;
-  /** The currency the income, the tax and the share of the ceiling are counted in. Absent from an older server. */
-  currency?: string;
-  /** Every currency the year's money came in. More than one means part of it was converted. */
-  currencies?: string[];
-  /** Currencies with no rate: their money is left out of the income, and the share of the ceiling is not given. */
-  unconverted?: string[];
-}
+/**
+ * The year's reading: TaxReadingDto, or NoTaxProfileDto where nothing has
+ * been entered for the year, whose null profile is not an empty one and which
+ * carries nothing else. Read here as one shape, the figures absent from the
+ * second, and the currencies from a server older than them.
+ *
+ * limit_used is the share of their own stated ceiling, 0..1, and limit_on
+ * roughly when it is reached at the pace so far; fell_back_to_earned says
+ * they asked for money received and have recorded none. Currency is what the
+ * income, the tax and the share are counted in; currencies is every one the
+ * year's money came in, more than one meaning part of it was converted;
+ * unconverted those with no rate, whose money is left out of the income, and
+ * then the share of the ceiling is not given.
+ */
+export interface TaxReading extends Wire.NoTaxProfileDto, Partial<Omit<Wire.TaxReadingDto, 'profile'>> {}
 
 /** What the card has to say about currencies: nothing, that money was converted, or that some could not be. */
 export type TaxCurrencyNotice =

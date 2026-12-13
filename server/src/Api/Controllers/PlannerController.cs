@@ -28,22 +28,15 @@ public class PlannerController : ControllerBase
 
     /// <summary>The day's cast: who can be asked, who stands, who said no.</summary>
     [HttpGet("who")]
-    public async Task<IActionResult> Who(
+    public async Task<ActionResult<PlannerWhoDto>> Who(
         int teamId, [FromQuery] DateOnly date, CancellationToken ct)
     {
         var read = await _planner.WhoAsync(teamId, User.UserId(), date, ct);
 
-        object Rows(IEnumerable<Application.Features.Teams.Services.PlannerService.WhoRow> rows)
-            => rows.Select(row => new
-            {
-                user_id = row.UserId,
-                name = row.Name,
-                colour = row.Colour,
-                detail = row.Detail,
-                trainee = row.Trainee,
-            });
+        IEnumerable<PlannerWhoRowDto> Rows(IEnumerable<Application.Features.Teams.Services.PlannerService.WhoRow> rows)
+            => rows.Select(row => new PlannerWhoRowDto(row.UserId, row.Name, row.Colour, row.Detail, row.Trainee));
 
-        return Ok(new { free = Rows(read.Free), busy = Rows(read.Busy), away = Rows(read.Away), @out = Rows(read.Out) });
+        return Ok(new PlannerWhoDto(Rows(read.Free), Rows(read.Busy), Rows(read.Away), Rows(read.Out)));
     }
 
     [HttpPost("publish")]
@@ -61,18 +54,18 @@ public class PlannerController : ControllerBase
         => Ok(await _planner.FillAsync(teamId, User.UserId(), request, ct));
 
     [HttpPost("copy-week")]
-    public async Task<IActionResult> CopyWeek(
+    public async Task<ActionResult<CopyWeekResultDto>> CopyWeek(
         int teamId, [FromQuery(Name = "week_start")] DateOnly weekStart, CancellationToken ct)
         => Ok(await _planner.CopyWeekAsync(teamId, User.UserId(), weekStart, ct));
 
     [HttpGet("availability")]
-    public async Task<IActionResult> Availability(
+    public async Task<ActionResult<AvailabilityDto[]>> Availability(
         int teamId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct)
         => Ok(await _planner.AvailabilityAsync(teamId, User.UserId(), from, to, ct));
 
     /// <summary>Blocks a day, or lifts the block when it is already there.</summary>
     [HttpPost("availability")]
-    public async Task<IActionResult> ToggleAvailability(
+    public async Task<ActionResult<AvailabilityDto[]>> ToggleAvailability(
         int teamId, [FromBody] AvailabilitySaveDto request, CancellationToken ct)
         => Ok(await _planner.ToggleAvailabilityAsync(teamId, User.UserId(), request, ct));
 
@@ -87,3 +80,13 @@ public class PlannerController : ControllerBase
 
     public record SetManagerBody(bool is_manager);
 }
+
+/// <summary>The day's cast: who can be asked, who already stands, who said they cannot, and who is out on a gig of their own.</summary>
+public record PlannerWhoDto(
+    IEnumerable<PlannerWhoRowDto> free,
+    IEnumerable<PlannerWhoRowDto> busy,
+    IEnumerable<PlannerWhoRowDto> away,
+    IEnumerable<PlannerWhoRowDto> @out);
+
+/// <summary>One person in the day's cast, with what puts them where they are.</summary>
+public record PlannerWhoRowDto(int user_id, string name, string colour, string? detail, bool trainee);

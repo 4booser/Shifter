@@ -3,14 +3,10 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { t } from '@/lib/i18n';
 
-interface Gap {
-  kind: string;
-  count: number;
-  sample: string[];
-  hurts: string;
-}
+type Gap = Wire.RecordGapDto;
 
 const KIND: Record<string, { title: string; hurts: string }> = {
   tips_unsaid: { title: 'Смены без записанных чаевых', hurts: 'занижает «чай по дням недели» и итоги месяца' },

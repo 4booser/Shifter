@@ -1,70 +1,26 @@
 'use client';
 
+import type * as Wire from '@/lib/api/schema';
+
 import { api } from './http';
 
 export type WebhookKind = 'sales' | 'hours' | 'both';
 export type DeliveryStatus = 'applied' | 'duplicate' | 'rejected' | 'failed' | 'empty';
 
-/** Mirrors WebhookDto. */
-export interface Webhook {
-  id: number;
-  name: string;
+export interface Webhook extends Omit<Wire.WebhookDto, 'kind'> {
   kind: WebhookKind;
-  url_path: string;
-  token: string;
-  secret: string;
-  active: boolean;
-  default_shift_id: number | null;
-  default_shift_name: string | null;
-  mapping: string | null;
-  signature_header: string | null;
-  signature_secret: string | null;
-  created_at: string;
-  last_delivery_at: string | null;
-  recent_applied: number;
-  recent_failed: number;
 }
 
-export interface WebhookSave {
-  name: string;
+export interface WebhookSave extends Omit<Wire.WebhookSaveDto, 'kind'> {
   kind: WebhookKind;
-  active: boolean;
-  default_shift_id: number | null;
-  mapping: string | null;
-  signature_header: string | null;
-  signature_secret: string | null;
 }
 
-export interface Delivery {
-  id: number;
-  received_at: string;
+export interface Delivery extends Omit<Wire.DeliveryDto, 'status'> {
   status: DeliveryStatus;
-  external_id: string | null;
-  applied_date: string | null;
-  error: string | null;
-  payload: string;
 }
 
-export interface IngestResult {
+export interface IngestResult extends Omit<Wire.IngestResultDto, 'status'> {
   status: 'applied' | 'duplicate' | 'preview' | 'empty';
-  date: string | null;
-  preview: {
-    sales: { sales_id: number; name: string; quantity: number; unit_price: number; earned: number }[];
-    tips: number | null;
-    tips_cash: number | null;
-    deductions: number | null;
-    note: string | null;
-    replace: boolean;
-    shift: {
-      shift_id: number;
-      name: string;
-      start_time: string;
-      end_time: string;
-      break_minutes: number;
-      hours: number;
-      worked: boolean;
-    } | null;
-  } | null;
 }
 
 const HOOKS = '/shifter/v1/webhooks';

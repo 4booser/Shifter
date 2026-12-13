@@ -19,6 +19,7 @@ import { Press } from '@/components/motion';
 import { useAutoStart } from '@/store/autostart';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { WEEK_NAMES } from '@/lib/calendar';
 import { EventKind, EventTemplate, money, rateLine, ShiftTemplate } from '@/lib/types';
 import { t } from '@/lib/i18n';
@@ -33,12 +34,7 @@ import {
 import { ColourPicker } from '@/components/colour-picker';
 import { buzz } from '@/lib/haptics';
 
-interface Place {
-  id: number;
-  name: string;
-  colour: string;
-  archived: boolean;
-}
+type Place = Pick<Wire.LocationDto, 'id' | 'name' | 'colour' | 'archived'>;
 
 // The week was missing here, so a weekly template opened as hourly and saving it without touching anything…
 type Period = 'hour' | 'day' | 'week' | 'month';
@@ -625,14 +621,7 @@ function TemplateEditor({
     setReading(true);
 
     try {
-      const read = await api<{
-        pay_amount: number | null;
-        pay_period: string | null;
-        percent: number | null;
-        start: string | null;
-        end: string | null;
-        break_minutes: number | null;
-      }>('/shifter/v1/advert/read', { body: { text: advert } });
+      const read = await api<Wire.AdvertReadDto>('/shifter/v1/advert/read', { body: { text: advert } });
 
       // Only what the advert actually said; blanks stay blank.
       if (read.pay_amount !== null) setAmount(`${read.pay_amount}`);

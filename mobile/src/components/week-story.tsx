@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { todayKey } from '@/lib/calendar';
 import { eyeShut } from '@/lib/eye';
 import { t } from '@/lib/i18n';
-import { CalendarDayData, money } from '@/lib/types';
+import { DaysResponse, money } from '@/lib/types';
 
 /** The week as a story card: a dark 9:16 picture for wherever pictures go. */
 interface WeekFacts {
@@ -93,7 +93,7 @@ export function WeekStoryCard({ palette }: { palette: Palette }) {
   useEffect(() => {
     const weigh = async (weeksBack: number): Promise<WeekFacts> => {
       const range = weekRange(weeksBack);
-      const data = await api<{ days: CalendarDayData[]; hours: number; total_earned: number }>(
+      const data = await api<Pick<DaysResponse, 'days' | 'hours' | 'total_earned'>>(
         `/shifter/v1/days?from=${range.from}&to=${range.to}`,
       );
       const byDay = new Array(7).fill(0) as number[];

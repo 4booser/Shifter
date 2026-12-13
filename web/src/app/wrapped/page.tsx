@@ -6,6 +6,7 @@ import { earnedInRange } from '@/lib/calendar/earned';
 import { calendarApi } from '@/lib/api/calendar';
 import { api } from '@/lib/api/http';
 import { apiErrorMessage } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import { currentMonth, fromKey, todayKey } from '@/lib/calendar/calendar-date';
 import { forecastOfRange } from '@/lib/calendar/forecast';
 import { averagesFor, bestDay, bestWeek, change, countShifts, longestStreak, restDays } from '@/lib/calendar/insights';
@@ -64,10 +65,8 @@ function Wrapped() {
   const [storiesOpen, setStoriesOpen] = useState(false);
   const settings = useSettings((state) => state.settings);
 
-  const [shelf, setShelf] = useState<{
-    cheers: { period: string; period_from: string; amount: number }[];
-  } | null>(null);
-  const [cities, setCities] = useState<{ city: string; per_hour: number }[]>([]);
+  const [shelf, setShelf] = useState<Wire.GoalHistoryDto | null>(null);
+  const [cities, setCities] = useState<Wire.CityPayDto[]>([]);
 
   useEffect(() => {
     setLoading(true);
@@ -84,10 +83,8 @@ function Wrapped() {
       .finally(() => setLoading(false));
 
     // The year's other chapters: absent where the data is, honestly.
-    void api<{ cheers: { period: string; period_from: string; amount: number }[] }>(
-      '/shifter/v1/goals/history',
-    ).then(setShelf).catch(() => setShelf(null));
-    void api<{ city: string; per_hour: number }[]>('/shifter/v1/gigs/cities')
+    void api<Wire.GoalHistoryDto>('/shifter/v1/goals/history').then(setShelf).catch(() => setShelf(null));
+    void api<Wire.CityPayDto[]>('/shifter/v1/gigs/cities')
       .then(setCities)
       .catch(() => setCities([]));
   }, [year]);

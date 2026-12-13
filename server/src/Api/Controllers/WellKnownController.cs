@@ -27,29 +27,20 @@ public class WellKnownController(IConfiguration configuration) : ControllerBase
     /// <summary>Read by iOS from both hosts, over https, with no redirect, as JSON.</summary>
     [HttpGet]
     [Route("apple-app-site-association")]
-    public IActionResult AppleAppSiteAssociation()
+    public ActionResult<AppleAppSiteAssociationDto> AppleAppSiteAssociation()
     {
         string[] apps = Listed("AppLinks:AppleAppIds");
 
         if (apps.Length == 0) return NotFound();
 
-        return Json(new
-        {
-            applinks = new
-            {
-                details = new[]
-                {
-                    new
-                    {
-                        appIDs = apps,
-                        components = new[]
-                        {
-                            new Dictionary<string, string> { ["/"] = JoinPaths, ["comment"] = "An invite into a team" },
-                        },
-                    },
-                },
-            },
-        });
+        return Json(new AppleAppSiteAssociationDto(new AppleAppLinksDto(
+        [
+            new AppleAppLinkDetailDto(
+                apps,
+                [
+                    new Dictionary<string, string> { ["/"] = JoinPaths, ["comment"] = "An invite into a team" },
+                ]),
+        ])));
     }
 
     /// <summary>Read by Android to verify the app's claim on the same links.</summary>
@@ -60,7 +51,7 @@ public class WellKnownController(IConfiguration configuration) : ControllerBase
     /// </remarks>
     [HttpGet]
     [Route("assetlinks.json")]
-    public IActionResult AssetLinks()
+    public ActionResult<AssetLinkDto[]> AssetLinks()
     {
         string? package = configuration["AppLinks:AndroidPackage"]?.Trim();
         string[] fingerprints = Listed("AppLinks:AndroidFingerprints");
@@ -69,16 +60,9 @@ public class WellKnownController(IConfiguration configuration) : ControllerBase
 
         return Json(new[]
         {
-            new
-            {
-                relation = new[] { "delegate_permission/common.handle_all_urls" },
-                target = new
-                {
-                    @namespace = "android_app",
-                    package_name = package,
-                    sha256_cert_fingerprints = fingerprints,
-                },
-            },
+            new AssetLinkDto(
+                ["delegate_permission/common.handle_all_urls"],
+                new AssetLinkTargetDto("android_app", package, fingerprints)),
         });
     }
 
@@ -106,3 +90,18 @@ public class WellKnownController(IConfiguration configuration) : ControllerBase
         StatusCode = StatusCodes.Status200OK,
     };
 }
+
+/// <summary>The file iOS reads to let the app open the links it claims.</summary>
+public record AppleAppSiteAssociationDto(AppleAppLinksDto applinks);
+
+/// <summary>The links the app claims, per app.</summary>
+public record AppleAppLinksDto(AppleAppLinkDetailDto[] details);
+
+/// <summary>The apps that open a set of links, and the paths those links are on.</summary>
+public record AppleAppLinkDetailDto(string[] appIDs, Dictionary<string, string>[] components);
+
+/// <summary>One statement Android reads to verify the app's claim on the links.</summary>
+public record AssetLinkDto(string[] relation, AssetLinkTargetDto target);
+
+/// <summary>The app a statement is about: its package and the fingerprints of the key it is signed with.</summary>
+public record AssetLinkTargetDto(string @namespace, string package_name, string[] sha256_cert_fingerprints);

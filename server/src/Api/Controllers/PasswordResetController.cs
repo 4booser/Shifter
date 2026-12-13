@@ -29,12 +29,13 @@ public class PasswordResetController : ControllerBase
     [AllowAnonymous]
     [Route("password/forgot")]
     [EnableRateLimiting(HardeningExtensions.AuthPolicy)]
-    [ProducesResponseType(StatusCodes.Status202Accepted)]
-    public async Task<IActionResult> Forgot([FromBody] ForgotBody request, CancellationToken ct)
+    [ProducesResponseType(typeof(ForgotAnswerDto), StatusCodes.Status202Accepted)]
+    [AlsoAnswers(typeof(DevResetTokenDto))]
+    public async Task<ActionResult<ForgotAnswerDto>> Forgot([FromBody] ForgotBody request, CancellationToken ct)
     {
         var token = await _resets.RequestAsync(request.email, _environment.IsDevelopment(), ct);
 
-        return Accepted(token is null ? new { } : new { dev_token = token } as object);
+        return token is null ? Accepted(new ForgotAnswerDto()) : Accepted(new DevResetTokenDto(token));
     }
 
     [HttpPost]
@@ -53,3 +54,9 @@ public class PasswordResetController : ControllerBase
 public record ForgotBody(string? email);
 
 public record ResetBody(string? token, string? password);
+
+/// <summary>The answer to a lost password: nothing, whether or not the address has an account.</summary>
+public record ForgotAnswerDto;
+
+/// <summary>The same answer in development, carrying the reset token so the flow can be tried without a mailbox.</summary>
+public record DevResetTokenDto(string dev_token);

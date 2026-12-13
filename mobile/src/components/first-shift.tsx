@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { ShiftTemplate } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
@@ -84,7 +85,7 @@ export function FirstShift({
       let placeId: number | null = null;
 
       if (venue.trim() !== '') {
-        const place = await api<{ id: number }>('/shifter/v1/locations', {
+        const place = await api<Pick<Wire.LocationDto, 'id'>>('/shifter/v1/locations', {
           body: {
             name: venue.trim(),
             address: null,

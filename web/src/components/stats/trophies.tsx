@@ -3,21 +3,12 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import { useMoney } from '@/lib/settings/money';
 import { useI18n } from '@/lib/i18n';
 import { Panel } from './panel';
 
-interface Cheer {
-  period: string;
-  period_from: string;
-  amount: number;
-  celebrated_at: string;
-}
-
-interface Shelf {
-  weekly_streak: number;
-  cheers: Cheer[];
-}
+type Shelf = Wire.GoalHistoryDto;
 
 /** The trophy shelf: goals that were crossed, kept as they stood. */
 const PERIOD: Record<string, string> = {

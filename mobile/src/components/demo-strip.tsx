@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Press } from '@/components/motion';
 import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { t } from '@/lib/i18n';
 import { useSession } from '@/store/session';
 
@@ -23,7 +24,7 @@ export function DemoStrip({ palette }: { palette: Palette }) {
 
     // Asked of the account rather than remembered from the press that opened
     // it: the session is renewed every quarter of an hour and does not carry it.
-    void api<{ is_demo?: boolean }>('/shifter/v1/account')
+    void api<Pick<Wire.ProfileDto, 'is_demo'>>('/shifter/v1/account')
       .then((account) => {
         if (!gone) setDemo(account.is_demo === true);
       })

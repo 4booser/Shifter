@@ -16,50 +16,37 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Loading, Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { dayLabel, pad, todayKey } from '@/lib/calendar';
 import { hoursOn, ShiftTemplate } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
-interface Member {
-  user_id: number;
-  display_name: string;
-  colour: string;
-  is_manager: boolean;
-}
+/*
+ * The planner's answers are the server's DTOs, generated into
+ * shared/api/schema.ts; what is written here is only which words a status
+ * or a role can be.
+ */
 
-interface Assignment {
-  id: number;
-  user_id: number;
-  user_name: string;
-  date: string;
-  title: string;
-  start: string;
-  end: string;
-  note: string | null;
+type Member = Pick<Wire.PlannerMemberDto, 'user_id' | 'display_name' | 'colour' | 'is_manager'>;
+
+interface Assignment extends Omit<Wire.AssignmentDto, 'status' | 'role'> {
   status: 'draft' | 'published' | 'accepted' | 'declined';
   role: PlanRole;
 }
 
-interface Blocked {
-  user_id: number;
-  date: string;
-  reason: string | null;
-  mine: boolean;
+interface CoverageDay extends Omit<Wire.CoverageDayDto, 'roles'> {
+  roles: (Omit<Wire.CoverageRoleDto, 'role'> & { role: PlanRole })[];
 }
 
-interface CoverageDay {
-  date: string;
-  roles: { role: PlanRole; count: number }[];
-  unset: number;
-}
-
-interface Board {
+/** PlannerBoardDto, as far as the board reads it. */
+interface Board extends Pick<Wire.PlannerBoardDto, 'can_plan' | 'blocked'> {
   members: Member[];
   assignments: Assignment[];
-  can_plan: boolean;
-  blocked: Blocked[];
   coverage: CoverageDay[];
 }
+
+/** A team as the board's picker names it. */
+type TeamName = Pick<Wire.TeamDto, 'id' | 'name'>;
 
 type PlanRole = 'bar' | 'kitchen' | 'floor' | 'host' | 'support' | 'manager' | '';
 
@@ -99,7 +86,7 @@ export default function BoardScreen() {
   const insets = useSafeAreaInsets();
 
   const [teamId, setTeamId] = useState<number | null>(null);
-  const [teams, setTeams] = useState<{ id: number; name: string }[]>([]);
+  const [teams, setTeams] = useState<TeamName[]>([]);
   const [anchor, setAnchor] = useState(todayKey());
   const [board, setBoard] = useState<Board | null>(null);
   const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
@@ -113,7 +100,7 @@ export default function BoardScreen() {
   useEffect(() => {
     void (async () => {
       try {
-        const list = await api<{ id: number; name: string }[]>('/shifter/v1/teams');
+        const list = await api<TeamName[]>('/shifter/v1/teams');
 
         setTeams(list);
         setTeamId((current) => current ?? list[0]?.id ?? null);
@@ -157,7 +144,7 @@ export default function BoardScreen() {
     setBusy(true);
 
     try {
-      const result = await api<{ published: number; people: number }>(
+      const result = await api<Wire.PublishResultDto>(
         `/shifter/v1/teams/${teamId}/planner/publish?from=${days[0]}&to=${days[6]}`,
         { method: 'POST', body: {} },
       );
@@ -188,7 +175,7 @@ export default function BoardScreen() {
     setBusy(true);
 
     try {
-      const result = await api<{ placed: unknown[]; shortfall: string | null }>(
+      const result = await api<Wire.FillResultDto>(
         `/shifter/v1/teams/${teamId}/planner/fill`,
         { method: 'POST', body: { ...slot, role: slot.role === '' ? null : slot.role } },
       );
@@ -217,7 +204,7 @@ export default function BoardScreen() {
   const blocked = new Set((board?.blocked ?? []).map((row) => `${row.user_id}|${row.date}`));
   const coverage = new Map((board?.coverage ?? []).map((day) => [day.date, day]));
 
-  interface WhoRow { user_id: number; name: string; colour: string; detail: string | null; trainee: boolean }
+  type WhoRow = Wire.PlannerWhoRowDto;
   const [who, setWho] = useState<{ date: string; free: WhoRow[]; busy: WhoRow[]; away: WhoRow[]; out: WhoRow[] } | null>(null);
 
   const askWho = (date: string) => {
@@ -227,7 +214,7 @@ export default function BoardScreen() {
       return;
     }
 
-    void api<{ free: WhoRow[]; busy: WhoRow[]; away: WhoRow[]; out: WhoRow[] }>(
+    void api<Wire.PlannerWhoDto>(
       `/shifter/v1/teams/${teamId}/planner/who?date=${date}`,
     )
       .then((read) => setWho({ date, ...read }))

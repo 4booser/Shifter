@@ -3,15 +3,11 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import { useI18n } from '@/lib/i18n';
 import { Panel } from './panel';
 
-interface Gap {
-  kind: string;
-  count: number;
-  sample: string[];
-  hurts: string;
-}
+type Gap = Wire.RecordGapDto;
 
 /** «Дозаполнить» — the record's own health, as a map and not a moral. */
 const KIND: Record<string, { title: string; hurts: string }> = {

@@ -25,7 +25,7 @@ import { Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
 import { todayKey } from '@/lib/calendar';
-import { Gig, GIG_DRAFT_KEY, TRADES } from '@/lib/gigs';
+import { Gig, GIG_DRAFT_KEY, MyListing, TRADES } from '@/lib/gigs';
 import { t } from '@/lib/i18n';
 
 /** The listing, born where the shift fell through. */
@@ -118,7 +118,7 @@ export default function CreateGigScreen() {
 
   useEffect(() => {
     if (sourceId !== null) {
-      void api<{ gig: Gig }[]>('/shifter/v1/gigs/mine')
+      void api<MyListing[]>('/shifter/v1/gigs/mine')
         .then((rows) => {
           const found = rows.find((row) => row.gig.id === sourceId)?.gig;
 

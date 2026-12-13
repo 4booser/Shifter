@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import type * as Wire from '@/lib/api/schema';
 import { apiErrorMessage } from '@/lib/api/http';
 import { MarketBandCard } from '@/components/gigs/market-band';
 import { ContactAudit } from '@/components/gigs/contact-audit';
-import { BOARD_PAGE, BOARD_WHOLE, Gig, GigEmployment, GigReply, GigSave, GIG_CATEGORIES, GIG_GROUPS, categoryOf, boardUpTo, gigApi, shrinkPhoto, withPage } from '@/lib/api/gigs';
+import { BOARD_PAGE, BOARD_WHOLE, Gig, GigEmployment, GigSave, GigWithReplies, GIG_CATEGORIES, GIG_GROUPS, categoryOf, boardUpTo, gigApi, shrinkPhoto, withPage } from '@/lib/api/gigs';
 import { accountApi } from '@/lib/api/auth';
 import { fromKey, keysBetween, monthBounds, sentenceCase, shiftDays, todayKey, weekBounds, keyOf } from '@/lib/calendar/calendar-date';
 import { useI18n } from '@/lib/i18n';
@@ -56,7 +57,7 @@ function Gigs() {
   /** Whether a phone shows the filters. Thirty-seven trades, a city and four pay steps stood between the tabs and the first gig: two screens of them. */
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [board, setBoard] = useState<Gig[]>([]);
-  const [mine, setMine] = useState<{ gig: Gig; replies: GigReply[] }[]>([]);
+  const [mine, setMine] = useState<GigWithReplies[]>([]);
   const [replies, setReplies] = useState<Gig[]>([]);
   const [responding, setResponding] = useState<Gig | null>(null);
   const [callingBack, setCallingBack] = useState<Gig | null>(null);
@@ -898,7 +899,7 @@ function MyListings({
   onError,
   onPost,
 }: {
-  rows: { gig: Gig; replies: GigReply[] }[];
+  rows: GigWithReplies[];
   onEdit: (gig: Gig) => void;
   onRepost: (gig: Gig) => void;
   onCallBack: (gig: Gig) => void;
@@ -911,7 +912,7 @@ function MyListings({
   const { format } = useMoney();
   // Taking somebody now leaves them a way to ask what time to come. It is the
   // venue's own contacts that go, so the button says which ones before it does.
-  const [mine, setMine] = useState<{ phone: string | null; telegram: string | null }>({
+  const [mine, setMine] = useState<Wire.GigAcceptDto>({
     phone: null,
     telegram: null,
   });

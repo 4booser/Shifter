@@ -128,7 +128,7 @@ export default function DayScreen() {
   // Another device edited this day first. Show both versions and ask; never
   // merge — a silent merge of money is the worst outcome there is.
   const askAboutConflict = async (payload: DaySave) => {
-    const theirs = await api<{ days: CalendarDayData[] }>(
+    const theirs = await api<Pick<DaysResponse, 'days'>>(
       `/shifter/v1/days?from=${date}&to=${date}`,
     ).then((range) => range.days.find((row) => row.date === date)).catch(() => undefined);
 

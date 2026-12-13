@@ -823,7 +823,7 @@ export default function CalendarScreen() {
     return {
       left: `${adds.length}`,
       leftLabel: adds.length === keys.length ? dayWord(adds.length) : `${t('из')} ${keys.length}`,
-      right: hourly && brush.template.salary_amount > 0
+      right: hourly && brush.template.salary_amount !== null && brush.template.salary_amount > 0
         ? `+ ${money(hours * brush.template.salary_amount)}`
         : null,
       note:
@@ -1360,7 +1360,7 @@ const undoFor = (
 
   if (brush.kind === 'event') {
     const ids = answers
-      .map((answer) => (answer as { id?: number } | null)?.id)
+      .map((answer) => (answer as Partial<Pick<CalendarEvent, 'id'>> | null)?.id)
       .filter((id): id is number => typeof id === 'number');
 
     return ids.length === 0 ? null : { kind: 'event', ids, label };

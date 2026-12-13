@@ -6,16 +6,11 @@ import { useTitle } from '@/lib/use-title';
 import { useEffect, useState } from 'react';
 
 import { api } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import { useReveal } from '@/lib/fx';
 import { Icon } from '@/components/ui/icon';
 
-interface Status {
-  ok: boolean;
-  checked_at: string;
-  uptime_seconds: number;
-  version: string;
-  services: { name: string; ok: boolean; latency_ms: number | null }[];
-}
+type Status = Wire.ServiceStatusDto;
 
 const NAMES: Record<string, string> = {
   api: 'The app',

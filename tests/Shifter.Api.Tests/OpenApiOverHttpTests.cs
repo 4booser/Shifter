@@ -46,6 +46,27 @@ public sealed class OpenApiOverHttpTests(Api api)
         Assert.All(controllers, controller => Assert.Contains(controller, tags));
     }
 
+    /// <summary>A right password with a second factor on answers a ticket rather than tokens, with the same 200; the description names both, so the clients' types have the second.</summary>
+    [Fact]
+    public async Task Signing_in_is_described_with_both_of_its_answers()
+    {
+        using var document = JsonDocument.Parse(await api.CreateClient().GetStringAsync(Document));
+        var schema = document.RootElement
+            .GetProperty("paths").GetProperty("/shifter/v1/auth/user/login")
+            .GetProperty("post").GetProperty("responses").GetProperty("200")
+            .GetProperty("content").GetProperty("application/json").GetProperty("schema");
+
+        var answers = schema.GetProperty("oneOf").EnumerateArray()
+            .Select(answer => answer.GetProperty("$ref").GetString())
+            .ToArray();
+
+        Assert.Equal(
+            ["#/components/schemas/AuthResponseDto", "#/components/schemas/TwoFactorChallengeDto"],
+            answers);
+        Assert.True(document.RootElement.GetProperty("components").GetProperty("schemas")
+            .TryGetProperty("TwoFactorChallengeDto", out _));
+    }
+
     /// <summary>shared/api/openapi.json is written by scripts/openapi.sh from the compiled server, not from this host. Each route the host serves is one the committed document has, so a change to the routes that skipped the script fails here as well as in that script's own check.</summary>
     [Fact]
     public async Task The_committed_document_has_the_routes_the_application_serves()

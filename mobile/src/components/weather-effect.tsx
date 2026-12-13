@@ -3,28 +3,20 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { todayKey } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { money } from '@/lib/types';
 
 /** The web's rain card, in the pocket — same wording, same refusal to claim cause. */
-interface WeatherEffect {
-  location_id: number;
-  place: string;
-  wet_days: number;
-  dry_days: number;
-  wet_per_hour: number;
-  dry_per_hour: number;
-  percent: number;
-  worth: boolean;
-}
+type WeatherEffect = Wire.PlaceWeatherDto;
 
 export function WeatherEffectCard({ palette }: { palette: Palette }) {
   const styles = makeStyles(palette);
   const [places, setPlaces] = useState<WeatherEffect[] | null>(null);
 
   useEffect(() => {
-    void api<{ places: WeatherEffect[] }>(`/shifter/v1/weather/effect?today=${todayKey()}`)
+    void api<Wire.WeatherEffectDto>(`/shifter/v1/weather/effect?today=${todayKey()}`)
       .then((response) => setPlaces(response.places))
       .catch(() => setPlaces([]));
   }, []);

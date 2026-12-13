@@ -1,17 +1,23 @@
+import type * as Wire from '@/lib/api-schema';
+
 import { CalendarDayData, DaysResponse } from './types';
 
 /** The app's one door to the backend, handed in so that these rules run without a phone under them. */
 type Call = <T>(path: string, options?: { method?: string; body?: unknown }) => Promise<T>;
 
-/** One line of a rota read off a photo, as the server hands it over. */
-export interface ParsedRow {
-  date: string;
-  name: string;
-  /** "HH:mm", or null where the sheet gave a code without hours: the person says which shift it is. */
-  start: string | null;
-  end: string | null;
+/**
+ * One line of a rota read off a photo, as the server hands it over
+ * (ParsedShiftDto). Start and end are "HH:mm", or null where the sheet gave a
+ * code without hours: the person says which shift it is.
+ */
+export interface ParsedRow extends Omit<Wire.ParsedShiftDto, 'outside'> {
   /** Not in the month asked about, but in a week at its edge. An older server does not say. */
-  outside?: boolean;
+  outside?: Wire.ParsedShiftDto['outside'];
+}
+
+/** What the server read off a photographed rota. */
+export interface ScheduleRead extends Omit<Wire.ScheduleReadDto, 'days'> {
+  days: ParsedRow[];
 }
 
 export interface Draft extends ParsedRow {

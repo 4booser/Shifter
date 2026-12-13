@@ -11,6 +11,7 @@ const person = (over: Partial<TeamPerson>): TeamPerson => ({
   is_you: false,
   joined_at: '2026-12-01T10:00:00Z',
   can_remove: false,
+  location_id: null,
   ...over,
 });
 

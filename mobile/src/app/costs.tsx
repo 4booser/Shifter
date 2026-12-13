@@ -15,6 +15,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Loading, Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError, upload } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { askPhotoConsent, needsPhotoConsent } from '@/lib/consents';
 import { todayKey } from '@/lib/calendar';
 import {
@@ -85,11 +86,7 @@ export default function CostsScreen() {
       } as unknown as Blob);
 
       const today = new Date().toISOString().slice(0, 10);
-      const read = await upload<{
-        amount: number | null;
-        date: string | null;
-        merchant: string | null;
-      }>(`/shifter/v1/import/receipt?today=${today}`, form);
+      const read = await upload<Wire.ReceiptReadDto>(`/shifter/v1/import/receipt?today=${today}`, form);
 
       // Only what was actually read; everything stays editable.
       if (read.amount !== null) setAmount(`${read.amount}`);

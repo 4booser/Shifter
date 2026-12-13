@@ -30,6 +30,7 @@ import { MoneyGrid } from '@/components/money-grid';
 import { Appear, Loading, Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { addCashTip as writeCashTip } from '@/lib/cash-tip';
 import { currentMonth, monthBounds, shortDate, todayKey } from '@/lib/calendar';
 import {
@@ -57,19 +58,17 @@ import { LockKind, bankLock, lockKind, lockNameBy } from '@/lib/lock';
 import { buzz } from '@/lib/haptics';
 import { sumEarned } from '@/lib/earned';
 
-/** What the reconciliation endpoint says is still owed. */
-interface PayPeriodRow {
-  location_id: number;
-  location_name: string;
-  period_from: string;
-  period_to: string;
-  due_on: string;
-  expected: number;
-  paid: number;
-  /** Days between the promised day and the money arriving. */
-  days_late: number;
-  status: string;
+/**
+ * What the reconciliation endpoint says is still owed: PayPeriodDto, days_late
+ * being the days between the promised day and the money arriving.
+ */
+interface PayPeriodRow extends Omit<Wire.PayPeriodDto, 'stream'> {
   stream: 'all' | 'wage' | 'commission';
+}
+
+/** ReconciliationDto, as far as the bank reads it. */
+interface Reconciliation extends Pick<Wire.ReconciliationDto, 'periods'> {
+  periods: PayPeriodRow[];
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -135,7 +134,7 @@ function Bank() {
   useEffect(() => {
     void mono.hydrate();
     void bankLock.enabled().then(setLocked);
-    void api<{ percent: number; saved: number; goal: number }>('/shifter/v1/auth/tip-jar')
+    void api<Wire.TipJarStateDto>('/shifter/v1/auth/tip-jar')
       .then(setJarRule)
       .catch(() => setJarRule(null));
     void bankLock.enabled().then(setLocked);
@@ -151,7 +150,7 @@ function Bank() {
 
     try {
       const [schedule, year] = await Promise.all([
-        api<{ periods: PayPeriodRow[] }>(`/shifter/v1/payouts/schedule?from=${from}&to=${today}`),
+        api<Reconciliation>(`/shifter/v1/payouts/schedule?from=${from}&to=${today}`),
         api<DaysResponse>(`/shifter/v1/days?from=${from}&to=${today}`),
       ]);
 

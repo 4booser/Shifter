@@ -1,21 +1,9 @@
+import type * as Wire from '@/lib/api/schema';
+
 import { api, apiBlob } from './http';
 
-/** A chapter of the private chronicle: one place, first day to last. */
-export interface Chapter {
-  location_id: number;
-  name: string;
-  first_day: string | null;
-  last_day: string | null;
-  days: number;
-  hours: number;
-  earned: number;
-  rate_first: number | null;
-  rate_last: number | null;
-  current: boolean;
-  note: string | null;
-  /** The place's own money. Empty is the app's own currency. */
-  currency: string;
-}
+/** A chapter of the private chronicle: one place, first day to last. Currency is the place's own money; empty is the app's own currency. */
+export type Chapter = Wire.ChronicleChapterDto;
 
 /**
  * The language a paper is printed in. The papers exist in Russian and

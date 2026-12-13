@@ -20,31 +20,19 @@ export type CurrentUser = Wire.MeDto;
 /** What the rule says should have been put aside by now: a percent of zero means the rule is off; saved is the share of the tips since it started; reaches is when the goal is met at this pace, where that can be said at all. */
 export type TipJarState = Wire.TipJarStateDto;
 
-/** Mirrors ProfileDto. */
-export interface Profile {
-  email: string | null;
-  avatar_kind: string | null;
-  avatar_data: string | null;
-  contact_phone: string | null;
-  contact_telegram: string | null;
-  id: number;
-  login: string;
-  first_name: string;
-  last_name: string | null;
-  has_password: boolean;
-  google_linked: boolean;
-  created_at: string;
-  monthly_goal: number | null;
-  /** Rest between shifts this person counts as enough, in hours. */
-  rest_hours: number;
-  colour_presets?: string[] | null;
-  /** Whether a second factor is on. */
-  two_factor: boolean;
-  /** Whether they asked for the month's letter. Off unless they did. */
-  monthly_letter: boolean;
-  /** A throwaway account somebody pressed «look around» to get. */
-  is_demo: boolean;
-}
+/**
+ * ProfileDto. rest_hours is the rest between shifts this person counts as
+ * enough, in hours; two_factor whether a second factor is on; monthly_letter
+ * whether they asked for the month's letter, off unless they did; is_demo a
+ * throwaway account somebody pressed «look around» to get.
+ */
+export type Profile = Wire.ProfileDto;
+
+/** The invite code, minted on first ask, and how many people came through it. Null where none could be minted. */
+export type Referral = Wire.ReferralDto;
+
+/** RegisterDto. The referral is whoever's invite link brought them here; the server ignores unknown ones. */
+export type RegisterRequest = Omit<Wire.RegisterDto, 'referral'> & Partial<Pick<Wire.RegisterDto, 'referral'>>;
 
 /** Constraints enforced by SignInService.RegisterAsync, mirrored so the form can reject bad input before a round trip; the… */
 export const LOGIN_MIN_LENGTH = 4;
@@ -54,22 +42,12 @@ export const ALLOWED_CHARS = /^[a-zA-Z0-9@._-]+$/;
 // lives in @/lib/auth/password-rules.
 
 export const authApi = {
-  async register(request: {
-    login: string;
-    password: string;
-    first_name: string;
-    last_name: string | null;
-    /** Whoever's invite link brought them here; the server ignores unknown ones. */
-    referral?: string | null;
-  }): Promise<void> {
+  async register(request: RegisterRequest): Promise<void> {
     await begin(await api<AuthResponse>(AUTH_PATHS.register, { body: request }));
   },
 
-  async login(request: { login: string; password: string }): Promise<string | null> {
-    const response = await api<AuthResponse | { two_factor_required: true; ticket: string }>(
-      AUTH_PATHS.login,
-      { body: request },
-    );
+  async login(request: Wire.LoginDto): Promise<string | null> {
+    const response = await api<AuthResponse | Wire.TwoFactorChallengeDto>(AUTH_PATHS.login, { body: request });
 
     // The password held but a code stands in the way: hand the ticket back
     // instead of a session, and the form asks its second question.
@@ -143,7 +121,7 @@ export const authApi = {
   /** The same for every device of the account. Where the server cannot be told, nothing here is touched, `letGo` included. */
   async logoutEverywhere(letGo?: () => Promise<void>): Promise<void> {
     await disablePush().catch(() => undefined);
-    await api<{ revoked: number }>(AUTH_PATHS.logoutEverywhere, { method: 'POST', body: {} });
+    await api<Wire.LogoutResultDto>(AUTH_PATHS.logoutEverywhere, { method: 'POST', body: {} });
     await letGo?.();
     await forgetPerson();
     clearSession();
@@ -153,31 +131,26 @@ export const authApi = {
 export const passwordApi = {
   /** Always resolves: the server refuses to say whether the address is known. */
   forgot: (email: string) =>
-    api<{ dev_token?: string }>('/shifter/v1/auth/password/forgot', { body: { email } }),
+    api<Wire.ForgotAnswerDto>('/shifter/v1/auth/password/forgot', { body: { email } }),
   reset: (token: string, password: string) =>
     api<void>('/shifter/v1/auth/password/reset', { body: { token, password } }),
 };
 
 /** What the public card shows. `slug` is read-only: the server mints it. */
-export interface CardSettings {
-  on: boolean;
-  show_places: boolean;
-  show_money: boolean;
-  slug: string | null;
-}
+export type CardSettings = Wire.CardSettingsDto;
 
 export const accountApi = {
   /** The palette this person saved to reuse, kept on the account. */
   setColours: (colours: string[]) =>
     api<Wire.PresetsDto>(AUTH_COLOURS, { method: 'PUT', body: { colours } }),
   card: () => api<CardSettings>('/shifter/v1/account/card'),
-  setCard: (body: { on: boolean; show_places: boolean; show_money: boolean }) =>
+  setCard: (body: Omit<CardSettings, 'slug'>) =>
     api<CardSettings>('/shifter/v1/account/card', { method: 'PUT', body }),
-  referral: () => api<{ code: string; invited: number }>('/shifter/v1/account/referral'),
+  referral: () => api<Referral>('/shifter/v1/account/referral'),
   setLetter: (on: boolean) =>
-    api<{ on: boolean }>('/shifter/v1/account/avatar/letter', { method: 'PUT', body: { on } }),
+    api<Wire.LetterDto>('/shifter/v1/account/avatar/letter', { method: 'PUT', body: { on } }),
   setEmail: (email: string | null) =>
-    api<{ email: string | null }>('/shifter/v1/account/avatar/email', { method: 'PUT', body: { email } }),
+    api<Wire.EmailDto>('/shifter/v1/account/avatar/email', { method: 'PUT', body: { email } }),
   // Kept for a minute: the frame asks for it on every page, the colour
   // palette asks as well, and it changes only when this person changes it.
   get: () => api<Profile>('/shifter/v1/account', { keep: 60_000 }),

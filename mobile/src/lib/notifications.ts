@@ -4,6 +4,8 @@ import { router } from 'expo-router';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 
+import type * as Wire from '@/lib/api-schema';
+
 import { api, ApiError, NoAnswer } from './api';
 import { pushProjectId } from './build-info';
 import { todayKey } from './calendar';
@@ -90,13 +92,7 @@ export async function phoneToken(): Promise<string | null> {
 }
 
 /** What a phone is set to be notified about. */
-export interface DeviceSettings {
-  time_zone: string;
-  notify_at: string;
-  notify_tomorrow: boolean;
-  notify_payday: boolean;
-  notify_unclosed: boolean;
-}
+export type DeviceSettings = Wire.DeviceSettingsDto;
 
 /** Changes what this phone is notified about, and reads back what it is now. */
 export async function deviceSettings(

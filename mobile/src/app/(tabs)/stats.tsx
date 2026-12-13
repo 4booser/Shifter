@@ -29,6 +29,7 @@ import { byWeekday } from '@/lib/rhythm';
 
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import {
   addMonths,
   changeOf,
@@ -44,33 +45,34 @@ import { t, tf } from '@/lib/i18n';
 import { buzz } from '@/lib/haptics';
 
 /** Money and hours at one place, and what the journey does to them. */
-interface PlaceTotal {
-  location_id: number;
-  name: string;
-  colour: string;
-  hours: number;
-  earned: number;
-  days_worked: number;
-  tips: number;
-  per_hour: number;
-  currency: string;
+interface PlaceTotal
+  extends Pick<
+    Wire.LocationTotalDto,
+    'location_id' | 'name' | 'colour' | 'hours' | 'earned' | 'days_worked' | 'tips' | 'per_hour' | 'currency'
+  > {
   /** Null where nobody has said how far the place is. */
-  commute: { travel_hours: number; fares: number; per_hour_with_travel: number } | null;
+  commute: Pick<Wire.CommuteDto, 'travel_hours' | 'fares' | 'per_hour_with_travel'> | null;
 }
 
-interface Summary extends DaysResponse {
-  by_location?: PlaceTotal[];
-  /** Every currency the range touches. More than one means ₴ is a lie. */
-  currencies?: string[];
-  tips_earned: number;
-  sales_earned: number;
-  period_earned: number;
-  overtime_earned: number;
-  premium_earned: number;
-  shifts_earned: number;
-  /** The share of the takings, already inside shifts_earned. */
-  revenue_earned: number;
-  revenue_counted: number;
+/**
+ * DaysDto, as far as the stats read it. currencies is every currency the range
+ * touches: more than one means ₴ is a lie. revenue_earned is the share of the
+ * takings, already inside shifts_earned.
+ */
+interface Summary
+  extends DaysResponse,
+    Pick<
+      Wire.DaysDto,
+      | 'currencies'
+      | 'sales_earned'
+      | 'period_earned'
+      | 'overtime_earned'
+      | 'premium_earned'
+      | 'shifts_earned'
+      | 'revenue_earned'
+      | 'revenue_counted'
+    > {
+  by_location: PlaceTotal[];
 }
 
 type Span = 'month' | 'year';

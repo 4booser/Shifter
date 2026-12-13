@@ -3,19 +3,14 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { shortDate } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { money } from '@/lib/types';
 
-interface Cheer {
-  period: string;
-  period_from: string;
-  amount: number;
-}
-
-interface Shelf {
-  weekly_streak: number;
-  cheers: Cheer[];
+/** GoalHistoryDto, as far as the shelf reads it. */
+interface Shelf extends Pick<Wire.GoalHistoryDto, 'weekly_streak'> {
+  cheers: Pick<Wire.GoalCheerDto, 'period' | 'period_from' | 'amount'>[];
 }
 
 const PERIOD: Record<string, string> = {

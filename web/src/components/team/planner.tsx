@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Assignment,
   AssignmentSave,
+  FillSlot,
   PLAN_ROLES,
   PlanRole,
   PlannerBoard,
@@ -40,14 +41,7 @@ export function PlannerBoardView({ teamId }: { teamId: number }) {
   /* Both editors below are the app's Modal on a native <dialog>: a backdrop and one job, so it takes Escape, keeps Tab inside itself and is announced by its title. */
 
   /** The cell being edited: who and which day, plus the form. */
-  const [filling, setFilling] = useState<{
-    date: string;
-    title: string;
-    start: string;
-    end: string;
-    role: PlanRole;
-    count: number;
-  } | null>(null);
+  const [filling, setFilling] = useState<FillSlot | null>(null);
 
   const [editing, setEditing] = useState<{
     userId: number;

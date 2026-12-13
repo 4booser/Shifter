@@ -1,5 +1,7 @@
 'use client';
 
+import type * as Wire from '@/lib/api/schema';
+
 import { api } from './http';
 
 export type GigCategory =
@@ -13,99 +15,53 @@ export type GigCategory =
 
 export type GigEmployment = 'freelance' | 'permanent';
 
-export interface Gig {
-  id: number;
-  venue: string;
+/*
+ * The shapes below are the server's, generated into shared/api/schema.ts.
+ * What is written here is only what the board knows better than the wire
+ * does: which words a category, a period, a status or a stage can be, and
+ * fields an older server leaves out.
+ */
+
+/** Where a reply stands: quiet · direct · invited · open — see the server's GigResponse. */
+export type ReplyStage = 'quiet' | 'direct' | 'invited' | 'open';
+
+/**
+ * GigDto. worked_here counts the times you have worked for this employer;
+ * my_rating is what you last gave them, where you have rated them; trusted
+ * says the venue's own history vouches for it, shifts that happened and people
+ * who came back to say it went well; contact_seen_* is where the contacts on
+ * this reply went, the count in separate occasions, not page loads; share_slug
+ * is the unguessable half of the share link, given to the owner only; worth is
+ * what this shift is worth against the hours the reader already works, a
+ * positive difference better than their usual hour; urgent means somebody has
+ * not turned up and the shift starts today.
+ */
+export interface Gig
+  extends Omit<Wire.GigDto, 'category' | 'employment' | 'pay_period' | 'status' | 'my_response' | 'hidden'> {
   category: GigCategory;
   employment: GigEmployment;
-  photos: string[];
-  schedule: string | null;
-  title: string;
-  details: string | null;
-  date: string;
-  start: string;
-  end: string;
-  pay_amount: number;
   pay_period: 'hour' | 'shift' | 'month';
-  pay_percent: number | null;
-  city: string;
-  slots: number;
   status: 'open' | 'filled' | 'closed';
-  created_at: string;
-  employer_rating: number | null;
-  employer_count: number;
-  responses: number;
-  is_mine: boolean;
-  /** How many times you have worked for this employer. */
-  worked_here: number;
-  /** What you last gave them, where you have rated them. */
-  my_rating: number | null;
-  /** The venue's own history vouches for it: shifts that happened and people who came back to say it went well. */
-  trusted: boolean;
-  /** Where the contacts on this reply went. */
-  contact_seen_at: string | null;
-  contact_seen_last: string | null;
-  /** Separate occasions, not page loads. */
-  contact_seen_count: number;
-  my_response: {
-    id: number;
-    accepted: boolean;
-    /** quiet · direct · invited · open — see the server's GigResponse. */
-    stage: 'quiet' | 'direct' | 'invited' | 'open';
-    /** The venue's own contacts, and only once it has picked you. */
-    venue_phone: string | null;
-    venue_telegram: string | null;
-  } | null;
-  /** The unguessable half of the share link, and only the owner is given it. */
-  share_slug: string | null;
-  /** What this shift is worth against the hours the reader already works. */
-  worth: {
-    offered_per_hour: number;
-    your_per_hour: number;
-    /** Positive means better than their usual hour. */
-    difference_percent: number;
-  } | null;
-  /** Somebody has not turned up and the shift starts today. */
-  urgent: boolean;
+  /** The venue's own contacts arrive only once it has picked you. */
+  my_response: (Omit<Wire.GigMyResponseDto, 'stage'> & { stage: ReplyStage }) | null;
   /** Taken off the board by the team or by complaints. Only ever true on the owner's own copy; an older server sends nothing. */
   hidden?: boolean;
 }
 
-export interface GigSave {
-  venue: string;
-  category: GigCategory;
-  employment: GigEmployment;
-  photos: string[];
-  schedule: string | null;
-  title: string;
-  details: string | null;
-  date: string;
-  start: string;
-  end: string;
-  pay_amount: number;
-  pay_period: 'hour' | 'shift' | 'month';
-  pay_percent: number | null;
-  city: string;
-  slots: number;
-  /** Somebody has not turned up and the shift starts today. */
-  urgent?: boolean;
+/** GigSaveDto, every field as the listing carries it; urgent (somebody has not turned up and the shift starts today) may be left out. */
+export interface GigSave
+  extends Pick<Gig, Exclude<keyof Wire.GigSaveDto, 'urgent'>>,
+    Partial<Pick<Wire.GigSaveDto, 'urgent'>> {}
+
+/** GigResponseDto. Phone and telegram are null until the person opened them; a quiet reply has none to show. */
+export interface GigReply extends Omit<Wire.GigResponseDto, 'stage'> {
+  stage: ReplyStage;
 }
 
-export interface GigReply {
-  id: number;
-  user_id: number;
-  name: string;
-  avatar_kind: string | null;
-  avatar_data: string | null;
-  message: string | null;
-  /** Null until the person opened them. A quiet reply has none to show. */
-  phone: string | null;
-  telegram: string | null;
-  accepted: boolean;
-  stage: 'quiet' | 'direct' | 'invited' | 'open';
-  worker_rating: number | null;
-  worker_count: number;
-  created_at: string;
+/** One of the reader's own listings with the replies to it. */
+export interface GigWithReplies extends Omit<Wire.GigWithResponsesDto, 'gig' | 'replies'> {
+  gig: Gig;
+  replies: GigReply[];
 }
 
 const GIGS = '/shifter/v1/gigs';
@@ -158,18 +114,16 @@ export const gigApi = {
   update: (id: number, body: GigSave) => api<Gig>(`${GIGS}/${id}`, { method: 'PUT', body }),
   setStatus: (id: number, status: 'open' | 'filled' | 'closed') =>
     api<Gig>(`${GIGS}/${id}/status`, { method: 'PUT', body: { status } }),
-  mine: () => api<{ gig: Gig; replies: GigReply[] }[]>(`${GIGS}/mine`),
+  mine: () => api<GigWithReplies[]>(`${GIGS}/mine`),
   myReplies: () => api<Gig[]>(`${GIGS}/replies`),
-  respond: (
-    id: number,
-    body: { message: string | null; phone: string | null; telegram: string | null; quiet?: boolean },
-  ) => api<Gig>(`${GIGS}/${id}/respond`, { body }),
+  respond: (id: number, body: Omit<Wire.GigRespondDto, 'quiet'> & Partial<Pick<Wire.GigRespondDto, 'quiet'>>) =>
+    api<Gig>(`${GIGS}/${id}/respond`, { body }),
   /** The person's own yes on a quiet reply: their contacts go over now. */
-  open: (id: number, body: { phone: string | null; telegram: string | null }) =>
+  open: (id: number, body: Pick<Wire.GigRespondDto, 'phone' | 'telegram'>) =>
     api<Gig>(`${GIGS}/${id}/respond/open`, { body: { message: null, ...body } }),
   withdraw: (id: number) => api<void>(`${GIGS}/${id}/respond`, { method: 'DELETE' }),
   /** What the venue leaves behind when it picks somebody. Both may be null. */
-  accept: (id: number, replyId: number, body: { phone: string | null; telegram: string | null }) =>
+  accept: (id: number, replyId: number, body: Wire.GigAcceptDto) =>
     api<GigReply>(`${GIGS}/${id}/replies/${replyId}/accept`, { body }),
 };
 
@@ -269,36 +223,15 @@ export const categoryOf = (id: string) =>
 
 // ==== The seekers' side ====
 
-export interface Seeker {
-  id: number;
-  user_id: number;
-  name: string;
-  avatar_kind: string | null;
-  avatar_data: string | null;
+/** SeekerDto. Phone and telegram come on the reader's own card only; anybody else's are asked for, one card at a time. Hidden is off the board by the team's hand, only ever true on the reader's own card. */
+export interface Seeker extends Omit<Wire.SeekerDto, 'categories' | 'employment' | 'pay_period'> {
   categories: GigCategory[];
   employment: 'freelance' | 'permanent' | 'any';
-  city: string;
-  about: string | null;
-  availability: string | null;
-  pay_amount: number | null;
   pay_period: 'hour' | 'shift' | 'month' | null;
-  /** On the reader's own card only. Anybody else's are asked for, one card at a time. */
-  phone: string | null;
-  telegram: string | null;
-  is_active: boolean;
-  is_me: boolean;
-  worker_rating: number | null;
-  worker_count: number;
-  updated_at: string;
-  /** Off the board by the team's hand; only ever true on the reader's own card. */
-  hidden?: boolean;
 }
 
 /** How to reach the person on a card. */
-export interface SeekerContact {
-  phone: string | null;
-  telegram: string | null;
-}
+export type SeekerContact = Wire.SeekerContactDto;
 
 /** The contacts a card arrived with, if it arrived with any. */
 export const contactOn = (seeker: Pick<Seeker, 'phone' | 'telegram'>): SeekerContact | null =>
@@ -306,17 +239,11 @@ export const contactOn = (seeker: Pick<Seeker, 'phone' | 'telegram'>): SeekerCon
     ? { phone: seeker.phone, telegram: seeker.telegram }
     : null;
 
-export interface SeekerSave {
+/** SeekerSaveDto, with what the form always fills. */
+export interface SeekerSave extends Omit<Wire.SeekerSaveDto, 'categories' | 'employment' | 'city'> {
   categories: string[];
   employment: 'freelance' | 'permanent' | 'any';
   city: string;
-  about: string | null;
-  availability: string | null;
-  pay_amount: number | null;
-  pay_period: string | null;
-  phone: string | null;
-  telegram: string | null;
-  is_active: boolean;
 }
 
 export const seekerApi = {
@@ -326,7 +253,7 @@ export const seekerApi = {
       + (category !== null ? `&category=${category}` : '')
       + (city.trim() !== '' ? `&city=${encodeURIComponent(city.trim())}` : ''),
     ),
-  mine: () => api<Seeker | Record<string, never>>(`${GIGS}/seeker`),
+  mine: () => api<Seeker | Wire.NoSeekerDto>(`${GIGS}/seeker`),
   save: (body: SeekerSave) => api<Seeker>(`${GIGS}/seeker`, { method: 'PUT', body }),
   /** Asked for by a person pressing a button: each one is counted and written down on the other side. */
   // Asked of the server each time and kept nowhere: the offline copy of the
@@ -337,50 +264,24 @@ export const seekerApi = {
 
 // ==== Reviews ====
 
-export interface PendingReview {
-  listing_id: number;
-  listing_title: string;
-  date: string;
-  target_user_id: number;
-  target_name: string;
-  by_employer: boolean;
-}
+export type PendingReview = Wire.PendingReviewDto;
 
 export const WORKER_CHIPS = ['punctual', 'fast', 'self-starter', 'would-rehire'] as const;
 export const EMPLOYER_CHIPS = ['pays-on-time', 'as-promised', 'good-crew', 'would-return'] as const;
 
 export const reviewApi = {
   pending: () => api<PendingReview[]>(`${GIGS}/reviews/pending`),
-  send: (listingId: number, body: { target_user_id: number; rating: number; chips: string[]; text: string | null }) =>
-    api<unknown>(`${GIGS}/${listingId}/reviews`, { body }),
+  send: (listingId: number, body: Wire.ReviewSaveDto) => api<Wire.ReviewDto>(`${GIGS}/${listingId}/reviews`, { body }),
 };
 
 // ==== Calling back somebody who already worked out ====
 
-export interface KnownWorker {
-  user_id: number;
-  name: string;
-  avatar_kind: string | null;
-  avatar_data: string | null;
-  times_worked: number;
-  last_worked: string;
-  rating: number | null;
-  rating_count: number;
-  phone: string | null;
-  telegram: string | null;
-}
+export type KnownWorker = Wire.KnownWorkerDto;
 
-/** What the board pays for a job in a city. */
-export interface MarketBand {
-  median: number | null;
-  low: number | null;
-  high: number | null;
-  employers: number | null;
-  listings: number | null;
-  /** The reader's own average hourly rate, where they are paid by the hour. */
-  mine: number | null;
-  /** "below" | "usual" | "above", or null with nothing to compare. */
-  standing: string | null;
+/** What the board pays for a job in a city; mine is the reader's own average hourly rate, where they are paid by the hour. */
+export interface MarketBand extends Omit<Wire.MarketReadingDto, 'standing'> {
+  /** Null with nothing to compare. */
+  standing: 'below' | 'usual' | 'above' | null;
 }
 
 export const marketApi = {
@@ -412,15 +313,16 @@ export const REPORT_REASONS: { id: ReportReason; label: string }[] = [
 export type ReportTarget = { kind: 'gig' | 'seeker'; id: number } | { kind: 'gig'; slug: string };
 
 /** Somebody the reader chose not to see, by the name they saw them under. */
-export interface BlockedPerson {
-  id: number;
-  label: string;
-  created_at: string;
+export type BlockedPerson = Wire.GigBlockDto;
+
+/** GigReportSaveDto without its target, which ReportTarget names. */
+export interface ReportSave extends Pick<Wire.GigReportSaveDto, 'text' | 'block'> {
+  reason: ReportReason;
 }
 
 export const moderationApi = {
-  report: (target: ReportTarget, body: { reason: ReportReason; text: string | null; block: boolean }) =>
-    api<{ id: number; blocked: boolean }>(`${GIGS}/reports`, { body: { ...target, ...body } }),
+  report: (target: ReportTarget, body: ReportSave) =>
+    api<Wire.GigReportAnswerDto>(`${GIGS}/reports`, { body: { ...target, ...body } }),
   block: (target: ReportTarget) => api<void>(`${GIGS}/blocks`, { body: target }),
   blocks: () => api<BlockedPerson[]>(`${GIGS}/blocks`),
   unblock: (id: number) => api<void>(`${GIGS}/blocks/${id}`, { method: 'DELETE' }),

@@ -16,16 +16,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Loading, Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { t } from '@/lib/i18n';
 import { WorkPlace } from '@/lib/places';
 import { actionsFor, codeState, placeChoices, TeamCard, TeamPerson } from '@/lib/team-admin';
 
 /** Somebody waiting to be let in. */
-interface JoinRequest {
-  id: number;
-  display_name: string;
-  requested_at: string;
-}
+type JoinRequest = Wire.JoinRequestDto;
 
 const when = (date: Date) =>
   `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;

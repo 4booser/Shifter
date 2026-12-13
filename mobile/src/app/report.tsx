@@ -10,18 +10,12 @@ import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { currentMonth, monthBounds, monthLabel } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
-import { CalendarDayData, money } from '@/lib/types';
+import { DaysResponse, money } from '@/lib/types';
 import { earnedInRange } from '@/lib/earned';
 import { shareIncomePdf } from '@/lib/papers-share';
 
 /** The month, day by day — the site's report in the pocket. */
-interface Range {
-  days: CalendarDayData[];
-  total_earned: number;
-  hours: number;
-  days_worked: number;
-  tips_earned: number;
-}
+type Range = Pick<DaysResponse, 'days' | 'total_earned' | 'hours' | 'days_worked' | 'tips_earned'>;
 
 export default function ReportScreen() {
   const router = useRouter();

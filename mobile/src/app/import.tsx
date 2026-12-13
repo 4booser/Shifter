@@ -20,7 +20,7 @@ import { api, ApiError, upload } from '@/lib/api';
 import { askPhotoConsent, needsPhotoConsent } from '@/lib/consents';
 import { currentMonth, monthLabel } from '@/lib/calendar';
 import { placeIcs } from '@/lib/ics-placing';
-import { Draft, marked, ParsedRow, standingOn } from '@/lib/photo-rows';
+import { Draft, marked, ParsedRow, ScheduleRead, standingOn } from '@/lib/photo-rows';
 import { hoursOn, ShiftTemplate } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
@@ -131,7 +131,7 @@ export default function ImportScreen() {
       form.append('year', `${month.year}`);
       form.append('month', `${month.month}`);
 
-      const data = await upload<{ days: ParsedRow[] }>('/shifter/v1/import/schedule', form);
+      const data = await upload<ScheduleRead>('/shifter/v1/import/schedule', form);
       const standing = await standingOn(api, data.days);
 
       // The rows are kept either way: reading the photo is the part that

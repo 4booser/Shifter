@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { calendarApi } from '@/lib/api/calendar';
 import { apiErrorMessage, HttpError } from '@/lib/api/http';
+import type * as Wire from '@/lib/api/schema';
 import { todayKey } from '@/lib/calendar/calendar-date';
 import { Expense, ExpenseKind, ExpenseRule } from '@/lib/calendar/models';
 import { useI18n } from '@/lib/i18n';
@@ -108,10 +109,7 @@ export function ExpensesPanel({
     setReading(true);
     setError(null);
 
-    void postPhoto<{ amount: number | null; date: string | null; merchant: string | null }>(
-      `/shifter/v1/import/receipt?today=${todayKey()}`,
-      file,
-    )
+    void postPhoto<Wire.ReceiptReadDto>(`/shifter/v1/import/receipt?today=${todayKey()}`, file)
       .then((read) => {
         // Only what was actually read. A blank left blank is a
         // question; a blank filled with a guess is an answer.

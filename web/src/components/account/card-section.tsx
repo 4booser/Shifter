@@ -28,7 +28,7 @@ export function CardSection() {
       ? null
       : `${typeof window === 'undefined' ? 'https://www.shifter.ink' : window.location.origin}/c/${state.slug}`;
 
-  const save = (next: { on: boolean; show_places: boolean; show_money: boolean }) => {
+  const save = (next: Omit<CardSettings, 'slug'>) => {
     setBusy(true);
     setError(null);
 

@@ -15,45 +15,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { monthShort } from '@/lib/calendar';
 import { t } from '@/lib/i18n';
 import { money, moneyIn } from '@/lib/types';
 
-/** The record and its back room, on the phone. */
-interface HistoryPlace {
-  name: string;
-  from: string;
-  to: string;
-  shifts: number;
-  hours: number;
-  per_hour: number | null;
-  currency: string;
-}
+/** The record and its back room, on the phone: WorkHistoryDto, as far as the record reads it. */
+type WorkHistory = Pick<
+  Wire.WorkHistoryDto,
+  'shifts' | 'hours' | 'months' | 'first_month' | 'last_month' | 'places' | 'roles'
+>;
 
-interface WorkHistory {
-  shifts: number;
-  hours: number;
-  months: number;
-  first_month: string | null;
-  last_month: string | null;
-  places: HistoryPlace[];
-  roles: string[];
-}
-
-interface Chapter {
-  location_id: number;
-  currency: string;
-  name: string;
-  first_day: string | null;
-  last_day: string | null;
-  days: number;
-  hours: number;
-  earned: number;
-  rate_first: number | null;
-  rate_last: number | null;
-  current: boolean;
-  note: string | null;
-}
+type Chapter = Wire.ChronicleChapterDto;
 
 /** A chapter's money in the place's own currency — ₴ on złoty is the confident lie this app does not tell. */
 const said$ = (chapter: { currency: string }, value: number) =>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { accountApi } from '@/lib/api/auth';
+import { accountApi, type Referral } from '@/lib/api/auth';
 import { useI18n } from '@/lib/i18n';
 import { pluralWord } from '@/lib/i18n/plural';
 import { pushToast } from '@/lib/toast';
@@ -10,14 +10,15 @@ import { pushToast } from '@/lib/toast';
 /** The invite link, and how many people came through it. */
 export function ReferralSection() {
   const { t, lang } = useI18n();
-  const [state, setState] = useState<{ code: string; invited: number } | null>(null);
+  const [state, setState] = useState<Referral | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     void accountApi.referral().then(setState).catch(() => setState(null));
   }, []);
 
-  if (state === null) return null;
+  // No code is no link to hand out: one could not be minted.
+  if (state === null || state.code === null) return null;
 
   const link = `${typeof window === 'undefined' ? 'https://www.shifter.ink' : window.location.origin}/register?ref=${state.code}`;
 

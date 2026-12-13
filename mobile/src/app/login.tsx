@@ -15,6 +15,7 @@ import {
 import { Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { useSession } from '@/store/session';
 import { demoRefusal } from '@/lib/demo';
 import { t } from '@/lib/i18n';
@@ -26,11 +27,7 @@ import { canSignUp, namesComplaint } from '@/lib/signup-words';
 WebBrowser.maybeCompleteAuthSession();
 
 /** The server names the client id for this platform, or nothing — and then there is no button. */
-interface GoogleConfig {
-  client_id: string | null;
-  ios_client_id: string | null;
-  android_client_id: string | null;
-}
+type GoogleConfig = Wire.GoogleConfigDto;
 
 /** Its own component: the provider hook throws without a platform client id, so it mounts only once the config has named one. */
 function GoogleButton({

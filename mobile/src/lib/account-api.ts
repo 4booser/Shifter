@@ -8,7 +8,7 @@ import { AUTH_COLOURS } from '@/lib/auth-session';
  * and the test that holds the two together has nothing to explain away.
  */
 export const accountApi = {
-  get: () => api<{ colour_presets?: string[] | null }>('/shifter/v1/account'),
+  get: () => api<Pick<Wire.ProfileDto, 'colour_presets'>>('/shifter/v1/account'),
   /** The palette this person saved to reuse, kept on the account. */
   setColours: (colours: string[]) =>
     api<Wire.PresetsDto>(AUTH_COLOURS, { method: 'PUT', body: { colours } }),

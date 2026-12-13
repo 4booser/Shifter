@@ -15,6 +15,7 @@ import { MonthBars } from '@/components/charts';
 import { Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { currentMonth, monthBounds, monthShort } from '@/lib/calendar';
 import { DaysResponse, money, plural } from '@/lib/types';
 import { t, tf } from '@/lib/i18n';
@@ -42,24 +43,16 @@ const columnMonth = (month: number) => {
 
 const WEEKDAYS = [t('Пн'), t('Вт'), t('Ср'), t('Чт'), t('Пт'), t('Сб'), t('Вс')];
 
+/** DaysDto over a year, as far as this screen reads it. */
 interface YearSummary extends DaysResponse {
-  tips_earned: number;
-  by_location: { location_id: number; name: string; earned: number; hours: number }[];
+  by_location: Pick<Wire.LocationTotalDto, 'location_id' | 'name' | 'earned' | 'hours'>[];
   /** Every time the rate moved on a shift worked in the year, newest first. */
-  raises?: Raise[];
+  raises: Raise[];
 }
 
 /** One change of rate, read out of the shifts rather than kept in a log. */
-interface Raise {
-  shift_id: number;
-  shift_name: string;
-  location_name: string | null;
-  on: string;
-  before: number;
-  after: number;
+interface Raise extends Omit<Wire.RaiseDto, 'period'> {
   period: 'hour' | 'day' | 'week' | 'month';
-  worth_since: number;
-  days_ago: number;
 }
 
 const PERIOD_SUFFIX: Record<Raise['period'], string> = {
@@ -82,7 +75,7 @@ export default function YearScreen() {
   const [year, setYear] = useState(currentMonth().year);
 
   useEffect(() => {
-    void api<{ cheers: { period_from: string; amount: number }[] }>('/shifter/v1/goals/history')
+    void api<Pick<Wire.GoalHistoryDto, 'cheers'>>('/shifter/v1/goals/history')
       .then((shelf) => setYearCheers(
         shelf.cheers.filter((cheer) => cheer.period_from.startsWith(`${year}-`)),
       ))

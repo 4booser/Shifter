@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Loading, Press } from '@/components/motion';
 import { Colors, Palette, FontSize } from '@/constants/theme';
 import { api } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { addMonths, currentMonth, monthBounds, shortDate, todayKey } from '@/lib/calendar';
 import { MonoStatementItem, wageCandidates } from '@/lib/mono';
 import { money } from '@/lib/types';
@@ -36,67 +37,67 @@ const KINDS: { value: PayoutKind; label: string }[] = [
   { value: 'cash', label: 'Наличными' },
 ];
 
-interface PayPeriodRow {
-  location_id: number;
-  location_name: string;
-  colour: string;
-  period_from: string;
-  period_to: string;
-  due_on: string;
-  expected: number;
-  paid: number;
-  difference: number;
-  hours: number;
+/*
+ * The reconciliation and the payouts are the server's DTOs, generated into
+ * shared/api/schema.ts. What is written here is only what the phone knows
+ * better than the wire does: which words a status, a stream or a kind can be,
+ * and fields a server older than them leaves out.
+ */
+
+type Stream = 'all' | 'wage' | 'commission';
+
+/** PayPeriodDto, as far as the tab reads it: paid_advance is how much of what arrived was an advance. */
+interface PayPeriodRow
+  extends Pick<
+    Wire.PayPeriodDto,
+    | 'location_id'
+    | 'location_name'
+    | 'colour'
+    | 'period_from'
+    | 'period_to'
+    | 'due_on'
+    | 'expected'
+    | 'paid'
+    | 'difference'
+    | 'hours'
+    | 'days_late'
+    | 'paid_advance'
+  > {
   status: Status;
-  days_late: number;
-  stream: 'all' | 'wage' | 'commission';
-  /** How much of what arrived was an advance. */
-  paid_advance: number;
+  stream: Stream;
   /** 'paid' | 'written-off' when somebody closed the question by hand. */
-  settled: string | null;
+  settled: Wire.PayPeriodDto['settled'];
 }
 
-interface Shortfall {
-  location_id: number;
-  location_name: string;
-  periods: number;
-  total_short: number;
-  since: string;
-  stream: 'all' | 'wage' | 'commission';
+interface Shortfall
+  extends Pick<Wire.ShortfallDto, 'location_id' | 'location_name' | 'periods' | 'total_short' | 'since'> {
+  stream: Stream;
   /** 'unpaid' where nothing at all came for the whole run. Absent from an older server. */
   kind?: 'short' | 'unpaid';
 }
 
 /** A place owing for periods running that no payment has ever been recorded from. */
-interface Unrecorded {
-  location_id: number;
-  location_name: string;
-  periods: number;
-  since: string;
-  stream: 'all' | 'wage' | 'commission';
+interface Unrecorded extends Omit<Wire.UnrecordedDto, 'stream'> {
+  stream: Stream;
 }
 
-interface Reconciliation {
+/** ReconciliationDto. */
+interface Reconciliation extends Pick<Wire.ReconciliationDto, 'awaited' | 'overdue'> {
   periods: PayPeriodRow[];
   shortfalls: Shortfall[];
-  awaited: number;
-  overdue: number;
   /** Absent from an older server. */
   unrecorded?: Unrecorded[];
 }
 
-interface Payout {
-  id: number;
-  period_from: string;
-  period_to: string;
-  amount: number;
-  received_on: string;
-  note: string | null;
-  location_id: number | null;
-  location_name: string | null;
+/** PayoutDto, as far as the tab reads it. */
+interface Payout
+  extends Pick<
+    Wire.PayoutDto,
+    'id' | 'period_from' | 'period_to' | 'amount' | 'received_on' | 'note' | 'location_id' | 'location_name'
+  > {
   kind: PayoutKind;
   /** Which of the place's payments this settles: everything, wage or commission. */
-  stream: 'all' | 'wage' | 'commission';
+  stream: Stream;
 }
 
 const STATUS_LABEL: Record<Status, string> = {

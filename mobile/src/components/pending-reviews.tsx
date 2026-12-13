@@ -4,17 +4,11 @@ import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-nati
 import { Press } from '@/components/motion';
 import { Palette, FontSize } from '@/constants/theme';
 import { api, ApiError } from '@/lib/api';
+import type * as Wire from '@/lib/api-schema';
 import { t, tf } from '@/lib/i18n';
 
 /** The debt collector, in the friendliest sense: after a worked gig both sides owe each other a verdict, and… */
-interface PendingReview {
-  listing_id: number;
-  listing_title: string;
-  date: string;
-  target_user_id: number;
-  target_name: string;
-  by_employer: boolean;
-}
+type PendingReview = Wire.PendingReviewDto;
 
 const WORKER_CHIPS = ['punctual', 'fast', 'self-starter', 'would-rehire'] as const;
 const EMPLOYER_CHIPS = ['pays-on-time', 'as-promised', 'good-crew', 'would-return'] as const;

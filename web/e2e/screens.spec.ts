@@ -49,6 +49,11 @@ async function rewrite(page: Page, url: string, change: (body: Json) => Json): P
   });
 }
 
+/** Whole days from one ISO date to another. */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from.slice(0, 10)}T00:00:00Z`)) / 86_400_000);
+}
+
 /**
  * Hold still what the pinned clock cannot reach. The browser's day is pinned,
  * the server's is not: the records card counts sixty days back from the
@@ -89,6 +94,18 @@ async function holdStill(page: Page): Promise<void> {
   await rewrite(page, '**/shifter/v1/days/*/history', (body) => ({
     ...body,
     entries: (body['entries'] as Json[]).map((entry) => ({ ...entry, at: STAMP })),
+  }));
+
+  // How late an unpaid period is, the server counts to its own today, so the
+  // payouts shot read one day more every day and wrapped onto a second line
+  // when the count grew a digit's width. Counted to the pinned day instead.
+  await rewrite(page, '**/shifter/v1/payouts/schedule*', (body) => ({
+    ...body,
+    periods: (body['periods'] as Json[]).map((period) =>
+      (period['days_late'] as number) > 0
+        ? { ...period, days_late: Math.max(1, daysBetween(period['due_on'] as string, DAY)) }
+        : period,
+    ),
   }));
 
   await page.route('**/shifter/v1/health/records', (route) =>

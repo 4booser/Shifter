@@ -1,5 +1,6 @@
-# What the host's own scripts share: backup.sh, restore-drill.sh, offsite.sh
-# and watch.sh, all run by the deploy user's crontab. Sourced, never run.
+# What the host's own scripts share: backup.sh, restore-drill.sh, offsite.sh,
+# watch.sh and pull-release.sh, all run by the deploy user's crontab.
+# Sourced, never run.
 #
 # It exists so that the four of them read one configuration file the same
 # way, write their lines the same way, and leave their results where the
@@ -96,6 +97,13 @@ load_config() {
       unset "$name"
     fi
   done
+}
+
+# Whether this box fetches its own releases (docker/pull-release.sh): only
+# PULL_RELEASE=on in .backup.env says yes. Off, empty and absent are no;
+# anything else is no as well, and the watch says it was not understood.
+pull_release_on() {
+  [ "${PULL_RELEASE:-}" = on ]
 }
 
 # Whether the dumps leave this machine, and by which road.

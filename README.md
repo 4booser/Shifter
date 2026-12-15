@@ -2457,23 +2457,16 @@ docker compose -f compose.prod.yaml ps --format '{{.Service}} {{.Image}}'   # ч
 docker image ls ghcr.io/4booser/shifter --format '{{.Tag}}  {{.CreatedAt}}'  # что есть
 ```
 
-Если нужного тега на сервере уже нет — его надо забрать из реестра, а пакеты
-приватные, так что сначала вход. Токен — personal access token с правом
-`read:packages`; он нужен только на время отката. Вставляется по запросу
-`read`, а не пишется в команде: иначе он останется в `~/.bash_history` на
-сервере, и `docker logout` его оттуда не уберёт:
+Если нужного тега на сервере уже нет — его надо забрать из реестра. Пакеты
+публичные, так что `pull` идёт без входа и без токена:
 
 ```bash
-read -rsp 'Токен: ' T && printf '%s\n' "$T" | docker login ghcr.io -u <ваш-github-логин> --password-stdin; unset T
-
 echo "TAG=<нужный sha>" >> .env.release        # или поправить существующую строку
 docker compose -f compose.prod.yaml --env-file .env --env-file .env.release pull
 docker compose -f compose.prod.yaml --env-file .env --env-file .env.release up -d
-
-docker logout ghcr.io
 ```
 
-Если образ на сервере есть, `pull` и вход не нужны — хватит `up -d`.
+Если образ на сервере есть, `pull` не нужен — хватит `up -d`.
 
 Откат на коммит, в котором уже есть `docker/release.sh`, делается тем же
 `scripts/deploy-by-hand.sh` с sha этого коммита (см. «Если GitHub Actions
@@ -2670,9 +2663,11 @@ gh secret set DEPLOY_USER --body deploy
 git push origin main
 ```
 
-Логин в GHCR внутри выката делается токеном самого рана, который истекает вместе
-с ним. Постоянных учёток реестра на сервере не хранится, а образы остаются
-приватными.
+Образы в GHCR публичные: скачать их можно без входа. Поэтому в образ нельзя
+класть секреты — ни через build-arg, ни файлом в сборке; `.env` и
+`appsettings.Development.json` в него не попадают благодаря `.dockerignore`. Логин в GHCR внутри выката
+делается токеном самого рана, который истекает вместе с ним; постоянных учёток
+реестра на сервере не хранится.
 
 Первый выкат приносит на сервер каталог `docker/` и пишет crontab: ночной дамп,
 учения восстановления и проверку сервера.

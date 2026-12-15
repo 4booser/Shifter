@@ -274,9 +274,9 @@ jobs:
             tar -cf - -C "$STAGED" compose.prod.yaml docker | tar -xf - -C /opt/shifter
             rm -rf "$STAGED"
 
-            # Images pushed by Actions are private unless someone changes that
-            # by hand, so the pull needs a login. Doing it here keeps the
-            # package private without anyone storing a token on the server.
+            # Both packages are public, so the pull would work without a login.
+            # It is kept so the deploy still pulls if a package is ever made
+            # private, and it stores no token on the server.
             #
             # The logout is a trap rather than a line at the end: it used to sit
             # only on the two successful exits inside the health loop, so a

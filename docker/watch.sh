@@ -641,6 +641,64 @@ check_host() {
   fi
 }
 
+# docker/pull-release.sh, on a box that fetches its own releases. A release
+# it tried and that failed is not tried again, so it is a problem for as long
+# as the record of it stands, whether or not the box still fetches. Otherwise,
+# while PULL_RELEASE is on: GitHub not answering it for an hour, and a commit
+# that passed its checks an hour ago and is still not running here.
+check_pull_release() {
+  local sha='' at='' text='' candidate='' since='' tag minutes
+
+  if [ -f "$STACK/.pull-release.failed" ]; then
+    read -r sha _ at text < "$STACK/.pull-release.failed" || true
+    problem "pull-release: the release of $sha failed at $at (${text:-no reason given}) and is not tried again; see backups/pull-release.log (README, «Сервер забирает выпуск сам»)"
+  fi
+
+  if ! pull_release_on; then
+    rm -f "$STATUS/pull-release.since"
+
+    case ${PULL_RELEASE:-off} in
+      off) ;;
+      *) problem "settings: PULL_RELEASE is '$PULL_RELEASE'; only on switches it on, and this box does not fetch its releases" ;;
+    esac
+    return
+  fi
+
+  # Somebody stopped it on purpose, for a rollback or a release by hand. Not
+  # a problem, and not to be forgotten either.
+  if [ -e "$STACK/.pull-paused" ]; then
+    # The hour starts again from the end of the pause.
+    rm -f "$STATUS/pull-release.since"
+    reminder "pull-release: paused since $(date -u -r "$STACK/.pull-paused" +%Y-%m-%dT%H:%MZ 2>/dev/null); this box takes no release until .pull-paused is removed"
+    return
+  fi
+
+  if [ ! -f "$STATUS/pull-release.candidate" ]; then
+    if [ "$(known_for pull-release)" -ge 3600 ]; then
+      problem "pull-release: PULL_RELEASE is on and it has not once learned what to release; its crontab line comes with a docker/release.sh, see backups/pull-release.log"
+    fi
+    return
+  fi
+
+  minutes=$(( (now - $(mtime "$STATUS/pull-release.candidate")) / 60 ))
+  if [ "$minutes" -ge 60 ]; then
+    problem "pull-release: GitHub last told it what to release $minutes minutes ago; see backups/pull-release.log"
+  fi
+
+  read -r candidate since < "$STATUS/pull-release.candidate" || true
+  tag=$(sed -n 's/^TAG=//p' "$STACK/.env.release" 2>/dev/null | tail -n 1)
+
+  case $since in
+    '' | *[!0-9]*) return ;;
+  esac
+
+  # The failure above already says why this one is not out.
+  if [ -n "$candidate" ] && [ "$candidate" != "$tag" ] && [ "$candidate" != "$sha" ] \
+     && [ $(( now - since )) -ge 3600 ]; then
+    problem "pull-release: $candidate passed its checks $(( (now - since) / 60 )) minutes ago and this box still runs ${tag:-nothing}; see backups/pull-release.log"
+  fi
+}
+
 # The ping is checked like everything else, by the run after it. A finding
 # that did not get through is said again at once, which is also what sends
 # it again. One lost "all is well" is a blip that is over by now, and the
@@ -665,6 +723,7 @@ check_boot
 check_containers
 check_certificates
 check_host
+check_pull_release
 check_ping
 
 # ==== Saying so ====

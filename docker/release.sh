@@ -3,17 +3,18 @@
 #
 #   bash docker/release.sh <commit sha>          # from /opt/shifter
 #
-# Both ways a release arrives run this file: the Deploy workflow's last step
-# and scripts/deploy-by-hand.sh. It used to be eighty lines of YAML that only
-# Actions could run, so the day Actions was down there was no way to ship at
-# all, and a by-hand copy of those lines would have drifted from them within a
-# month.
+# Every way a release arrives runs this file: the Deploy workflow's last
+# step, scripts/deploy-by-hand.sh, and docker/pull-release.sh on a box that
+# fetches its own. It used to be eighty lines of YAML that only Actions could
+# run, so the day Actions was down there was no way to ship at all, and a
+# by-hand copy of those lines would have drifted from them within a month.
 #
-# What both callers have done before this runs: made room
-# (docker/make-room.sh), copied compose.prod.yaml and docker/ here, taken the
-# release lock (below), and logged in to ghcr.io. The login and the logout are the caller's, because the caller
-# holds the token and owns the trap that takes it away again; nothing in here
-# ever sees it.
+# What every caller has done before this runs: made room
+# (docker/make-room.sh), copied compose.prod.yaml and docker/ here, and taken
+# the release lock (below). The first two also log in to ghcr.io; the login
+# and the logout are the caller's, because the caller holds the token and owns
+# the trap that takes it away again, and nothing in here ever sees it.
+# pull-release.sh logs in to nothing: the images are public.
 set -euo pipefail
 
 STACK=${STACK:-/opt/shifter}
@@ -59,6 +60,13 @@ fi
 
 printf '%s\n' "$offsite"
 
+# Whether this box fetches its releases itself, read the same way and for the
+# same reason in a subshell of its own.
+pull_release=off
+if ( . docker/lib.sh && load_config && pull_release_on ); then
+  pull_release=on
+fi
+
 # What the box does for itself between releases: the scripts ship with every
 # release and their crontab lines are rewritten idempotently, so changing a
 # schedule or a script is just another deploy. The deploy user's own crontab,
@@ -73,19 +81,27 @@ printf '%s\n' "$offsite"
 #     that has to work on the day this machine is gone;
 #   - the watch, every ten minutes, which is how a failure of any of the
 #     above — or a full disk, or a container that keeps dying — reaches
-#     somebody instead of a log file.
+#     somebody instead of a log file;
+#   - on a box that takes no connection from GitHub, and so has
+#     PULL_RELEASE=on in .backup.env, docker/pull-release.sh every five
+#     minutes, which fetches the newest checked release itself. Anywhere
+#     else its line is taken out, so that switching it off is one more
+#     release, and a box that Actions releases onto never has it.
 #
 # The tags at the ends of the lines are what the filter removes, so each of
 # them has to stay findable by the release that comes after this one. The
 # offsite drill's begins with the weekly drill's on purpose: a release from
 # before it existed removes both and writes back the one it knows.
-chmod +x docker/backup.sh docker/restore-drill.sh docker/offsite.sh docker/watch.sh
+chmod +x docker/backup.sh docker/restore-drill.sh docker/offsite.sh docker/watch.sh docker/pull-release.sh
 mkdir -p backups "$HOME/.cache"
-( crontab -l 2>/dev/null | grep -v -e shifter-backup -e shifter-restore-drill -e shifter-watch || true ; \
+( crontab -l 2>/dev/null | grep -v -e shifter-backup -e shifter-restore-drill -e shifter-watch -e shifter-pull-release || true ; \
   echo '17 3 * * * /opt/shifter/docker/backup.sh >> /opt/shifter/backups/backup.log 2>&1 # shifter-backup' ; \
   echo '41 5 * * 1 /opt/shifter/docker/restore-drill.sh >> /opt/shifter/backups/restore-drill.log 2>&1 # shifter-restore-drill' ; \
   echo '23 6 2 * * /opt/shifter/docker/restore-drill.sh --offsite >> /opt/shifter/backups/restore-drill.log 2>&1 # shifter-restore-drill-offsite' ; \
-  echo '*/10 * * * * /opt/shifter/docker/watch.sh >> /opt/shifter/backups/watch.log 2>&1 # shifter-watch' \
+  echo '*/10 * * * * /opt/shifter/docker/watch.sh >> /opt/shifter/backups/watch.log 2>&1 # shifter-watch' ; \
+  if [ "$pull_release" = on ]; then \
+    echo '*/5 * * * * /opt/shifter/docker/pull-release.sh >> /opt/shifter/backups/pull-release.log 2>&1 # shifter-pull-release' ; \
+  fi \
 ) | crontab -
 
 # Written aside and moved into place only once its images are on the box. A

@@ -119,16 +119,16 @@ fail() {
   exit 1
 }
 
-# The last successful Deploy run on main: its head_sha and its run_number,
-# on one line, and nothing else from the answer. Read without jq, which
-# neither Arch nor Debian installs by default. The first of each name in the
-# answer is the run's own: a pull request in it has a "sha" and a "number",
-# never these.
-newest_checked() {
+# last_run <query> — the newest successful Deploy run the query finds: its
+# head_sha and its run_number, on one line, and nothing else from the answer;
+# a blank line when there is none. Read without jq, which neither Arch nor
+# Debian installs by default. The first of each name in the answer is the
+# run's own: a pull request in it has a "sha" and a "number", never these.
+last_run() {
   local body sha number
 
   body=$(curl -fs -m "$LIMIT" -H 'Accept: application/vnd.github+json' \
-           "https://api.github.com/repos/$REPO/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1") \
+           "https://api.github.com/repos/$REPO/actions/workflows/deploy.yml/runs?$1&status=success&per_page=1") \
     || return 1
 
   sha=$(printf '%s\n' "$body" | sed -n 's/.*"head_sha"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | sed -n 1p)
@@ -137,10 +137,11 @@ newest_checked() {
 }
 
 # The run whose commit this box is known to run: "<run_number> <sha>". The
-# answer above is the newest run that succeeded, which is not always the
-# newest run: while the one that shipped what runs here is being re-run, or
-# after it was deleted, the one before it is. Never going below this number
-# is what keeps that older commit from being put back over a newer one.
+# newest run that succeeded is not always the newest run: while the one that
+# shipped what runs here is being re-run, after it was deleted, or for a
+# minute when the API answers from behind, the one before it is. Never going
+# below this number is what keeps that older commit from being put back over
+# a newer one. The first run on a box learns it, and does nothing else.
 RUN=$STATUS/pull-release.run
 
 known_run() {
@@ -156,8 +157,11 @@ known_run() {
   esac
 }
 
+# remember_run <number> <sha> [always] — a number of 0, a run GitHub did not
+# name, is written down only when asked to: the first run's lookup, so that
+# it is not made again.
 remember_run() {
-  [ "$1" -gt 0 ] || return 0
+  [ "$1" -gt 0 ] || [ -n "${3:-}" ] || return 0
   printf '%s %s\n' "$1" "$2" > "$RUN.new" && mv "$RUN.new" "$RUN"
 }
 
@@ -219,8 +223,27 @@ main() {
   fi
 
   # One request to GitHub per run, well inside the sixty an hour it allows
-  # an address that does not sign in.
-  if ! read -r sha number < <(newest_checked) || [ -z "$sha" ]; then
+  # an address that does not sign in. The first run on the box spends it on
+  # the run of the commit that is running, and releases nothing.
+  if [ ! -f "$RUN" ]; then
+    if ! read -r sha number < <(last_run "head_sha=$tag"); then
+      unreachable "the Deploy run of $tag, which runs here, could not be asked of GitHub"
+    fi
+
+    case $number in
+      '' | *[!0-9]*) number=0 ;;
+    esac
+
+    remember_run "$number" "$tag" always
+    if [ "$number" -gt 0 ]; then
+      say "pull-release: $tag runs here, from Deploy run $number; no older run is released over it"
+    else
+      say "pull-release: $tag runs here and GitHub has no successful Deploy run of it; the newest run is released over it"
+    fi
+    exit 0
+  fi
+
+  if ! read -r sha number < <(last_run branch=main) || [ -z "$sha" ]; then
     unreachable "the last successful Deploy run on main could not be asked of GitHub"
   fi
 

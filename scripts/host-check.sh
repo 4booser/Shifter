@@ -2047,6 +2047,16 @@ case $url in
   'https://api.github.com/repos/4booser/Shifter/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1')
     body < "@PULL@/runs.json"
     ;;
+  'https://api.github.com/repos/4booser/Shifter/actions/workflows/deploy.yml/runs?head_sha='*'&status=success&per_page=1')
+    sha=${url#*head_sha=}
+    sha=${sha%%&*}
+    number=$(awk -v sha="$sha" '$1 == sha { print $2 }' "@PULL@/run-numbers")
+    if [ -n "$number" ]; then
+      printf '{\n  "total_count": 1,\n  "workflow_runs": [\n    {\n      "head_sha": "%s",\n      "run_number": %s\n    }\n  ]\n}\n' "$sha" "$number" | body
+    else
+      printf '{\n  "total_count": 0,\n  "workflow_runs": [\n\n  ]\n}\n' | body
+    fi
+    ;;
   'https://ghcr.io/token?scope=repository:4booser/'*)
     echo '{"token":"anonymous"}' | body
     ;;
@@ -2118,6 +2128,10 @@ run_of() {
   esac
 }
 
+for sha in "$OLD" "$BAD" "$NEW" "$UNMARKED" "$ROOMLESS"; do
+  echo "$sha $(run_of "$sha")"
+done > "$PULL/run-numbers"
+
 newest() {
   cat > "$PULL/runs.json" <<EOF
 {
@@ -2162,6 +2176,9 @@ PULL_RELEASE='on'
 WATCH_PING_URL='$PING/watch'
 EOF
   chmod 600 "$PSTACK/.backup.env"
+  # Past its first run, which only learns the run of what is running.
+  mkdir -p "$PSTACK/status"
+  echo "$(run_of "$OLD") $OLD" > "$PSTACK/status/pull-release.run"
   rm -f "$PULL/down"
 }
 
@@ -2293,6 +2310,27 @@ step "a run older than the one whose commit runs here is not released over it"
 # is OLD's, run 10.
 newest "$OLD"
 stack_state > "$TMP/stack.before"
+pull_release
+passed
+said "the last successful run, 10 for $OLD, is older than run 12"
+not_fetched codeload
+unchanged
+
+step "the first run on a box learns the run of the commit running there and releases nothing; an older run is then not released over it"
+
+pull_stack
+rm -f "$PSTACK/status/pull-release.run"
+printf 'REGISTRY=ghcr.io/4booser\nTAG=%s\n' "$NEW" > "$PSTACK/.env.release"
+# The API answering from behind: the newest successful run it names is older
+# than the one that shipped what runs here.
+newest "$OLD"
+stack_state > "$TMP/stack.before"
+pull_release
+passed
+said "$NEW runs here, from Deploy run 12"
+[ "$(grep -c '^https://api.github.com/' "$PULL/curl.calls")" = 1 ] || die "GitHub was asked other than once: $(cat "$PULL/curl.calls")"
+fetched "head_sha=$NEW"
+unchanged
 pull_release
 passed
 said "the last successful run, 10 for $OLD, is older than run 12"

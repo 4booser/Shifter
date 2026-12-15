@@ -10,7 +10,8 @@
 # main, and when its commit is not the one running here and is marked
 # checked-<sha> in the registry, it fetches that commit's compose.prod.yaml
 # and docker/ and runs the same docker/make-room.sh and docker/release.sh the
-# workflow does. With DEPLOY_PAUSED set in the repository the workflow still
+# workflow does, in the same order: room first, then the files, then the
+# release. With DEPLOY_PAUSED set in the repository the workflow still
 # builds and checks every push and only skips its SSH steps, so this is the
 # whole of a deploy.
 #
@@ -68,8 +69,8 @@ QUIET=$STATUS/pull-release.quiet
 LIMIT=60
 TARBALL_LIMIT=300
 
-# Exits: 0 when nothing needed doing or the release went out; 1 when the
-# release failed; 69 when GitHub or the registry could not be asked; 75 when
+# Exits: 0 when nothing needed doing, or was to be done, or the release went
+# out; 1 when the release failed; 69 when GitHub or the registry could not be asked; 75 when
 # another release held the box for five minutes; 78 when there is nothing on
 # this box to compare with.
 
@@ -97,7 +98,7 @@ unreachable() {
 
 # The TAG the box runs now, out of .env.release; empty when there is none.
 running() {
-  sed -n 's/^TAG=//p' "$STACK/.env.release" 2>/dev/null | tail -n 1
+  { sed -n 's/^TAG=//p' "$STACK/.env.release" 2>/dev/null || true; } | tail -n 1
 }
 
 # The failed release's sha, when there is one.
@@ -118,18 +119,46 @@ fail() {
   exit 1
 }
 
-# The head_sha of the last successful Deploy run on main, and nothing else
-# from the answer. Read without jq, which neither Arch nor Debian installs by
-# default: GitHub writes every name of a run on a line of its own, and the
-# first head_sha in the answer is the run's own (a pull request's is "sha").
+# The last successful Deploy run on main: its head_sha and its run_number,
+# on one line, and nothing else from the answer. Read without jq, which
+# neither Arch nor Debian installs by default. The first of each name in the
+# answer is the run's own: a pull request in it has a "sha" and a "number",
+# never these.
 newest_checked() {
-  local body
+  local body sha number
 
   body=$(curl -fs -m "$LIMIT" -H 'Accept: application/vnd.github+json' \
            "https://api.github.com/repos/$REPO/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1") \
     || return 1
 
-  printf '%s\n' "$body" | sed -n 's/.*"head_sha"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | sed -n 1p
+  sha=$(printf '%s\n' "$body" | sed -n 's/.*"head_sha"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | sed -n 1p)
+  number=$(printf '%s\n' "$body" | sed -n 's/.*"run_number"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | sed -n 1p)
+  echo "$sha ${number:-0}"
+}
+
+# The run whose commit this box is known to run: "<run_number> <sha>". The
+# answer above is the newest run that succeeded, which is not always the
+# newest run: while the one that shipped what runs here is being re-run, or
+# after it was deleted, the one before it is. Never going below this number
+# is what keeps that older commit from being put back over a newer one.
+RUN=$STATUS/pull-release.run
+
+known_run() {
+  local number=
+
+  if [ -f "$RUN" ]; then
+    read -r number _ < "$RUN" || true
+  fi
+
+  case $number in
+    '' | *[!0-9]*) echo 0 ;;
+    *) echo "$number" ;;
+  esac
+}
+
+remember_run() {
+  [ "$1" -gt 0 ] || return 0
+  printf '%s %s\n' "$1" "$2" > "$RUN.new" && mv "$RUN.new" "$RUN"
 }
 
 manifest_types='application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
@@ -155,11 +184,23 @@ tagged() {
 }
 
 main() {
-  local sha tag code first top since=
+  local sha number tag code first top since=
 
   log_to "$BACKUPS/pull-release.log"
 
+  # Switched off in .backup.env: nothing at all, from this very run, rather
+  # than one more release before the next release.sh takes the crontab line
+  # out. In a subshell, as release.sh reads it: the file holds the offsite
+  # credentials, and none of them belongs in the environment docker runs in.
+  if ! ( load_config && pull_release_on ); then
+    quiet off "pull-release: PULL_RELEASE is not on in $STACK/.backup.env; nothing is fetched"
+    exit 0
+  fi
+
   if [ -e "$PAUSED" ]; then
+    # What was learned before the pause is not news after it: the watch
+    # would take it for an hour of GitHub not answering.
+    rm -f "$CANDIDATE"
     quiet paused "pull-release: paused by $PAUSED; nothing is fetched while it is there"
     exit 0
   fi
@@ -179,9 +220,13 @@ main() {
 
   # One request to GitHub per run, well inside the sixty an hour it allows
   # an address that does not sign in.
-  if ! sha=$(newest_checked); then
+  if ! read -r sha number < <(newest_checked) || [ -z "$sha" ]; then
     unreachable "the last successful Deploy run on main could not be asked of GitHub"
   fi
+
+  case $number in
+    '' | *[!0-9]*) number=0 ;;
+  esac
 
   if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
     unreachable "GitHub's answer names no commit as the last successful Deploy run on main ('$sha')"
@@ -206,11 +251,18 @@ main() {
       say "pull-release: $sha was released since the failure on record, which no longer stands"
     fi
 
+    remember_run "$number" "$sha"
+
     if [ -f "$FAILED" ]; then
       quiet failed "pull-release: $(failed_sha) failed and is not tried again; $FAILED says when"
     else
       quiet current "pull-release: nothing new; $sha is running"
     fi
+    exit 0
+  fi
+
+  if [ "$number" -gt 0 ] && [ "$number" -lt "$(known_run)" ]; then
+    quiet older "pull-release: the last successful run, $number for $sha, is older than run $(known_run), whose commit runs here; it is not released over it"
     exit 0
   fi
 
@@ -251,10 +303,11 @@ main() {
 
   # Everything in the archive sits under one directory named for the
   # repository and the commit. Only the two things a release ships are
-  # taken out of it.
+  # taken out of it. One that cannot be read at all came through broken,
+  # most likely, and is asked for again by the next run.
   top=$(tar -tzf "$INCOMING/commit.tar.gz" 2>/dev/null | awk -F/ 'NR == 1 { print $1 }') || top=
   case $top in
-    '' | . | .. | -*) fail "$sha" "the archive from codeload.github.com could not be read" ;;
+    '' | . | .. | -*) unreachable "the archive of $sha from codeload.github.com could not be read" ;;
   esac
 
   if ! tar -xzf "$INCOMING/commit.tar.gz" -C "$INCOMING" --strip-components=1 \
@@ -279,12 +332,27 @@ main() {
     exit 75
   fi
 
+  # What may have changed while this waited: somebody pausing it to release
+  # by hand, or releasing this very commit.
+  if [ -e "$PAUSED" ]; then
+    say "pull-release: paused by $PAUSED while this waited for the release lock; $sha is not released"
+    exit 0
+  fi
+
   if [ "$(running)" = "$sha" ]; then
     say "pull-release: $sha was released by somebody else while this waited"
     exit 0
   fi
 
   say "pull-release: releasing $sha (running: $tag)"
+
+  # Room before anything goes into the stack, as the Deploy job makes it
+  # before it ships a file: a box that has none keeps the release it runs,
+  # whole, files and all. The commit's own make-room.sh, from the waiting
+  # room. Its lines above in the log say why, when it refuses, and so do
+  # release.sh's.
+  IMAGES=$IMAGES bash "$INCOMING/docker/make-room.sh" </dev/null \
+    || fail "$sha" "docker/make-room.sh exited $?"
 
   # Through tar, so that each file is replaced rather than written through:
   # release.sh's Caddy check expects that, and so does this script, which is
@@ -293,14 +361,11 @@ main() {
     fail "$sha" "its files could not be put into $STACK"
   fi
 
-  # Their own lines above in the log say why, when they fail.
-  IMAGES=$IMAGES bash docker/make-room.sh </dev/null \
-    || fail "$sha" "docker/make-room.sh exited $?"
-
   IMAGES=$IMAGES bash docker/release.sh "$sha" </dev/null \
     || fail "$sha" "docker/release.sh exited $?"
 
   rm -f "$FAILED"
+  remember_run "$number" "$sha"
   say "pull-release: $sha is live (was $tag)"
 }
 

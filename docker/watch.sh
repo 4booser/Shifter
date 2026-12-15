@@ -667,6 +667,8 @@ check_pull_release() {
   # Somebody stopped it on purpose, for a rollback or a release by hand. Not
   # a problem, and not to be forgotten either.
   if [ -e "$STACK/.pull-paused" ]; then
+    # The hour starts again from the end of the pause.
+    rm -f "$STATUS/pull-release.since"
     reminder "pull-release: paused since $(date -u -r "$STACK/.pull-paused" +%Y-%m-%dT%H:%MZ 2>/dev/null); this box takes no release until .pull-paused is removed"
     return
   fi

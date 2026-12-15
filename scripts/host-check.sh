@@ -2014,6 +2014,7 @@ OLD=1111111111111111111111111111111111111111
 NEW=2222222222222222222222222222222222222222
 BAD=3333333333333333333333333333333333333333
 UNMARKED=4444444444444444444444444444444444444444
+ROOMLESS=5555555555555555555555555555555555555555
 
 cat > "$TMP/pull-bin/curl" <<'EOF'
 #!/bin/bash
@@ -2066,13 +2067,16 @@ EOF
 sed -i.bak "s|@PULL@|$PULL|g" "$TMP/pull-bin/curl" && rm -f "$TMP/pull-bin/curl.bak"
 chmod +x "$TMP/pull-bin/curl"
 
-# How a fetched script tells whether the release lock is held: by flock where
-# there is one, and by fd 9 being open where it has to make do with a stand-in.
-LOCKED='if command -v flock >/dev/null 2>&1 && [ ! -e "'"$TMP"'/release-bin/flock" ]; then
-  if flock -n "$STACK/.release.lock" true; then echo free; else echo held; fi
-elif { true >&9; } 2>/dev/null; then echo held; else echo free; fi'
+# How a fetched script tells whether the release lock is held, and on fd 9,
+# where release.sh looks for it: fd 9 open, and the lock taken as flock sees
+# it where there is a real one rather than a stand-in.
+LOCKED='if ! { true >&9; } 2>/dev/null; then echo free
+elif [ -e "'"$TMP"'/release-bin/flock" ]; then echo held
+elif flock -n "$STACK/.release.lock" true; then echo free
+else echo held; fi'
 
-# commit <sha> <status release.sh exits with> — the archive codeload serves.
+# commit <sha> <status release.sh exits with> [<status make-room.sh exits
+# with>] — the archive codeload serves.
 commit() {
   local dir="$PULL/src/Shifter-$1"
 
@@ -2084,6 +2088,7 @@ commit() {
   cat > "$dir/docker/make-room.sh" <<EOF
 #!/bin/bash
 echo "make-room IMAGES=\$IMAGES \$($LOCKED)" >> "$PULL/calls"
+exit "${3:-0}"
 EOF
   cat > "$dir/docker/release.sh" <<EOF
 #!/bin/bash
@@ -2099,9 +2104,20 @@ EOF
 commit "$NEW" 0
 commit "$BAD" 1
 commit "$UNMARKED" 0
+commit "$ROOMLESS" 0 1
 
 # newest <sha> — what GitHub says the last successful Deploy run on main was,
-# in its own layout.
+# in its own layout. Each commit has its run, numbered in the order pushed.
+run_of() {
+  case $1 in
+    "$OLD") echo 10 ;;
+    "$BAD") echo 11 ;;
+    "$NEW") echo 12 ;;
+    "$UNMARKED") echo 13 ;;
+    *) echo 14 ;;
+  esac
+}
+
 newest() {
   cat > "$PULL/runs.json" <<EOF
 {
@@ -2112,8 +2128,12 @@ newest() {
       "name": "Deploy",
       "head_branch": "main",
       "head_sha": "$1",
+      "run_number": $(run_of "$1"),
       "pull_requests": [
-
+        {
+          "number": 1,
+          "head": { "sha": "0000000000000000000000000000000000000000" }
+        }
       ]
     }
   ]
@@ -2122,7 +2142,7 @@ EOF
 }
 
 # Every commit but the unmarked one passed its checks.
-for sha in "$OLD" "$NEW" "$BAD"; do
+for sha in "$OLD" "$NEW" "$BAD" "$ROOMLESS"; do
   printf 'shifter:%s\nshifter:checked-%s\nshifter-migrate:%s\nshifter-migrate:checked-%s\n' "$sha" "$sha" "$sha" "$sha"
 done > "$PULL/tags"
 printf 'shifter:%s\nshifter-migrate:%s\n' "$UNMARKED" "$UNMARKED" >> "$PULL/tags"
@@ -2267,6 +2287,18 @@ said "pull-release: $NEW is live \\(was $BAD\\)"
 pull_watch
 pull_not_reported '^! pull-release:'
 
+step "a run older than the one whose commit runs here is not released over it"
+
+# NEW went out above as run 12. Its run being re-run, the last successful one
+# is OLD's, run 10.
+newest "$OLD"
+stack_state > "$TMP/stack.before"
+pull_release
+passed
+said "the last successful run, 10 for $OLD, is older than run 12"
+not_fetched codeload
+unchanged
+
 step "a failed commit released by hand since is running, and the failure on record goes"
 
 pull_stack
@@ -2279,6 +2311,61 @@ passed
 not_fetched codeload
 [ ! -s "$PULL/calls" ] || die "a release was started: $(cat "$PULL/calls")"
 [ ! -e "$PSTACK/.pull-release.failed" ] || die "the failure stayed on record after the commit was released by hand"
+
+step "a box whose make-room.sh refuses keeps the release it runs, files and all, and the refusal is written down"
+
+pull_stack
+newest "$ROOMLESS"
+stack_state > "$TMP/stack.before"
+pull_release
+failed
+said "$ROOMLESS failed: docker/make-room.sh exited 1"
+grep -q '^make-room ' "$PULL/calls" || die "make-room.sh was not run: $(cat "$PULL/calls")"
+: > "$PULL/calls"
+unchanged
+grep -q "^$ROOMLESS " "$PSTACK/.pull-release.failed" || die "the refusal was not written down"
+
+step "with PULL_RELEASE not on, nothing is asked and nothing changes, from the first run after it is switched off"
+
+pull_stack
+newest "$NEW"
+sed -i.bak "s/^PULL_RELEASE=.*/PULL_RELEASE='off'/" "$PSTACK/.backup.env" && rm -f "$PSTACK/.backup.env.bak"
+stack_state > "$TMP/stack.before"
+pull_release
+passed
+[ ! -s "$PULL/curl.calls" ] || die "a box with PULL_RELEASE off asked: $(cat "$PULL/curl.calls")"
+unchanged
+
+step "a box with no release on it yet says the first one is by hand"
+
+pull_stack
+newest "$NEW"
+rm -f "$PSTACK/.env.release"
+pull_release
+[ "$CODE" -eq 78 ] || die "it exited $CODE, not 78"
+said 'names no release; the first one onto this box is by hand'
+[ ! -s "$PULL/calls" ] || die "a release was started: $(cat "$PULL/calls")"
+
+if [ ! -e "$TMP/release-bin/flock" ]; then
+  step "a pause that comes while it waits for the release lock is kept"
+
+  pull_stack
+  newest "$NEW"
+  stack_state > "$TMP/stack.before"
+  : > "$TMP/release-held"
+  # shellcheck disable=SC2016  # the "$1" is the inner shell's
+  flock "$PSTACK/.release.lock" sh -c 'while [ -e "$1" ]; do sleep 0.2; done' held "$TMP/release-held" &
+  HOLDER=$!
+  # shellcheck disable=SC2016
+  sh -c 'sleep 3; touch "$1"; rm -f "$2"' pause "$PSTACK/.pull-paused" "$TMP/release-held" &
+  PAUSER=$!
+  sleep 1
+  pull_release
+  wait "$PAUSER" "$HOLDER" 2>/dev/null || true
+  passed
+  said 'paused by .* while this waited for the release lock'
+  unchanged
+fi
 
 step "with GitHub, the registry or codeload out of reach, nothing on the box is changed and the run fails with one line"
 
@@ -2306,5 +2393,21 @@ pull_reported "^! pull-release: $NEW passed its checks 1[0-9]{2} minutes ago and
 echo "$NEW $(( $(date +%s) - 600 ))" > "$PSTACK/status/pull-release.candidate"
 pull_watch
 pull_not_reported '^! pull-release:'
+
+step "GitHub silent for an hour is a problem, a pause a reminder, and a PULL_RELEASE that is neither on nor off a problem in the settings"
+
+aged 2 "$PSTACK/status/pull-release.candidate"
+pull_watch
+pull_reported '^! pull-release: GitHub last told it what to release 1[0-9]{2} minutes ago'
+
+touch "$PSTACK/.pull-paused"
+pull_watch
+pull_reported '^~ pull-release: paused since '
+pull_not_reported '^! pull-release:'
+rm -f "$PSTACK/.pull-paused"
+
+sed -i.bak "s/^PULL_RELEASE=.*/PULL_RELEASE='yes'/" "$PSTACK/.backup.env" && rm -f "$PSTACK/.backup.env.bak"
+pull_watch
+pull_reported "^! settings: PULL_RELEASE is 'yes'; only on switches it on"
 
 printf '\nEvery case held.\n'

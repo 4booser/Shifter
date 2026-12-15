@@ -2,7 +2,7 @@
 # watch.sh and pull-release.sh, all run by the deploy user's crontab.
 # Sourced, never run.
 #
-# It exists so that the four of them read one configuration file the same
+# It exists so that all of them read one configuration file the same
 # way, write their lines the same way, and leave their results where the
 # watch can find them. A backup whose failure is a line in a log nobody opens
 # has not been checked by anybody.

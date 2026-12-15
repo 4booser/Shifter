@@ -1451,6 +1451,10 @@ sed -i.bak "s/^SITE_ADDRESS=.*/SITE_ADDRESS=:80/" "$STACK/.env" && rm -f "$STACK
 step "with addresses to ping, each job says how it ended"
 
 PING_PORT=$(free_port)
+
+# Where the pings land. Started again further down, for the cases that come
+# after the ones that stop it to see a ping go undelivered.
+start_pings() {
 python3 - "$PING_PORT" "$TMP/pings" <<'PY' &
 import http.server, sys
 
@@ -1475,6 +1479,9 @@ http.server.HTTPServer(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
 PY
 PINGS_PID=$!
 sleep 1
+}
+
+start_pings
 
 pinged() { grep -E -q -- "$1" "$TMP/pings" || die "no ping matching: $1 — got: $(cat "$TMP/pings" 2>/dev/null)"; }
 
@@ -2160,6 +2167,10 @@ for sha in "$OLD" "$NEW" "$BAD" "$ROOMLESS"; do
   printf 'shifter:%s\nshifter:checked-%s\nshifter-migrate:%s\nshifter-migrate:checked-%s\n' "$sha" "$sha" "$sha" "$sha"
 done > "$PULL/tags"
 printf 'shifter:%s\nshifter-migrate:%s\n' "$UNMARKED" "$UNMARKED" >> "$PULL/tags"
+
+# The watch's pings are asserted below, and the server that takes them was
+# stopped above to see one go undelivered.
+start_pings
 
 # A box running OLD, with the scripts of this checkout, that fetches its own.
 pull_stack() {

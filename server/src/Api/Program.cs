@@ -21,16 +21,43 @@ Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .CreateBootstrapLogger();
 
+// `dotnet Shifter.dll restore-records …` is the same application, configured
+// and wired the same way, that runs one command and exits instead of serving:
+// nothing listens and nothing in the background starts, because the host is
+// built and never run. Its words are not configuration, so the host is not
+// handed them.
+bool restoring = Shifter.Application.Features.Records.RestoreRecordsCommand.Named(args);
+
+if (Shifter.Application.Features.Records.RestoreRecordsCommand.Unknown(args))
+{
+    Console.Error.WriteLine($"Unknown command «{args[0]}».");
+    Console.Error.WriteLine(Shifter.Application.Features.Records.RestoreRecordsCommand.Usage);
+
+    return Shifter.Application.Features.Records.RestoreRecordsCommand.BadInput;
+}
+
 try
 {
-    var builder = WebApplication.CreateBuilder(args);
+    var builder = WebApplication.CreateBuilder(restoring ? [] : args);
 
-    builder.Services.AddSerilog((services, loggerConfiguration) => loggerConfiguration
-        .ReadFrom.Configuration(builder.Configuration)
-        .ReadFrom.Services(services)
-        // Two writes meeting on a key is an ordinary event with an ordinary
-        // answer, and EF reporting each one as an error buried the real ones.
-        .Filter.ByExcluding(Shifter.Api.Middlewares.GlobalExceptionMiddleware.IsEfReportingAnotherWrite));
+    builder.Services.AddSerilog((services, loggerConfiguration) =>
+    {
+        // The command's report is its standard output, so the log keeps to
+        // standard error and to what is worth an administrator's attention.
+        if (restoring)
+        {
+            Shifter.Application.Features.Records.RestoreRecordsCommand.Quiet(loggerConfiguration);
+
+            return;
+        }
+
+        loggerConfiguration
+            .ReadFrom.Configuration(builder.Configuration)
+            .ReadFrom.Services(services)
+            // Two writes meeting on a key is an ordinary event with an ordinary
+            // answer, and EF reporting each one as an error buried the real ones.
+            .Filter.ByExcluding(Shifter.Api.Middlewares.GlobalExceptionMiddleware.IsEfReportingAnotherWrite);
+    });
 
     // No [ApiController] on the controllers, so a body that is not JSON of the
     // right shape reached the action as null; this answers it instead.
@@ -81,6 +108,14 @@ try
         local || builder.Environment.IsDevelopment());
 
     var app = builder.Build();
+
+    if (restoring)
+    {
+        using var input = new StreamReader(Console.OpenStandardInput(), System.Text.Encoding.UTF8);
+
+        return await Shifter.Application.Features.Records.RestoreRecordsCommand.RunAsync(
+            app.Services, args[1..], input, Console.Out, Console.Error, CancellationToken.None);
+    }
 
     // First in the pipeline: everything after it — the request log, the rate
     // limiter's per-address partition — reads the caller's address, and behind

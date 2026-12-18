@@ -10,6 +10,9 @@ public class SalesHandler : ISalesHandler
 {
     private const int NameMaxLength = 60;
 
+    /// <summary>The longest name a sales position keeps.</summary>
+    public const int NameLimit = NameMaxLength;
+
     private readonly IShifterCommand _shifterCommand;
     private readonly IShifterQuery _shifterQuery;
 

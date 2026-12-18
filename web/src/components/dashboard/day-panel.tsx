@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { earnedInRange, sumEarned } from '@/lib/calendar/earned';
 import { formatDayLabel, formatDayLabelShort, fromKey, shiftDays, todayKey, weekBounds } from '@/lib/calendar/calendar-date';
 import { SaveState, baselineAfterAnswer, cashWithin, closeOverruled, saveStateOf, withoutEchoes } from '@/lib/calendar/day-draft';
+import { historySource } from '@/lib/calendar/day-history';
 import { holidaysInRange } from '@/lib/calendar/holidays';
 import { MAX_AMOUNT, anyAmountProblem, dayAmountProblems, firstAmountProblem } from '@/lib/calendar/money-limits';
 import {
@@ -1542,13 +1543,6 @@ function DayHistory({ dayKey }: { dayKey: string }) {
     };
   }, [dayKey]);
 
-  const SOURCES: Record<string, string> = {
-    app: t('you'),
-    webhook: t('webhook'),
-    assignment: t('the rota board'),
-    auto: t('the schedule'),
-  };
-
   const shown = entries === null ? [] : all ? entries : entries.slice(0, 4);
 
   // A day nobody has written to has no history, and a card saying so is a
@@ -1574,7 +1568,7 @@ function DayHistory({ dayKey }: { dayKey: string }) {
                   minute: '2-digit',
                 })}
               </span>{' '}
-              · {SOURCES[entry.source] ?? entry.source}
+              · {historySource(entry.source, t)}
               {/* What actually changed, rather than only that something did. */}
               {entry.shift_count > 0 && <> · {entry.shift_count} {t('sh.')}</>}
               {entry.hours > 0 && <> · {num(entry.hours)} {t('h')}</>}

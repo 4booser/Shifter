@@ -12,6 +12,9 @@ public partial class LocationHandler : ILocationHandler
 {
     private const int NameMaxLength = 60;
 
+    /// <summary>The longest name a place keeps.</summary>
+    public const int NameLimit = NameMaxLength;
+
     private readonly IShifterCommand _shifterCommand;
     private readonly IShifterQuery _shifterQuery;
     private readonly AppClock _clock;

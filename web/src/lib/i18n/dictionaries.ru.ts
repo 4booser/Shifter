@@ -1078,6 +1078,7 @@ const RU: Dictionary = {
   'History': 'История',
   'webhook': 'вебхук',
   'the rota board': 'доска графика',
+  'restored from file': 'восстановлено из файла',
   'No writes recorded yet.': 'Записей пока нет.',
   'sh.': 'см.',
   'tips': 'чаевые',

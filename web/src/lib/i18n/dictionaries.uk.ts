@@ -663,6 +663,7 @@ const UK: Dictionary = {
   'History': 'Історія',
   'webhook': 'вебхук',
   'the rota board': 'дошка графіка',
+  'restored from file': 'відновлено з файлу',
   'No writes recorded yet.': 'Записів поки немає.',
   'sh.': 'зм.',
   'tips': 'чайові',

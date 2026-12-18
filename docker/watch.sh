@@ -486,9 +486,13 @@ check_containers() {
     return
   fi
 
+  # Health through index: a container with no healthcheck (the proxy, the
+  # migration) has no Health at all, and Docker 29 reads the template against
+  # the raw JSON, where .State.Health is then a missing key and an error that
+  # took the whole stack unread with it. index gives nothing instead.
   # shellcheck disable=SC2086
   if ! state=$(limited docker inspect -f \
-      '{{index .Config.Labels "com.docker.compose.service"}}|{{.Id}}|{{.State.Running}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}|{{.RestartCount}}|{{.State.StartedAt}}|{{.State.OOMKilled}}|{{index .Config.Labels "com.docker.compose.oneoff"}}' \
+      '{{index .Config.Labels "com.docker.compose.service"}}|{{.Id}}|{{.State.Running}}|{{with index .State "Health"}}{{.Status}}{{else}}none{{end}}|{{.RestartCount}}|{{.State.StartedAt}}|{{.State.OOMKilled}}|{{index .Config.Labels "com.docker.compose.oneoff"}}' \
       $ids 2>/dev/null); then
     problem "docker: the stack's containers could not be inspected"
     return

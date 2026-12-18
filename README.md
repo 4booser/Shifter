@@ -3464,10 +3464,10 @@ docker compose -f compose.prod.yaml --env-file .env exec -T -e DOTNET_gcServer=0
 ```json
 {
   "version": 1,
-  "places":    [{"key": "p1", "name": "Пример", "currency": "UAH", "colour": "#5b3a6b"}],
-  "templates": [{"key": "t1", "name": "Будни", "place": "p1", "start": "11:00", "end": "22:00",
-                 "pay": {"period": "day", "amount": 1000}}],
-  "sales":     [{"key": "s1", "name": "Позиция", "price": 40, "percentage": 10}],
+  "places":    [{"key": "p1", "name": "Пример", "currency": "UAH", "colour": "#2f6f4e"}],
+  "templates": [{"key": "t1", "name": "Будни", "place": "p1", "start": "09:00", "end": "17:30",
+                 "pay": {"period": "day", "amount": 850}}],
+  "sales":     [{"key": "s1", "name": "Позиция", "price": 37.5, "percentage": 20}],
   "days":      [{"date": "2026-08-01", "shifts": [{"template": "t1", "worked": true}],
                  "tips": 0, "note": null, "sales": [{"item": "s1", "quantity": 3}]}]
 }

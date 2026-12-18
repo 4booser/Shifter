@@ -14,16 +14,16 @@ public class RecordsFileTests
     private const string Sample = """
         {
           "version": 1,
-          "places":    [{"key": "p1", "name": "  Sample Place ", "currency": "uah", "colour": "#5b3a6b"},
+          "places":    [{"key": "p1", "name": "  Sample Place ", "currency": "uah", "colour": "#2f6f4e"},
                         {"key": "p2", "name": "Other Place", "currency": ""}],
-          "templates": [{"key": "t1", "name": "Weekday", "place": "p1", "start": "11:00", "end": "22:00",
-                         "pay": {"period": "day", "amount": 1000}},
+          "templates": [{"key": "t1", "name": "Weekday", "place": "p1", "start": "09:00", "end": "17:30",
+                         "pay": {"period": "day", "amount": 850}},
                         {"key": "t2", "name": "Night", "place": "p2", "start": "22:00", "end": "06:00",
                          "pay": {"period": "hour", "amount": 150.5}}],
-          "sales":     [{"key": "s1", "name": "Item", "price": 41.25, "percentage": 100},
+          "sales":     [{"key": "s1", "name": "Item", "price": 37.5, "percentage": 20},
                         {"key": "s2", "name": "Other item", "price": 10}],
           "days":      [{"date": "2026-08-01", "shifts": [{"template": "t1", "worked": true}],
-                         "tips": 12.345, "note": "  a note  ", "sales": [{"item": "s1", "quantity": 19}, {"item": "s2", "quantity": 0}]},
+                         "tips": 12.345, "note": "  a note  ", "sales": [{"item": "s1", "quantity": 7}, {"item": "s2", "quantity": 0}]},
                         {"date": "2026-08-02", "shifts": [{"template": "t2", "worked": false}]},
                         {"date": "2026-08-03", "shifts": [], "tips": 5, "note": "   "}]
         }
@@ -46,18 +46,18 @@ public class RecordsFileTests
         // Trimmed as the place form trims, coded as it codes.
         Assert.Equal("Sample Place", place.Name);
         Assert.Equal("UAH", place.Currency);
-        Assert.Equal("#5B3A6B", place.Colour);
+        Assert.Equal("#2F6F4E", place.Colour);
         Assert.Null(file.Places[1].Colour);
         Assert.Equal("", file.Places[1].Currency);
 
         TemplateRecord weekday = file.Templates[0];
 
-        Assert.Equal((new TimeOnly(11, 0), new TimeOnly(22, 0)), (weekday.Start, weekday.End));
+        Assert.Equal((new TimeOnly(9, 0), new TimeOnly(17, 30)), (weekday.Start, weekday.End));
         Assert.Equal(SalaryPeriod.Day, weekday.Period);
-        Assert.Equal(1000m, weekday.Amount);
+        Assert.Equal(850m, weekday.Amount);
         Assert.Equal(SalaryPeriod.Hour, file.Templates[1].Period);
 
-        Assert.Equal(100m, file.Sales[0].Percentage);
+        Assert.Equal(20m, file.Sales[0].Percentage);
         Assert.Null(file.Sales[1].Percentage);
 
         DayRecord first = file.Days[0];
@@ -68,7 +68,7 @@ public class RecordsFileTests
         Assert.Equal(12.35m, first.Tips);
         Assert.Equal("a note", first.Note);
         // Nothing sold is not a line, as in the day panel.
-        Assert.Equal([new DaySaleRecord("s1", 19)], first.Sales);
+        Assert.Equal([new DaySaleRecord("s1", 7)], first.Sales);
 
         Assert.Null(file.Days[1].Tips);
         Assert.Empty(file.Days[1].Sales);
@@ -186,10 +186,10 @@ public class RecordsFileTests
     }
 
     [Theory]
-    [InlineData("11:00", "11:00")]
-    [InlineData("25:00", "22:00")]
-    [InlineData("11", "22:00")]
-    [InlineData("11:00", "10.00")]
+    [InlineData("09:00", "09:00")]
+    [InlineData("25:00", "17:30")]
+    [InlineData("9", "17:30")]
+    [InlineData("09:00", "17.30")]
     public void Hours_the_template_form_would_refuse_are_refused(string start, string end)
     {
         JsonObject doc = Doc();

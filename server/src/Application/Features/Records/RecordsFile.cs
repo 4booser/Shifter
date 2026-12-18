@@ -224,7 +224,7 @@ public sealed partial class RecordsFile
 
                 if (colour is not null && !HexColour().IsMatch(colour))
                 {
-                    Problem(where + ".colour", "must look like #5B3A6B.");
+                    Problem(where + ".colour", "must look like #2F6F4E.");
                     fine = false;
                 }
 

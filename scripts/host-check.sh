@@ -1310,6 +1310,18 @@ not_reported '^! containers:'
 [ "$(grep -c '^db|' "$STACK/status/watch.containers")" = 1 ] || die "the one-off container was taken for the service"
 docker rm -f "$ONEOFF" >/dev/null
 
+step "a container with no healthcheck of its own is looked at like the others"
+
+# The proxy and the migration have none. Docker 29 reads the inspect template
+# against the container's raw JSON, where a missing Health is a missing key
+# and an error rather than an empty field, and the whole stack went unread.
+BARE=host-check-bare-$$
+compose run -T --no-deps --name "$BARE" proxy true </dev/null >/dev/null 2>&1 || die "the container without a healthcheck could not be run"
+watch
+not_reported '^! docker:'
+not_reported '^! containers:'
+docker rm -f "$BARE" >/dev/null
+
 step "a container that is not running is a problem"
 
 compose stop db

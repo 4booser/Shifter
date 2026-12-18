@@ -29,12 +29,12 @@ public sealed class RestoreRecordsOverDatabaseTests(Api api)
     private const string Sample = """
         {
           "version": 1,
-          "places":    [{"key": "p1", "name": "Sample Place", "currency": "UAH", "colour": "#5b3a6b"}],
-          "templates": [{"key": "t1", "name": "Weekday", "place": "p1", "start": "11:00", "end": "22:00",
-                         "pay": {"period": "day", "amount": 1000}}],
-          "sales":     [{"key": "s1", "name": "Sample Item", "price": 41.25, "percentage": 100}],
+          "places":    [{"key": "p1", "name": "Sample Place", "currency": "UAH", "colour": "#2f6f4e"}],
+          "templates": [{"key": "t1", "name": "Weekday", "place": "p1", "start": "09:00", "end": "17:30",
+                         "pay": {"period": "day", "amount": 850}}],
+          "sales":     [{"key": "s1", "name": "Sample Item", "price": 37.5, "percentage": 20}],
           "days":      [{"date": "2025-08-01", "shifts": [{"template": "t1", "worked": true}],
-                         "tips": 150, "note": "made up", "sales": [{"item": "s1", "quantity": 19}]},
+                         "tips": 150, "note": "made up", "sales": [{"item": "s1", "quantity": 7}]},
                         {"date": "2025-08-02", "shifts": [{"template": "t1", "worked": false}]},
                         {"date": "2025-08-03", "shifts": [], "tips": 70}]
         }
@@ -159,17 +159,17 @@ public sealed class RestoreRecordsOverDatabaseTests(Api api)
         {
             var place = await db.Locations.SingleAsync(row => row.UserId == id);
 
-            Assert.Equal(("Sample Place", "UAH", "#5B3A6B"), (place.Name, place.Currency, place.Colour));
+            Assert.Equal(("Sample Place", "UAH", "#2F6F4E"), (place.Name, place.Currency, place.Colour));
 
             var template = await db.Shifts.SingleAsync(row => row.UserId == id);
 
             Assert.Equal(place.Id, template.LocationId);
-            Assert.Equal((new TimeOnly(11, 0), new TimeOnly(22, 0)), (template.StartTime, template.EndTime));
-            Assert.Equal((SalaryPeriod.Day, 1000m), (template.SalaryPeriod, template.SalaryAmount));
+            Assert.Equal((new TimeOnly(9, 0), new TimeOnly(17, 30)), (template.StartTime, template.EndTime));
+            Assert.Equal((SalaryPeriod.Day, 850m), (template.SalaryPeriod, template.SalaryAmount));
 
             var position = await db.Sales.SingleAsync(row => row.UserId == id);
 
-            Assert.Equal((41.25m, 100m), (position.Price, position.Percentage));
+            Assert.Equal((37.5m, 20m), (position.Price, position.Percentage));
 
             // The file's keys stay in the file.
             Assert.False(await db.Locations.AnyAsync(row => row.Name == "p1"));
@@ -181,12 +181,12 @@ public sealed class RestoreRecordsOverDatabaseTests(Api api)
         Assert.Equal(1, worked.Version);
         Assert.Equal((150m, 0m, "made up"), (worked.Tips, worked.TipsCash, worked.Note));
         Assert.True(placed.Worked);
-        Assert.Equal((new TimeOnly(11, 0), new TimeOnly(22, 0)), (placed.StartTime, placed.EndTime));
-        Assert.Equal((SalaryPeriod.Day, 1000m), (placed.SalaryPeriod, placed.SalaryAmount));
+        Assert.Equal((new TimeOnly(9, 0), new TimeOnly(17, 30)), (placed.StartTime, placed.EndTime));
+        Assert.Equal((SalaryPeriod.Day, 850m), (placed.SalaryPeriod, placed.SalaryAmount));
 
         var sold = Assert.Single(worked.Sales!);
 
-        Assert.Equal((19, 41.25m, 100m), (sold.Quantity, sold.UnitPrice, sold.Percentage));
+        Assert.Equal((7, 37.5m, 20m), (sold.Quantity, sold.UnitPrice, sold.Percentage));
 
         Assert.False(Assert.Single((await DayAsync(id, First.AddDays(1))).Shifts!).Worked);
         Assert.Empty((await DayAsync(id, First.AddDays(2))).Shifts!);
@@ -200,16 +200,16 @@ public sealed class RestoreRecordsOverDatabaseTests(Api api)
 
         Assert.Equal(RecordsRestore.Source, line.GetProperty("source").GetString());
         Assert.Equal(1, line.GetProperty("worked_count").GetInt32());
-        Assert.Equal(1000m, line.GetProperty("earned").GetDecimal());
+        Assert.Equal(850m, line.GetProperty("earned").GetDecimal());
         Assert.Equal(150m, line.GetProperty("tips").GetDecimal());
-        Assert.Equal(19, line.GetProperty("sales_units").GetInt32());
+        Assert.Equal(7, line.GetProperty("sales_units").GetInt32());
 
         // And the calendar prices it as any other day: a day's pay, the
-        // commission on nineteen at 41.25, and the tips.
+        // commission of 20% on seven at 37.5, and the tips.
         var days = await Read(await signed.Client.GetAsync("/shifter/v1/days?from=2025-08-01&to=2025-08-01"));
         var priced = days.GetProperty("days").EnumerateArray().Single();
 
-        Assert.Equal(1000m + 19 * 41.25m + 150m, priced.GetProperty("earned").GetDecimal());
+        Assert.Equal(850m + 7 * 37.5m * 20m / 100m + 150m, priced.GetProperty("earned").GetDecimal());
     }
 
     [Fact]

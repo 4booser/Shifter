@@ -3395,7 +3395,7 @@ public sealed class RosterOverHttpTests(Api api)
 
     // Compat (README, «Версия приложения и ветки совместимости»): a store build saves a person with position_id alone.
     [Fact]
-    public async Task An_older_client_naming_one_position_changes_only_the_main_one()
+    public async Task An_older_client_naming_one_position_changes_only_the_main_one_and_never_loses_the_others()
     {
         var (client, _) = await api.SignInAsync("rostermpold");
         int roster = await RosterAsync(client);
@@ -3414,14 +3414,19 @@ public sealed class RosterOverHttpTests(Api api)
         // The same main one, say with a new colour or name: nothing else moves.
         Assert.Equal([bar, hookahs, cleaning], PositionIds(await OlderAsync(bar)));
 
-        // Another main one: it replaces the old main and is not there twice.
-        Assert.Equal([cleaning, hookahs], PositionIds(await OlderAsync(cleaning)));
+        // One they hold already, as a client that read the person before somebody moved it: it goes first, nothing is lost or there twice.
+        Assert.Equal([cleaning, bar, hookahs], PositionIds(await OlderAsync(cleaning)));
 
         // None: the next one up is main.
         var cleared = await OlderAsync(null);
 
-        Assert.Equal([hookahs], PositionIds(cleared));
-        Assert.Equal(hookahs, cleared.GetProperty("position_id").GetInt32());
+        Assert.Equal([bar, hookahs], PositionIds(cleared));
+        Assert.Equal(bar, cleared.GetProperty("position_id").GetInt32());
+
+        // One they do not hold: it takes the old main's place, the others stay.
+        int floor = await PositionAsync(client, roster, "Зал");
+
+        Assert.Equal([floor, hookahs], PositionIds(await OlderAsync(floor)));
 
         // The oldest, by word: the same rule.
         await Read(await client.PutAsJsonAsync($"{Rosters}/{roster}/people/{oleg}", Holding("Олег", hookahs, cleaning)));

@@ -185,6 +185,8 @@ describe('the shared roster cases', () => {
   it('cuts a position to the few letters a cell has room for', () => {
     expect(positionShort('Кальянщик')).toBe('Кал');
     expect(positionShort(' Бар ')).toBe('Бар');
+    // One letter as a reader sees it, however many code points: the server cuts the same.
+    expect(positionShort('👩‍🍳 Повар')).toBe('👩‍🍳 П');
     expect(positionShort('Су')).toBe('Су');
   });
 

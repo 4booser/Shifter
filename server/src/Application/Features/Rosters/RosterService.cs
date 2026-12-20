@@ -601,7 +601,7 @@ public sealed class RosterService
     private static RosterPosition[] Known(RosterPosition[] positions, RosterPosition[] chosen)
         => [.. positions, .. chosen.Where(position => positions.All(known => known.Id != position.Id))];
 
-    /// <summary>The positions a save leaves the person with, the main one first. A body with position_ids names all of them, by id. One without is a client from before more positions naming the main one alone: the person's others stay, after it and without it twice.</summary>
+    /// <summary>The positions a save leaves the person with, the main one first. A body with position_ids names all of them, by id. One without is a client from before more positions naming the main one alone: one the person already holds moves to the front with nothing lost, since that client may only be showing an older main; a new one takes the old main's place; none lets the next one up.</summary>
     private async Task<RosterPosition[]> ChosenAsync(
         int rosterId, RosterPerson person, RosterPersonSaveDto? request, RosterPosition[] positions, CancellationToken ct)
     {
@@ -620,9 +620,13 @@ public sealed class RosterService
         RosterPosition? main = await MainAsync(rosterId, request, positions, ct);
         int[] held = RosterRules.PositionIds(person);
 
-        // Their old main one is what an older client just replaced; their
-        // others are what it never saw, and keeps.
-        IEnumerable<int> others = held.Skip(1).Where(id => id != main?.Id);
+        // Their others are what an older client never saw, and keeps. A main
+        // one it names that they hold already may be the one it last read
+        // before somebody else changed it, so nothing goes; only a new one
+        // replaces what that client knew as main.
+        IEnumerable<int> others = main is not null && held.Contains(main.Id)
+            ? held.Where(id => id != main.Id)
+            : held.Skip(1);
         RosterPosition[] known = main is null ? positions : Known(positions, [main]);
 
         return Chosen((main is null ? others : others.Prepend(main.Id)), known);

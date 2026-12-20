@@ -89,13 +89,13 @@ export function HoursSheet({
     else put({ start_time: opens as string, end_time: closes as string });
   };
 
-  /** Another position for the day. A day already on moves at once, taking the new one's usual time if it sat at the old one's. */
+  /** Another position for the day. A day already on moves at once, taking the new one's usual time if it sat at the old one's; a day with no time stays so, as the web and the shared rules keep it. */
   const move = (next: number) => {
     setAt(next);
 
     if (held === null) return;
 
-    onPut(sameHours(held, usual) ? usualAt(next) : held, next);
+    onPut(held.start_time !== null && sameHours(held, usual) ? usualAt(next) : held, next);
   };
 
   const chip = (key: string, label: string, on: boolean, put: () => void) => (

@@ -440,7 +440,8 @@ function Book({
   const putUsual = (person: RosterPerson, date: string) => {
     if (month === null) return;
 
-    const edit: CellEdit = { person_id: person.id, date, hours: usualPair(person, month, date) };
+    // At their main position by name: a clear of the same day still on its way would otherwise leave the server the position the day had before.
+    const edit: CellEdit = { person_id: person.id, date, hours: usualPair(person, month, date), position_id: person.position_id };
 
     setUndo(undoOf([edit], month.shifts));
     put(edit);

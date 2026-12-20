@@ -219,7 +219,19 @@ export const hasUsualTime = (
   });
 
 /** A position's name cut for a cell with room for a few letters: «Кальянщик» is «Кал». The server cuts it the same way on the link's page. */
-export const positionShort = (name: string): string => [...name.trim()].slice(0, 3).join('');
+export const positionShort = (name: string): string => {
+  const trimmed = name.trim();
+
+  // By what a reader sees as one letter, as the server cuts it; code points where the engine has no segmenter.
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(trimmed)]
+      .slice(0, 3)
+      .map((part) => part.segment)
+      .join('');
+  }
+
+  return [...trimmed].slice(0, 3).join('');
+};
 
 /** Whether a person's usual days take in a date. A rhythm runs both ways from its first day, so any working day of it can anchor it. */
 export const worksOn = (pattern: PatternLike, date: string): boolean => {

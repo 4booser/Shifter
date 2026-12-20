@@ -106,7 +106,7 @@ public sealed class RosterService
         // joined in one go is a cartesian nobody needs.
         var rosters = await _db.Rosters
             .AsNoTracking()
-            .Include(row => row.People)
+            .Include(row => row.People!).ThenInclude(person => person.MorePositions)
             .Include(row => row.Positions)
             .AsSplitQuery()
             .Where(row => row.UserId == userId)
@@ -151,7 +151,7 @@ public sealed class RosterService
 
         var roster = await _db.Rosters
             .AsNoTracking()
-            .Include(row => row.People)
+            .Include(row => row.People!).ThenInclude(person => person.MorePositions)
             .Include(row => row.Positions)
             .AsSplitQuery()
             .FirstOrDefaultAsync(row => row.Id == rosterId, ct)
@@ -182,6 +182,7 @@ public sealed class RosterService
 
         var people = await _db.RosterPeople
             .AsNoTracking()
+            .Include(row => row.MorePositions)
             .Where(row => row.RosterId == rosterId)
             .OrderBy(row => row.Id)
             .ToArrayAsync(ct);
@@ -191,6 +192,8 @@ public sealed class RosterService
             .Where(row => row.RosterId == rosterId)
             .OrderBy(row => row.Id)
             .ToArrayAsync(ct);
+
+        var byId = people.ToDictionary(person => person.Id);
 
         var shifts = await _db.RosterShifts
             .AsNoTracking()
@@ -208,7 +211,7 @@ public sealed class RosterService
             RosterRules.WeekDto(roster.VenueHours),
             positions.Select(RosterRules.PositionDto).ToArray(),
             people.Select(person => RosterRules.PersonDto(person, positions)).ToArray(),
-            shifts.Select(RosterRules.ShiftDto).ToArray());
+            shifts.Select(shift => RosterRules.ShiftDto(shift, byId.GetValueOrDefault(shift.RosterPersonId))).ToArray());
     }
 
     // ==== Usual hours ====
@@ -314,7 +317,7 @@ public sealed class RosterService
             return new RosterPositionSavedDto(position.Id, position.Name, RosterRules.HoursDto(position), restamped);
         }, ct);
 
-    /// <summary>The position goes and its people stay, with no position. What is left gives them their time from now on, so their shifts to come move to it.</summary>
+    /// <summary>The position goes and its people stay: whoever had it as their main one moves up the next of theirs, or is left with none. What is left gives them their time from now on, so their shifts to come move to it, and a day worked at it is worked at their main one.</summary>
     public Task<RosterRestampedDto> DeletePositionAsync(
         int rosterId, int userId, int positionId, CancellationToken ct)
         => WithinLimitAsync(RostersDefaults, rosterId, async () =>
@@ -325,12 +328,45 @@ public sealed class RosterService
             RosterPosition position = await PositionAsync(rosterId, positionId, ct);
 
             RosterDefaults before = await DefaultsAsync(roster, ct);
+            RosterPosition[] left = before.Positions.Where(known => known.Id != positionId).ToArray();
 
-            await _db.RosterPeople
-                .Where(row => row.RosterId == rosterId && row.RosterPositionId == positionId)
-                .ExecuteUpdateAsync(set => set
-                    .SetProperty(row => row.RosterPositionId, (int?)null)
-                    .SetProperty(row => row.Position, (string?)null), ct);
+            RosterPerson[] holding = before.People
+                .Where(person => RosterRules.PositionIds(person).Contains(positionId))
+                .Select(person =>
+                {
+                    RosterPerson after = Copy(person);
+
+                    RosterRules.ApplyPositions(after, Chosen(RosterRules.PositionIds(person).Where(id => id != positionId), left));
+
+                    return after;
+                })
+                .ToArray();
+
+            // Before the delete: its foreign key clears the column of every
+            // shift worked at it, and the restamp finds those shifts by that column.
+            int restamped = await RestampedAsync(roster, before, new RosterDefaults(before.Venue, left, holding), ct);
+
+            // One statement a person rather than tracked rows: somebody removed
+            // at this moment is simply not in it, where a tracked update would
+            // find them gone and throw. Their other rows go with the position.
+            foreach (RosterPerson person in holding.Where(person => before.People.Any(was => was.Id == person.Id && RosterRules.MainPosition(was) == positionId)))
+            {
+                int? main = person.RosterPositionId;
+                string? name = person.Position;
+
+                await _db.RosterPeople
+                    .Where(row => row.Id == person.Id && row.RosterId == rosterId)
+                    .ExecuteUpdateAsync(set => set
+                        .SetProperty(row => row.RosterPositionId, main)
+                        .SetProperty(row => row.Position, name), ct);
+
+                if (main is int promoted)
+                {
+                    await _db.RosterPersonPositions
+                        .Where(row => row.RosterPersonId == person.Id && row.RosterPositionId == promoted)
+                        .ExecuteDeleteAsync(ct);
+                }
+            }
 
             await _db.RosterPositions.Where(row => row.Id == position.Id).ExecuteDeleteAsync(ct);
 
@@ -338,16 +374,15 @@ public sealed class RosterService
 
             await _db.SaveChangesAsync(ct);
 
-            var after = new RosterDefaults(
-                before.Venue,
-                before.Positions.Where(known => known.Id != positionId).ToArray(),
-                before.People
-                    .Where(person => person.RosterPositionId == positionId)
-                    .Select(person => Copy(person, positionId: null))
-                    .ToArray());
-
-            return new RosterRestampedDto(await RestampedAsync(roster, before, after, ct));
+            return new RosterRestampedDto(restamped);
         }, ct);
+
+    /// <summary>The positions these ids name, in their order, each once; an id the roster does not have is left out.</summary>
+    private static RosterPosition[] Chosen(IEnumerable<int> ids, IReadOnlyCollection<RosterPosition> positions)
+        => ids.Distinct()
+            .Select(id => positions.FirstOrDefault(position => position.Id == id))
+            .OfType<RosterPosition>()
+            .ToArray();
 
     /// <summary>Everything that decides people's usual hours, read untracked, so a save can change the rows and still hold what they were.</summary>
     private async Task<RosterDefaults> DefaultsAsync(Roster roster, CancellationToken ct)
@@ -360,6 +395,7 @@ public sealed class RosterService
 
         var people = await _db.RosterPeople
             .AsNoTracking()
+            .Include(row => row.MorePositions)
             .Where(row => row.RosterId == roster.Id)
             .OrderBy(row => row.Id)
             .ToArrayAsync(ct);
@@ -375,14 +411,47 @@ public sealed class RosterService
             .Select(row => (row.Id, row.Name))
             .ToArray();
 
-    /// <summary>Moves what the change of usual hours asks to move, from the owner's today on, and says how many.</summary>
+    /// <summary>Moves what the change of usual hours asks to move, from the owner's today on, and says how many; and where somebody's positions changed, leaves each of their days at the position it is now worked at.</summary>
     private async Task<int> RestampedAsync(Roster roster, RosterDefaults before, RosterDefaults after, CancellationToken ct)
     {
         RosterRestamp[] restamps = RosterRules.Restamps(before, after);
+        RosterRemap[] remaps = RosterRules.Remaps(before, after);
 
-        if (restamps.Length == 0) return 0;
+        if (restamps.Length == 0 && remaps.Length == 0) return 0;
 
-        return await RestampAsync(roster.Id, await OwnersTodayAsync(roster.UserId, ct), restamps, ct);
+        // Both go by the column, so it first has to say what the day is worked
+        // at. A position somebody no longer holds reads as their main one, and
+        // is written so here; the release before this one can leave such a value.
+        await SettleAsync(roster.Id, before.People, ct);
+
+        int restamped = restamps.Length == 0
+            ? 0
+            : await RestampAsync(roster.Id, await OwnersTodayAsync(roster.UserId, ct), restamps, ct);
+
+        await RemapAsync(roster.Id, remaps, ct);
+
+        return restamped;
+    }
+
+    /// <summary>A shift's column cleared wherever it names a position its person does not hold besides their main one, for these people. Nothing reads differently after: such a day was worked at the main one already.</summary>
+    private Task<int> SettleAsync(int rosterId, IReadOnlyCollection<RosterPerson> people, CancellationToken ct)
+    {
+        int[] everyone = people.Select(person => person.Id).ToArray();
+        var held = RosterRules.Held(people);
+        int[] heldPeople = held.Select(pair => pair.PersonId).ToArray();
+        int[] heldPositions = held.Select(pair => pair.PositionId).ToArray();
+
+        return _db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE "RosterShifts" s
+            SET "RosterPositionId" = NULL
+            WHERE s."RosterId" = {rosterId} AND s."RosterPositionId" IS NOT NULL
+              AND s."RosterPersonId" = ANY({everyone})
+              AND NOT EXISTS (
+                  SELECT 1 FROM unnest({heldPeople}::int[], {heldPositions}::int[]) AS h(p, q)
+                  WHERE h.p = s."RosterPersonId" AND h.q = s."RosterPositionId")
+            """,
+            ct);
     }
 
     /// <summary>One statement, compare-and-set: a shift moves only while it still holds the old hours, so a cell the owner changed a moment ago is left alone, and so is a day with no time.</summary>
@@ -391,6 +460,7 @@ public sealed class RosterService
         if (restamps.Length == 0) return Task.FromResult(0);
 
         int[] people = restamps.Select(restamp => restamp.PersonId).ToArray();
+        int?[] positions = restamps.Select(restamp => restamp.Position).ToArray();
         int[] weekdays = restamps.Select(restamp => restamp.Weekday).ToArray();
         TimeOnly[] oldStarts = restamps.Select(restamp => restamp.OldStart).ToArray();
         TimeOnly[] oldEnds = restamps.Select(restamp => restamp.OldEnd).ToArray();
@@ -401,11 +471,32 @@ public sealed class RosterService
             $"""
             UPDATE "RosterShifts" s
             SET "StartTime" = v.ns, "EndTime" = v.ne
-            FROM unnest({people}::int[], {weekdays}::int[], {oldStarts}::time[], {oldEnds}::time[], {newStarts}::time[], {newEnds}::time[])
-                 AS v(p, d, os, oe, ns, ne)
+            FROM unnest({people}::int[], {positions}::int[], {weekdays}::int[], {oldStarts}::time[], {oldEnds}::time[], {newStarts}::time[], {newEnds}::time[])
+                 AS v(p, q, d, os, oe, ns, ne)
             WHERE s."RosterId" = {rosterId} AND s."Date" >= {today}
-              AND s."RosterPersonId" = v.p AND EXTRACT(ISODOW FROM s."Date") = v.d
+              AND s."RosterPersonId" = v.p AND s."RosterPositionId" IS NOT DISTINCT FROM v.q
+              AND EXTRACT(ISODOW FROM s."Date") = v.d
               AND s."StartTime" = v.os AND s."EndTime" = v.oe
+            """,
+            ct);
+    }
+
+    /// <summary>One statement, so a swap of main and other position moves both sets of days at once rather than one onto the other.</summary>
+    private Task<int> RemapAsync(int rosterId, RosterRemap[] remaps, CancellationToken ct)
+    {
+        if (remaps.Length == 0) return Task.FromResult(0);
+
+        int[] people = remaps.Select(remap => remap.PersonId).ToArray();
+        int?[] from = remaps.Select(remap => remap.From).ToArray();
+        int?[] to = remaps.Select(remap => remap.To).ToArray();
+
+        return _db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE "RosterShifts" s
+            SET "RosterPositionId" = v.t
+            FROM unnest({people}::int[], {from}::int[], {to}::int[]) AS v(p, f, t)
+            WHERE s."RosterId" = {rosterId}
+              AND s."RosterPersonId" = v.p AND s."RosterPositionId" IS NOT DISTINCT FROM v.f
             """,
             ct);
     }
@@ -428,9 +519,11 @@ public sealed class RosterService
                 RosterId = rosterId,
                 Name = RosterRules.CleanName(request?.name),
                 Colour = RosterRules.RequireColour(request?.colour),
+                MorePositions = [],
             };
 
-            RosterPosition? position = await LinkAsync(rosterId, person, request, ct);
+            RosterPosition[] positions = await PositionsAsync(rosterId, ct);
+            RosterPosition[] chosen = await ChosenAsync(rosterId, person, request, positions, ct);
 
             RosterRules.ApplyPersonHours(person, request?.hours ?? new RosterHoursDto("inherit", null, null, null));
             RosterRules.ApplyPattern(person, request?.pattern ?? new RosterPatternDto("none", null, null, null, null));
@@ -438,35 +531,43 @@ public sealed class RosterService
             if (await _db.RosterPeople.CountAsync(row => row.RosterId == rosterId, ct) >= Roster.MaxPeople)
                 throw new ValidationException($"A roster holds at most {Roster.MaxPeople} people.", ErrorCodes.RosterPeopleMany);
 
+            // Saved first for the id the rows of their other positions carry.
+            RosterRules.ApplyPositions(person, chosen.Take(1).ToArray());
             _db.RosterPeople.Add(person);
             roster.UpdatedAtUtc = _clock.UtcNow;
 
             await _db.SaveChangesAsync(ct);
 
-            return RosterRules.PersonDto(person, position is null ? [] : [position]);
+            RosterRules.ApplyPositions(person, chosen);
+
+            await _db.SaveChangesAsync(ct);
+
+            return RosterRules.PersonDto(person, Known(positions, chosen));
         }, ct);
 
     // Compat (README, «Версия приложения и ветки совместимости»): hours and pattern left out go with the body without them in RosterPersonSaveDto.
-    /// <summary>Saves a person. Hours and usual days left out are an older client's and stay as they are; when their position or own hours change, their shifts to come at the old usual time move to the new one.</summary>
+    /// <summary>Saves a person. Hours and usual days left out are an older client's and stay as they are; when their positions or own hours change, their shifts to come at the old usual time move to the new one.</summary>
     public Task<RosterPersonSavedDto> UpdatePersonAsync(
         int rosterId, int userId, int personId, RosterPersonSaveDto? request, CancellationToken ct)
         => WithinLimitAsync(RostersDefaults, rosterId, () => RetriedAsync(async () =>
         {
             Roster roster = await OwnedAsync(rosterId, userId, ct);
-            RosterPerson person = await PersonAsync(rosterId, personId, ct);
 
-            var positions = await _db.RosterPositions
-                .AsNoTracking()
-                .Where(row => row.RosterId == rosterId)
-                .OrderBy(row => row.Id)
-                .ToArrayAsync(ct);
+            RosterPerson person = await _db.RosterPeople
+                .Include(row => row.MorePositions)
+                .FirstOrDefaultAsync(row => row.Id == personId && row.RosterId == rosterId, ct)
+                ?? throw new NotFoundException("Person does not exist.", ErrorCodes.RosterPersonMissing);
+
+            RosterPosition[] positions = await PositionsAsync(rosterId, ct);
 
             var before = new RosterDefaults([.. roster.VenueHours ?? []], positions, [Copy(person)]);
 
             person.Name = RosterRules.CleanName(request?.name);
             person.Colour = RosterRules.RequireColour(request?.colour);
 
-            RosterPosition? position = await LinkAsync(rosterId, person, request, ct);
+            RosterPosition[] chosen = await ChosenAsync(rosterId, person, request, positions, ct);
+
+            RosterRules.ApplyPositions(person, chosen);
 
             if (request?.hours is not null) RosterRules.ApplyPersonHours(person, request.hours);
             if (request?.pattern is not null) RosterRules.ApplyPattern(person, request.pattern);
@@ -478,72 +579,104 @@ public sealed class RosterService
             // Compat (README, «Версия приложения и ветки совместимости»): goes with the position by name in RosterPersonSaveDto.
             // A position an older client's word just made has no set time, and
             // has to be there for the rule to say so.
-            var after = new RosterDefaults(
-                before.Venue,
-                position is null || positions.Any(known => known.Id == position.Id) ? positions : [.. positions, position],
-                [person]);
+            RosterPosition[] known = Known(positions, chosen);
+            var after = new RosterDefaults(before.Venue, known, [person]);
 
             int restamped = await RestampedAsync(roster, before, after, ct);
 
-            RosterPersonDto saved = RosterRules.PersonDto(person, position is null ? [] : [position]);
+            RosterPersonDto saved = RosterRules.PersonDto(person, known);
 
             return new RosterPersonSavedDto(
-                saved.id, saved.name, saved.position_id, saved.position, saved.colour, saved.hours, saved.pattern, restamped);
+                saved.id, saved.name, saved.position_id, saved.position, saved.colour, saved.hours, saved.pattern, saved.position_ids, restamped);
         }), ct);
 
-    /// <summary>Links a person to the position the save names, and keeps the old column saying its name. A new client names it by id; an older one by a word, which finds the position ignoring case or makes one with no set time.</summary>
-    private async Task<RosterPosition?> LinkAsync(
-        int rosterId, RosterPerson person, RosterPersonSaveDto? request, CancellationToken ct)
-    {
-        RosterPosition? position;
+    private Task<RosterPosition[]> PositionsAsync(int rosterId, CancellationToken ct)
+        => _db.RosterPositions
+            .AsNoTracking()
+            .Where(row => row.RosterId == rosterId)
+            .OrderBy(row => row.Id)
+            .ToArrayAsync(ct);
 
+    /// <summary>The roster's positions with any a save just made.</summary>
+    private static RosterPosition[] Known(RosterPosition[] positions, RosterPosition[] chosen)
+        => [.. positions, .. chosen.Where(position => positions.All(known => known.Id != position.Id))];
+
+    /// <summary>The positions a save leaves the person with, the main one first. A body with position_ids names all of them, by id. One without is a client from before more positions naming the main one alone: the person's others stay, after it and without it twice.</summary>
+    private async Task<RosterPosition[]> ChosenAsync(
+        int rosterId, RosterPerson person, RosterPersonSaveDto? request, RosterPosition[] positions, CancellationToken ct)
+    {
+        if (request?.position_ids is int[] ids)
+        {
+            // Every one a position of this roster, or the save says which is not.
+            foreach (int id in ids)
+            {
+                if (positions.All(position => position.Id != id))
+                    throw new NotFoundException("Position does not exist.", ErrorCodes.RosterPositionMissing);
+            }
+
+            return Chosen(ids, positions);
+        }
+
+        RosterPosition? main = await MainAsync(rosterId, request, positions, ct);
+        int[] held = RosterRules.PositionIds(person);
+
+        // Their old main one is what an older client just replaced; their
+        // others are what it never saw, and keeps.
+        IEnumerable<int> others = held.Skip(1).Where(id => id != main?.Id);
+        RosterPosition[] known = main is null ? positions : Known(positions, [main]);
+
+        return Chosen((main is null ? others : others.Prepend(main.Id)), known);
+    }
+
+    // Compat (README, «Версия приложения и ветки совместимости»): the position by name goes with the one in RosterPersonSaveDto.
+    /// <summary>The main position an older client names. By id where the body carries hours or pattern; otherwise by a word, which finds the position ignoring case or makes one with no set time.</summary>
+    private async Task<RosterPosition?> MainAsync(
+        int rosterId, RosterPersonSaveDto? request, RosterPosition[] positions, CancellationToken ct)
+    {
         if (request?.hours is not null || request?.pattern is not null)
         {
             // A spread of the person as the client last read it can carry a
             // stale name, which must not move anybody.
-            position = request.position_id is int id ? await PositionAsync(rosterId, id, ct) : null;
-        }
-        else if (RosterRules.CleanPosition(request?.position) is string word)
-        {
-            var known = await _db.RosterPositions.Where(row => row.RosterId == rosterId).ToArrayAsync(ct);
-
-            position = known.FirstOrDefault(row => RosterRules.PositionKey(row.Name) == RosterRules.PositionKey(word));
-
-            if (position is null)
-            {
-                if (known.Length >= Roster.MaxPositions)
-                    throw new ValidationException($"A roster holds at most {Roster.MaxPositions} positions.", ErrorCodes.RosterPositionsMany);
-
-                position = new RosterPosition { RosterId = rosterId, Name = word };
-
-                // Saved now for its id. The transaction round the whole save
-                // still takes it back if the rest of the person is refused.
-                _db.RosterPositions.Add(position);
-
-                await _db.SaveChangesAsync(ct);
-            }
-        }
-        else
-        {
-            position = null;
+            return request.position_id is int id ? await PositionAsync(rosterId, id, ct) : null;
         }
 
-        person.RosterPositionId = position?.Id;
-        person.Position = position?.Name;
+        if (RosterRules.CleanPosition(request?.position) is not string word) return null;
+
+        RosterPosition? position = positions.FirstOrDefault(row => RosterRules.PositionKey(row.Name) == RosterRules.PositionKey(word));
+
+        if (position is not null) return position;
+
+        if (positions.Length >= Roster.MaxPositions)
+            throw new ValidationException($"A roster holds at most {Roster.MaxPositions} positions.", ErrorCodes.RosterPositionsMany);
+
+        position = new RosterPosition { RosterId = rosterId, Name = word };
+
+        // Saved now for its id. The transaction round the whole save
+        // still takes it back if the rest of the person is refused.
+        _db.RosterPositions.Add(position);
+
+        await _db.SaveChangesAsync(ct);
 
         return position;
     }
 
-    /// <summary>The hours that decide a person's usual time, apart from the tracked row, so what they were survives the save.</summary>
-    private static RosterPerson Copy(RosterPerson person) => Copy(person, person.RosterPositionId);
-
-    private static RosterPerson Copy(RosterPerson person, int? positionId) => new()
+    /// <summary>The hours and positions that decide a person's usual time, apart from the tracked row, so what they were survives the save.</summary>
+    private static RosterPerson Copy(RosterPerson person) => new()
     {
         Id = person.Id,
         RosterId = person.RosterId,
         Name = person.Name,
         Colour = person.Colour,
-        RosterPositionId = positionId,
+        RosterPositionId = person.RosterPositionId,
+        Position = person.Position,
+        MorePositions = (person.MorePositions ?? [])
+            .Select(row => new RosterPersonPosition
+            {
+                RosterPersonId = row.RosterPersonId,
+                RosterPositionId = row.RosterPositionId,
+                Rank = row.Rank,
+            })
+            .ToList(),
         StartTime = person.StartTime,
         EndTime = person.EndTime,
         WeekHours = [.. person.WeekHours ?? []],
@@ -573,12 +706,16 @@ public sealed class RosterService
 
             RosterCell[] cells = RosterRules.ReadBatch(request);
 
+            // With their positions, which a cell may name. A position the person
+            // does not hold, gone since the screen last read them, puts the day at
+            // their main one rather than refusing the whole batch.
             var people = await _db.RosterPeople
+                .AsNoTracking()
+                .Include(row => row.MorePositions)
                 .Where(row => row.RosterId == rosterId)
-                .Select(row => row.Id)
-                .ToHashSetAsync(ct);
+                .ToDictionaryAsync(row => row.Id, ct);
 
-            if (cells.Any(cell => !people.Contains(cell.PersonId)))
+            if (cells.Any(cell => !people.ContainsKey(cell.PersonId)))
                 throw new NotFoundException("Person does not exist.", ErrorCodes.RosterPersonMissing);
 
             var dates = cells.Select(cell => cell.Date).Distinct().ToArray();
@@ -600,6 +737,13 @@ public sealed class RosterService
                     continue;
                 }
 
+                // Compat (README, «Версия приложения и ветки совместимости»): a cell without a position goes with
+                // position_id alone in RosterPersonSaveDto. Said, the position is the
+                // one the day is worked at; left out, the day keeps the one it has.
+                int? position = cell.PositionId is int named
+                    ? RosterRules.StoredPosition(people[cell.PersonId], named)
+                    : shift?.RosterPositionId;
+
                 if (shift is null)
                 {
                     _db.RosterShifts.Add(new RosterShift
@@ -609,6 +753,7 @@ public sealed class RosterService
                         Date = cell.Date,
                         StartTime = cell.Start,
                         EndTime = cell.End,
+                        RosterPositionId = position,
                     });
 
                     continue;
@@ -616,6 +761,7 @@ public sealed class RosterService
 
                 shift.StartTime = cell.Start;
                 shift.EndTime = cell.End;
+                shift.RosterPositionId = position;
             }
 
             int saved = await _db.SaveChangesAsync(ct);
@@ -656,6 +802,8 @@ public sealed class RosterService
                 {
                     if (filled.Contains((shift.RosterPersonId, date))) continue;
 
+                    // At the position it was worked at, as the column holds it:
+                    // the person's positions are the same a month on.
                     add.Add(new RosterShift
                     {
                         RosterId = rosterId,
@@ -663,6 +811,7 @@ public sealed class RosterService
                         Date = date,
                         StartTime = shift.StartTime,
                         EndTime = shift.EndTime,
+                        RosterPositionId = shift.RosterPositionId,
                     });
                 }
             }
@@ -731,12 +880,13 @@ public sealed class RosterService
         DateOnly[] dates = add.Select(shift => shift.Date).ToArray();
         TimeOnly?[] starts = add.Select(shift => shift.StartTime).ToArray();
         TimeOnly?[] ends = add.Select(shift => shift.EndTime).ToArray();
+        int?[] positions = add.Select(shift => shift.RosterPositionId).ToArray();
 
         return _db.Database.ExecuteSqlInterpolatedAsync(
             $"""
-            INSERT INTO "RosterShifts" ("RosterId", "RosterPersonId", "Date", "StartTime", "EndTime")
-            SELECT {rosterId}, v.p, v.d, v.s, v.e
-            FROM unnest({people}::int[], {dates}::date[], {starts}::time[], {ends}::time[]) AS v(p, d, s, e)
+            INSERT INTO "RosterShifts" ("RosterId", "RosterPersonId", "Date", "StartTime", "EndTime", "RosterPositionId")
+            SELECT {rosterId}, v.p, v.d, v.s, v.e, v.q
+            FROM unnest({people}::int[], {dates}::date[], {starts}::time[], {ends}::time[], {positions}::int[]) AS v(p, d, s, e, q)
             JOIN "RosterPeople" p ON p."Id" = v.p AND p."RosterId" = {rosterId}
             ORDER BY v.p, v.d
             FOR KEY SHARE OF p
@@ -805,15 +955,12 @@ public sealed class RosterService
         DateOnly month = RosterRules.TryMonth(shown) ?? new DateOnly(today.Year, today.Month, 1);
         DateOnly last = RosterRules.LastDay(month);
 
-        // In position order already: position ids are the order positions were
-        // made in, and the foreign key leaves no stale one behind. The name
-        // comes along through the link, so the positions cost no read of their own.
-        var people = await _db.RosterPeople
+        // The positions' names come along through the links, so the positions
+        // cost no read of their own; the foreign keys leave no stale one behind.
+        var rows = await _db.RosterPeople
             .AsNoTracking()
             .Where(row => row.RosterId == roster.Id)
-            .OrderBy(row => row.RosterPositionId == null)
-            .ThenBy(row => row.RosterPositionId)
-            .ThenBy(row => row.Id)
+            .OrderBy(row => row.Id)
             .Select(row => new
             {
                 row.Id,
@@ -821,32 +968,53 @@ public sealed class RosterService
                 row.Colour,
                 row.RosterPositionId,
                 Position = row.RosterPosition != null ? row.RosterPosition.Name : null,
+                More = row.MorePositions!
+                    .Select(more => new { more.RosterPositionId, more.Rank, more.Position!.Name })
+                    .ToArray(),
             })
             .ToArrayAsync(ct);
+
+        var names = rows
+            .SelectMany(row => row.More
+                .Select(more => (Id: more.RosterPositionId, more.Name))
+                .Prepend((Id: row.RosterPositionId ?? 0, Name: row.Position ?? "")))
+            .Where(position => position.Id != 0)
+            .DistinctBy(position => position.Id)
+            .ToDictionary(position => position.Id, position => position.Name);
+
+        var people = rows
+            .Select(row => new RosterPerson
+            {
+                Id = row.Id,
+                Name = row.Name,
+                Colour = row.Colour,
+                RosterPositionId = row.RosterPositionId,
+                MorePositions = row.More
+                    .Select(more => new RosterPersonPosition { RosterPositionId = more.RosterPositionId, Rank = more.Rank })
+                    .ToList(),
+            })
+            .ToArray();
+
+        var positions = names
+            .Select(position => new RosterPosition { Id = position.Key, Name = position.Value })
+            .ToArray();
 
         var shifts = await _db.RosterShifts
             .AsNoTracking()
             .Where(row => row.RosterId == roster.Id && row.Date >= month && row.Date <= last)
-            .Select(row => new { row.RosterPersonId, row.Date, row.StartTime, row.EndTime })
+            .Select(row => new { row.RosterPersonId, row.Date, row.StartTime, row.EndTime, row.RosterPositionId })
             .ToArrayAsync(ct);
 
         var byPerson = shifts.ToLookup(row => row.RosterPersonId);
 
-        var positions = people
-            .Where(person => person.RosterPositionId is not null && person.Position is not null)
-            .DistinctBy(person => person.RosterPositionId)
-            .Select(person => new RosterPosition { Id = person.RosterPositionId!.Value, Name = person.Position! })
-            .ToArray();
+        // A position named only where it is not the one the person's group
+        // already says.
+        string? Other(RosterPerson person, int? stored)
+            => RosterRules.PositionOf(person, stored) is int id && id != RosterRules.MainPosition(person)
+                ? names.GetValueOrDefault(id)
+                : null;
 
-        var groups = RosterRules.Grouped(
-            people.Select(person => new RosterPerson
-            {
-                Id = person.Id,
-                Name = person.Name,
-                Colour = person.Colour,
-                RosterPositionId = person.RosterPositionId,
-            }),
-            positions);
+        var groups = RosterRules.Grouped(people, positions);
 
         return new RosterPageRead(
             roster.Title,
@@ -860,8 +1028,9 @@ public sealed class RosterService
                         .Select(person => new RosterPagePerson(
                             person.Name,
                             person.Colour,
+                            RosterRules.PositionIds(person).Skip(1).Select(id => names.GetValueOrDefault(id)).OfType<string>().ToArray(),
                             byPerson[person.Id]
-                                .Select(row => new RosterPageShift(row.Date, row.StartTime, row.EndTime))
+                                .Select(row => new RosterPageShift(row.Date, row.StartTime, row.EndTime, Other(person, row.RosterPositionId)))
                                 .ToArray()))
                         .ToArray()))
                 .ToArray());

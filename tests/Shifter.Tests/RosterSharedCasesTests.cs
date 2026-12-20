@@ -76,6 +76,18 @@ public class RosterSharedCasesTests
         if (entry.TryGetProperty("position_id", out var position) && position.ValueKind == JsonValueKind.Number)
             person.RosterPositionId = position.GetInt32();
 
+        // All their positions, the main one first: the others go where the
+        // service keeps them, after the main one in their order.
+        if (entry.TryGetProperty("position_ids", out var positions))
+        {
+            int[] ids = positions.EnumerateArray().Select(id => id.GetInt32()).ToArray();
+
+            person.RosterPositionId = ids.Length == 0 ? null : ids[0];
+            person.MorePositions = ids.Skip(1)
+                .Select((id, at) => new RosterPersonPosition { RosterPersonId = person.Id, RosterPositionId = id, Rank = at + 1 })
+                .ToList();
+        }
+
         if (entry.TryGetProperty("hours", out var hours))
             RosterRules.ApplyPersonHours(person, Read<RosterHoursDto>(hours));
 
@@ -98,6 +110,9 @@ public class RosterSharedCasesTests
             Date = Date(entry.GetProperty("date")),
             StartTime = Time(entry.GetProperty("start_time")),
             EndTime = Time(entry.GetProperty("end_time")),
+            RosterPositionId = entry.TryGetProperty("position_id", out var position) && position.ValueKind == JsonValueKind.Number
+                ? position.GetInt32()
+                : null,
         };
 
     private static TimeOnly? Time(JsonElement element)
@@ -213,10 +228,20 @@ public class RosterSharedCasesTests
         var expect = entry.GetProperty("expect");
         DateOnly today = Date(entry.GetProperty("today"));
 
-        RosterRestamp[] restamps = RosterRules.Restamps(
-            Side(entry.GetProperty("before")), Side(entry.GetProperty("after")));
+        RosterDefaults before = Side(entry.GetProperty("before"));
+        RosterDefaults after = Side(entry.GetProperty("after"));
+        RosterRestamp[] restamps = RosterRules.Restamps(before, after);
+        RosterRemap[] remaps = RosterRules.Remaps(before, after);
 
+        RosterPerson Was(RosterShift shift) => before.People.Single(person => person.Id == shift.RosterPersonId);
+        RosterPerson Now(RosterShift shift) => after.People.Single(person => person.Id == shift.RosterPersonId);
+
+        // The cases write the position a day is worked at; the column holds
+        // null for the main one, as the service writes it.
         var shifts = entry.GetProperty("shifts").EnumerateArray().Select(Shift).ToArray();
+
+        foreach (RosterShift shift in shifts) shift.RosterPositionId = RosterRules.StoredPosition(Was(shift), shift.RosterPositionId);
+
         int restamped = 0;
 
         foreach (RosterShift shift in shifts)
@@ -227,7 +252,21 @@ public class RosterSharedCasesTests
             restamped++;
         }
 
+        // Then the column, as the service does it after the restamp, one remap a shift at most.
+        foreach (RosterShift shift in shifts)
+        {
+            if (remaps.FirstOrDefault(remap => remap.PersonId == shift.RosterPersonId && remap.From == shift.RosterPositionId) is { PersonId: not 0 } remap)
+                shift.RosterPositionId = remap.To;
+        }
+
+        var expected = expect.GetProperty("shifts").EnumerateArray().ToArray();
+
         Assert.Equal(Said(expect.GetProperty("shifts")), Said(shifts));
+        Assert.Equal(
+            expected.Select(shift => shift.TryGetProperty("position_id", out var id) && id.ValueKind == JsonValueKind.Number ? id.GetInt32() : (int?)null),
+            shifts.Select((shift, at) => entry.GetProperty("shifts")[at].TryGetProperty("position_id", out _)
+                ? RosterRules.PositionOf(Now(shift), shift.RosterPositionId)
+                : null));
         Assert.Equal(expect.GetProperty("restamped").GetInt32(), restamped);
     }
 

@@ -34,10 +34,12 @@ export interface RosterPosition extends Omit<Wire.RosterPositionDto, 'hours'> {
 
 export type RosterPositionSave = Omit<RosterPosition, 'id'>;
 
-/** A name on a roster; no account stands behind it. Its position is the position's name, as the server last said it. */
-export interface RosterPerson extends Omit<Wire.RosterPersonDto, 'hours' | 'pattern'> {
+/** A name on a roster; no account stands behind it. Its position is the main position's name, as the server last said it. */
+export interface RosterPerson extends Omit<Wire.RosterPersonDto, 'hours' | 'pattern' | 'position_ids'> {
   hours: RosterHours<PersonHoursMode>;
   pattern: RosterPattern;
+  /** All their positions, the main one first. Absent from a server rolled back to before more positions: read it through positionIdsOf. */
+  position_ids?: number[];
 }
 
 /** What the page sends: always every field, and never the position's name, which the server would take for an older client's. */
@@ -50,13 +52,15 @@ export interface Roster extends Omit<Wire.RosterDto, 'venue_hours' | 'positions'
   people: RosterPerson[];
 }
 
-/** One filled cell, in "HH:mm". A shift past midnight is held on its start date. Null hours are a day with no set time. */
-export type RosterShift = Wire.RosterShiftDto;
+/** One filled cell, in "HH:mm". A shift past midnight is held on its start date. Null hours are a day with no set time. Its position is the one the day is worked at, absent from a server rolled back to before more positions. */
+export type RosterShift = Omit<Wire.RosterShiftDto, 'position_id'> & { position_id?: number | null };
 
 export type RosterCellClear = Pick<RosterShift, 'person_id' | 'date'>;
 
 /** The month is yyyy-MM. */
-export interface RosterMonth extends Roster, Pick<Wire.RosterMonthDto, 'month' | 'shifts'> {}
+export interface RosterMonth extends Roster, Pick<Wire.RosterMonthDto, 'month'> {
+  shifts: RosterShift[];
+}
 
 /** Kept counts the cells that already held a shift and were left alone. */
 export type RosterRepeated = Wire.RosterRepeatedDto;

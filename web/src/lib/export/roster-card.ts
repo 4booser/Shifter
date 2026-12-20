@@ -2,6 +2,7 @@ import type { RosterMonth } from '../api/roster';
 import { readableInk } from '../calendar/contrast';
 import { pairOf, stackedHours } from '../roster/hours';
 import { RosterDay, cellKey, cellsOf } from '../roster/month';
+import { positionsLabel } from '../roster/people';
 import { byPosition } from '@/lib/roster/rules';
 import { CardTheme } from './share-card';
 
@@ -112,7 +113,8 @@ export function rosterCardData(
     // In the order every other list of them goes: by position.
     rows: byPosition(sheet.people, sheet.positions).map((person) => ({
       name: person.name,
-      position: person.position,
+      // Every position they hold, the main one first.
+      position: positionsLabel(person, sheet.positions),
       colour: person.colour,
       cells: days.map((day) => {
         const shift = cells.get(cellKey(person.id, day.key));

@@ -9,7 +9,8 @@ import { useI18n } from '@/lib/i18n';
 import { BARE, Brush, Tool, USUAL, sameTool, toggleTool } from '@/lib/roster/brushes';
 import { cellText, compactHours } from '@/lib/roster/hours';
 import { RosterDay, cellKey } from '@/lib/roster/month';
-import type { PositionGroup } from '@/lib/roster/rules';
+import { otherPositions, shiftOther } from '@/lib/roster/people';
+import { type PositionGroup, positionShort } from '@/lib/roster/rules';
 import { Icon } from '@/components/ui/icon';
 import { useLongPress } from './long-press';
 
@@ -77,6 +78,7 @@ export function ToolRow({
 export function RosterTable({
   days,
   groups,
+  positions,
   labelled,
   cells,
   onCell,
@@ -85,6 +87,8 @@ export function RosterTable({
 }: {
   days: RosterDay[];
   groups: PositionGroup<RosterPerson, RosterPosition>[];
+  /** Every position on the roster, for the ones a person holds besides the group's. */
+  positions: RosterPosition[];
   /** Whether each group gets a line naming its position: only once the roster has any. */
   labelled: boolean;
   cells: Map<string, RosterShift>;
@@ -157,12 +161,23 @@ export function RosterTable({
                     onClick={() => onPerson(person)}
                   >
                     <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: person.colour }} />
-                    <span className="block min-w-0 truncate text-sm font-medium">{person.name}</span>
+                    <span className="block min-w-0">
+                      <span className="block truncate text-sm font-medium">{person.name}</span>
+                      {/* The group says the main one; the others go under the name. */}
+                      {otherPositions(person, positions).length > 0 && (
+                        <span className="block truncate text-2xs text-faint">
+                          {otherPositions(person, positions)
+                            .map((position) => position.name)
+                            .join(', ')}
+                        </span>
+                      )}
+                    </span>
                   </button>
                 </th>
                 {days.map((day, index) => {
                   const shift = cells.get(cellKey(person.id, day.key));
                   const hours = shift === undefined ? null : cellText(shift);
+                  const other = shift === undefined ? null : shiftOther(person, shift, positions);
                   const said = shift === undefined ? t('day off') : (hours ?? t('no set time'));
 
                   return (
@@ -174,7 +189,7 @@ export function RosterTable({
                     >
                       <button
                         type="button"
-                        aria-label={`${person.name}, ${dates[index]}: ${said}`}
+                        aria-label={`${person.name}, ${dates[index]}: ${said}${other === null ? '' : `, ${other.name}`}`}
                         className="block h-9 w-full min-w-8 touch-manipulation select-none whitespace-nowrap rounded text-2xs font-semibold outline-offset-1 [-webkit-touch-callout:none] hover:outline hover:outline-1 hover:outline-(--accent)"
                         style={
                           shift === undefined
@@ -187,6 +202,12 @@ export function RosterTable({
                         )}
                       >
                         {shift === undefined ? null : (hours ?? <span aria-hidden>•</span>)}
+                        {/* A day at another of their positions says which, in the few letters there is room for. */}
+                        {other !== null && (
+                          <span aria-hidden className="block text-micro font-medium leading-none opacity-80">
+                            {positionShort(other.name)}
+                          </span>
+                        )}
                       </button>
                     </td>
                   );

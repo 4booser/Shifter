@@ -1,7 +1,7 @@
 import type { RosterFilled, RosterMonth, RosterPerson, RosterPersonSave, RosterShift } from '@/lib/api/roster';
 import { fromKey, todayKey } from '@/lib/calendar/calendar-date';
 import { nWord } from '@/lib/i18n/plural';
-import { defaultHours, positionName, restamp } from '@/lib/roster/rules';
+import { atPosition, defaultHours, positionIdsOf, positionName, restamp, shiftPosition } from '@/lib/roster/rules';
 import type { Language } from '@/lib/settings/settings';
 import { Brush, Tool, sameBrush } from './brushes';
 import { pairOf, sameHours } from './hours';
@@ -43,12 +43,15 @@ export function peopleGone(edits: Iterable<RosterEdit>, people: RosterPerson[]):
   return [...new Set(named)].filter((id) => !here.has(id));
 }
 
-/** What a person save sends, field by field: a spread of the person would carry their position's name, and the server would read that as an older client's word. */
+/** What a person save sends, field by field: a spread of the person would carry their position's name, and the server would read that as an older client's word. All their positions go, and the main one again on its own, which is all a server from before more positions reads. */
 export function personSave(person: RosterPersonSave): RosterPersonSave {
+  const ids = positionIdsOf(person);
+
   return {
     name: person.name,
     colour: person.colour,
-    position_id: person.position_id,
+    position_id: ids[0] ?? null,
+    position_ids: ids,
     hours: person.hours,
     pattern: person.pattern,
   };
@@ -92,27 +95,49 @@ export function overlay(sheet: RosterMonth, edits: RosterEdit[]): RosterMonth {
   return edits.reduce((month, edit) => applyEdit(month, edit), sheet);
 }
 
-const setOf = (personId: number, date: string, hours: Brush | null): RosterEdit => ({
+/** A filled cell. The position always goes, the main one too, so the server never has to guess it; null only for somebody with no position. */
+const setOf = (personId: number, date: string, hours: Brush | null, positionId: number | null): RosterEdit => ({
   kind: 'set',
-  shift: { person_id: personId, date, start_time: hours?.start ?? null, end_time: hours?.end ?? null },
+  shift: {
+    person_id: personId,
+    date,
+    start_time: hours?.start ?? null,
+    end_time: hours?.end ?? null,
+    position_id: positionId,
+  },
 });
 
-/** What a click does with a brush in hand: the same hours again clear the cell, anything else takes them. */
-export function stamp(current: RosterShift | undefined, personId: number, date: string, brush: Brush): RosterEdit {
+/** The position a cell is worked at: the one its shift says while the person holds it, their main one for a cell that is empty. */
+export function cellPosition(
+  person: Pick<RosterPerson, 'position_id' | 'position_ids'> | undefined,
+  current: Pick<RosterShift, 'position_id'> | undefined,
+): number | null {
+  return person === undefined ? (current?.position_id ?? null) : shiftPosition(person, current?.position_id);
+}
+
+/** What a click does with a brush in hand: the same hours again clear the cell, anything else takes them, at the position the cell is worked at. */
+export function stamp(
+  current: RosterShift | undefined,
+  personId: number,
+  date: string,
+  brush: Brush,
+  positionId: number | null = current?.position_id ?? null,
+): RosterEdit {
   const pair = current === undefined ? null : pairOf(current);
 
   if (pair !== null && sameBrush(pair, brush)) return { kind: 'clear', person_id: personId, date };
 
-  return setOf(personId, date, brush);
+  return setOf(personId, date, brush, positionId);
 }
 
-/** A person's usual time on a date as a brush, or null when nothing gives them one. */
+/** A person's usual time on a date as a brush, at one of their positions or their main one, or null when nothing gives them one. */
 export function usualFor(
   person: Pick<RosterPerson, 'position_id' | 'hours'>,
   sheet: Pick<RosterMonth, 'positions' | 'venue_hours'>,
   date: string,
+  positionId: number | null = person.position_id,
 ): Brush | null {
-  const hours = defaultHours(person, sheet.positions, sheet.venue_hours, date);
+  const hours = defaultHours(atPosition(person, positionId), sheet.positions, sheet.venue_hours, date);
 
   return hours === null ? null : { start: hours.start_time, end: hours.end_time };
 }
@@ -129,18 +154,19 @@ export function press(
   personId: number,
   date: string,
   usual: Brush | null,
+  positionId: number | null = current?.position_id ?? null,
 ): RosterEdit | 'open' {
-  if (tool.kind === 'hours') return stamp(current, personId, date, tool.brush);
+  if (tool.kind === 'hours') return stamp(current, personId, date, tool.brush, positionId);
 
   const putting = tool.kind === 'usual' ? usual : null;
 
-  if (current === undefined) return setOf(personId, date, putting);
+  if (current === undefined) return setOf(personId, date, putting, positionId);
   if (sameHours(pairOf(current), putting)) return { kind: 'clear', person_id: personId, date };
 
   return 'open';
 }
 
-/** Somebody else takes a day. Hand-set hours go with the day; a day at the first person's usual time takes the second's usual time instead. */
+/** Somebody else takes a day, at their main position. Hand-set hours go with the day; a day at the first person's usual time takes the second's usual time instead. */
 export function swap(
   current: RosterShift | undefined,
   fromId: number,
@@ -148,12 +174,13 @@ export function swap(
   date: string,
   usualFrom: Brush | null,
   usualTo: Brush | null,
+  toPosition: number | null = null,
 ): RosterEdit[] {
   const held = current === undefined ? null : pairOf(current);
 
   return [
     { kind: 'clear', person_id: fromId, date },
-    setOf(toId, date, sameHours(held, usualFrom) ? usualTo : held),
+    setOf(toId, date, sameHours(held, usualFrom) ? usualTo : held, toPosition),
   ];
 }
 

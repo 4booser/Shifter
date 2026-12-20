@@ -1,4 +1,5 @@
 import type * as Wire from '@/lib/api-schema';
+import { positionIdsOf } from '@/lib/roster-rules';
 
 import { api } from './api';
 import {
@@ -29,14 +30,23 @@ const ROSTERS = '/shifter/v1/rosters';
 /** What the phone sends for a person: always every field, and never the position's name, which the server would otherwise read as an older client's. */
 export type RosterPersonSave = Omit<RosterPerson, 'id' | 'position'>;
 
-/** A person as the wire takes them, field by field: a spread would carry the position's name along. */
-export const personSave = (person: RosterPersonSave): RosterPersonSave => ({
-  name: person.name,
-  colour: person.colour,
-  position_id: person.position_id,
-  hours: person.hours,
-  pattern: person.pattern,
-});
+/**
+ * A person as the wire takes them, field by field: a spread would carry the
+ * position's name along. All their positions go, and the main one again on
+ * its own, which is all a server from before more positions reads.
+ */
+export const personSave = (person: RosterPersonSave): RosterPersonSave => {
+  const ids = [...new Set(positionIdsOf(person))];
+
+  return {
+    name: person.name,
+    colour: person.colour,
+    position_id: ids[0] ?? null,
+    position_ids: ids,
+    hours: person.hours,
+    pattern: person.pattern,
+  };
+};
 
 export const rosterApi = {
   list: () => api<Roster[]>(ROSTERS).then((rows) => rows.map(readSheet)),

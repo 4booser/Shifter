@@ -13,24 +13,29 @@ import {
   NO_TIME,
   readClock,
   RosterPerson,
+  RosterPosition,
   RosterShift,
   sameHours,
 } from '@/lib/roster';
-import { HoursPair } from '@/lib/roster-rules';
+import { HoursPair, positionIdsOf, shiftPosition } from '@/lib/roster-rules';
 
+import { DayPositionChips } from './position-chips';
 import { Sheet } from './sheet';
 import { makeRosterStyles } from './styles';
 
 /**
- * One cell. Their usual time and no set time come first, then the month's own
- * pairs, which on a phone are most of the job; then typed hours, and for a
- * day somebody works, who else could take it.
+ * One cell. For somebody with more than one position, which of them the day is
+ * worked at comes first, their main one unless the day says otherwise. Then
+ * their usual time there and no set time, then the month's own pairs, which on
+ * a phone are most of the job; then typed hours, and for a day somebody works,
+ * who else could take it.
  */
 export function HoursSheet({
   person,
   date,
   shift,
-  usual,
+  usualAt,
+  positions,
   pairs,
   free,
   palette,
@@ -41,17 +46,23 @@ export function HoursSheet({
   person: RosterPerson;
   date: string;
   shift: RosterShift | undefined;
-  /** What one tap would have put: their default time, or no time. */
-  usual: HourPair;
+  /** What one tap would put at one of their positions: its default time, or no time. */
+  usualAt: (positionId: number | null) => HourPair;
+  positions: RosterPosition[];
   pairs: HoursPair[];
   /** Who is free that day, in list order. */
   free: RosterPerson[];
   palette: Palette;
   onClose: () => void;
-  onPut: (hours: HourPair | null) => void;
+  /** The position goes only when the person has more than one to choose from. */
+  onPut: (hours: HourPair | null, positionId?: number | null) => void;
   onSwap: (to: RosterPerson) => void;
 }) {
   const styles = makeRosterStyles(palette);
+  const ids = positionIdsOf(person);
+  const choosing = ids.length > 1;
+  const [at, setAt] = useState(shiftPosition(person, shift?.position_id));
+  const usual = usualAt(at);
   const held: HourPair | null = shift === undefined ? null : { start_time: shift.start_time, end_time: shift.end_time };
   const timedUsual = usual.start_time !== null && usual.end_time !== null ? (usual as HoursPair) : null;
   // The usual pair has its own chip above, so the month's row leaves it out, as the web's does.
@@ -69,11 +80,22 @@ export function HoursSheet({
   const closes = readClock(end);
   const overnight = opens !== null && closes !== null && opens !== closes && crossesMidnight(opens, closes);
 
+  const put = (hours: HourPair | null) => (choosing ? onPut(hours, at) : onPut(hours));
+
   const save = () => {
     const problem = hoursProblem(start, end);
 
     if (problem !== null) setFailed(t(problem));
-    else onPut({ start_time: opens as string, end_time: closes as string });
+    else put({ start_time: opens as string, end_time: closes as string });
+  };
+
+  /** Another position for the day. A day already on moves at once, taking the new one's usual time if it sat at the old one's. */
+  const move = (next: number) => {
+    setAt(next);
+
+    if (held === null) return;
+
+    onPut(sameHours(held, usual) ? usualAt(next) : held, next);
   };
 
   const chip = (key: string, label: string, on: boolean, put: () => void) => (
@@ -89,15 +111,22 @@ export function HoursSheet({
       </Text>
       <Text style={styles.lead}>{dayLabel(date)}</Text>
 
+      {choosing && (
+        <>
+          <Text style={styles.fieldLabel}>{t('Должность в этот день')}</Text>
+          <DayPositionChips ids={ids} value={at} positions={positions} palette={palette} onChange={move} />
+        </>
+      )}
+
       <View style={styles.pairRow}>
         {timedUsual !== null &&
           chip(
             'usual',
             `${t('Как обычно')} · ${compactHours(timedUsual.start_time, timedUsual.end_time)}`,
             sameHours(held, timedUsual),
-            () => onPut(timedUsual),
+            () => put(timedUsual),
           )}
-        {chip('bare', t('Без времени'), sameHours(held, NO_TIME), () => onPut(NO_TIME))}
+        {chip('bare', t('Без времени'), sameHours(held, NO_TIME), () => put(NO_TIME))}
       </View>
 
       {others.length > 0 && (
@@ -107,7 +136,7 @@ export function HoursSheet({
               `${pair.start_time}|${pair.end_time}`,
               compactHours(pair.start_time, pair.end_time),
               sameHours(held, pair),
-              () => onPut(pair),
+              () => put(pair),
             ),
           )}
         </View>

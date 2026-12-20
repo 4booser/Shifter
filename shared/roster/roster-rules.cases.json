@@ -1,5 +1,5 @@
 {
-  "about": "The roster's rules, one set of cases for the server, the web and the phone. Each reads this file and runs every case in the sections it implements: default_hours, works_on, open_on, venue_line, order and restamp run on all three (the web and the phone share one TypeScript copy, shared/roster/roster-rules.ts, and both test suites run it); fill runs on the server only. Weekdays are ISO, Monday 1 and Sunday 7. Times are HH:mm, an end at or before the start runs past midnight. null hours means no set time. A case that names no positions uses the shared ones. limits are the numbers a roster is held to, checked against the server's constants and the clients' one copy of them.",
+  "about": "The roster's rules, one set of cases for the server, the web and the phone. Each reads this file and runs every case in the sections it implements: default_hours, works_on, open_on, venue_line, order and restamp run on all three (the web and the phone share one TypeScript copy, shared/roster/roster-rules.ts, and both test suites run it); fill runs on the server only. Weekdays are ISO, Monday 1 and Sunday 7. Times are HH:mm, an end at or before the start runs past midnight. null hours means no set time. A case that names no positions uses the shared ones. A person's position_ids are all their positions, the main one first, and position_id is that main one; a shift's position_id is the position the day is worked at, and where a case's shifts carry it the expected ones say the position each day is worked at after the save. limits are the numbers a roster is held to, checked against the server's constants and the clients' one copy of them.",
 
   "limits": {
     "title_max": 60,
@@ -400,6 +400,14 @@
       "expect": [7, 5, 8, 9, 6, 10]
     },
     {
+      "name": "somebody who holds more than one position goes under their main one",
+      "people": [
+        { "id": 5, "position_id": 2, "position_ids": [2, 1] }, { "id": 6, "position_id": 1, "position_ids": [1] },
+        { "id": 7, "position_id": null, "position_ids": [] }
+      ],
+      "expect": [6, 5, 7]
+    },
+    {
       "name": "nobody on a position keeps id order",
       "people": [{ "id": 3, "position_id": null }, { "id": 1, "position_id": null }, { "id": 2, "position_id": null }],
       "expect": [1, 2, 3]
@@ -557,6 +565,97 @@
         "restamped": 0,
         "shifts": [
           { "person_id": 1, "date": "2026-11-16", "start_time": "12:00", "end_time": "00:00" }
+        ]
+      }
+    },
+    {
+      "name": "a second position's new hours move only the days worked at it",
+      "today": "2026-11-13",
+      "before": { "venue": "bar", "people": [{ "id": 1, "position_id": 4, "position_ids": [4, 1], "hours": { "mode": "inherit", "start_time": null, "end_time": null, "week_hours": [] } }] },
+      "after": {
+        "venue": "bar", "people": [{ "id": 1, "position_id": 4, "position_ids": [4, 1], "hours": { "mode": "inherit", "start_time": null, "end_time": null, "week_hours": [] } }],
+        "positions": [
+          { "id": 1, "name": "Бар", "hours": { "mode": "own", "start_time": "19:00", "end_time": "03:00", "week_hours": [{ "weekday": 5, "start_time": "18:00", "end_time": "04:00" }, { "weekday": 6, "start_time": "18:00", "end_time": "04:00" }] } },
+          { "id": 2, "name": "Кальяны", "hours": { "mode": "venue", "start_time": null, "end_time": null, "week_hours": [] } },
+          { "id": 3, "name": "Уборка", "hours": { "mode": "none", "start_time": null, "end_time": null, "week_hours": [] } },
+          { "id": 4, "name": "Кухня", "hours": { "mode": "own", "start_time": "10:00", "end_time": "22:00", "week_hours": [{ "weekday": 7, "start_time": "11:00", "end_time": "20:00" }] } }
+        ]
+      },
+      "shifts": [
+        { "person_id": 1, "date": "2026-11-16", "start_time": "18:00", "end_time": "02:00", "position_id": 1 },
+        { "person_id": 1, "date": "2026-11-17", "start_time": "10:00", "end_time": "22:00", "position_id": 4 },
+        { "person_id": 1, "date": "2026-11-18", "start_time": "18:00", "end_time": "02:00", "position_id": 4 },
+        { "person_id": 1, "date": "2026-11-20", "start_time": "18:00", "end_time": "04:00", "position_id": 1 }
+      ],
+      "expect": {
+        "restamped": 1,
+        "shifts": [
+          { "person_id": 1, "date": "2026-11-16", "start_time": "19:00", "end_time": "03:00", "position_id": 1 },
+          { "person_id": 1, "date": "2026-11-17", "start_time": "10:00", "end_time": "22:00", "position_id": 4 },
+          { "person_id": 1, "date": "2026-11-18", "start_time": "18:00", "end_time": "02:00", "position_id": 4 },
+          { "person_id": 1, "date": "2026-11-20", "start_time": "18:00", "end_time": "04:00", "position_id": 1 }
+        ]
+      }
+    },
+    {
+      "name": "a position taken off somebody leaves its days at their main one and its time, the past at its own",
+      "today": "2026-11-13",
+      "before": { "venue": "bar", "people": [{ "id": 1, "position_id": 4, "position_ids": [4, 1], "hours": { "mode": "inherit", "start_time": null, "end_time": null, "week_hours": [] } }] },
+      "after": { "venue": "bar", "people": [{ "id": 1, "position_id": 4, "position_ids": [4], "hours": { "mode": "inherit", "start_time": null, "end_time": null, "week_hours": [] } }] },
+      "shifts": [
+        { "person_id": 1, "date": "2026-11-16", "start_time": "18:00", "end_time": "02:00", "position_id": 1 },
+        { "person_id": 1, "date": "2026-11-17", "start_time": "10:00", "end_time": "22:00", "position_id": 4 },
+        { "person_id": 1, "date": "2026-11-09", "start_time": "18:00", "end_time": "02:00", "position_id": 1 },
+        { "person_id": 1, "date": "2026-11-19", "start_time": "15:00", "end_time": "23:00", "position_id": 1 }
+      ],
+      "expect": {
+        "restamped": 1,
+        "shifts": [
+          { "person_id": 1, "date": "2026-11-16", "start_time": "10:00", "end_time": "22:00", "position_id": 4 },
+          { "person_id": 1, "date": "2026-11-17", "start_time": "10:00", "end_time": "22:00", "position_id": 4 },
+          { "person_id": 1, "date": "2026-11-09", "start_time": "18:00", "end_time": "02:00", "position_id": 4 },
+          { "person_id": 1, "date": "2026-11-19", "start_time": "15:00", "end_time": "23:00", "position_id": 4 }
+        ]
+      }
+    },
+    {
+      "name": "another main position leaves every day at the position it was worked at",
+      "today": "2026-11-13",
+      "before": { "venue": "bar", "people": [{ "id": 1, "position_id": 4, "position_ids": [4, 1], "hours": { "mode": "inherit", "start_time": null, "end_time": null, "week_hours": [] } }] },
+      "after": { "venue": "bar", "people": [{ "id": 1, "position_id": 1, "position_ids": [1, 4], "hours": { "mode": "inherit", "start_time": null, "end_time": null, "week_hours": [] } }] },
+      "shifts": [
+        { "person_id": 1, "date": "2026-11-16", "start_time": "10:00", "end_time": "22:00", "position_id": 4 },
+        { "person_id": 1, "date": "2026-11-17", "start_time": "18:00", "end_time": "02:00", "position_id": 1 }
+      ],
+      "expect": {
+        "restamped": 0,
+        "shifts": [
+          { "person_id": 1, "date": "2026-11-16", "start_time": "10:00", "end_time": "22:00", "position_id": 4 },
+          { "person_id": 1, "date": "2026-11-17", "start_time": "18:00", "end_time": "02:00", "position_id": 1 }
+        ]
+      }
+    },
+    {
+      "name": "the main position deleted moves the next one up, and its days to its time",
+      "today": "2026-11-13",
+      "before": { "venue": "bar", "people": [{ "id": 1, "position_id": 4, "position_ids": [4, 2], "hours": { "mode": "inherit", "start_time": null, "end_time": null, "week_hours": [] } }] },
+      "after": {
+        "venue": "bar", "people": [{ "id": 1, "position_id": 2, "position_ids": [2], "hours": { "mode": "inherit", "start_time": null, "end_time": null, "week_hours": [] } }],
+        "positions": [
+          { "id": 1, "name": "Бар", "hours": { "mode": "own", "start_time": "18:00", "end_time": "02:00", "week_hours": [{ "weekday": 5, "start_time": "18:00", "end_time": "04:00" }, { "weekday": 6, "start_time": "18:00", "end_time": "04:00" }] } },
+          { "id": 2, "name": "Кальяны", "hours": { "mode": "venue", "start_time": null, "end_time": null, "week_hours": [] } },
+          { "id": 3, "name": "Уборка", "hours": { "mode": "none", "start_time": null, "end_time": null, "week_hours": [] } }
+        ]
+      },
+      "shifts": [
+        { "person_id": 1, "date": "2026-11-16", "start_time": "10:00", "end_time": "22:00", "position_id": 4 },
+        { "person_id": 1, "date": "2026-11-17", "start_time": "12:00", "end_time": "00:00", "position_id": 2 }
+      ],
+      "expect": {
+        "restamped": 1,
+        "shifts": [
+          { "person_id": 1, "date": "2026-11-16", "start_time": "12:00", "end_time": "00:00", "position_id": 2 },
+          { "person_id": 1, "date": "2026-11-17", "start_time": "12:00", "end_time": "00:00", "position_id": 2 }
         ]
       }
     }

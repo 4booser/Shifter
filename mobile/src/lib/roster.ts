@@ -1,11 +1,14 @@
 import type * as Wire from '@/lib/api-schema';
 import {
+  atPosition,
   byPosition,
   CYCLE_MAX,
   defaultHours,
   HoursPair,
   openOn,
   positionGroups,
+  positionIdsOf,
+  shiftPosition,
   worksOn,
 } from '@/lib/roster-rules';
 
@@ -77,11 +80,17 @@ export interface Roster extends Omit<Wire.RosterDto, 'venue_hours' | 'positions'
   people: RosterPerson[];
 }
 
-/** Null hours are a day with no set time. */
-export type RosterShift = Wire.RosterShiftDto;
+/**
+ * Null hours are a day with no set time. The position is the one the day is
+ * worked at; a server from before more positions sends none, and a day
+ * written here before its answer has none yet either.
+ */
+export type RosterShift = Omit<Wire.RosterShiftDto, 'position_id'> & { position_id?: number | null };
 
 /** The month is "2026-11". */
-export interface RosterMonth extends Roster, Pick<Wire.RosterMonthDto, 'month' | 'shifts'> {}
+export interface RosterMonth extends Roster, Pick<Wire.RosterMonthDto, 'month'> {
+  shifts: RosterShift[];
+}
 
 /** What decides everybody's default time, which a roster and a month both carry. */
 export type RosterSheet = Pick<Roster, 'venue_hours' | 'positions' | 'people'>;
@@ -102,11 +111,16 @@ export interface HourPair {
   end_time: string | null;
 }
 
-/** One cell as it should end up. No hours empties it; a pair of nulls fills it with no set time. */
+/**
+ * One cell as it should end up. No hours empties it; a pair of nulls fills it
+ * with no set time. A position says which of the person's positions the day is
+ * worked at; left out, the server keeps the one the day already had.
+ */
 export interface CellEdit {
   person_id: number;
   date: string;
   hours: HourPair | null;
+  position_id?: number | null;
 }
 
 /** A save as the wire takes it. */
@@ -231,29 +245,35 @@ export const hourPairs = (shifts: RosterShift[]): HoursPair[] => {
 
 export const cellKey = (person: number, date: string): string => `${person}|${date}`;
 
+/** A filled cell as the wire writes it. Its position goes only when the edit names one, so the server keeps what the day had otherwise. */
+const shiftOf = ({ person_id, date, hours, position_id }: CellEdit, hold?: RosterShift): RosterShift[] => {
+  if (hours === null) return [];
+
+  const position = position_id !== undefined ? position_id : hold?.position_id;
+
+  return [position === undefined ? { person_id, date, ...hours } : { person_id, date, ...hours, position_id: position }];
+};
+
 /** Edits laid over a month, the ones that belong to it. A month read from the server has not heard of what is still on its way. */
 export const withEdits = (month: RosterMonth, edits: CellEdit[]): RosterMonth => {
   const here = edits.filter((edit) => edit.date.startsWith(`${month.month}-`));
 
   if (here.length === 0) return month;
 
+  const held = new Map(month.shifts.map((shift) => [cellKey(shift.person_id, shift.date), shift]));
   const touched = new Set(here.map((edit) => cellKey(edit.person_id, edit.date)));
 
   return {
     ...month,
     shifts: [
       ...month.shifts.filter((shift) => !touched.has(cellKey(shift.person_id, shift.date))),
-      ...here.flatMap(({ person_id, date, hours }) =>
-        hours === null ? [] : [{ person_id, date, ...hours }],
-      ),
+      ...here.flatMap((edit) => shiftOf(edit, held.get(cellKey(edit.person_id, edit.date)))),
     ],
   };
 };
 
 export const toBatch = (edits: CellEdit[]): RosterBatch => ({
-  set: edits.flatMap(({ person_id, date, hours }) =>
-    hours === null ? [] : [{ person_id, date, ...hours }],
-  ),
+  set: edits.flatMap((edit) => shiftOf(edit)),
   clear: edits
     .filter((edit) => edit.hours === null)
     .map(({ person_id, date }) => ({ person_id, date })),
@@ -263,7 +283,8 @@ export const toBatch = (edits: CellEdit[]): RosterBatch => ({
 export interface DayGroup {
   /** Null for the people with no position, always last. */
   position: RosterPosition | null;
-  working: { person: RosterPerson; shift: RosterShift }[];
+  /** Other is the position the day is worked at when it is not the person's main one, which the group already says. */
+  working: { person: RosterPerson; shift: RosterShift; other: RosterPosition | null }[];
 }
 
 export interface RosterDay {
@@ -323,7 +344,11 @@ export const dayList = (
       groups: positionGroups(working, positions).map(({ position, people: group }) => ({
         position,
         working: group
-          .map((person) => ({ person, shift: held.get(cellKey(person.id, date)) as RosterShift }))
+          .map((person) => {
+            const shift = held.get(cellKey(person.id, date)) as RosterShift;
+
+            return { person, shift, other: otherPosition(person, shift, positions) };
+          })
           .sort(byStart),
       })),
       free,
@@ -352,17 +377,30 @@ export const repeatLine = ({ added, kept }: RosterRepeated): string => {
   return kept === 0 ? `${filled}.` : `${filled}, ${t('уже стояло')}: ${kept}.`;
 };
 
-/** What a person's day is put on at by one tap: their default time, or no set time when nothing gives one. */
+/** The position a day is worked at when it is not the person's main one, or null. */
+export const otherPosition = (
+  person: Pick<RosterPerson, 'position_id' | 'position_ids'>,
+  shift: Pick<RosterShift, 'position_id'>,
+  positions: RosterPosition[],
+): RosterPosition | null => {
+  const at = shiftPosition(person, shift.position_id);
+
+  return at === null || at === positionIdsOf(person)[0] ? null : (positions.find((one) => one.id === at) ?? null);
+};
+
+/** What a person's day is put on at by one tap, at one of their positions or their main one: its default time, or no set time when nothing gives one. */
 export const usualPair = (
   person: Pick<RosterPerson, 'position_id' | 'hours'>,
   sheet: Pick<RosterSheet, 'positions' | 'venue_hours'>,
   date: string,
-): HourPair => defaultHours(person, sheet.positions, sheet.venue_hours, date) ?? NO_TIME;
+  positionId: number | null = person.position_id,
+): HourPair => defaultHours(atPosition(person, positionId), sheet.positions, sheet.venue_hours, date) ?? NO_TIME;
 
 /**
- * One person's day handed to another. A day at the first one's usual time
- * goes over at the second one's usual time, since that is what the owner
- * would have put; hand-set hours, or no time, go over as they are.
+ * One person's day handed to another, at the second one's main position. A
+ * day at the first one's usual time for the position it was worked at goes
+ * over at the second one's usual time, since that is what the owner would have
+ * put; hand-set hours, or no time, go over as they are.
  */
 export const swapEdits = (
   current: RosterShift,
@@ -372,11 +410,12 @@ export const swapEdits = (
   sheet: Pick<RosterSheet, 'positions' | 'venue_hours'>,
 ): CellEdit[] => {
   const held: HourPair = { start_time: current.start_time, end_time: current.end_time };
-  const hours = sameHours(held, usualPair(from, sheet, date)) ? usualPair(to, sheet, date) : held;
+  const was = usualPair(from, sheet, date, shiftPosition(from, current.position_id));
+  const hours = sameHours(held, was) ? usualPair(to, sheet, date) : held;
 
   return [
     { person_id: from.id, date, hours: null },
-    { person_id: to.id, date, hours },
+    { person_id: to.id, date, hours, position_id: to.position_id },
   ];
 };
 
@@ -388,11 +427,17 @@ export const undoOf = (edits: CellEdit[], shifts: RosterShift[]): CellEdit[] => 
   for (const { person_id, date } of edits) {
     const was = held.get(cellKey(person_id, date));
 
-    touched.set(cellKey(person_id, date), {
-      person_id,
-      date,
-      hours: was === undefined ? null : { start_time: was.start_time, end_time: was.end_time },
-    });
+    touched.set(
+      cellKey(person_id, date),
+      was === undefined
+        ? { person_id, date, hours: null }
+        : {
+            person_id,
+            date,
+            hours: { start_time: was.start_time, end_time: was.end_time },
+            ...(was.position_id === undefined ? {} : { position_id: was.position_id }),
+          },
+    );
   }
 
   return [...touched.values()];
@@ -558,14 +603,20 @@ export const positionHoursLine = (hours: RosterHours): string => {
 /**
  * A person as any server so far sends them. One rolled back to before
  * positions sends no position id, hours or days, and a phone already on this
- * build would fall over reading them: each is taken as not set.
+ * build would fall over reading them: each is taken as not set. One from
+ * before more positions sends the main one alone.
  */
-export const readPerson = <P extends RosterPerson>(person: P): P => ({
-  ...person,
-  position_id: person.position_id ?? null,
-  hours: person.hours ?? INHERIT,
-  pattern: person.pattern ?? NO_PATTERN,
-});
+export const readPerson = <P extends RosterPerson>(person: P): P => {
+  const positionId = person.position_id ?? null;
+
+  return {
+    ...person,
+    position_id: positionId,
+    position_ids: positionIdsOf({ position_id: positionId, position_ids: person.position_ids }),
+    hours: person.hours ?? INHERIT,
+    pattern: person.pattern ?? NO_PATTERN,
+  };
+};
 
 /** A roster or a month as any server so far sends it: one from before positions has no venue hours or positions either. */
 export const readSheet = <S extends RosterSheet>(sheet: S): S => ({
@@ -594,14 +645,48 @@ export const withPosition = <S extends RosterSheet>(sheet: S, position: RosterPo
   ),
 });
 
-/** The sheet once a position is deleted: its people stay, with none. */
-export const withoutPosition = <S extends RosterSheet>(sheet: S, positionId: number): S => ({
-  ...sheet,
-  positions: sheet.positions.filter((one) => one.id !== positionId),
-  people: sheet.people.map((person) =>
-    person.position_id === positionId ? { ...person, position_id: null, position: null } : person,
-  ),
-});
+/** The sheet once a position is deleted: its people stay, with their other positions, the next one up as main. */
+export const withoutPosition = <S extends RosterSheet>(sheet: S, positionId: number): S => {
+  const positions = sheet.positions.filter((one) => one.id !== positionId);
+
+  return {
+    ...sheet,
+    positions,
+    people: sheet.people.map((person) => {
+      const ids = positionIdsOf(person);
+
+      if (!ids.includes(positionId)) return person;
+
+      const left = ids.filter((id) => id !== positionId);
+      const main = left[0] ?? null;
+
+      return {
+        ...person,
+        position_id: main,
+        position_ids: left,
+        position: positions.find((one) => one.id === main)?.name ?? null,
+      };
+    }),
+  };
+};
+
+/**
+ * A set of positions after a tap on one: off if it was on, on at the end if
+ * not, so the first one picked stays the main one. Null is «Без должности»,
+ * which clears them all.
+ */
+export const togglePosition = (ids: number[], positionId: number | null): number[] => {
+  if (positionId === null) return [];
+
+  return ids.includes(positionId) ? ids.filter((id) => id !== positionId) : [...ids, positionId];
+};
+
+/** A person's positions by name, the main one first: «Бармен, Официант». */
+export const positionsLine = (person: Pick<RosterPerson, 'position_id' | 'position_ids'>, positions: RosterPosition[]): string =>
+  positionIdsOf(person)
+    .map((id) => positions.find((one) => one.id === id)?.name)
+    .filter((name): name is string => name !== undefined)
+    .join(', ');
 
 /** Hours as a form holds them while they are typed: the usual pair as text, and rows of weekdays that run other hours. */
 export interface HoursDraft<Mode extends string = string> {

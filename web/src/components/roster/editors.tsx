@@ -28,11 +28,20 @@ import {
   patternLabel,
   rowsReady,
 } from '@/lib/roster/people';
-import { NAME_MAX, POSITIONS_MAX, POSITION_MAX, TITLE_MAX, defaultOnWeekday, isoWeekday } from '@/lib/roster/rules';
+import {
+  NAME_MAX,
+  POSITIONS_MAX,
+  POSITION_MAX,
+  TITLE_MAX,
+  defaultOnWeekday,
+  isoWeekday,
+  positionIdsOf,
+} from '@/lib/roster/rules';
 import { Segmented, SwatchRow } from '@/components/ui/bits';
 import { Icon } from '@/components/ui/icon';
 import { HoursFields, OwnHoursFields, takeFocus } from './hours-editor';
 import { PatternFields } from './pattern-fields';
+import { PositionChips } from './position-chips';
 
 export { HoursFields } from './hours-editor';
 
@@ -40,11 +49,15 @@ export { HoursFields } from './hours-editor';
  * One cell. Nothing to press: hours land as soon as they make a shift, so
  * closing the dialog never loses them and never adds one nobody asked for. The
  * usual time and no time come first, since they are what a day mostly holds;
- * a day somebody else can take is handed over from here.
+ * a day somebody else can take is handed over from here. Somebody with more
+ * than one position picks the one the day is worked at, their main one unless
+ * they say otherwise.
  */
 export function CellForm({
   shift,
-  usual,
+  positions,
+  positionId,
+  usualAt,
   brushes,
   free,
   focused,
@@ -54,15 +67,19 @@ export function CellForm({
   onClose,
 }: {
   shift: RosterShift | null;
-  /** This person's usual time that day, or null when nothing gives them one. */
-  usual: Brush | null;
+  /** The person's positions, the main one first. A choice shows only with two or more. */
+  positions: RosterPosition[];
+  /** The one the day is worked at now. */
+  positionId: number | null;
+  /** This person's usual time that day at a position, or null when nothing gives them one. */
+  usualAt: (positionId: number | null) => Brush | null;
   brushes: Brush[];
   /** Who is free that day, in the order they are listed. */
   free: RosterPerson[];
   /** A wide screen goes straight to the keyboard; on a phone it would throw a picker over the chips. */
   focused: boolean;
-  /** Null is a day with no set time. */
-  onSet: (hours: Brush | null) => void;
+  /** Null hours are a day with no set time. */
+  onSet: (hours: Brush | null, positionId: number | null) => void;
   onClear: () => void;
   onSwap: (personId: number) => void;
   onClose: () => void;
@@ -71,17 +88,33 @@ export function CellForm({
   const held = shift === null ? null : pairOf(shift);
   const [start, setStart] = useState(held?.start ?? '');
   const [end, setEnd] = useState(held?.end ?? '');
+  const [at, setAt] = useState(positionId);
+  const usual = usualAt(at);
 
   const change = (nextStart: string, nextEnd: string) => {
     setStart(nextStart);
     setEnd(nextEnd);
 
-    if (validHours(nextStart, nextEnd)) onSet({ start: nextStart, end: nextEnd });
+    if (validHours(nextStart, nextEnd)) onSet({ start: nextStart, end: nextEnd }, at);
   };
 
   const put = (hours: Brush | null) => () => {
-    onSet(hours);
+    onSet(hours, at);
     onClose();
+  };
+
+  /** Another position for the day. A day at the old one's usual time takes the new one's; hand-set hours and no time stay. An empty day only remembers it for the chips below. */
+  const move = (next: number) => {
+    setAt(next);
+
+    if (shift === null) return;
+
+    const was = usualAt(at);
+    const hours = was !== null && held !== null && sameHours(held, was) ? usualAt(next) : held;
+
+    setStart(hours?.start ?? '');
+    setEnd(hours?.end ?? '');
+    onSet(hours, next);
   };
 
   const bare = shift !== null && isBare(shift);
@@ -91,6 +124,30 @@ export function CellForm({
 
   return (
     <div className="flex flex-col gap-3">
+      {positions.length > 1 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="field-label !mb-0">{t('Position this day')}</span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Position this day')}>
+            {positions.map((position, index) => {
+              const chosen = position.id === at;
+
+              return (
+                <button
+                  key={position.id}
+                  type="button"
+                  className={`chip max-w-full !text-xs ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
+                  aria-pressed={chosen}
+                  onClick={() => move(position.id)}
+                >
+                  <span className="min-w-0 truncate">{position.name}</span>
+                  {index === 0 && <span className="flex-none font-normal opacity-80">· {t('main')}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-1.5">
         {usual !== null && (
           <button
@@ -241,18 +298,18 @@ export function usualLine(
   return position?.hours.mode === 'own' ? `${t('As their position')} · ${hoursText}` : `${t('As the venue')} · ${hoursText}`;
 }
 
-/** The position chips, and one more that turns into a box for a position the roster does not have yet. */
+/** The position chips, any number picked, and one more that turns into a box for a position the roster does not have yet. A position made here is picked at once. */
 function PositionPick({
-  positionId,
+  positionIds,
   positions,
   busy,
   onPick,
   onAddPosition,
 }: {
-  positionId: number | null;
+  positionIds: number[];
   positions: RosterPosition[];
   busy: boolean;
-  onPick: (positionId: number | null) => void;
+  onPick: (positionIds: number[]) => void;
   onAddPosition: (name: string) => Promise<RosterPosition | null>;
 }) {
   const { t } = useI18n();
@@ -266,8 +323,6 @@ function PositionPick({
   useEffect(() => {
     if (boxOpen) box.current?.focus();
   }, [boxOpen]);
-
-  const ordered = [...positions].sort((one, two) => one.id - two.id);
 
   const add = async () => {
     const name = (typing ?? '').trim();
@@ -284,38 +339,22 @@ function PositionPick({
 
     setTyping(null);
     setProblem(null);
-    onPick(made.id);
+    onPick([...positionIds, made.id]);
   };
 
   return (
     <div>
-      <span className="field-label">{t('Position')}</span>
+      <span className="field-label">{t('Positions')}</span>
 
       {typing === null ? (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Position')}>
-          {[null, ...ordered].map((position) => {
-            const id = position?.id ?? null;
-            const chosen = positionId === id;
-
-            return (
-              <button
-                key={id ?? 'none'}
-                type="button"
-                className={`chip max-w-full !text-xs ${chosen ? 'chip-accent' : 'hover:bg-surface-2'}`}
-                aria-pressed={chosen}
-                onClick={() => onPick(id)}
-              >
-                <span className="min-w-0 truncate">{position?.name ?? t('No position')}</span>
-              </button>
-            );
-          })}
+        <PositionChips ids={positionIds} positions={positions} label={t('Positions')} onChange={onPick}>
           {positions.length < POSITIONS_MAX && (
             <button type="button" className="chip !text-xs hover:bg-surface-2" onClick={() => setTyping('')}>
               <Icon name="plus" size={12} />
               {t('New position')}
             </button>
           )}
-        </div>
+        </PositionChips>
       ) : (
         <div className="flex flex-col gap-1">
           <div className="flex gap-2">
@@ -356,6 +395,10 @@ function PositionPick({
           {problem !== null && <p className="field-hint !text-danger-read">{problem}</p>}
         </div>
       )}
+
+      {positionIds.length > 1 && (
+        <p className="field-hint mt-1">{t('The first one picked is the main one: the schedule lists the person under it.')}</p>
+      )}
     </div>
   );
 }
@@ -395,14 +438,15 @@ export function PersonForm({
 
   const [name, setName] = useState(person?.name ?? '');
   const [picked, setPicked] = useState<string | null>(person?.colour ?? null);
-  const [positionId, setPositionId] = useState<number | null>(person?.position_id ?? null);
+  const [positionIds, setPositionIds] = useState<number[]>(() => (person === null ? [] : positionIdsOf(person)));
   const [hours, setHours] = useState<HoursDraft<PersonHoursMode>>(() => draftOf(person?.hours ?? INHERIT));
   const [pattern, setPattern] = useState<RosterPattern>(person?.pattern ?? NO_PATTERN);
   const [daysOpen, setDaysOpen] = useState(person === null || person.pattern.kind !== 'none');
   const [hoursOpen, setHoursOpen] = useState(person !== null && person.hours.mode === 'own');
   const colour = picked ?? suggested;
 
-  const fields = { name, colour, positionId, hours, pattern };
+  const fields = { name, colour, positionIds, hours, pattern };
+  const positionId = positionIds[0] ?? null;
 
   const remove = useArmed(() => {
     if (person !== null) onRemove(person.id);
@@ -412,7 +456,7 @@ export function PersonForm({
     const all = { ...fields, ...next };
 
     setName(all.name);
-    setPositionId(all.positionId);
+    setPositionIds(all.positionIds);
     setHours(all.hours);
     setPattern(all.pattern);
 
@@ -464,10 +508,10 @@ export function PersonForm({
       </label>
 
       <PositionPick
-        positionId={positionId}
+        positionIds={positionIds}
         positions={positions}
         busy={busy}
-        onPick={(id) => change({ positionId: id })}
+        onPick={(ids) => change({ positionIds: ids })}
         onAddPosition={onAddPosition}
       />
 

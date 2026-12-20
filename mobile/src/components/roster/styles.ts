@@ -99,6 +99,7 @@ export const makeRosterStyles = (palette: Palette) =>
     dot: { width: 10, height: 10, borderRadius: 5 },
     personName: { color: palette.text, fontSize: FontSize.base, fontWeight: '600' },
     personPosition: { color: palette.textSecondary, fontSize: FontSize.xs },
+    personAt: { color: palette.textSecondary, fontSize: FontSize.sm, fontWeight: '400' },
     personHours: { color: palette.text, fontSize: FontSize.md, fontWeight: '700', fontVariant: ['tabular-nums'] },
     freeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     freeChip: {

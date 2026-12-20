@@ -23,14 +23,17 @@ import {
   hasUsualTime,
   openOn,
   positionGroups,
+  positionIdsOf,
+  positionShort,
   restamp,
+  shiftPosition,
   venueLine,
   worksOn,
 } from '../roster/roster-rules';
 
 interface Side {
   venue: string;
-  people: { id: number; position_id: number | null; hours: HoursLike }[];
+  people: { id: number; position_id: number | null; position_ids?: number[]; hours: HoursLike }[];
   /** Absent means the shared ones. */
   positions?: PositionLike[];
 }
@@ -50,7 +53,7 @@ interface Cases {
   works_on: { name: string; pattern: PatternLike; month: string; expect: string[] }[];
   open_on: { name: string; venue: string; date: string; expect: boolean }[];
   venue_line: { name: string; venue: string; ru: string | null; uk: string | null }[];
-  order: { name: string; people: { id: number; position_id: number | null }[]; expect: number[] }[];
+  order: { name: string; people: { id: number; position_id: number | null; position_ids?: number[] }[]; expect: number[] }[];
   restamp: {
     name: string;
     today: string;
@@ -161,6 +164,28 @@ describe('the shared roster cases', () => {
     expect(hasUsualTime(on(2), CASES.positions, CASES.venues.saturday_only)).toBe(true);
     expect(hasUsualTime(on(1), CASES.positions, CASES.venues.none)).toBe(true);
     expect(hasUsualTime(on(3, own), CASES.positions, CASES.venues.none)).toBe(true);
+
+    // A position with no set time first and one with hours second: the second gives a time.
+    expect(hasUsualTime([{ position_id: 3, position_ids: [3, 1], hours: INHERIT }], CASES.positions, CASES.venues.none)).toBe(true);
+  });
+
+  it('reads a day at a position the person still holds, and at their main one otherwise', () => {
+    const person = { position_id: 4, position_ids: [4, 1] };
+
+    expect(positionIdsOf(person)).toEqual([4, 1]);
+    expect(positionIdsOf({ position_id: 2 })).toEqual([2]);
+    expect(positionIdsOf({ position_id: null })).toEqual([]);
+    expect(shiftPosition(person, 1)).toBe(1);
+    expect(shiftPosition(person, 2)).toBe(4);
+    expect(shiftPosition(person, null)).toBe(4);
+    expect(shiftPosition(person, undefined)).toBe(4);
+    expect(shiftPosition({ position_id: null, position_ids: [] }, 3)).toBeNull();
+  });
+
+  it('cuts a position to the few letters a cell has room for', () => {
+    expect(positionShort('Кальянщик')).toBe('Кал');
+    expect(positionShort(' Бар ')).toBe('Бар');
+    expect(positionShort('Су')).toBe('Су');
   });
 
   it('cuts the same order into groups, the people with no position last', () => {

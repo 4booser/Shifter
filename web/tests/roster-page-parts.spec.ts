@@ -345,7 +345,9 @@ describe('the cell editor', () => {
     renderToStaticMarkup(
       createElement(CellForm, {
         shift: null,
-        usual: null,
+        positions: [],
+        positionId: null,
+        usualAt: () => null,
         brushes: [{ start: '11:00', end: '22:00' }],
         free: [],
         focused: false,
@@ -360,7 +362,7 @@ describe('the cell editor', () => {
   it('the cell editor offers only no time when nothing gives a time', () => {
     expect(cell()).toContain('No set time');
     expect(cell()).not.toContain('As usual');
-    expect(cell({ usual: { start: '18:00', end: '02:00' } })).toContain('As usual · <span class="tabular">18-2</span>');
+    expect(cell({ usualAt: () => ({ start: '18:00', end: '02:00' }) })).toContain('As usual · <span class="tabular">18-2</span>');
   });
 
   it('marks a day with no time on its chip and leaves the hours empty', () => {
@@ -418,7 +420,7 @@ describe('the working days', () => {
 
     expect(changed).toEqual([{ ...pattern, on: 3, off: 3 }]);
     expect(
-      cleanPerson({ name: 'Толик', colour: '#6366f1', positionId: null, hours: draftOf(INHERIT), pattern })?.pattern.from,
+      cleanPerson({ name: 'Толик', colour: '#6366f1', positionIds: [], hours: draftOf(INHERIT), pattern })?.pattern.from,
     ).toBe('2026-10-30');
   });
 
@@ -487,8 +489,8 @@ describe('the working days of a whole crew', () => {
       }),
     );
 
-    expect(html).toContain('role="group" aria-label="Толик: Position"');
-    expect(html).toContain('role="group" aria-label="Гриша: Position"');
+    expect(html).toContain('role="group" aria-label="Толик: Positions"');
+    expect(html).toContain('role="group" aria-label="Гриша: Positions"');
     expect(html).toContain('aria-label="Толик, Working days: By hand"');
     expect(html).toContain('aria-label="Гриша, Working days: By hand"');
   });

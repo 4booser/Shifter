@@ -26,12 +26,13 @@ import {
   withPosition,
 } from '@/lib/roster';
 import { rosterApi } from '@/lib/roster-api';
-import { byPosition, POSITION_MAX, POSITIONS_MAX, venueLine } from '@/lib/roster-rules';
+import { byPosition, POSITION_MAX, positionIdsOf, POSITIONS_MAX, venueLine } from '@/lib/roster-rules';
 import { toWeekHours, toWeekRows, WeekRow, weekRowsProblem } from '@/lib/week-rows';
 
 import { OwnHoursFields, WeekRowsEditor } from './hours-fields';
 import { PatternFields } from './pattern-fields';
-import { ChipScroll, FullSheet, Segments } from './sheet';
+import { PositionChips } from './position-chips';
+import { FullSheet, Segments } from './sheet';
 import { makeRosterStyles } from './styles';
 
 export type SettingsTab = 'hours' | 'positions' | 'days';
@@ -452,7 +453,7 @@ function PositionForm({
       {position !== null && (
         <Press style={styles.ghost} disabled={busy} onPress={() => void remove()}>
           <Text style={[styles.ghostText, styles.dangerText]}>
-            {arming ? t('Точно удалить? Люди останутся, просто без должности') : t('Удалить должность')}
+            {arming ? t('Точно удалить? Люди останутся, просто без этой должности') : t('Удалить должность')}
           </Text>
         </Press>
       )}
@@ -462,7 +463,7 @@ function PositionForm({
 
 /** What a person in the crew's list has been changed to and not yet heard back about. */
 interface Pending {
-  position_id: number | null;
+  position_ids: number[];
   pattern: RosterPattern;
 }
 
@@ -517,7 +518,8 @@ function CrewDays({
       const { restamped, ...saved } = await rosterApi.updatePerson(rosterId, personId, {
         name: person.name,
         colour: person.colour,
-        position_id: pending.position_id,
+        position_id: pending.position_ids[0] ?? null,
+        position_ids: pending.position_ids,
         hours: person.hours,
         pattern: pending.pattern,
       });
@@ -554,7 +556,7 @@ function CrewDays({
 
   /** A row as the owner last left it, saved or not. */
   const shownOf = (person: RosterPerson): Pending =>
-    changed[person.id] ?? { position_id: person.position_id, pattern: person.pattern };
+    changed[person.id] ?? { position_ids: positionIdsOf(person), pattern: person.pattern };
 
   const change = (person: RosterPerson, over: Partial<Pending>) => {
     const next = { ...shownOf(person), ...over };
@@ -610,24 +612,12 @@ function CrewDays({
             </View>
 
             {sheet.positions.length > 0 && (
-              <ChipScroll palette={palette}>
-                {[null, ...sheet.positions].map((position) => {
-                  const on = (position?.id ?? null) === shown.position_id;
-
-                  return (
-                    <Press
-                      selected={on}
-                      key={position?.id ?? 'none'}
-                      style={[styles.chipSmall, on && styles.chipOn]}
-                      onPress={() => change(person, { position_id: position?.id ?? null })}
-                    >
-                      <Text style={[styles.chipSmallText, on && styles.chipTextOn]} numberOfLines={1}>
-                        {position?.name ?? t('Без должности')}
-                      </Text>
-                    </Press>
-                  );
-                })}
-              </ChipScroll>
+              <PositionChips
+                ids={shown.position_ids}
+                positions={sheet.positions}
+                palette={palette}
+                onChange={(position_ids) => change(person, { position_ids })}
+              />
             )}
 
             {open === person.id && (

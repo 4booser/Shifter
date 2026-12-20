@@ -362,11 +362,28 @@ public static class DemoWorld
         db.RosterPeople.AddRange(people);
         await db.SaveChangesAsync(ct);
 
+        // Somebody with two jobs: Олег tends the bar and waits tables too.
+        RosterPerson both = people[1];
+
+        both.MorePositions = [new RosterPersonPosition { RosterPersonId = both.Id, RosterPositionId = floor.Id, Rank = 1 }];
+        await db.SaveChangesAsync(ct);
+
         // The whole month, the days already behind today too: the example is
         // a month somebody kept, not one started this morning.
         RosterFillPlan plan = RosterRules.PlanFill(people, [bar, floor, kitchen], venue, first, first, new HashSet<(int, DateOnly)>());
 
-        foreach (RosterShift shift in plan.Add) shift.RosterId = roster.Id;
+        foreach (RosterShift shift in plan.Add)
+        {
+            shift.RosterId = roster.Id;
+
+            // His Wednesdays are on the floor, at the floor's hours.
+            if (shift.RosterPersonId == both.Id && shift.Date.DayOfWeek == DayOfWeek.Wednesday)
+            {
+                var hours = RosterRules.DefaultOnWeekday(both, floor.Id, [bar, floor, kitchen], venue, RosterRules.Weekday(shift.Date));
+
+                (shift.StartTime, shift.EndTime, shift.RosterPositionId) = (hours?.Start, hours?.End, floor.Id);
+            }
+        }
 
         db.RosterShifts.AddRange(plan.Add);
         await db.SaveChangesAsync(ct);

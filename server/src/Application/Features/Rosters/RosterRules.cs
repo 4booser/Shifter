@@ -116,7 +116,7 @@ public static class RosterRules
             // other is half a pair, which nothing can draw or store.
             if (entry.start_time is null && entry.end_time is null)
             {
-                cells[(entry.person_id, date)] = new RosterCell(entry.person_id, date, true, null, null);
+                cells[(entry.person_id, date)] = new RosterCell(entry.person_id, date, true, null, null, entry.position_id);
 
                 continue;
             }
@@ -126,7 +126,7 @@ public static class RosterRules
 
             (TimeOnly start, TimeOnly end) = RequireHours(entry.start_time, entry.end_time);
 
-            cells[(entry.person_id, date)] = new RosterCell(entry.person_id, date, true, start, end);
+            cells[(entry.person_id, date)] = new RosterCell(entry.person_id, date, true, start, end, entry.position_id);
         }
 
         foreach (RosterCellClearDto? entry in clear)
@@ -135,7 +135,7 @@ public static class RosterRules
 
             DateOnly date = RequireDate(entry.date);
 
-            cells[(entry.person_id, date)] = new RosterCell(entry.person_id, date, false, null, null);
+            cells[(entry.person_id, date)] = new RosterCell(entry.person_id, date, false, null, null, null);
         }
 
         return cells.Values.ToArray();
@@ -268,17 +268,26 @@ public static class RosterRules
             ? (own.StartTime, own.EndTime)
             : (start, end);
 
-    /// <summary>Somebody's usual hours on a date, or null for no set time.</summary>
+    /// <summary>Somebody's usual hours on a date at their main position, or null for no set time.</summary>
     public static (TimeOnly Start, TimeOnly End)? DefaultHours(
         RosterPerson person,
         IReadOnlyCollection<RosterPosition> positions,
         IReadOnlyCollection<WeekdayHours> venue,
         DateOnly date)
-        => DefaultOnWeekday(person, positions, venue, Weekday(date));
+        => DefaultOnWeekday(person, MainPosition(person), positions, venue, Weekday(date));
 
-    /// <summary>Their own hours, else their position's, else the venue's, and a position with no set time stops there. Only the weekday matters, which is what lets a restamp go by weekday.</summary>
+    /// <summary>The same at their main position.</summary>
     public static (TimeOnly Start, TimeOnly End)? DefaultOnWeekday(
         RosterPerson person,
+        IReadOnlyCollection<RosterPosition> positions,
+        IReadOnlyCollection<WeekdayHours> venue,
+        int weekday)
+        => DefaultOnWeekday(person, MainPosition(person), positions, venue, weekday);
+
+    /// <summary>Their own hours, else the position's the day is worked at, else the venue's, and a position with no set time stops there. Only the weekday matters, which is what lets a restamp go by weekday.</summary>
+    public static (TimeOnly Start, TimeOnly End)? DefaultOnWeekday(
+        RosterPerson person,
+        int? positionId,
         IReadOnlyCollection<RosterPosition> positions,
         IReadOnlyCollection<WeekdayHours> venue,
         int weekday)
@@ -288,7 +297,7 @@ public static class RosterRules
             return HoursOnWeek(start, end, person.WeekHours, weekday);
 
         // A position since deleted is no position.
-        RosterPosition? position = person.RosterPositionId is int id
+        RosterPosition? position = positionId is int id
             ? positions.FirstOrDefault(known => known.Id == id)
             : null;
 
@@ -363,7 +372,60 @@ public static class RosterRules
             .ToArray();
     }
 
-    /// <summary>The order people are listed in everywhere: by their position, positions in the order they were made, then those with none; each group by person.</summary>
+    // ==== A person's positions ====
+
+    /// <summary>Their positions in order, the main one first. Read the way the release before more positions leaves them too: a main position it cleared lets the next one up, and one it set that was among the others is not listed twice.</summary>
+    public static int[] PositionIds(RosterPerson person)
+        => (person.RosterPositionId is int main ? [main] : Array.Empty<int>())
+            .Concat((person.MorePositions ?? []).OrderBy(row => row.Rank).ThenBy(row => row.RosterPositionId).Select(row => row.RosterPositionId))
+            .Distinct()
+            .ToArray();
+
+    /// <summary>The one they are listed under, or null with none.</summary>
+    public static int? MainPosition(RosterPerson person)
+        => PositionIds(person) is [int main, ..] ? main : null;
+
+    /// <summary>The position a day of theirs is worked at: the one it names while they still hold it, their main one otherwise.</summary>
+    public static int? PositionOf(RosterPerson person, int? stored)
+    {
+        int[] ids = PositionIds(person);
+
+        return stored is int id && ids.Contains(id) ? id : ids is [int main, ..] ? main : null;
+    }
+
+    /// <summary>What a shift keeps in its column for a position: null for the main one, which a day takes unless told otherwise, and for any the person does not hold.</summary>
+    public static int? StoredPosition(RosterPerson person, int? positionId)
+    {
+        int[] ids = PositionIds(person);
+
+        return positionId is int id && ids.Contains(id) && id != ids[0] ? id : null;
+    }
+
+    /// <summary>Sets a person's positions, the first their main one, and the old column the release before positions reads to its name. The rows of the others are changed in place, so a row already tracked is never added twice.</summary>
+    public static void ApplyPositions(RosterPerson person, IReadOnlyList<RosterPosition> chosen)
+    {
+        RosterPosition? main = chosen.Count > 0 ? chosen[0] : null;
+
+        person.RosterPositionId = main?.Id;
+        person.Position = main?.Name;
+
+        person.MorePositions ??= [];
+
+        var ranks = chosen.Skip(1).Select((position, at) => (position.Id, Rank: at + 1)).ToDictionary(entry => entry.Id, entry => entry.Rank);
+
+        person.MorePositions.RemoveAll(row => !ranks.ContainsKey(row.RosterPositionId));
+
+        foreach (RosterPersonPosition row in person.MorePositions) row.Rank = ranks[row.RosterPositionId];
+
+        foreach ((int id, int rank) in ranks)
+        {
+            if (person.MorePositions.Any(row => row.RosterPositionId == id)) continue;
+
+            person.MorePositions.Add(new RosterPersonPosition { RosterPersonId = person.Id, RosterPositionId = id, Rank = rank });
+        }
+    }
+
+    /// <summary>The order people are listed in everywhere: by their main position, positions in the order they were made, then those with none; each group by person.</summary>
     public static RosterPerson[] ByPosition(IEnumerable<RosterPerson> people, IReadOnlyCollection<RosterPosition> positions)
     {
         Dictionary<int, int> rank = positions
@@ -383,17 +445,30 @@ public static class RosterRules
         Dictionary<int, RosterPosition> byId = positions.ToDictionary(position => position.Id);
 
         return ByPosition(people, positions)
-            .GroupBy(person => person.RosterPositionId is int id && byId.ContainsKey(id) ? id : (int?)null)
+            .GroupBy(person => MainPosition(person) is int id && byId.ContainsKey(id) ? id : (int?)null)
             .Select(group => new RosterGroup(group.Key is int id ? byId[id] : null, group.ToArray()))
             .ToArray();
     }
 
     private static int Rank(RosterPerson person, Dictionary<int, int> rank, int none)
-        => person.RosterPositionId is int id && rank.TryGetValue(id, out int at) ? at : none;
+        => MainPosition(person) is int id && rank.TryGetValue(id, out int at) ? at : none;
 
     // ==== Restamp and fill ====
 
-    /// <summary>For each person in both and each weekday whose usual hours were a time and are now something else: the old hours and the new.</summary>
+    /// <summary>The ways a person's shifts are kept apart: their main position, as null, and each of the others. A shift's column holds one of these once <see cref="StoredPosition"/> wrote it.</summary>
+    private static int?[] Keys(RosterPerson person)
+        => [null, .. PositionIds(person).Skip(1).Select(id => (int?)id)];
+
+    /// <summary>Where the shifts a key held before a save are worked after it: the same position while the person still holds it, their main one otherwise.</summary>
+    private static (int? Before, int? After) Moved(RosterPerson then, RosterPerson now, int? key)
+    {
+        int? before = key ?? MainPosition(then);
+        int? after = before is int id && PositionIds(now).Contains(id) ? id : MainPosition(now);
+
+        return (before, after);
+    }
+
+    /// <summary>For each person in both, each position their shifts sit under and each weekday whose usual hours there were a time and are now something else: the old hours and the new. A position taken off them moves its days to their main one, and to its hours.</summary>
     public static RosterRestamp[] Restamps(RosterDefaults before, RosterDefaults after)
     {
         Dictionary<int, RosterPerson> was = before.People.ToDictionary(person => person.Id);
@@ -403,20 +478,52 @@ public static class RosterRules
         {
             if (!was.TryGetValue(person.Id, out RosterPerson? then)) continue;
 
-            for (int weekday = 1; weekday <= 7; weekday++)
+            foreach (int? key in Keys(then))
             {
-                if (DefaultOnWeekday(then, before.Positions, before.Venue, weekday) is not { } old) continue;
+                (int? from, int? to) = Moved(then, person, key);
 
-                var now = DefaultOnWeekday(person, after.Positions, after.Venue, weekday);
+                for (int weekday = 1; weekday <= 7; weekday++)
+                {
+                    if (DefaultOnWeekday(then, from, before.Positions, before.Venue, weekday) is not { } old) continue;
 
-                if (now == old) continue;
+                    var now = DefaultOnWeekday(person, to, after.Positions, after.Venue, weekday);
 
-                restamps.Add(new RosterRestamp(person.Id, weekday, old.Start, old.End, now?.Start, now?.End));
+                    if (now == old) continue;
+
+                    restamps.Add(new RosterRestamp(person.Id, key, weekday, old.Start, old.End, now?.Start, now?.End));
+                }
             }
         }
 
         return restamps.ToArray();
     }
+
+    /// <summary>What a save does to the position column of somebody's shifts, every day of them, past ones too, since it says what the day was: a position taken off them leaves its days at their main one, and a change of main one keeps each day at the position it was worked at.</summary>
+    public static RosterRemap[] Remaps(RosterDefaults before, RosterDefaults after)
+    {
+        Dictionary<int, RosterPerson> was = before.People.ToDictionary(person => person.Id);
+        List<RosterRemap> remaps = [];
+
+        foreach (RosterPerson person in after.People)
+        {
+            if (!was.TryGetValue(person.Id, out RosterPerson? then)) continue;
+
+            foreach (int? key in Keys(then))
+            {
+                int? stored = StoredPosition(person, Moved(then, person, key).After);
+
+                if (stored != key) remaps.Add(new RosterRemap(person.Id, key, stored));
+            }
+        }
+
+        return remaps.ToArray();
+    }
+
+    /// <summary>Each person's keys that name a position, as pairs: any other value in a shift's column is a position they no longer hold, which reads as their main one and is written so before a restamp goes by the column.</summary>
+    public static (int PersonId, int PositionId)[] Held(IEnumerable<RosterPerson> people)
+        => people
+            .SelectMany(person => PositionIds(person).Skip(1).Select(id => (person.Id, id)))
+            .ToArray();
 
     /// <summary>The hours a shift moves to, or null where it stays: a day with no time, a day gone by and a day set by hand all stay. The service does the same in one statement.</summary>
     public static (TimeOnly? Start, TimeOnly? End)? RestampOf(RosterShift shift, RosterRestamp[] restamps, DateOnly today)
@@ -429,6 +536,7 @@ public static class RosterRules
         foreach (RosterRestamp restamp in restamps)
         {
             if (restamp.PersonId == shift.RosterPersonId
+                && restamp.Position == shift.RosterPositionId
                 && restamp.Weekday == weekday
                 && restamp.OldStart == start
                 && restamp.OldEnd == end)
@@ -526,23 +634,42 @@ public static class RosterRules
         return new RosterPatternDto("none", [], null, null, null);
     }
 
-    /// <summary>The position is named from the link, never from the old free-text column.</summary>
+    /// <summary>The position is named from the link, never from the old free-text column. Position_id and position are the main one, which is all a client from before more positions reads.</summary>
     public static RosterPersonDto PersonDto(RosterPerson person, IReadOnlyCollection<RosterPosition> positions)
-        => new(
+    {
+        int[] ids = PositionIds(person).Where(id => positions.Any(position => position.Id == id)).ToArray();
+        int? main = ids is [int first, ..] ? first : null;
+
+        return new(
             person.Id,
             person.Name,
-            person.RosterPositionId,
-            positions.FirstOrDefault(position => position.Id == person.RosterPositionId)?.Name,
+            main,
+            positions.FirstOrDefault(position => position.Id == main)?.Name,
             person.Colour,
             HoursDto(person),
-            PatternDto(person));
+            PatternDto(person),
+            ids);
+    }
 
-    public static RosterShiftDto ShiftDto(RosterShift shift)
+    /// <summary>The position goes out as the one the day is worked at, the main one included, so a client never has to know which value stands for it. Null only for somebody with no position.</summary>
+    public static RosterShiftDto ShiftDto(RosterShift shift, RosterPerson? person)
         => new(
             shift.RosterPersonId,
             shift.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             shift.StartTime is TimeOnly start ? Time(start) : null,
-            shift.EndTime is TimeOnly end ? Time(end) : null);
+            shift.EndTime is TimeOnly end ? Time(end) : null,
+            person is null ? null : PositionOf(person, shift.RosterPositionId));
+
+    /// <summary>A position's name cut for a cell that has room for a few letters: «Кальянщик» is «Кал». The full name goes beside it for whoever reads it aloud.</summary>
+    public static string PositionShort(string name)
+    {
+        var letters = System.Globalization.StringInfo.GetTextElementEnumerator(name.Trim());
+        var cut = new System.Text.StringBuilder();
+
+        for (int taken = 0; taken < 3 && letters.MoveNext(); taken++) cut.Append(letters.GetTextElement());
+
+        return cut.ToString();
+    }
 
     public static string Time(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
 

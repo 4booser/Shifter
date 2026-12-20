@@ -1,7 +1,15 @@
-import type { PersonHoursMode, RosterHours, RosterPattern, RosterPerson, RosterPersonSave } from '@/lib/api/roster';
+import type {
+  PersonHoursMode,
+  RosterHours,
+  RosterPattern,
+  RosterPerson,
+  RosterPersonSave,
+  RosterPosition,
+  RosterShift,
+} from '@/lib/api/roster';
 import { WEEKDAY_LABELS, fromKey, shiftDays } from '@/lib/calendar/calendar-date';
 import { WeekRow, flatOf, hasEmptyRow, rowsOf } from '@/lib/calendar/shift-hours';
-import { CYCLE_MAX } from '@/lib/roster/rules';
+import { CYCLE_MAX, positionIdsOf, shiftPosition } from '@/lib/roster/rules';
 import { validHours } from './hours';
 
 /** The colours a roster is drawn in. Lower case, which is how the server holds them. */
@@ -90,12 +98,13 @@ export function patternOf(pattern: RosterPattern): RosterPattern | null {
 export interface PersonFields {
   name: string;
   colour: string;
-  positionId: number | null;
+  /** Their positions in the order they were picked, the main one first. Empty is none. */
+  positionIds: number[];
   hours: HoursDraft<PersonHoursMode>;
   pattern: RosterPattern;
 }
 
-/** A form's values the way the server will keep them, so the screen is not corrected by the answer; null while a section is half done, which holds the save back. Built field by field, so no position name can ride along. */
+/** A form's values the way the server will keep them, so the screen is not corrected by the answer; null while a section is half done, which holds the save back. Built field by field, so no position name can ride along; position_id goes too, as the main one, for a server from before more positions. */
 export function cleanPerson(fields: PersonFields): RosterPersonSave | null {
   const name = fields.name.trim();
   const hours = hoursOf(fields.hours);
@@ -103,7 +112,68 @@ export function cleanPerson(fields: PersonFields): RosterPersonSave | null {
 
   if (name === '' || hours === null || pattern === null) return null;
 
-  return { name, colour: fields.colour, position_id: fields.positionId, hours, pattern };
+  const ids = [...new Set(fields.positionIds)];
+
+  return { name, colour: fields.colour, position_id: ids[0] ?? null, position_ids: ids, hours, pattern };
+}
+
+/** A position picked or let go: picked goes to the end, so the first one picked stays the main one. */
+export function togglePosition(ids: number[], id: number): number[] {
+  return ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id];
+}
+
+/** The positions a person holds besides their main one, which their group already says. A position the page no longer has is left out. */
+export function otherPositions(
+  person: Pick<RosterPerson, 'position_id' | 'position_ids'>,
+  positions: RosterPosition[],
+): RosterPosition[] {
+  return positionIdsOf(person)
+    .slice(1)
+    .flatMap((id) => positions.find((position) => position.id === id) ?? []);
+}
+
+/** A person once a position is deleted: they keep the rest, and the next one up is their main one. */
+export function withoutPositionOf<P extends Pick<RosterPerson, 'position_id' | 'position_ids' | 'position'>>(
+  person: P,
+  positionId: number,
+  positions: RosterPosition[],
+): P {
+  const held = positionIdsOf(person);
+
+  if (!held.includes(positionId)) return person;
+
+  const left = held.filter((id) => id !== positionId);
+  const main = left[0] ?? null;
+
+  return {
+    ...person,
+    position_id: main,
+    position_ids: left,
+    position: positions.find((position) => position.id === main)?.name ?? null,
+  };
+}
+
+/** All of a person's positions in a few words, the main one first: «Бармен, Кальянщик». Null with none. */
+export function positionsLabel(
+  person: Pick<RosterPerson, 'position_id' | 'position_ids' | 'position'>,
+  positions: RosterPosition[],
+): string | null {
+  const names = positionIdsOf(person).flatMap((id) => positions.find((position) => position.id === id)?.name ?? []);
+
+  if (names.length === 0) return person.position;
+
+  return names.join(', ');
+}
+
+/** The position a shift is worked at when it is not the person's main one, for the few letters a cell shows; null at the main one. */
+export function shiftOther(
+  person: Pick<RosterPerson, 'position_id' | 'position_ids'>,
+  shift: Pick<RosterShift, 'position_id'>,
+  positions: RosterPosition[],
+): RosterPosition | null {
+  const at = shiftPosition(person, shift.position_id);
+
+  return at === null || at === positionIdsOf(person)[0] ? null : (positions.find((position) => position.id === at) ?? null);
 }
 
 /** The next person's rhythm: a cycle moved on by its working days, so the second of a 2/2 pair is not put on the same days as the first. */

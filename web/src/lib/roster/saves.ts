@@ -1,5 +1,6 @@
 import { HttpError, apiErrorMessage } from '@/lib/api/http';
 import { refusedForGood, rosterApi, sendEdits } from '@/lib/api/roster';
+import { positionIdsOf } from '@/lib/roster/rules';
 import { RosterEdit, peopleGone, personOf } from './edits';
 import { SaveQueue, SaveState, createSaveQueue, overallState } from './save-queue';
 
@@ -50,7 +51,7 @@ export function createRosterSaves({ onChange, onRefused, onPeopleSaved }: Roster
 
     // A person moved onto a position somebody deleted meanwhile.
     const namesGonePosition = (edit: RosterEdit) =>
-      roster !== undefined && edit.kind === 'person' && edit.save.position_id !== null && !positions.has(edit.save.position_id);
+      roster !== undefined && edit.kind === 'person' && positionIdsOf(edit.save).some((id) => !positions.has(id));
 
     const positionGone = [...batch.values()].some(namesGonePosition);
 

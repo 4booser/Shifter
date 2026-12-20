@@ -61,15 +61,22 @@ const person = (id: number, name: string, positionId: number | null = null): Ros
   pattern: NO_PATTERN,
 });
 
-const shift = (personId: number, date: string, start = '11:00', end = '22:00'): RosterShift => ({
+const shift = (personId: number, date: string, start = '11:00', end = '22:00', positionId: number | null = null): RosterShift => ({
   person_id: personId,
   date,
   start_time: start,
   end_time: end,
+  position_id: positionId,
 });
 
 /** A day they work with no set time. */
-const bare = (personId: number, date: string): RosterShift => ({ person_id: personId, date, start_time: null, end_time: null });
+const bare = (personId: number, date: string): RosterShift => ({
+  person_id: personId,
+  date,
+  start_time: null,
+  end_time: null,
+  position_id: null,
+});
 
 const sheet = (over: Partial<RosterMonth> = {}): RosterMonth => ({
   id: 1,
@@ -405,7 +412,7 @@ describe('an edit', () => {
     const changed = applyEdit(sheet(), { kind: 'person', id: 2, save });
 
     expect(renamed.title).toBe('Кухня');
-    expect(changed.people[1]).toEqual({ id: 2, position: null, ...save });
+    expect(changed.people[1]).toEqual({ id: 2, position: null, ...save, position_ids: [] });
     expect(changed.people[0].name).toBe('Толик');
   });
 
@@ -534,15 +541,18 @@ describe('the people on a roster', () => {
     const fields: PersonFields = {
       name: '  Толик ',
       colour: '#6366f1',
-      positionId: 3,
+      positionIds: [3, 1, 3],
       hours: draftOf(INHERIT),
       pattern: { kind: 'weekdays', weekdays: [5, 1, 3], on: 2, off: 2, from: '2026-11-03' },
     };
 
+    // The main one also on its own, for a server from before more positions;
+    // a position picked twice is held once.
     expect(cleanPerson(fields)).toEqual({
       name: 'Толик',
       colour: '#6366f1',
       position_id: 3,
+      position_ids: [3, 1],
       hours: INHERIT,
       pattern: { kind: 'weekdays', weekdays: [1, 3, 5], on: null, off: null, from: null },
     });
@@ -811,7 +821,7 @@ describe('people', () => {
   const fields = (over: Partial<PersonFields> = {}): PersonFields => ({
     name: 'Толик',
     colour: '#6366f1',
-    positionId: null,
+    positionIds: [],
     hours: draftOf(INHERIT),
     pattern: NO_PATTERN,
     ...over,
@@ -895,7 +905,9 @@ describe('the api', () => {
 
     const body = call.mock.calls[0][1]?.body as { set: RosterShift[] };
 
-    expect(JSON.stringify(body.set)).toBe('[{"person_id":1,"date":"2026-11-02","start_time":null,"end_time":null}]');
+    expect(JSON.stringify(body.set)).toBe(
+      '[{"person_id":1,"date":"2026-11-02","start_time":null,"end_time":null,"position_id":null}]',
+    );
   });
 
   it('fills and clears a month in one request each', async () => {
@@ -941,6 +953,7 @@ describe('the api', () => {
       name: 'Паша',
       colour: '#6366f1',
       position_id: 2,
+      position_ids: [2],
       hours: INHERIT,
       pattern: { kind: 'cycle', weekdays: [], on: 2, off: 2, from: '2026-11-03' },
     });

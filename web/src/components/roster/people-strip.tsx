@@ -2,6 +2,7 @@
 
 import type { RosterPerson, RosterPosition } from '@/lib/api/roster';
 import { useI18n } from '@/lib/i18n';
+import { positionsLabel } from '@/lib/roster/people';
 import { byPosition } from '@/lib/roster/rules';
 import { Icon } from '@/components/ui/icon';
 
@@ -24,15 +25,19 @@ export function PeopleStrip({
 
   const strip = (
     <>
-      {byPosition(people, positions).map((person) => (
-        <button key={person.id} type="button" className="chip min-h-7 max-w-full hover:bg-surface-2" onClick={() => onPerson(person)}>
-          <span className="h-2 w-2 flex-none rounded-full" style={{ background: person.colour }} />
-          <span className="min-w-0 truncate">
-            {person.name}
-            {person.position !== null && <span className="text-faint"> · {person.position}</span>}
-          </span>
-        </button>
-      ))}
+      {byPosition(people, positions).map((person) => {
+        const held = positionsLabel(person, positions);
+
+        return (
+          <button key={person.id} type="button" className="chip min-h-7 max-w-full hover:bg-surface-2" onClick={() => onPerson(person)}>
+            <span className="h-2 w-2 flex-none rounded-full" style={{ background: person.colour }} />
+            <span className="min-w-0 truncate">
+              {person.name}
+              {held !== null && <span className="text-faint"> · {held}</span>}
+            </span>
+          </button>
+        );
+      })}
       <button type="button" className="btn btn-sm" onClick={onAdd}>
         <Icon name="plus" size={14} />
         {t('Add a person')}

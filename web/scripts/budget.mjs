@@ -61,8 +61,10 @@ const BUDGETS = {
   // that holds the page the build drew and hands it over without a second
   // entrance, ride with every page (+2 kB). So do the calendar's strokes
   // going day by day into the offline queue when there is no network, and the
-  // build every request names (+4 kB).
-  'roster': 778_240,
+  // build every request names (+4 kB). And somebody holding more than one
+  // position: the chips that pick several, the day's own position in the
+  // editor and the cell, and the rules that move days between them (+4 kB).
+  'roster': 782_336,
   'schedule': 889_856,
   'stats': 925_696,
   'status': 593_920,

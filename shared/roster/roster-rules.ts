@@ -72,8 +72,10 @@ export interface PositionLike {
 
 export interface PersonLike {
   id: number;
-  /** A position since deleted counts as none. */
+  /** Their main position, the one they are listed under. A position since deleted counts as none. */
   position_id: number | null;
+  /** All their positions in order, the main one first. Absent from a server before more positions, which knew the main one alone. */
+  position_ids?: number[];
   hours: HoursLike;
 }
 
@@ -83,6 +85,8 @@ export interface ShiftLike {
   date: string;
   start_time: string | null;
   end_time: string | null;
+  /** The position the day is worked at, the person's main one unless it says another. Absent where a server before more positions sent the day. */
+  position_id?: number | null;
 }
 
 /** Everything that decides people's default times, as it stands before or after a save. */
@@ -180,15 +184,54 @@ export const defaultHours = (
   date: string,
 ): HoursPair | null => defaultOnWeekday(person, positions, venueHours, isoWeekday(date));
 
-/** Whether anything on the roster gives anybody a time, which is when «Как обычно» starts out chosen. */
+/** A person's positions in order, the main one first; from a server before more positions, the main one alone. */
+export const positionIdsOf = (person: Pick<PersonLike, 'position_id' | 'position_ids'>): number[] =>
+  person.position_ids ?? (person.position_id === null ? [] : [person.position_id]);
+
+/** The position a day of theirs is worked at: the one it names while they still hold it, their main one otherwise. */
+export const shiftPosition = (
+  person: Pick<PersonLike, 'position_id' | 'position_ids'>,
+  positionId: number | null | undefined,
+): number | null => {
+  const ids = positionIdsOf(person);
+
+  return positionId !== null && positionId !== undefined && ids.includes(positionId) ? positionId : (ids[0] ?? null);
+};
+
+/** A person as they stand at one of their positions, for defaultOnWeekday and its kin: their own hours still win. */
+export const atPosition = <P extends Pick<PersonLike, 'position_id' | 'hours'>>(
+  person: P,
+  positionId: number | null,
+): Pick<PersonLike, 'position_id' | 'hours'> => ({ position_id: positionId, hours: person.hours });
+
+/** Whether anything on the roster gives anybody a time at any of their positions, which is when «Как обычно» starts out chosen. */
 export const hasUsualTime = (
-  people: Pick<PersonLike, 'position_id' | 'hours'>[],
+  people: Pick<PersonLike, 'position_id' | 'position_ids' | 'hours'>[],
   positions: PositionLike[],
   venueHours: WeekHoursLike[],
 ): boolean =>
-  people.some((person) =>
-    WEEKDAYS.some((weekday) => defaultOnWeekday(person, positions, venueHours, weekday) !== null),
-  );
+  people.some((person) => {
+    const ids = positionIdsOf(person);
+
+    return (ids.length === 0 ? [null] : ids).some((id) =>
+      WEEKDAYS.some((weekday) => defaultOnWeekday(atPosition(person, id), positions, venueHours, weekday) !== null),
+    );
+  });
+
+/** A position's name cut for a cell with room for a few letters: «Кальянщик» is «Кал». The server cuts it the same way on the link's page. */
+export const positionShort = (name: string): string => {
+  const trimmed = name.trim();
+
+  // By what a reader sees as one letter, as the server cuts it; code points where the engine has no segmenter.
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(trimmed)]
+      .slice(0, 3)
+      .map((part) => part.segment)
+      .join('');
+  }
+
+  return [...trimmed].slice(0, 3).join('');
+};
 
 /** Whether a person's usual days take in a date. A rhythm runs both ways from its first day, so any working day of it can anchor it. */
 export const worksOn = (pattern: PatternLike, date: string): boolean => {
@@ -299,36 +342,20 @@ const samePair = (one: HoursPair | null, two: HoursPair | null): boolean =>
     ? one === two
     : one.start_time === two.start_time && one.end_time === two.end_time;
 
-/** Each person and weekday whose default was a time and is now something else, keyed person|weekday. */
-const restamps = (
-  before: Defaults,
-  after: Defaults,
-): Map<string, { old: HoursPair; next: HoursPair | null }> => {
-  const moves = new Map<string, { old: HoursPair; next: HoursPair | null }>();
-
-  for (const person of after.people) {
-    const was = before.people.find((one) => one.id === person.id);
-
-    if (was === undefined) continue;
-
-    for (const weekday of WEEKDAYS) {
-      const old = defaultOnWeekday(was, before.positions, before.venue_hours, weekday);
-      const next = defaultOnWeekday(person, after.positions, after.venue_hours, weekday);
-
-      if (old !== null && !samePair(old, next)) moves.set(`${person.id}|${weekday}`, { old, next });
-    }
-  }
-
-  return moves;
-};
+/** Where a day worked at one position before a save is worked after it: the same one while the person still holds it, their main one otherwise. */
+const movedTo = (after: Pick<PersonLike, 'position_id' | 'position_ids'>, before: number | null): number | null =>
+  before !== null && positionIdsOf(after).includes(before) ? before : (positionIdsOf(after)[0] ?? null);
 
 /**
  * The shifts as a save that changed somebody's default time leaves them: a
- * timed shift from today on that sits exactly at the old default moves to the
- * new one, which may be no time. A day with no time stays so, since it may
- * have been put there on purpose; hand-set hours differ from the old default
- * and stay; days gone by are what happened. The server runs the same rule as
- * one UPDATE, in the save's own transaction.
+ * timed shift from today on that sits exactly at the old default of the
+ * position it is worked at moves to the new one, which may be no time. A
+ * position taken off them leaves its days at their main one, at its time. A
+ * day with no time stays so, since it may have been put there on purpose;
+ * hand-set hours differ from the old default and stay; days gone by are what
+ * happened. A shift that names its position names, after, the one it is
+ * worked at now, past days too. The server runs the same rule as UPDATEs, in the
+ * save's own transaction.
  */
 export const restamp = <S extends ShiftLike>(
   shifts: S[],
@@ -336,21 +363,33 @@ export const restamp = <S extends ShiftLike>(
   after: Defaults,
   today: string,
 ): { shifts: S[]; restamped: number } => {
-  const moves = restamps(before, after);
   let restamped = 0;
 
   const moved = shifts.map((shift): S => {
-    if (shift.start_time === null || shift.end_time === null || shift.date < today) return shift;
+    const was = before.people.find((one) => one.id === shift.person_id);
+    const now = after.people.find((one) => one.id === shift.person_id);
 
-    const move = moves.get(`${shift.person_id}|${isoWeekday(shift.date)}`);
+    if (was === undefined || now === undefined) return shift;
 
-    if (move === undefined || !samePair(move.old, { start_time: shift.start_time, end_time: shift.end_time })) {
-      return shift;
+    const from = shiftPosition(was, shift.position_id);
+    const to = movedTo(now, from);
+    // Only a day that names its position names the new one: null is somebody
+    // with none, and absent is a server that never said, both their main one.
+    const placed = typeof shift.position_id === 'number' ? { ...shift, position_id: to } : shift;
+
+    if (shift.start_time === null || shift.end_time === null || shift.date < today) return placed;
+
+    const weekday = isoWeekday(shift.date);
+    const old = defaultOnWeekday(atPosition(was, from), before.positions, before.venue_hours, weekday);
+    const next = defaultOnWeekday(atPosition(now, to), after.positions, after.venue_hours, weekday);
+
+    if (old === null || samePair(old, next) || !samePair(old, { start_time: shift.start_time, end_time: shift.end_time })) {
+      return placed;
     }
 
     restamped += 1;
 
-    return { ...shift, start_time: move.next?.start_time ?? null, end_time: move.next?.end_time ?? null };
+    return { ...placed, start_time: next?.start_time ?? null, end_time: next?.end_time ?? null };
   });
 
   return { shifts: moved, restamped };

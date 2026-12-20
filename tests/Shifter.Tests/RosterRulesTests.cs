@@ -559,4 +559,80 @@ public class RosterRulesTests
             (new TimeOnly(14, 0), new TimeOnly(0, 0)),
             RosterRules.RestampOf(Monday(16, new TimeOnly(12, 0), new TimeOnly(0, 0)), restamps, today));
     }
+
+    // ==== A person's positions ====
+
+    private static RosterPerson Holding(int? main, params int[] others) => new()
+    {
+        Id = 5,
+        Name = "Олег",
+        Colour = "#38bdf8",
+        RosterPositionId = main,
+        MorePositions = others
+            .Select((id, at) => new RosterPersonPosition { RosterPersonId = 5, RosterPositionId = id, Rank = at + 1 })
+            .ToList(),
+    };
+
+    [Fact]
+    public void Positions_read_the_main_one_first_then_the_others_by_rank()
+    {
+        Assert.Equal([1, 2, 3], RosterRules.PositionIds(Holding(1, 2, 3)));
+        Assert.Equal([], RosterRules.PositionIds(Holding(null)));
+        Assert.Equal([1], RosterRules.PositionIds(new RosterPerson { Name = "Толик", Colour = "#1f3a5f", RosterPositionId = 1 }));
+    }
+
+    [Fact]
+    public void Positions_left_by_the_release_before_read_without_a_gap_or_a_twin()
+    {
+        // It cleared the main one: the next one up is main.
+        Assert.Equal([2, 3], RosterRules.PositionIds(Holding(null, 2, 3)));
+        Assert.Equal(2, RosterRules.MainPosition(Holding(null, 2, 3)));
+
+        // It set one of the others as main: listed once, first.
+        Assert.Equal([3, 2], RosterRules.PositionIds(Holding(3, 2, 3)));
+    }
+
+    [Fact]
+    public void A_day_is_worked_at_the_position_it_names_while_it_is_held_and_at_the_main_one_otherwise()
+    {
+        RosterPerson oleg = Holding(1, 2);
+
+        Assert.Equal(2, RosterRules.PositionOf(oleg, 2));
+        Assert.Equal(1, RosterRules.PositionOf(oleg, null));
+        Assert.Equal(1, RosterRules.PositionOf(oleg, 9));
+        Assert.Null(RosterRules.PositionOf(Holding(null), 9));
+
+        Assert.Null(RosterRules.StoredPosition(oleg, 1));
+        Assert.Equal(2, RosterRules.StoredPosition(oleg, 2));
+        Assert.Null(RosterRules.StoredPosition(oleg, 9));
+    }
+
+    [Fact]
+    public void Applying_positions_keeps_the_rows_it_can_and_writes_the_old_column_the_main_ones_name()
+    {
+        RosterPerson oleg = Holding(1, 2, 3);
+        RosterPersonPosition kept = oleg.MorePositions![1];
+        RosterPosition Position(int id, string name) => new() { Id = id, Name = name };
+
+        RosterRules.ApplyPositions(oleg, [Position(4, "Уборка"), Position(3, "Кальяны"), Position(1, "Бар")]);
+
+        Assert.Equal([4, 3, 1], RosterRules.PositionIds(oleg));
+        Assert.Equal("Уборка", oleg.Position);
+        Assert.Same(kept, oleg.MorePositions.Single(row => row.RosterPositionId == 3));
+        Assert.Equal(1, kept.Rank);
+
+        RosterRules.ApplyPositions(oleg, []);
+
+        Assert.Empty(RosterRules.PositionIds(oleg));
+        Assert.Null(oleg.Position);
+        Assert.Empty(oleg.MorePositions);
+    }
+
+    [Theory]
+    [InlineData("Кальянщик", "Кал")]
+    [InlineData("  Бар  ", "Бар")]
+    [InlineData("Ад", "Ад")]
+    [InlineData("👩‍🍳 Повар", "👩‍🍳 П")]
+    public void A_position_is_cut_to_three_letters_for_a_cell(string name, string cut)
+        => Assert.Equal(cut, RosterRules.PositionShort(name));
 }

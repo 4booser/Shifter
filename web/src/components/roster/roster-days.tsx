@@ -8,18 +8,21 @@ import { useI18n } from '@/lib/i18n';
 import { ListedDay, dayList } from '@/lib/roster/day-list';
 import { cellText } from '@/lib/roster/hours';
 import { RosterDay } from '@/lib/roster/month';
+import { shiftOther } from '@/lib/roster/people';
 import { Icon } from '@/components/ui/icon';
 import { LongPressHandlers, useLongPress } from './long-press';
 
 /** One day of the phone's month: who works it, position by position, and everyone else one tap from working it. */
 function DayCard({
   entry,
+  positions,
   hold,
   onCell,
   onFree,
   onFreeMenu,
 }: {
   entry: ListedDay;
+  positions: RosterPosition[];
   hold: (onPress: () => void, onHold: () => void) => LongPressHandlers;
   onCell: (personId: number, date: string) => void;
   onFree: (personId: number, date: string) => void;
@@ -44,6 +47,7 @@ function DayCard({
           <ul className="flex flex-col">
             {on.map(({ person, shift }) => {
               const hours = cellText(shift);
+              const other = shiftOther(person, shift, positions);
 
               return (
                 <li key={person.id}>
@@ -53,7 +57,11 @@ function DayCard({
                     onClick={() => onCell(person.id, day.key)}
                   >
                     <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: person.colour }} />
-                    <span className="min-w-0 flex-1 truncate text-md font-medium">{person.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-md font-medium">
+                      {person.name}
+                      {/* The group says their main position; a day at another says so. */}
+                      {other !== null && <span className="text-sm font-normal text-muted"> · {other.name}</span>}
+                    </span>
                     <span className="flex-none text-md font-semibold tabular">
                       {/* The dot already says they work; a day with no set time has nothing more to say. */}
                       {hours ?? <span className="sr-only">{t('no set time')}</span>}
@@ -116,7 +124,15 @@ export function RosterDays({
   const { ahead, past } = useMemo(() => dayList(days, people, shifts, positions), [days, people, shifts, positions]);
 
   const card = (entry: ListedDay) => (
-    <DayCard key={entry.day.key} entry={entry} hold={hold} onCell={onCell} onFree={onFree} onFreeMenu={onFreeMenu} />
+    <DayCard
+      key={entry.day.key}
+      entry={entry}
+      positions={positions}
+      hold={hold}
+      onCell={onCell}
+      onFree={onFree}
+      onFreeMenu={onFreeMenu}
+    />
   );
 
   return (

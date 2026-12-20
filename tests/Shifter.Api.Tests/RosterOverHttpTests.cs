@@ -3131,4 +3131,339 @@ public sealed class RosterOverHttpTests(Api api)
         Assert.Equal(0, await WithDbAsync(db => db.RosterPositions.CountAsync(row => row.RosterId == roster)));
         Assert.Equal(0, await WithDbAsync(db => db.RosterPeople.CountAsync(row => row.RosterId == roster)));
     }
+
+    // ==== More than one position ====
+
+    /// <summary>A person as the clients after more positions save one: every position, the main one first and again on its own.</summary>
+    private static object Holding(string name, params int[] positions) => new
+    {
+        name,
+        colour = "#1f3a5f",
+        position_id = positions.Length == 0 ? (int?)null : positions[0],
+        position_ids = positions,
+        hours = Inherit,
+        pattern = Pattern("none"),
+    };
+
+    private static async Task<int> HoldingAsync(HttpClient client, int roster, string name, params int[] positions)
+        => (await Read(await client.PostAsJsonAsync($"{Rosters}/{roster}/people", Holding(name, positions))))
+            .GetProperty("id").GetInt32();
+
+    private static int[] PositionIds(JsonElement person) => person.GetProperty("position_ids").EnumerateArray()
+        .Select(id => id.GetInt32())
+        .ToArray();
+
+    /// <summary>A filled cell worked at a position.</summary>
+    private static object CellAt(int person, string date, int? position, string start, string end)
+        => new { person_id = person, date, start_time = start, end_time = end, position_id = position };
+
+    /// <summary>The month's shifts as person, date, hours and the position each is worked at.</summary>
+    private static string[] ShiftsAt(JsonElement month) => month.GetProperty("shifts").EnumerateArray()
+        .Select(shift =>
+        {
+            var position = shift.GetProperty("position_id");
+
+            return $"{shift.GetProperty("person_id").GetInt32()} {shift.GetProperty("date").GetString()} "
+                + $"{shift.GetProperty("start_time").GetString() ?? "none"}-{shift.GetProperty("end_time").GetString() ?? "none"} "
+                + $"@{(position.ValueKind == JsonValueKind.Null ? "none" : position.GetInt32().ToString())}";
+        })
+        .ToArray();
+
+    private static JsonElement PersonIn(JsonElement sheet, int person) => sheet.GetProperty("people").EnumerateArray()
+        .Single(one => one.GetProperty("id").GetInt32() == person);
+
+    [Fact]
+    public async Task A_person_holds_several_positions_in_the_order_given_the_first_one_main()
+    {
+        var (client, _) = await api.SignInAsync("rostermpsave");
+        int roster = await RosterAsync(client);
+        int bar = await PositionAsync(client, roster, "Бар", BarHours);
+        int hookahs = await PositionAsync(client, roster, "Кальяны", Hours("venue"));
+        int cleaning = await PositionAsync(client, roster, "Уборка");
+
+        var added = await Read(await client.PostAsJsonAsync($"{Rosters}/{roster}/people", Holding("Олег", hookahs, bar)));
+        int oleg = added.GetProperty("id").GetInt32();
+
+        Assert.Equal([hookahs, bar], PositionIds(added));
+        Assert.Equal(hookahs, added.GetProperty("position_id").GetInt32());
+        Assert.Equal("Кальяны", added.GetProperty("position").GetString());
+
+        Assert.Equal([hookahs, bar], PositionIds(PersonIn((await Read(await client.GetAsync(Rosters)))[0], oleg)));
+        Assert.Equal([hookahs, bar], PositionIds(PersonIn(await MonthAsync(client, roster, "2026-11", bare: true), oleg)));
+
+        // Each once, in the order the owner picked them.
+        var saved = await Read(await client.PutAsJsonAsync(
+            $"{Rosters}/{roster}/people/{oleg}", Holding("Олег", cleaning, hookahs, bar, cleaning)));
+
+        Assert.Equal([cleaning, hookahs, bar], PositionIds(saved));
+        Assert.Equal(cleaning, saved.GetProperty("position_id").GetInt32());
+        Assert.Equal([cleaning, hookahs, bar], PositionIds(PersonIn(await MonthAsync(client, roster, "2026-11", bare: true), oleg)));
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await client.PutAsJsonAsync($"{Rosters}/{roster}/people/{oleg}", Holding("Олег", bar, int.MaxValue))).StatusCode);
+        Assert.Equal([cleaning, hookahs, bar], PositionIds(PersonIn(await MonthAsync(client, roster, "2026-11", bare: true), oleg)));
+
+        var none = await Read(await client.PutAsJsonAsync($"{Rosters}/{roster}/people/{oleg}", Holding("Олег")));
+
+        Assert.Empty(PositionIds(none));
+        Assert.Equal(JsonValueKind.Null, none.GetProperty("position_id").ValueKind);
+        Assert.Equal(JsonValueKind.Null, none.GetProperty("position").ValueKind);
+        Assert.Equal(0, await WithDbAsync(db => db.RosterPersonPositions.CountAsync(row => row.RosterPersonId == oleg)));
+    }
+
+    [Fact]
+    public async Task A_day_at_a_second_position_keeps_it_and_moves_only_with_that_positions_hours()
+    {
+        await using var host = StoppedHost();
+
+        var (client, _) = await api.SignInAsync("rostermphours", host);
+        int roster = await RosterAsync(client);
+
+        await Read(await VenueAsync(client, roster, Bar));
+
+        int bar = await PositionAsync(client, roster, "Бар", BarHours);
+        int hookahs = await PositionAsync(client, roster, "Кальяны", Hours("venue"));
+        int oleg = await HoldingAsync(client, roster, "Олег", bar, hookahs);
+
+        await SetAsync(
+            client,
+            roster,
+            Cell(oleg, "2026-11-23", "18:00", "02:00"),
+            CellAt(oleg, "2026-11-24", hookahs, "12:00", "00:00"),
+            CellAt(oleg, "2026-11-25", hookahs, "12:00", "00:00"),
+            CellAt(oleg, "2026-11-26", bar, "18:00", "02:00"));
+
+        Assert.Equal(
+            [
+                $"{oleg} 2026-11-23 18:00-02:00 @{bar}",
+                $"{oleg} 2026-11-24 12:00-00:00 @{hookahs}",
+                $"{oleg} 2026-11-25 12:00-00:00 @{hookahs}",
+                $"{oleg} 2026-11-26 18:00-02:00 @{bar}",
+            ],
+            ShiftsAt(await MonthAsync(client, roster, "2026-11", bare: true)));
+
+        // The main one is kept as no position at all, so a day follows the person's main one wherever it goes.
+        Assert.Equal(
+            [null, hookahs, hookahs, null],
+            await WithDbAsync(db => db.RosterShifts
+                .Where(row => row.RosterPersonId == oleg)
+                .OrderBy(row => row.Date)
+                .Select(row => row.RosterPositionId)
+                .ToArrayAsync()));
+
+        var hookahsLater = await Read(await client.PutAsJsonAsync(
+            $"{Rosters}/{roster}/positions/{hookahs}", new { name = "Кальяны", hours = Hours("own", "13:00", "01:00") }));
+
+        Assert.Equal(2, hookahsLater.GetProperty("restamped").GetInt32());
+
+        var barLater = await Read(await client.PutAsJsonAsync(
+            $"{Rosters}/{roster}/positions/{bar}",
+            new { name = "Бар", hours = Hours("own", "19:00", "03:00", Week(5, "18:00", "04:00"), Week(6, "18:00", "04:00")) }));
+
+        Assert.Equal(2, barLater.GetProperty("restamped").GetInt32());
+        Assert.Equal(
+            [
+                $"{oleg} 2026-11-23 19:00-03:00 @{bar}",
+                $"{oleg} 2026-11-24 13:00-01:00 @{hookahs}",
+                $"{oleg} 2026-11-25 13:00-01:00 @{hookahs}",
+                $"{oleg} 2026-11-26 19:00-03:00 @{bar}",
+            ],
+            ShiftsAt(await MonthAsync(client, roster, "2026-11", bare: true)));
+
+        // A client from before more positions writes the hours alone, and the day stays where it was worked.
+        await SetAsync(client, roster, Cell(oleg, "2026-11-24", "14:00", "01:00"), Cell(oleg, "2026-11-27", "13:00", "01:00"));
+
+        string[] after = ShiftsAt(await MonthAsync(client, roster, "2026-11", bare: true));
+
+        Assert.Contains($"{oleg} 2026-11-24 14:00-01:00 @{hookahs}", after);
+        Assert.Contains($"{oleg} 2026-11-27 13:00-01:00 @{bar}", after);
+
+        // A position the person does not hold is their main one.
+        int cleaning = await PositionAsync(client, roster, "Уборка");
+
+        await SetAsync(client, roster, CellAt(oleg, "2026-11-30", cleaning, "10:00", "20:00"));
+
+        Assert.Contains(
+            $"{oleg} 2026-11-30 10:00-20:00 @{bar}",
+            ShiftsAt(await MonthAsync(client, roster, "2026-11", bare: true)));
+    }
+
+    [Fact]
+    public async Task A_position_taken_off_somebody_leaves_its_days_at_their_main_one_and_its_time()
+    {
+        await using var host = StoppedHost();
+
+        var (client, _) = await api.SignInAsync("rostermpoff", host);
+        int roster = await RosterAsync(client);
+
+        await Read(await VenueAsync(client, roster, Bar));
+
+        int bar = await PositionAsync(client, roster, "Бар", BarHours);
+        int hookahs = await PositionAsync(client, roster, "Кальяны", Hours("venue"));
+        int oleg = await HoldingAsync(client, roster, "Олег", bar, hookahs);
+
+        await SetAsync(
+            client,
+            roster,
+            CellAt(oleg, "2026-11-16", hookahs, "12:00", "00:00"),
+            CellAt(oleg, "2026-11-23", hookahs, "12:00", "00:00"),
+            CellAt(oleg, "2026-11-24", hookahs, "15:00", "23:00"),
+            Cell(oleg, "2026-11-25", "18:00", "02:00"));
+
+        // The main one and the other one swapped: every day stays at the position it was worked at.
+        var swapped = await Read(await client.PutAsJsonAsync($"{Rosters}/{roster}/people/{oleg}", Holding("Олег", hookahs, bar)));
+
+        Assert.Equal(0, swapped.GetProperty("restamped").GetInt32());
+        Assert.Equal(
+            [
+                $"{oleg} 2026-11-16 12:00-00:00 @{hookahs}",
+                $"{oleg} 2026-11-23 12:00-00:00 @{hookahs}",
+                $"{oleg} 2026-11-24 15:00-23:00 @{hookahs}",
+                $"{oleg} 2026-11-25 18:00-02:00 @{bar}",
+            ],
+            ShiftsAt(await MonthAsync(client, roster, "2026-11", bare: true)));
+
+        var off = await Read(await client.PutAsJsonAsync($"{Rosters}/{roster}/people/{oleg}", Holding("Олег", bar)));
+
+        // Only the day to come at the old usual time takes the new one; the past and a hand-set day keep theirs.
+        Assert.Equal(1, off.GetProperty("restamped").GetInt32());
+        Assert.Equal([bar], PositionIds(off));
+        Assert.Equal(
+            [
+                $"{oleg} 2026-11-16 12:00-00:00 @{bar}",
+                $"{oleg} 2026-11-23 18:00-02:00 @{bar}",
+                $"{oleg} 2026-11-24 15:00-23:00 @{bar}",
+                $"{oleg} 2026-11-25 18:00-02:00 @{bar}",
+            ],
+            ShiftsAt(await MonthAsync(client, roster, "2026-11", bare: true)));
+    }
+
+    [Fact]
+    public async Task Deleting_a_position_somebody_holds_among_others_keeps_them_and_moves_its_days()
+    {
+        await using var host = StoppedHost();
+
+        var (client, _) = await api.SignInAsync("rostermpdel", host);
+        int roster = await RosterAsync(client);
+
+        await Read(await VenueAsync(client, roster, Bar));
+
+        int bar = await PositionAsync(client, roster, "Бар", BarHours);
+        int hookahs = await PositionAsync(client, roster, "Кальяны", Hours("venue"));
+        int cleaning = await PositionAsync(client, roster, "Уборка");
+        int oleg = await HoldingAsync(client, roster, "Олег", bar, hookahs);
+        int pasha = await HoldingAsync(client, roster, "Паша", bar, cleaning);
+        int grisha = await HoldingAsync(client, roster, "Гриша", hookahs);
+
+        await SetAsync(
+            client,
+            roster,
+            Cell(oleg, "2026-11-23", "18:00", "02:00"),
+            CellAt(oleg, "2026-11-24", hookahs, "12:00", "00:00"),
+            CellAt(pasha, "2026-11-25", cleaning, "10:00", "20:00"),
+            Cell(grisha, "2026-11-23", "12:00", "00:00"));
+
+        // Another of theirs gone: its days go to the main one with the hours set by hand.
+        var other = await Read(await client.DeleteAsync($"{Rosters}/{roster}/positions/{cleaning}"));
+
+        Assert.Equal(0, other.GetProperty("restamped").GetInt32());
+
+        // The main one gone: the next one up is main, and its days take that one's usual time.
+        var main = await Read(await client.DeleteAsync($"{Rosters}/{roster}/positions/{bar}"));
+
+        Assert.Equal(1, main.GetProperty("restamped").GetInt32());
+
+        var month = await MonthAsync(client, roster, "2026-11", bare: true);
+
+        Assert.Equal([hookahs], PositionIds(PersonIn(month, oleg)));
+        Assert.Equal(hookahs, PersonIn(month, oleg).GetProperty("position_id").GetInt32());
+        Assert.Equal("Кальяны", PersonIn(month, oleg).GetProperty("position").GetString());
+        Assert.Empty(PositionIds(PersonIn(month, pasha)));
+        Assert.Equal(JsonValueKind.Null, PersonIn(month, pasha).GetProperty("position").ValueKind);
+        Assert.Equal([hookahs], PositionIds(PersonIn(month, grisha)));
+        Assert.Equal(
+            [
+                $"{oleg} 2026-11-23 12:00-00:00 @{hookahs}",
+                $"{grisha} 2026-11-23 12:00-00:00 @{hookahs}",
+                $"{oleg} 2026-11-24 12:00-00:00 @{hookahs}",
+                $"{pasha} 2026-11-25 10:00-20:00 @none",
+            ],
+            ShiftsAt(month));
+        Assert.Equal(0, await WithDbAsync(db => db.RosterPersonPositions.CountAsync(row => row.RosterPersonId == oleg || row.RosterPersonId == pasha)));
+    }
+
+    // Compat (README, «Версия приложения и ветки совместимости»): a store build saves a person with position_id alone.
+    [Fact]
+    public async Task An_older_client_naming_one_position_changes_only_the_main_one_and_never_loses_the_others()
+    {
+        var (client, _) = await api.SignInAsync("rostermpold");
+        int roster = await RosterAsync(client);
+        int bar = await PositionAsync(client, roster, "Бар", BarHours);
+        int hookahs = await PositionAsync(client, roster, "Кальяны", Hours("venue"));
+        int cleaning = await PositionAsync(client, roster, "Уборка");
+        int oleg = await HoldingAsync(client, roster, "Олег", bar, hookahs, cleaning);
+
+        Task<JsonElement> OlderAsync(int? position) => client
+            .PutAsJsonAsync(
+                $"{Rosters}/{roster}/people/{oleg}",
+                new { name = "Олег", colour = "#1f3a5f", position_id = position, hours = Inherit, pattern = Pattern("none") })
+            .ContinueWith(sent => Read(sent.Result))
+            .Unwrap();
+
+        // The same main one, say with a new colour or name: nothing else moves.
+        Assert.Equal([bar, hookahs, cleaning], PositionIds(await OlderAsync(bar)));
+
+        // One they hold already, as a client that read the person before somebody moved it: it goes first, nothing is lost or there twice.
+        Assert.Equal([cleaning, bar, hookahs], PositionIds(await OlderAsync(cleaning)));
+
+        // None: the next one up is main.
+        var cleared = await OlderAsync(null);
+
+        Assert.Equal([bar, hookahs], PositionIds(cleared));
+        Assert.Equal(bar, cleared.GetProperty("position_id").GetInt32());
+
+        // One they do not hold: it takes the old main's place, the others stay.
+        int floor = await PositionAsync(client, roster, "Зал");
+
+        Assert.Equal([floor, hookahs], PositionIds(await OlderAsync(floor)));
+
+        // The oldest, by word: the same rule.
+        await Read(await client.PutAsJsonAsync($"{Rosters}/{roster}/people/{oleg}", Holding("Олег", hookahs, cleaning)));
+        var worded = await Read(await client.PutAsJsonAsync(
+            $"{Rosters}/{roster}/people/{oleg}", new { name = "Олег", colour = "#1f3a5f", position = "бар" }));
+
+        Assert.Equal([bar, cleaning], PositionIds(worded));
+    }
+
+    [Fact]
+    public async Task The_page_lists_somebody_under_their_main_position_and_marks_a_day_at_another()
+    {
+        await using var host = StoppedHost();
+
+        var (client, _) = await api.SignInAsync("rostermppage", host);
+        int roster = await RosterAsync(client);
+        int bar = await PositionAsync(client, roster, "Бар", BarHours);
+        int hookahs = await PositionAsync(client, roster, "Кальянщик", Hours("venue"));
+        int oleg = await HoldingAsync(client, roster, "Олег", bar, hookahs);
+
+        await SetAsync(
+            client,
+            roster,
+            Cell(oleg, "2026-11-23", "18:00", "02:00"),
+            CellAt(oleg, "2026-11-24", hookahs, "12:00", "00:00"));
+
+        string slug = await ShareAsync(client, roster);
+        string page = WebUtility.HtmlDecode(await PageAsync(host.CreateClient(), $"/r/{slug}?month=2026-11"));
+
+        Assert.Contains(">Олег<small>Кальянщик</small></th>", page);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(page, ">Олег<small>"));
+        Assert.True(
+            page.IndexOf("class=\"who\">Бар</th>", StringComparison.Ordinal) < page.IndexOf(">Олег<small>", StringComparison.Ordinal),
+            page);
+        Assert.DoesNotContain("class=\"who\">Кальянщик</th>", page);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(page, "<abbr title=\"Кальянщик\">Кал</abbr>"));
+        Assert.Contains("<b>Олег</b><span class=\"pos\">Кальянщик</span>", Phone(page));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(Phone(page), "class=\"pos\""));
+    }
 }

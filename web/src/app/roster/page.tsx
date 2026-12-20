@@ -34,6 +34,7 @@ import {
   RosterEdit,
   aboutPerson,
   applyEdit,
+  cellPosition,
   editKey,
   fillNotice,
   fillScope,
@@ -46,8 +47,15 @@ import {
 } from '@/lib/roster/edits';
 import { cellKey, cellsOf, fillFrom, monthKey, rosterDays } from '@/lib/roster/month';
 import { markNewsSeen, newsSeen } from '@/lib/roster/news';
-import { namesOf, nextColour } from '@/lib/roster/people';
-import { TITLE_MAX, byPosition, hasUsualTime, positionGroups, venueLine } from '@/lib/roster/rules';
+import { namesOf, nextColour, withoutPositionOf } from '@/lib/roster/people';
+import {
+  TITLE_MAX,
+  byPosition,
+  hasUsualTime,
+  positionGroups,
+  positionIdsOf,
+  venueLine,
+} from '@/lib/roster/rules';
 import { behindSaves } from '@/lib/roster/saves';
 import { createUndo } from '@/lib/roster/undo';
 import { useRosterSaves } from '@/lib/roster/use-saves';
@@ -308,10 +316,15 @@ function RosterDesk() {
 
   const personById = (personId: number) => sheet?.people.find((person) => person.id === personId);
 
-  const usualOf = (personId: number, date: string): Brush | null => {
+  /** The position a cell is worked at: what its shift says, or the person's main one. */
+  const positionAt = (personId: number, date: string): number | null =>
+    cellPosition(personById(personId), cells.get(cellKey(personId, date)));
+
+  /** A person's usual time on a date at the position the cell is worked at, or at the one named. */
+  const usualOf = (personId: number, date: string, positionId = positionAt(personId, date)): Brush | null => {
     const person = personById(personId);
 
-    return sheet === null || person === undefined ? null : usualFor(person, sheet, date);
+    return sheet === null || person === undefined ? null : usualFor(person, sheet, date, positionId);
   };
 
   const openCell = (personId: number, date: string) => setDialog({ kind: 'cell', personId, date });
@@ -319,26 +332,48 @@ function RosterDesk() {
   const pressCell = (personId: number, date: string) => {
     if (tool === null) return openCell(personId, date);
 
-    const result = press(tool, cells.get(cellKey(personId, date)), personId, date, usualOf(personId, date));
+    const at = positionAt(personId, date);
+    const result = press(tool, cells.get(cellKey(personId, date)), personId, date, usualOf(personId, date, at), at);
 
     if (result === 'open') openCell(personId, date);
     else undoable([result]);
   };
 
-  /** The phone's free name: on at their usual time, or with no set time when nothing gives one. */
+  /** The phone's free name: on at their usual time, at their main position, or with no set time when nothing gives one. */
   const putUsual = (personId: number, date: string) => {
-    const result = press(USUAL, undefined, personId, date, usualOf(personId, date));
+    const at = positionAt(personId, date);
+    const result = press(USUAL, undefined, personId, date, usualOf(personId, date, at), at);
 
     if (result !== 'open') undoable([result]);
   };
 
-  const swapCell = (fromId: number, toId: number, date: string) =>
-    undoable(swap(cells.get(cellKey(fromId, date)), fromId, toId, date, usualOf(fromId, date), usualOf(toId, date)));
+  /** The second person takes the day at their main position. */
+  const swapCell = (fromId: number, toId: number, date: string) => {
+    const toPosition = cellPosition(personById(toId), undefined);
 
-  const setCell = (personId: number, date: string, hours: Brush | null) =>
+    undoable(
+      swap(
+        cells.get(cellKey(fromId, date)),
+        fromId,
+        toId,
+        date,
+        usualOf(fromId, date),
+        usualOf(toId, date, toPosition),
+        toPosition,
+      ),
+    );
+  };
+
+  const setCell = (personId: number, date: string, hours: Brush | null, positionId: number | null) =>
     edit({
       kind: 'set',
-      shift: { person_id: personId, date, start_time: hours?.start ?? null, end_time: hours?.end ?? null },
+      shift: {
+        person_id: personId,
+        date,
+        start_time: hours?.start ?? null,
+        end_time: hours?.end ?? null,
+        position_id: positionId,
+      },
     });
 
   const createRoster = (title: string) =>
@@ -568,13 +603,29 @@ function RosterDesk() {
         return;
       }
 
+      // Its people keep their others, the next one up their main one, and
+      // their days at it go to that one. Restamped hours come back with the read below.
+      const moved = new Map(
+        (sheet?.people ?? []).map((person) => [person.id, withoutPositionOf(person, positionId, sheet?.positions ?? [])]),
+      );
+
       patchRoster((roster) => ({
         ...roster,
         positions: roster.positions.filter((one) => one.id !== positionId),
-        people: roster.people.map((person) =>
-          person.position_id === positionId ? { ...person, position_id: null, position: null } : person,
-        ),
+        people: roster.people.map((person) => withoutPositionOf(person, positionId, roster.positions)),
       }));
+      setSheet((current) =>
+        current === null || current.id !== selected
+          ? current
+          : {
+              ...current,
+              shifts: current.shifts.map((shift) =>
+                shift.position_id === positionId
+                  ? { ...shift, position_id: moved.get(shift.person_id)?.position_id ?? null }
+                  : shift,
+              ),
+            },
+      );
       removed = true;
       await restamped(answer.restamped);
     });
@@ -664,13 +715,15 @@ function RosterDesk() {
         <CellForm
           key={`${dialog.personId}:${dialog.date}`}
           shift={cells.get(cellKey(dialog.personId, dialog.date)) ?? null}
-          usual={usualOf(dialog.personId, dialog.date)}
+          positions={positionIdsOf(dialogPerson).flatMap((id) => sheet.positions.find((one) => one.id === id) ?? [])}
+          positionId={positionAt(dialog.personId, dialog.date)}
+          usualAt={(positionId) => usualOf(dialog.personId, dialog.date, positionId)}
           brushes={brushes}
           free={byPosition(sheet.people, sheet.positions).filter(
             (person) => !cells.has(cellKey(person.id, dialog.date)),
           )}
           focused={wide}
-          onSet={(hours) => setCell(dialog.personId, dialog.date, hours)}
+          onSet={(hours, positionId) => setCell(dialog.personId, dialog.date, hours, positionId)}
           onClear={() => edit({ kind: 'clear', person_id: dialog.personId, date: dialog.date })}
           onSwap={(personId) => swapCell(dialog.personId, personId, dialog.date)}
           onClose={() => setDialog(null)}
@@ -942,6 +995,7 @@ function RosterDesk() {
               <RosterTable
                 days={days}
                 groups={groups}
+                positions={sheet.positions}
                 labelled={sheet.positions.length > 0}
                 cells={cells}
                 onCell={pressCell}

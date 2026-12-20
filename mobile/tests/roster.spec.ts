@@ -33,9 +33,11 @@ import {
   NO_PATTERN,
   NO_TIME,
   nextFrom,
+  otherPosition,
   patternLabel,
   patternProblem,
   positionHoursLine,
+  positionsLine,
   positionTaken,
   readDays,
   restampLine,
@@ -72,6 +74,7 @@ import {
   RosterShift,
   stepMonth,
   toBatch,
+  togglePosition,
   withEdits,
 } from '@/lib/roster';
 import { personSave, rosterApi } from '@/lib/roster-api';
@@ -86,6 +89,7 @@ const someone = (id: number, name: string, colour: string, more: Partial<RosterP
   hours: INHERIT,
   pattern: NO_PATTERN,
   ...more,
+  position_ids: more.position_ids ?? (more.position_id === undefined || more.position_id === null ? [] : [more.position_id]),
 });
 
 const tolik = someone(1, 'Толик', '#1f3a5f');
@@ -686,7 +690,7 @@ describe('handing a day to somebody else', () => {
   it('gives a day at the usual time the new person’s usual time', () => {
     expect(swapEdits(shift(1, '2026-11-02', '18:00', '02:00'), tolikBar, grishaHookahs, '2026-11-02', sheet)).toEqual([
       { person_id: 1, date: '2026-11-02', hours: null },
-      { person_id: 2, date: '2026-11-02', hours: { start_time: '12:00', end_time: '00:00' } },
+      { person_id: 2, date: '2026-11-02', hours: { start_time: '12:00', end_time: '00:00' }, position_id: 2 },
     ]);
   });
 
@@ -695,6 +699,7 @@ describe('handing a day to somebody else', () => {
       person_id: 2,
       date: '2026-11-02',
       hours: { start_time: '20:00', end_time: '02:00' },
+      position_id: 2,
     });
   });
 
@@ -989,9 +994,16 @@ describe('positions', () => {
 
 describe('what the phone sends', () => {
   it('builds a person field by field, and never with the position’s name', () => {
-    const save = personSave({ ...tolik, position_id: 1, position: 'Бар' } as RosterPerson);
+    const save = personSave({ ...tolik, position_id: 1, position_ids: [1], position: 'Бар' } as RosterPerson);
 
-    expect(save).toEqual({ name: 'Толик', colour: '#1f3a5f', position_id: 1, hours: INHERIT, pattern: NO_PATTERN });
+    expect(save).toEqual({
+      name: 'Толик',
+      colour: '#1f3a5f',
+      position_id: 1,
+      position_ids: [1],
+      hours: INHERIT,
+      pattern: NO_PATTERN,
+    });
     expect('position' in save).toBe(false);
     expect('id' in save).toBe(false);
   });
@@ -1010,7 +1022,7 @@ describe('what the phone sends', () => {
       ['PUT', '/shifter/v1/rosters/7/people/1'],
     ]);
 
-    for (const call of server.calls) expect(Object.keys(call.body as object).sort()).toEqual(['colour', 'hours', 'name', 'pattern', 'position_id']);
+    for (const call of server.calls) expect(Object.keys(call.body as object).sort()).toEqual(['colour', 'hours', 'name', 'pattern', 'position_id', 'position_ids']);
   });
 
   it('always reads a month bare, days with no set time and all', async () => {
@@ -1056,7 +1068,7 @@ describe('what the phone makes of a server rolled back to before positions', () 
       ...before,
       venue_hours: [],
       positions: [],
-      people: [{ ...before.people[0], position_id: null, hours: INHERIT, pattern: NO_PATTERN }],
+      people: [{ ...before.people[0], position_id: null, position_ids: [], hours: INHERIT, pattern: NO_PATTERN }],
     });
 
     // What the screen does with a month the moment it has one.
@@ -1100,5 +1112,105 @@ describe('the new lines, in Ukrainian too', () => {
     ];
 
     expect(phrases.filter((phrase) => UK[phrase as string] === undefined)).toEqual([]);
+  });
+});
+
+describe('somebody who holds more than one position', () => {
+  // Олег is behind the bar and on hookahs too; the bar is his main one.
+  const oleg = someone(5, 'Олег', '#38bdf8', { position_id: 1, position_ids: [1, 2], position: 'Бар' });
+  const month: RosterMonth = {
+    id: 7,
+    title: 'Бар',
+    share_slug: null,
+    month: '2026-11',
+    venue_hours: venue,
+    positions,
+    people: [oleg],
+    shifts: [],
+  };
+
+  it('reads the main one alone from a server before more positions, and none from one with none', () => {
+    expect(readPerson({ ...tolik, position_id: 3, position_ids: undefined } as unknown as RosterPerson).position_ids).toEqual([3]);
+    expect(readPerson({ ...tolik, position_ids: undefined } as unknown as RosterPerson).position_ids).toEqual([]);
+    expect(readPerson(oleg).position_ids).toEqual([1, 2]);
+  });
+
+  it('picks positions in the order tapped, takes one off on a second tap, and «Без должности» clears them', () => {
+    expect(togglePosition([], 2)).toEqual([2]);
+    expect(togglePosition([2], 1)).toEqual([2, 1]);
+    expect(togglePosition([2, 1], 2)).toEqual([1]);
+    expect(togglePosition([2, 1], null)).toEqual([]);
+  });
+
+  it('sends every position and the main one on its own, each once', () => {
+    const save = personSave({ ...oleg, position_ids: [2, 1, 2] });
+
+    expect(save.position_id).toBe(2);
+    expect(save.position_ids).toEqual([2, 1]);
+    expect(personSave({ ...oleg, position_ids: [] }).position_id).toBeNull();
+  });
+
+  it('names them all, the main one first', () => {
+    expect(positionsLine(oleg, positions)).toBe('Бар, Кальяны');
+    expect(positionsLine(tolik, positions)).toBe('');
+  });
+
+  it('has a usual time at each of them', () => {
+    // A Monday: the bar is 18–02, hookahs go by the venue, 12–00.
+    expect(usualPair(oleg, sheet, '2026-11-02')).toEqual({ start_time: '18:00', end_time: '02:00' });
+    expect(usualPair(oleg, sheet, '2026-11-02', 2)).toEqual({ start_time: '12:00', end_time: '00:00' });
+  });
+
+  it('says which position a day is worked at only when it is not the main one, or not held any more', () => {
+    expect(otherPosition(oleg, { position_id: 2 }, positions)?.name).toBe('Кальяны');
+    expect(otherPosition(oleg, { position_id: 1 }, positions)).toBeNull();
+    expect(otherPosition(oleg, { position_id: null }, positions)).toBeNull();
+    expect(otherPosition(oleg, { position_id: 3 }, positions)).toBeNull();
+
+    const shifts = [{ ...shift(5, '2026-11-02', '12:00', '00:00'), position_id: 2 }];
+    const days = dayList(november, [oleg], shifts, '2026-11-01', positions, venue);
+    const monday = days.coming.find((day) => day.date === '2026-11-02');
+
+    expect(monday?.groups.map((group) => group.position?.name)).toEqual(['Бар']);
+    expect(monday?.groups[0].working[0].other?.name).toBe('Кальяны');
+  });
+
+  it('sends a day’s position only when the edit names one, and keeps the one a day had on screen', () => {
+    const onHookahs = { ...month, shifts: [{ ...shift(5, '2026-11-02'), position_id: 2 }] };
+    const retimed: CellEdit = { person_id: 5, date: '2026-11-02', hours: { start_time: '13:00', end_time: '23:00' } };
+    const moved: CellEdit = { ...retimed, position_id: 1 };
+
+    expect(toBatch([retimed]).set[0]).not.toHaveProperty('position_id');
+    expect(toBatch([moved]).set[0].position_id).toBe(1);
+    expect(withEdits(onHookahs, [retimed]).shifts[0].position_id).toBe(2);
+    expect(withEdits(onHookahs, [moved]).shifts[0].position_id).toBe(1);
+  });
+
+  it('takes a moved day back to the position it was at', () => {
+    const was = [{ ...shift(5, '2026-11-02'), position_id: 2 }];
+
+    expect(undoOf([{ person_id: 5, date: '2026-11-02', hours: NO_TIME, position_id: 1 }], was)).toEqual([
+      { person_id: 5, date: '2026-11-02', hours: { start_time: '11:00', end_time: '22:00' }, position_id: 2 },
+    ]);
+  });
+
+  it('hands a day at the second position’s usual time over at the new person’s usual time', () => {
+    const atHookahs = { ...shift(5, '2026-11-02', '12:00', '00:00'), position_id: 2 };
+    const tolikBar = someone(1, 'Толик', '#1f3a5f', { position_id: 1 });
+
+    expect(swapEdits(atHookahs, oleg, tolikBar, '2026-11-02', sheet)[1]).toEqual({
+      person_id: 1,
+      date: '2026-11-02',
+      hours: { start_time: '18:00', end_time: '02:00' },
+      position_id: 1,
+    });
+  });
+
+  it('keeps somebody’s other positions when one of theirs is deleted, the next one up as main', () => {
+    const after = withoutPosition(month, 1);
+
+    expect(after.people[0]).toMatchObject({ position_id: 2, position_ids: [2], position: 'Кальяны' });
+    expect(withoutPosition(month, 2).people[0]).toMatchObject({ position_id: 1, position_ids: [1], position: 'Бар' });
+    expect(withoutPosition(withoutPosition(month, 2), 1).people[0]).toMatchObject({ position_id: null, position_ids: [] });
   });
 });

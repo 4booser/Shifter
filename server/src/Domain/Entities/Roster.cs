@@ -75,15 +75,19 @@ public sealed class RosterPerson
 
     public required string Name { get; set; }
 
-    /// <summary>The position's name as the release before positions read it. Written whenever the link changes or the position is renamed, never read: it is there for a rollback and for the old release serving while this one deploys.</summary>
+    /// <summary>The main position's name as the release before positions read it. Written whenever the link changes or the position is renamed, never read: it is there for a rollback and for the old release serving while this one deploys.</summary>
     public string? Position { get; set; }
 
     /// <summary>Lower-case #rrggbb, because a page a stranger opens writes it into a style attribute.</summary>
     public required string Colour { get; set; }
 
-    /// <summary>Their job on this roster, if any. Deleting the position keeps the person and drops the link.</summary>
+    /// <summary>Their main job on this roster, if any: the one they are listed under and the one a shift is at unless it says otherwise. Deleting the position keeps the person and drops the link.</summary>
+    /// <remarks>The release before more positions reads and writes this column alone, so it stays the main position's one place, and the others hang off <see cref="MorePositions"/>: whatever that release writes here is what the person's main position is, with nothing beside it to fall out of step.</remarks>
     public int? RosterPositionId { get; set; }
     public RosterPosition? RosterPosition { get; set; }
+
+    /// <summary>The positions they hold besides the main one, in their order. Null where the read did not load them, which is not the same as none.</summary>
+    public List<RosterPersonPosition>? MorePositions { get; set; }
 
     /// <summary>Their own usual hours, over their position's. Both null is none of their own.</summary>
     public TimeOnly? StartTime { get; set; }
@@ -101,6 +105,19 @@ public sealed class RosterPerson
     public DateOnly? CycleFrom { get; set; }
 }
 
+/// <summary>A position somebody holds besides their main one: «Бармен» first and «Кальянщик» as well. The main one stays on <see cref="RosterPerson.RosterPositionId"/>; deleting either the person or the position takes the row with it.</summary>
+public sealed class RosterPersonPosition
+{
+    public int RosterPersonId { get; set; }
+    public RosterPerson? Person { get; set; }
+
+    public int RosterPositionId { get; set; }
+    public RosterPosition? Position { get; set; }
+
+    /// <summary>Where it stands after the main one: 1 is their second position.</summary>
+    public int Rank { get; set; }
+}
+
 /// <summary>One person on one day, with hours or without. No hours is a day they work at no set time; an end at or before the start runs into the next day and belongs to its start date.</summary>
 public sealed class RosterShift
 {
@@ -115,4 +132,8 @@ public sealed class RosterShift
     public DateOnly Date { get; set; }
     public TimeOnly? StartTime { get; set; }
     public TimeOnly? EndTime { get; set; }
+
+    /// <summary>The position the day is worked at, one of the person's others. Null is their main position, which is what every row the release before this one writes is at; so is a position they no longer hold.</summary>
+    public int? RosterPositionId { get; set; }
+    public RosterPosition? Position { get; set; }
 }

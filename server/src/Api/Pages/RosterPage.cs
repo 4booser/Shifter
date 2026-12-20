@@ -25,6 +25,7 @@ internal static class RosterPage
           .sheet thead th{font-weight:600}
           .sheet small{color:var(--muted);display:block;font-size:.68rem;font-weight:400}
           .sheet .who{background:var(--bg);left:0;width:7.5rem;overflow-wrap:anywhere;padding-right:.5rem;position:sticky;text-align:left;z-index:1}
+          .sheet abbr{text-decoration:none}
           .sheet .mon{border-left:1px solid var(--border-strong)}
           .sheet .we{background-color:color-mix(in srgb,var(--accent) 8%,transparent)}
           .sheet .shut{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 13%,transparent) 0 3px,transparent 3px 7px)}
@@ -44,6 +45,7 @@ internal static class RosterPage
           .person{align-items:baseline;display:flex;flex-wrap:wrap;gap:0 .4rem}
           .person .dot{align-self:center;margin-right:0}
           .hours{font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
+          .pos{color:var(--muted);font-size:.85em}
           .past{margin-top:1.5rem}
           .past summary{color:var(--muted);cursor:pointer}
           @media (min-width:48rem){
@@ -167,7 +169,10 @@ internal static class RosterPage
                 string colour = Colour(person);
                 var worked = person.Shifts.ToDictionary(shift => shift.Date);
 
-                html.Append($"<tr><th scope=\"row\" class=\"who\">{Dot(colour)}{Escape(person.Name)}</th>");
+                // Their other positions under the name: the group says the main one.
+                string also = person.Also.Length == 0 ? "" : $"<small>{Escape(string.Join(", ", person.Also))}</small>";
+
+                html.Append($"<tr><th scope=\"row\" class=\"who\">{Dot(colour)}{Escape(person.Name)}{also}</th>");
 
                 foreach (DateOnly day in days)
                 {
@@ -182,6 +187,12 @@ internal static class RosterPage
                     html.Append(shift.Start is TimeOnly start && shift.End is TimeOnly end
                         ? Escape(RosterRules.Compact(start, end))
                         : $"<i class=\"bare\" style=\"background:{colour}\"></i>{Bare(uk)}");
+
+                    // A day worked at another of their positions says which, in
+                    // the few letters a cell has room for.
+                    if (shift.Position is string position)
+                        html.Append($"<small><abbr title=\"{Escape(position)}\">{Escape(RosterRules.PositionShort(position))}</abbr></small>");
+
                     html.Append("</td>");
                 }
 
@@ -226,6 +237,10 @@ internal static class RosterPage
                 }
 
                 rows.Append($"<li class=\"person\">{Dot(Colour(entry.Person))}<b>{Escape(entry.Person.Name)}</b>");
+
+                // The group says their main position; a day at another says so.
+                if (entry.Shift.Position is string position) rows.Append($"<span class=\"pos\">{Escape(position)}</span>");
+
                 rows.Append($"<span class=\"hours\">{Hours(entry.Shift, uk)}</span></li>");
             }
 

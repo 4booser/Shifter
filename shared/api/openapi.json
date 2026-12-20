@@ -18373,6 +18373,11 @@
           "end_time": {
             "type": "string",
             "nullable": true
+          },
+          "position_id": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -18612,6 +18617,13 @@
                 "$ref": "#/components/schemas/RosterPatternDto"
               }
             ]
+          },
+          "position_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         },
         "additionalProperties": false
@@ -18650,6 +18662,14 @@
                 "$ref": "#/components/schemas/RosterPatternDto"
               }
             ],
+            "nullable": true
+          },
+          "position_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
             "nullable": true
           }
         },
@@ -18690,6 +18710,13 @@
                 "$ref": "#/components/schemas/RosterPatternDto"
               }
             ]
+          },
+          "position_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           },
           "restamped": {
             "type": "integer",
@@ -18829,6 +18856,11 @@
           },
           "end_time": {
             "type": "string",
+            "nullable": true
+          },
+          "position_id": {
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           }
         },

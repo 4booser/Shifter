@@ -18,6 +18,7 @@ import {
   patternLabel,
   patternProblem,
   PersonHoursMode,
+  positionsLine,
   positionTaken,
   ROSTER_COLOURS,
   RosterPattern,
@@ -27,11 +28,12 @@ import {
   RosterSheet,
 } from '@/lib/roster';
 import { rosterApi } from '@/lib/roster-api';
-import { byPosition, MOST_PEOPLE, NAME_MAX, POSITION_MAX, POSITIONS_MAX } from '@/lib/roster-rules';
+import { byPosition, MOST_PEOPLE, NAME_MAX, POSITION_MAX, positionIdsOf, POSITIONS_MAX } from '@/lib/roster-rules';
 
 import { OwnHoursFields } from './hours-fields';
 import { PatternFields } from './pattern-fields';
-import { ChipScroll, FullSheet, Fold, Segments } from './sheet';
+import { PositionChips } from './position-chips';
+import { FullSheet, Fold, Segments } from './sheet';
 import { makeRosterStyles } from './styles';
 
 /** A new position starts with no set time: opening hours are not when the staff come in. */
@@ -68,7 +70,7 @@ export function PeopleSheet({
   const [editing, setEditing] = useState<RosterPerson | null>(null);
   const [name, setName] = useState('');
   const [colour, setColour] = useState(nextColour(people));
-  const [positionId, setPositionId] = useState<number | null>(null);
+  const [positionIds, setPositionIds] = useState<number[]>([]);
   const [hours, setHours] = useState<HoursDraft<PersonHoursMode>>(draftOf(INHERIT));
   const [pattern, setPattern] = useState<RosterPattern>(NO_PATTERN);
   const [daysOpen, setDaysOpen] = useState(true);
@@ -82,7 +84,7 @@ export function PeopleSheet({
     setEditing(person);
     setName(person?.name ?? '');
     setColour(person?.colour ?? nextColour(people));
-    setPositionId(person?.position_id ?? null);
+    setPositionIds(person === null ? [] : positionIdsOf(person));
     setHours(draftOf(person?.hours ?? INHERIT));
     setPattern(person?.pattern ?? NO_PATTERN);
     setDaysOpen(person === null || person.pattern.kind !== 'none');
@@ -116,7 +118,8 @@ export function PeopleSheet({
       const added = await rosterApi.addPosition(rosterId, { name: wanted, hours: NO_SET_TIME });
 
       onPosition(added);
-      setPositionId(added.id);
+      // A new position is one more for this person, not instead of the ones they hold.
+      setPositionIds((ids) => [...ids, added.id]);
       setNaming(null);
     } catch (caught) {
       setFailed(t(rosterProblem(caught, 'Не сохранилось.')));
@@ -145,7 +148,14 @@ export function PeopleSheet({
     setBusy(true);
     setFailed(null);
 
-    const body = { name: name.trim(), colour, position_id: positionId, hours: hoursOf(hours), pattern };
+    const body = {
+      name: name.trim(),
+      colour,
+      position_id: positionIds[0] ?? null,
+      position_ids: positionIds,
+      hours: hoursOf(hours),
+      pattern,
+    };
 
     try {
       if (editing === null) {
@@ -195,7 +205,7 @@ export function PeopleSheet({
     }
   };
 
-  const inherited = positionId === null ? t('Как у заведения') : t('Как у должности');
+  const inherited = positionIds.length === 0 ? t('Как у заведения') : t('Как у должности');
 
   return (
     <FullSheet
@@ -215,29 +225,13 @@ export function PeopleSheet({
         placeholderTextColor={palette.textSecondary}
       />
 
-      <Text style={styles.fieldLabel}>{t('Должность')}</Text>
+      <Text style={styles.fieldLabel}>{t('Должности')}</Text>
       {naming === null ? (
-        <ChipScroll palette={palette}>
-          {[null, ...positions].map((position) => {
-            const on = (position?.id ?? null) === positionId;
-
-            return (
-              <Press
-                selected={on}
-                key={position?.id ?? 'none'}
-                style={[styles.chipSmall, on && styles.chipOn]}
-                onPress={() => setPositionId(position?.id ?? null)}
-              >
-                <Text style={[styles.chipSmallText, on && styles.chipTextOn]} numberOfLines={1}>
-                  {position?.name ?? t('Без должности')}
-                </Text>
-              </Press>
-            );
-          })}
+        <PositionChips ids={positionIds} positions={positions} palette={palette} onChange={setPositionIds}>
           <Press style={styles.chipSmall} onPress={() => setNaming('')}>
             <Text style={[styles.chipSmallText, styles.quietText]}>+ {t('Новая должность')}</Text>
           </Press>
-        </ChipScroll>
+        </PositionChips>
       ) : (
         <View style={styles.weekTimes}>
           <TextInput
@@ -261,6 +255,9 @@ export function PeopleSheet({
             <Ionicons name="close-circle" size={22} color={palette.textSecondary} />
           </Press>
         </View>
+      )}
+      {positionIds.length > 1 && (
+        <Text style={styles.hint}>{t('Первая отмеченная — основная: под ней человек стоит в графике.')}</Text>
       )}
 
       <Text style={styles.fieldLabel}>{t('Цвет')}</Text>
@@ -350,9 +347,9 @@ export function PeopleSheet({
                 <Text style={styles.personName} numberOfLines={1}>
                   {person.name}
                 </Text>
-                {person.position !== null && (
+                {positionIdsOf(person).length > 0 && (
                   <Text style={styles.personPosition} numberOfLines={1}>
-                    {person.position}
+                    {positionsLine(person, positions) || person.position}
                   </Text>
                 )}
               </View>

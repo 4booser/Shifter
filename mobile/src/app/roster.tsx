@@ -440,7 +440,8 @@ function Book({
   const putUsual = (person: RosterPerson, date: string) => {
     if (month === null) return;
 
-    const edit: CellEdit = { person_id: person.id, date, hours: usualPair(person, month, date) };
+    // At their main position by name: a clear of the same day still on its way would otherwise leave the server the position the day had before.
+    const edit: CellEdit = { person_id: person.id, date, hours: usualPair(person, month, date), position_id: person.position_id };
 
     setUndo(undoOf([edit], month.shifts));
     put(edit);
@@ -898,12 +899,20 @@ function Book({
           person={cell.person}
           date={cell.date}
           shift={shiftAt}
-          usual={usualPair(cell.person, month, cell.date)}
+          usualAt={(positionId) => usualPair(cell.person, month, cell.date, positionId)}
+          positions={month.positions}
           pairs={pairs}
           free={freeAt}
           palette={palette}
           onClose={() => setCell(null)}
-          onPut={(hours) => put({ person_id: cell.person.id, date: cell.date, hours })}
+          onPut={(hours, positionId) =>
+            put({
+              person_id: cell.person.id,
+              date: cell.date,
+              hours,
+              ...(positionId === undefined ? {} : { position_id: positionId }),
+            })
+          }
           onSwap={swap}
         />
       )}
@@ -1010,20 +1019,22 @@ function DayCard({
             </Text>
           )}
 
-          {working.map(({ person, shift }) => {
+          {working.map(({ person, shift, other }) => {
             const hours = cellText(shift);
+            const at = other === null ? '' : `, ${other.name}`;
 
             return (
               <Press
                 key={person.id}
                 style={styles.personRow}
                 scale={0.985}
-                accessibilityLabel={`${person.name}, ${hours ?? t('без времени')}`}
+                accessibilityLabel={`${person.name}${at}, ${hours ?? t('без времени')}`}
                 onPress={() => onCell(person, day.date)}
               >
                 <View style={[styles.dot, { backgroundColor: person.colour }]} />
                 <Text style={[styles.personName, styles.grow]} numberOfLines={1}>
                   {person.name}
+                  {other !== null && <Text style={styles.personAt}> · {other.name}</Text>}
                 </Text>
                 {hours !== null && <Text style={styles.personHours}>{hours}</Text>}
               </Press>

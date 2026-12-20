@@ -1662,6 +1662,7 @@ export type RosterCellSetDto = {
   date: string | null;
   start_time: string | null;
   end_time: string | null;
+  position_id: number | null;
 };
 
 export type RosterCellsDto = {
@@ -1728,6 +1729,7 @@ export type RosterPersonDto = {
   colour: string;
   hours: RosterHoursDto;
   pattern: RosterPatternDto;
+  position_ids: number[];
 };
 
 export type RosterPersonSaveDto = {
@@ -1737,6 +1739,7 @@ export type RosterPersonSaveDto = {
   position_id: number | null;
   hours: RosterHoursDto | null;
   pattern: RosterPatternDto | null;
+  position_ids: number[] | null;
 };
 
 export type RosterPersonSavedDto = {
@@ -1747,6 +1750,7 @@ export type RosterPersonSavedDto = {
   colour: string;
   hours: RosterHoursDto;
   pattern: RosterPatternDto;
+  position_ids: number[];
   restamped: number;
 };
 
@@ -1794,6 +1798,7 @@ export type RosterShiftDto = {
   date: string;
   start_time: string | null;
   end_time: string | null;
+  position_id: number | null;
 };
 
 export type RosterVenueSaveDto = {

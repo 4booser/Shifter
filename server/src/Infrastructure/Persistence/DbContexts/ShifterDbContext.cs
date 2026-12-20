@@ -62,6 +62,7 @@ public class ShifterDbContext : DbContext
     public DbSet<RosterPerson> RosterPeople => Set<RosterPerson>();
     public DbSet<RosterPosition> RosterPositions => Set<RosterPosition>();
     public DbSet<RosterShift> RosterShifts => Set<RosterShift>();
+    public DbSet<RosterPersonPosition> RosterPersonPositions => Set<RosterPersonPosition>();
     public DbSet<JwtToken> Tokens => Set<JwtToken>();
     public DbSet<TelegramLinkCode> TelegramLinkCodes => Set<TelegramLinkCode>();
     public DbSet<TelegramPosition> TelegramPositions => Set<TelegramPosition>();
@@ -455,6 +456,19 @@ public class ShifterDbContext : DbContext
             .OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<RosterPerson>()
             .OwnsMany(person => person.WeekHours, hours => hours.ToJson());
+
+        // A person's other positions. Either side going takes the row along:
+        // the person keeps their main one and whatever else is left.
+        modelBuilder.Entity<RosterPersonPosition>()
+            .HasKey(row => new { row.RosterPersonId, row.RosterPositionId });
+        modelBuilder.Entity<RosterPersonPosition>()
+            .HasOne(row => row.Person).WithMany(person => person.MorePositions)
+            .HasForeignKey(row => row.RosterPersonId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<RosterPersonPosition>()
+            .HasOne(row => row.Position).WithMany()
+            .HasForeignKey(row => row.RosterPositionId)
+            .OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<RosterPerson>()
             .ToTable(table =>
             {
@@ -481,6 +495,12 @@ public class ShifterDbContext : DbContext
             .HasOne(shift => shift.Person).WithMany()
             .HasForeignKey(shift => shift.RosterPersonId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // A day worked at a position since deleted is worked at the person's main one.
+        modelBuilder.Entity<RosterShift>()
+            .HasOne(shift => shift.Position).WithMany()
+            .HasForeignKey(shift => shift.RosterPositionId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         // One shift per person per day. The cell save upserts on this pair, so
         // the key is what keeps two devices from stacking a second one.

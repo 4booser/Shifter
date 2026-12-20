@@ -1854,6 +1854,24 @@ namespace Shifter.Migrations.ShifterDb
                         });
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.RosterPersonPosition", b =>
+                {
+                    b.Property<int>("RosterPersonId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RosterPositionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("integer");
+
+                    b.HasKey("RosterPersonId", "RosterPositionId");
+
+                    b.HasIndex("RosterPositionId");
+
+                    b.ToTable("RosterPersonPositions");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.RosterPosition", b =>
                 {
                     b.Property<int>("Id")
@@ -1910,10 +1928,15 @@ namespace Shifter.Migrations.ShifterDb
                     b.Property<int>("RosterPersonId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("RosterPositionId")
+                        .HasColumnType("integer");
+
                     b.Property<TimeOnly?>("StartTime")
                         .HasColumnType("time without time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("RosterPositionId");
 
                     b.HasIndex("RosterId", "Date");
 
@@ -3426,6 +3449,25 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("WeekHours");
                 });
 
+            modelBuilder.Entity("Shifter.Domain.Entities.RosterPersonPosition", b =>
+                {
+                    b.HasOne("Shifter.Domain.Entities.RosterPerson", "Person")
+                        .WithMany("MorePositions")
+                        .HasForeignKey("RosterPersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shifter.Domain.Entities.RosterPosition", "Position")
+                        .WithMany()
+                        .HasForeignKey("RosterPositionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Person");
+
+                    b.Navigation("Position");
+                });
+
             modelBuilder.Entity("Shifter.Domain.Entities.RosterPosition", b =>
                 {
                     b.HasOne("Shifter.Domain.Entities.Roster", "Roster")
@@ -3478,7 +3520,14 @@ namespace Shifter.Migrations.ShifterDb
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Shifter.Domain.Entities.RosterPosition", "Position")
+                        .WithMany()
+                        .HasForeignKey("RosterPositionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Person");
+
+                    b.Navigation("Position");
 
                     b.Navigation("Roster");
                 });
@@ -3789,6 +3838,11 @@ namespace Shifter.Migrations.ShifterDb
                     b.Navigation("People");
 
                     b.Navigation("Positions");
+                });
+
+            modelBuilder.Entity("Shifter.Domain.Entities.RosterPerson", b =>
+                {
+                    b.Navigation("MorePositions");
                 });
 
             modelBuilder.Entity("Shifter.Domain.Entities.Shift", b =>
